@@ -24,7 +24,9 @@ export default function Products() {
   useEffect(() => {
     (async () => {
       try {
-        
+        setLoading(true);
+        const response = await fetchProducts();
+
         // Handle different response formats
         let list = [];
         if (Array.isArray(response)) {
@@ -34,10 +36,13 @@ export default function Products() {
         } else if (response && Array.isArray(response.data)) {
           list = response.data;
         } else {
-          console.warn('Unexpected response format from fetchProducts:', response);
+          console.warn(
+            "Unexpected response format from fetchProducts:",
+            response
+          );
           list = [];
         }
-        
+
         // normalize to id field for UI
         const normalized = list.map((p) => ({ ...p, id: p._id }));
         // simple approach: clear and add
@@ -50,8 +55,8 @@ export default function Products() {
             dispatch({ type: "ADD_PRODUCT", payload: p });
         });
       } catch (err) {
-        console.error('Error fetching products:', err);
-        setError(err.message || 'Failed to fetch products');
+        console.error("Error fetching products:", err);
+        setError(err.message || "Failed to fetch products");
       } finally {
         setLoading(false);
       }
@@ -111,24 +116,26 @@ export default function Products() {
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
           <div className="text-lg text-gray-600">Loading products...</div>
-          <div className="text-sm text-gray-500 mt-2">Please wait while we fetch your products</div>
+          <div className="text-sm text-gray-500 mt-2">
+            Please wait while we fetch your products
+          </div>
         </div>
       </div>
-    )
+    );
   }
 
   if (error) {
     return (
       <div className="text-center py-12">
         <div className="text-red-600 text-lg mb-4">{error}</div>
-        <button 
-          onClick={() => window.location.reload()} 
+        <button
+          onClick={() => window.location.reload()}
           className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
         >
           Retry
         </button>
       </div>
-    )
+    );
   }
 
   return (

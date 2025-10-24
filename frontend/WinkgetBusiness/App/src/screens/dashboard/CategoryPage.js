@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from "react";
 import {
   View,
   Text,
@@ -6,185 +6,253 @@ import {
   ScrollView,
   TouchableOpacity,
   Image,
-} from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
-import Icon from 'react-native-vector-icons/FontAwesome5';
-import { FadeInView, FadeInUpView } from './components/animations';
+} from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import { Ionicons } from "@expo/vector-icons";
+import Icon from "react-native-vector-icons/FontAwesome5";
+import { FadeInView, FadeInUpView } from "./components/animations";
 
 const CategoryPage = ({ navigation }) => {
   // Previous categories first, then additional categories (same as CategoryGrid)
   const previousCategories = [
     {
-      name: 'Electronics',
-      icon: 'mobile-alt',
-      color: '#06B6D4',
-      description: 'Smartphones, laptops, gadgets and more',
+      name: "Electronics",
+      icon: "mobile-alt",
+      // example dynamic icon URL (can be overridden per category)
+      iconUrl:
+        "https://cdn.jsdelivr.net/gh/prateek2111/business-icons-cdn@main/icons/001-gadgets.png",
+      color: "#06B6D4",
+      description: "Smartphones, laptops, gadgets and more",
       count: 36,
     },
     {
-      name: 'Fashion',
-      icon: 'tshirt',
-      color: '#EC4899',
-      description: 'Clothing, accessories, and style items',
+      name: "Fashion",
+      icon: "tshirt",
+      iconUrl:
+        "https://cdn.jsdelivr.net/gh/prateek2111/business-icons-cdn@main/icons/002-brand.png",
+      color: "#EC4899",
+      description: "Clothing, accessories, and style items",
       count: 28,
     },
     {
-      name: 'Home & Furniture',
-      icon: 'home',
-      color: '#10B981',
-      description: 'Furniture, decor, and home essentials',
+      name: "Home & Furniture",
+      icon: "home",
+      iconUrl:
+        "https://cdn.jsdelivr.net/gh/prateek2111/business-icons-cdn@main/icons/003-sofa.png",
+      color: "#10B981",
+      description: "Furniture, decor, and home essentials",
       count: 31,
     },
     {
-      name: 'Beauty & Personal Care',
-      icon: 'spa',
-      color: '#F59E0B',
-      description: 'Skincare, makeup, and personal care',
+      name: "Beauty & Personal Care",
+      icon: "spa",
+      iconUrl:
+        "https://cdn.jsdelivr.net/gh/prateek2111/business-icons-cdn@main/icons/004-nail.png",
+      color: "#F59E0B",
+      description: "Skincare, makeup, and personal care",
       count: 25,
     },
     {
-      name: 'Grocery & Essentials',
-      icon: 'shopping-basket',
-      color: '#10B981',
-      description: 'Food, groceries, and daily essentials',
+      name: "Grocery & Essentials",
+      icon: "shopping-basket",
+      iconUrl:
+        "https://cdn.jsdelivr.net/gh/prateek2111/business-icons-cdn@main/icons/005-grocery.png",
+      color: "#10B981",
+      description: "Food, groceries, and daily essentials",
       count: 42,
     },
   ];
 
   const additionalCategories = [
     {
-      name: 'Contractor',
-      icon: 'tools',
-      color: '#3B82F6',
-      description: 'Construction, renovation, and repair services',
+      name: "Contractor",
+      icon: "tools",
+      iconUrl:
+        "https://cdn.jsdelivr.net/gh/prateek2111/business-icons-cdn@main/icons/006-workers.png",
+      color: "#3B82F6",
+      description: "Construction, renovation, and repair services",
       count: 24,
     },
     {
-      name: 'Placement Service',
-      icon: 'user-tie',
-      color: '#8B5CF6',
-      description: 'Job placement and recruitment services',
+      name: "Placement Service",
+      icon: "user-tie",
+      iconUrl:
+        "https://cdn.jsdelivr.net/gh/prateek2111/business-icons-cdn@main/icons/007-hiring.png",
+      color: "#8B5CF6",
+      description: "Job placement and recruitment services",
       count: 18,
     },
     {
-      name: 'Event Organisers',
-      icon: 'calendar-alt',
-      color: '#F59E0B',
-      description: 'Wedding, party, and event planning services',
+      name: "Event Organisers",
+      icon: "calendar-alt",
+      iconUrl:
+        "https://cdn.jsdelivr.net/gh/prateek2111/business-icons-cdn@main/icons/008-organizer.png",
+      color: "#F59E0B",
+      description: "Wedding, party, and event planning services",
       count: 32,
     },
     {
-      name: 'Restaurants',
-      icon: 'utensils',
-      color: '#EF4444',
-      description: 'Food delivery, dining, and catering services',
+      name: "Restaurants",
+      icon: "utensils",
+      iconUrl:
+        "https://cdn.jsdelivr.net/gh/prateek2111/business-icons-cdn@main/icons/009-cafe.png",
+      color: "#EF4444",
+      description: "Food delivery, dining, and catering services",
       count: 45,
     },
     {
-      name: 'Real Estate',
-      icon: 'home',
-      color: '#10B981',
-      description: 'Property buying, selling, and rental services',
+      name: "Real Estate",
+      icon: "home",
+      iconUrl:
+        "https://cdn.jsdelivr.net/gh/prateek2111/business-icons-cdn@main/icons/010-real-state.png",
+      color: "#10B981",
+      description: "Property buying, selling, and rental services",
       count: 28,
     },
     {
-      name: 'Home Decor',
-      icon: 'couch',
-      color: '#F97316',
-      description: 'Interior design and home decoration services',
+      name: "Home Decor",
+      icon: "couch",
+      iconUrl:
+        "https://cdn.jsdelivr.net/gh/prateek2111/business-icons-cdn@main/icons/011-house-decoration.png",
+      color: "#F97316",
+      description: "Interior design and home decoration services",
       count: 21,
     },
     {
-      name: 'Automobile',
-      icon: 'car',
-      color: '#6366F1',
-      description: 'Car sales, service, and maintenance',
+      name: "Automobile",
+      icon: "car",
+      iconUrl:
+        "https://cdn.jsdelivr.net/gh/prateek2111/business-icons-cdn@main/icons/012-electric-car.png",
+      color: "#6366F1",
+      description: "Car sales, service, and maintenance",
       count: 35,
     },
     {
-      name: 'Software & Website',
-      icon: 'laptop-code',
-      color: '#06B6D4',
-      description: 'Web development and software solutions',
+      name: "Software & Website",
+      icon: "laptop-code",
+      iconUrl:
+        "https://cdn.jsdelivr.net/gh/prateek2111/business-icons-cdn@main/icons/010-real-state.png",
+      color: "#06B6D4",
+      description: "Web development and software solutions",
       count: 29,
     },
     {
-      name: 'Tour & Travels',
-      icon: 'suitcase-rolling',
-      color: '#84CC16',
-      description: 'Travel planning and tour services',
+      name: "Tour & Travels",
+      icon: "suitcase-rolling",
+      iconUrl:
+        "https://cdn.jsdelivr.net/gh/prateek2111/business-icons-cdn@main/icons/021-travel-and-tourism.png",
+      color: "#84CC16",
+      description: "Travel planning and tour services",
       count: 16,
     },
     {
-      name: 'Hotel',
-      icon: 'hotel',
-      color: '#EC4899',
-      description: 'Accommodation and hospitality services',
+      name: "Hotel",
+      icon: "hotel",
+      iconUrl:
+        "https://cdn.jsdelivr.net/gh/prateek2111/business-icons-cdn@main/icons/022-hotel.png",
+      color: "#EC4899",
+      description: "Accommodation and hospitality services",
       count: 22,
     },
     {
-      name: 'Packers & Movers',
-      icon: 'truck-moving',
-      color: '#6B7280',
-      description: 'Moving and relocation services',
+      name: "Packers & Movers",
+      icon: "truck-moving",
+      iconUrl:
+        "https://cdn.jsdelivr.net/gh/prateek2111/business-icons-cdn@main/icons/023-delivery.png",
+      color: "#6B7280",
+      description: "Moving and relocation services",
       count: 19,
     },
     {
-      name: 'Electricians',
-      icon: 'bolt',
-      color: '#F59E0B',
-      description: 'Electrical installation and repair services',
+      name: "Electricians",
+      icon: "bolt",
+      iconUrl:
+        "https://cdn.jsdelivr.net/gh/prateek2111/business-icons-cdn@main/icons/020-electrician.png",
+      color: "#F59E0B",
+      description: "Electrical installation and repair services",
       count: 31,
     },
     {
-      name: 'Plumbers',
-      icon: 'water',
-      color: '#3B82F6',
-      description: 'Plumbing installation and repair services',
+      name: "Plumbers",
+      icon: "water",
+      iconUrl:
+        "https://cdn.jsdelivr.net/gh/prateek2111/business-icons-cdn@main/icons/019-plumber.png",
+      color: "#3B82F6",
+      description: "Plumbing installation and repair services",
       count: 26,
     },
     {
-      name: 'Education & Training',
-      icon: 'chalkboard-teacher',
-      color: '#8B5CF6',
-      description: 'Educational courses and training programs',
+      name: "Education & Training",
+      icon: "chalkboard-teacher",
+      iconUrl:
+        "https://cdn.jsdelivr.net/gh/prateek2111/business-icons-cdn@main/icons/018-training.png",
+      color: "#8B5CF6",
+      description: "Educational courses and training programs",
       count: 33,
     },
     {
-      name: 'Beauty & Wellness',
-      icon: 'spa',
-      color: '#EC4899',
-      description: 'Spa, salon, and wellness services',
+      name: "Beauty & Wellness",
+      icon: "spa",
+      iconUrl:
+        "https://cdn.jsdelivr.net/gh/prateek2111/business-icons-cdn@main/icons/017-natural-product.png",
+      color: "#EC4899",
+      description: "Spa, salon, and wellness services",
       count: 27,
     },
     {
-      name: 'Medical & Healthcare',
-      icon: 'stethoscope',
-      color: '#EF4444',
-      description: 'Healthcare and medical services',
+      name: "Medical & Healthcare",
+      icon: "stethoscope",
+      iconUrl:
+        "https://cdn.jsdelivr.net/gh/prateek2111/business-icons-cdn@main/icons/016-healthcare.png",
+      color: "#EF4444",
+      description: "Healthcare and medical services",
       count: 38,
     },
     {
-      name: 'Pet Services',
-      icon: 'paw',
-      color: '#F59E0B',
-      description: 'Pet care, grooming, and veterinary services',
+      name: "Pet Services",
+      icon: "paw",
+      iconUrl:
+        "https://cdn.jsdelivr.net/gh/prateek2111/business-icons-cdn@main/icons/015-sitting.png",
+      color: "#F59E0B",
+      description: "Pet care, grooming, and veterinary services",
       count: 14,
     },
     {
-      name: 'Photography',
-      icon: 'camera-retro',
-      color: '#6366F1',
-      description: 'Photography and videography services',
+      name: "Photography",
+      icon: "camera-retro",
+      iconUrl:
+        "https://cdn.jsdelivr.net/gh/prateek2111/business-icons-cdn@main/icons/014-photography.png",
+      color: "#6366F1",
+      description: "Photography and videography services",
       count: 20,
     },
   ];
 
   const categories = [...previousCategories, ...additionalCategories];
 
+  const [imgError, setImgError] = useState({});
+
+  const ICON_CDN_BASE =
+    "https://cdn.jsdelivr.net/gh/prateek2111/business-icons-cdn@main/icons/";
+
+  // Header icon (category heading icon) - falls back to Ionicons if image fails
+  const [headerImgError, setHeaderImgError] = useState(false);
+  const HEADER_ICON_URL =
+    "https://cdn.jsdelivr.net/gh/prateek2111/business-icons-cdn@main/icons/market-segment.png";
+
+  const getIconUrl = (category) => {
+    if (category.iconUrl) return category.iconUrl;
+    // fallback: try to build a filename-safe slug from name
+    const slug = category.name
+      .toLowerCase()
+      .replace(/&/g, "and")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/(^-|-$)/g, "");
+    return `${ICON_CDN_BASE}${slug}.png`;
+  };
+
   const handleCategoryPress = (category) => {
-    navigation.navigate('CategoryBusinessList', { category: category.name });
+    navigation.navigate("CategoryBusinessList", { category: category.name });
   };
 
   const renderCategoryCard = (category, index) => (
@@ -195,17 +263,33 @@ const CategoryPage = ({ navigation }) => {
         activeOpacity={0.8}
       >
         <LinearGradient
-          colors={['#FFFFFF', '#F8FAFF']}
+          colors={["#FFFFFF", "#F8FAFF"]}
           style={styles.cardGradient}
         >
           <View style={styles.cardContent}>
-            <View style={[styles.iconContainer, { backgroundColor: `${category.color}20` }]}>
-              <Icon name={category.icon} size={24} color={category.color} />
+            <View
+              style={[
+                styles.iconContainer,
+                { backgroundColor: `${category.color}20` },
+              ]}
+            >
+              {!imgError[category.name] ? (
+                <Image
+                  source={{ uri: getIconUrl(category) }}
+                  style={styles.iconImage}
+                  onError={() =>
+                    setImgError((p) => ({ ...p, [category.name]: true }))
+                  }
+                />
+              ) : (
+                <Icon name={category.icon} size={24} color={category.color} />
+              )}
             </View>
             <View style={styles.textContainer}>
               <Text style={styles.categoryName}>{category.name}</Text>
-              <Text style={styles.categoryDescription}>{category.description}</Text>
-              <Text style={styles.businessCount}>{category.count} businesses</Text>
+              <Text style={styles.categoryDescription}>
+                {category.description}
+              </Text>
             </View>
             <Icon name="chevron-right" size={16} color="#6B7280" />
           </View>
@@ -217,27 +301,42 @@ const CategoryPage = ({ navigation }) => {
   return (
     <View style={styles.container}>
       <LinearGradient
-        colors={['#007BFF', '#EAF3FF']}
+        colors={["#0056B3", "#66B2FF"]} // darker blue to lighter blue
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.headerGradient}
       >
         <View style={styles.headerContent}>
           <View style={styles.logoContainer}>
-            <Ionicons name="business" size={40} color="#FFFFFF" />
+            {!headerImgError ? (
+              <Image
+                source={{ uri: HEADER_ICON_URL }}
+                style={styles.headerIcon}
+                onError={() => setHeaderImgError(true)}
+              />
+            ) : (
+              <Ionicons name="business" size={40} color="#FFFFFF" />
+            )}
           </View>
           <Text style={styles.headerTitle}>Categories</Text>
-          <Text style={styles.headerSubtitle}>Explore all {categories.length} business categories</Text>
+          <Text style={styles.headerSubtitle}>
+            Explore all {categories.length} business categories
+          </Text>
         </View>
       </LinearGradient>
 
-      <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+      >
         <FadeInView>
           <Text style={styles.sectionTitle}>Browse by Category</Text>
         </FadeInView>
-        
+
         <View style={styles.categoriesList}>
-          {categories.map((category, index) => renderCategoryCard(category, index))}
+          {categories.map((category, index) =>
+            renderCategoryCard(category, index)
+          )}
         </View>
       </ScrollView>
     </View>
@@ -247,7 +346,7 @@ const CategoryPage = ({ navigation }) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFF',
+    backgroundColor: "#F8FAFF",
   },
   headerGradient: {
     paddingTop: 60,
@@ -255,35 +354,54 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   headerContent: {
-    alignItems: 'center',
+    alignItems: "center",
   },
   logoContainer: {
     width: 80,
     height: 80,
-    borderRadius: 40,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    justifyContent: 'center',
-    alignItems: 'center',
+    borderRadius: 50,
+    backgroundColor: "rgba(255, 255, 255, 0.2)",
+    justifyContent: "center",
+    alignItems: "center",
     marginBottom: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 6,
+    shadowColor: "#000",
+    backgroundColor: "#FFFFFF", // color: "#",
+    // shadowColor: "#000",
+    // shadowOffset: { width: 0, height: 4 },
+    // shadowOpacity: 0.1,
+    // shadowRadius: 8,
+    // elevation: 6,
+  },
+  headerIcon: {
+    width: 64,
+    height: 64,
+    resizeMode: "contain",
+    // tintColor: '#FFFFFF',
   },
   headerTitle: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: '#FFFFFF',
+    fontSize: 36,
+    fontWeight: "700",
+    color: "#FFFFFF",
     marginBottom: 8,
-    fontFamily: 'Inter',
+    fontFamily: "Inter",
+    textAlign: "center", // optional — center aligns the title
+    textShadowColor: "rgba(0, 0, 0, 0.25)", // subtle black shadow
+    textShadowOffset: { width: 2, height: 3 }, // slight offset for depth
+    textShadowRadius: 6, // softens the shadow
+    letterSpacing: 1, // improves readability
   },
   headerSubtitle: {
-    fontSize: 16,
-    color: 'rgba(255, 255, 255, 0.9)',
-    textAlign: 'center',
-    fontFamily: 'Inter',
+    fontSize: 20,
+    color: "#FFFFFF", // light gray for subtitle
+    textAlign: "center",
+    fontFamily: "Inter",
+    fontWeight: "500", // slightly lighter than title
+    textShadowColor: "rgba(0, 0, 0, 0.2)", // subtle shadow
+    textShadowOffset: { width: 1, height: 2 },
+    textShadowRadius: 4,
+    letterSpacing: 0.5, // improves readability
   },
+
   scrollView: {
     flex: 1,
   },
@@ -293,18 +411,18 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 20,
-    fontWeight: '700',
-    color: '#1F2937',
+    fontWeight: "700",
+    color: "#1F2937",
     marginBottom: 20,
-    fontFamily: 'Inter',
+    fontFamily: "Inter",
   },
   categoriesList: {
     gap: 16,
   },
   categoryCard: {
     borderRadius: 16,
-    overflow: 'hidden',
-    shadowColor: '#000',
+    overflow: "hidden",
+    shadowColor: "#000",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
     shadowRadius: 12,
@@ -314,38 +432,43 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   cardContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
   },
   iconContainer: {
     width: 56,
     height: 56,
     borderRadius: 28,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
     marginRight: 16,
+  },
+  iconImage: {
+    width: 35,
+    height: 35,
+    resizeMode: "contain",
   },
   textContainer: {
     flex: 1,
   },
   categoryName: {
     fontSize: 18,
-    fontWeight: '700',
-    color: '#1F2937',
+    fontWeight: "700",
+    color: "#1F2937",
     marginBottom: 4,
-    fontFamily: 'Inter',
+    fontFamily: "Inter",
   },
   categoryDescription: {
     fontSize: 14,
-    color: '#6B7280',
-    fontFamily: 'Inter',
+    color: "#6B7280",
+    fontFamily: "Inter",
     marginBottom: 4,
   },
   businessCount: {
     fontSize: 12,
-    color: '#3B82F6',
-    fontWeight: '600',
-    fontFamily: 'Inter',
+    color: "#3B82F6",
+    fontWeight: "600",
+    fontFamily: "Inter",
   },
 });
 
