@@ -737,12 +737,6 @@ const MyStoreScreen = () => {
         {/* Search Bar */}
         <View style={styles.searchContainer}>
           <View style={styles.searchInputContainer}>
-            <Ionicons
-              name="search"
-              size={20}
-              color="#6B7280"
-              style={styles.searchIcon}
-            />
             <Searchbar
               placeholder="Search products..."
               onChangeText={setSearchQuery}

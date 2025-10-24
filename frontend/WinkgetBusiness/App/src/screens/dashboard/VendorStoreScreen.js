@@ -20,7 +20,7 @@ const VendorStoreScreen = ({ route, navigation }) => {
   const [vendor, setVendor] = useState(initialVendor);
   const [loading, setLoading] = useState(!initialVendor);
   const [products, setProducts] = useState([]);
-  const [activeTab, setActiveTab] = useState('Info');
+  const [activeTab, setActiveTab] = useState('Posts');
 
   useEffect(() => {
     if (!initialVendor) {
@@ -226,6 +226,16 @@ const VendorStoreScreen = ({ route, navigation }) => {
       'Medical & Healthcare': 'https://images.unsplash.com/photo-1576091160399-112ba8d25d1f?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80',
       'Education & Training': 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80',
       'Real Estate': 'https://images.unsplash.com/photo-1560518883-ce09059eeffa?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80',
+      'Sports & Fitness': 'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80',
+      'Travel & Tourism': 'https://images.unsplash.com/photo-1488646953014-85cb44e25828?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80',
+      'Entertainment': 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80',
+      'Technology': 'https://images.unsplash.com/photo-1518709268805-4e9042af2176?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80',
+      'Finance & Banking': 'https://images.unsplash.com/photo-1554224155-6726b3ff858f?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80',
+      'Legal Services': 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80',
+      'Construction': 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80',
+      'Agriculture': 'https://images.unsplash.com/photo-1500937386664-56d1dfef3854?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80',
+      'Pet Care': 'https://images.unsplash.com/photo-1601758228041-f3b2795255f1?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80',
+      'Photography': 'https://images.unsplash.com/photo-1606983340126-99ab4feaa64a?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80',
     };
     return bannerImages[getVendorCategory()] || 'https://images.unsplash.com/photo-1557804506-669a67965ba0?ixlib=rb-4.0.3&auto=format&fit=crop&w=1000&q=80';
   };
@@ -263,23 +273,153 @@ const VendorStoreScreen = ({ route, navigation }) => {
     return addressParts.join(', ') || 'No address provided';
   };
 
-  const renderVendorPosts = () => {
-    const businessPosts = vendor?.businessPosts || [];
+  const getDemoPosts = () => {
+    // Demo posts based on business category - easily editable for real posts
+    const category = getVendorCategory();
+    const vendorName = getVendorDisplayName();
     
-    if (businessPosts.length === 0) {
-      return (
-        <View style={styles.postsContainer}>
-          <View style={styles.emptyStateContainer}>
-            <Ionicons name="images-outline" size={64} color="#D1D5DB" />
-            <Text style={styles.emptyStateTitle}>No Posts Yet</Text>
-            <Text style={styles.emptyStateText}>
-              This vendor hasn't shared any posts yet. Check back later for updates!
-            </Text>
-          </View>
-        </View>
-      );
-    }
+    const demoPostsByCategory = {
+      'Electronics': [
+        {
+          id: 1,
+          image: 'https://images.unsplash.com/photo-1593640408182-31c70c8268f5?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
+          title: 'Latest Smartphone Collection',
+          description: 'Check out our newest smartphone models with amazing features!',
+          date: '2024-01-20',
+          likes: 24,
+          comments: 8
+        },
+        {
+          id: 2,
+          image: 'https://images.unsplash.com/photo-1498049794561-7780e7231661?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
+          title: 'Gaming Laptops Sale',
+          description: 'High-performance gaming laptops at unbeatable prices!',
+          date: '2024-01-18',
+          likes: 45,
+          comments: 12
+        },
+        {
+          id: 3,
+          image: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
+          title: 'Audio Equipment Showcase',
+          description: 'Premium headphones and speakers for music lovers.',
+          date: '2024-01-15',
+          likes: 32,
+          comments: 6
+        }
+      ],
+      'Fashion': [
+        {
+          id: 1,
+          image: 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
+          title: 'New Spring Collection',
+          description: 'Fresh styles for the new season! Shop our latest arrivals.',
+          date: '2024-01-20',
+          likes: 67,
+          comments: 15
+        },
+        {
+          id: 2,
+          image: 'https://images.unsplash.com/photo-1469334031218-e382a71b716b?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
+          title: 'Weekend Sale',
+          description: 'Up to 50% off on selected items. Limited time offer!',
+          date: '2024-01-18',
+          likes: 89,
+          comments: 23
+        }
+      ],
+      'Restaurants': [
+        {
+          id: 1,
+          image: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
+          title: 'Chef\'s Special Today',
+          description: 'Try our signature dish - perfectly crafted with fresh ingredients.',
+          date: '2024-01-20',
+          likes: 56,
+          comments: 18
+        },
+        {
+          id: 2,
+          image: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
+          title: 'Weekend Brunch Menu',
+          description: 'Join us for a delightful brunch experience every weekend.',
+          date: '2024-01-19',
+          likes: 43,
+          comments: 11
+        }
+      ],
+      'Beauty & Personal Care': [
+        {
+          id: 1,
+          image: 'https://images.unsplash.com/photo-1560066984-138dadb4c035?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
+          title: 'Skincare Routine Tips',
+          description: 'Expert tips for healthy, glowing skin. Book your consultation!',
+          date: '2024-01-20',
+          likes: 78,
+          comments: 19
+        },
+        {
+          id: 2,
+          image: 'https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
+          title: 'New Product Launch',
+          description: 'Introducing our latest beauty products. Available now!',
+          date: '2024-01-18',
+          likes: 65,
+          comments: 14
+        }
+      ],
+      'Home & Furniture': [
+        {
+          id: 1,
+          image: 'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
+          title: 'Modern Living Room Sets',
+          description: 'Transform your space with our contemporary furniture collection.',
+          date: '2024-01-20',
+          likes: 34,
+          comments: 7
+        },
+        {
+          id: 2,
+          image: 'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
+          title: 'Bedroom Makeover Ideas',
+          description: 'Create your dream bedroom with our design inspiration.',
+          date: '2024-01-17',
+          likes: 52,
+          comments: 12
+        }
+      ]
+    };
 
+    // Return demo posts for the category, or default posts if category not found
+    return demoPostsByCategory[category] || [
+      {
+        id: 1,
+        image: 'https://images.unsplash.com/photo-1557804506-669a67965ba0?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
+        title: 'Welcome to Our Business',
+        description: 'Thank you for choosing us! We\'re here to serve you better.',
+        date: '2024-01-20',
+        likes: 15,
+        comments: 3
+      },
+      {
+        id: 2,
+        image: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
+        title: 'Quality Service Promise',
+        description: 'We are committed to providing the best service to our customers.',
+        date: '2024-01-18',
+        likes: 28,
+        comments: 5
+      }
+    ];
+  };
+
+  const renderVendorPosts = () => {
+    // Use real posts if available, otherwise show demo posts
+    const realPosts = vendor?.businessPosts || [];
+    const demoPosts = getDemoPosts();
+    const postsToShow = realPosts.length > 0 ? realPosts : demoPosts;
+    const isDemoMode = realPosts.length === 0;
+    
     return (
       <View style={styles.postsContainer}>
         <View style={styles.postsHeader}>
@@ -287,34 +427,66 @@ const VendorStoreScreen = ({ route, navigation }) => {
             <Ionicons name="images" size={20} color="#8B5CF6" />
           </View>
           <Text style={styles.postsTitle}>Business Posts</Text>
-          <Text style={styles.postsCount}>({businessPosts.length})</Text>
+          <Text style={styles.postsCount}>({postsToShow.length})</Text>
+          {isDemoMode && (
+            <View style={styles.demoBadge}>
+              <Text style={styles.demoBadgeText}>Demo</Text>
+            </View>
+          )}
         </View>
         
-        <View style={styles.postsGrid}>
-          {businessPosts.map((postUrl, index) => (
+        <ScrollView showsVerticalScrollIndicator={false}>
+          {postsToShow.map((post, index) => (
             <TouchableOpacity 
-              key={index} 
-              style={styles.postItem}
+              key={post.id || index} 
+              style={styles.postCard}
               activeOpacity={0.8}
               onPress={() => {
-                // You can add image preview functionality here
-                Alert.alert('Post', `Viewing post ${index + 1}`);
+                Alert.alert(
+                  post.title || `Post ${index + 1}`,
+                  post.description || 'Viewing post details',
+                  [{ text: 'OK' }]
+                );
               }}
             >
               <Image 
-                source={{ uri: postUrl }} 
-                style={styles.postImage}
+                source={{ uri: typeof post === 'string' ? post : post.image }} 
+                style={styles.postCardImage}
                 resizeMode="cover"
                 onError={() => {
-                  console.log('Error loading post image:', postUrl);
+                  console.log('Error loading post image:', post);
                 }}
               />
-              <View style={styles.postOverlay}>
-                <Ionicons name="eye" size={16} color="#FFFFFF" />
+              <View style={styles.postCardContent}>
+                <Text style={styles.postCardTitle}>
+                  {typeof post === 'string' ? `Post ${index + 1}` : post.title}
+                </Text>
+                <Text style={styles.postCardDescription}>
+                  {typeof post === 'string' ? 'Business post' : post.description}
+                </Text>
+                <View style={styles.postCardFooter}>
+                  <Text style={styles.postCardDate}>
+                    {typeof post === 'string' ? 'Recent' : post.date}
+                  </Text>
+                  <View style={styles.postCardStats}>
+                    <View style={styles.postStat}>
+                      <Ionicons name="heart" size={14} color="#EF4444" />
+                      <Text style={styles.postStatText}>
+                        {typeof post === 'string' ? '0' : post.likes}
+                      </Text>
+                    </View>
+                    <View style={styles.postStat}>
+                      <Ionicons name="chatbubble" size={14} color="#6B7280" />
+                      <Text style={styles.postStatText}>
+                        {typeof post === 'string' ? '0' : post.comments}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
               </View>
             </TouchableOpacity>
           ))}
-        </View>
+        </ScrollView>
       </View>
     );
   };
@@ -452,6 +624,16 @@ const VendorStoreScreen = ({ route, navigation }) => {
           </View>
         </View>
         
+        {/* Vendor Banner */}
+        <View style={styles.vendorBannerContainer}>
+          <Image 
+            source={{ uri: getVendorBannerImage() }} 
+            style={styles.vendorBanner}
+            resizeMode="cover"
+          />
+          <View style={styles.bannerOverlay} />
+        </View>
+        
         {/* Main Header Content */}
         <View style={styles.mainHeaderContent}>
           <View style={styles.vendorProfileSection}>
@@ -472,7 +654,7 @@ const VendorStoreScreen = ({ route, navigation }) => {
             </View>
             
             <View style={styles.vendorDetails}>
-              <Text style={styles.vendorTitle} numberOfLines={2}>
+              <Text style={styles.vendorTitle} numberOfLines={3}>
                 {getVendorDisplayName()}
               </Text>
               
@@ -487,15 +669,6 @@ const VendorStoreScreen = ({ route, navigation }) => {
               </View>
             </View>
           </View>
-          
-          <TouchableOpacity 
-            style={styles.contactNowButton}
-            activeOpacity={0.8}
-            onPress={handleCallVendor}
-          >
-            <Ionicons name="call" size={16} color="#FFFFFF" style={styles.contactButtonIcon} />
-            <Text style={styles.contactNowText}>Contact Now</Text>
-          </TouchableOpacity>
         </View>
         
         {/* Location and Quick Info */}
@@ -519,6 +692,9 @@ const VendorStoreScreen = ({ route, navigation }) => {
           </View>
         </View>
       </View>
+
+      {/* Visual Separator */}
+      <View style={styles.headerSeparator} />
 
       {/* Enhanced Contact Action Bar */}
       <View style={styles.contactActionsContainer}>
@@ -564,21 +740,24 @@ const VendorStoreScreen = ({ route, navigation }) => {
         </TouchableOpacity>
       </View>
 
+      {/* Visual Separator */}
+      <View style={styles.sectionSeparator} />
+
       {/* Enhanced Navigation Tabs */}
       <View style={styles.navigationTabs}>
-        <TouchableOpacity 
-          style={[styles.navTab, activeTab === 'Info' && styles.activeNavTab]}
-          activeOpacity={0.7}
-          onPress={() => handleTabPress('Info')}
-        >
-          <Text style={[styles.navTabText, activeTab === 'Info' && styles.activeNavTabText]}>Info</Text>
-        </TouchableOpacity>
         <TouchableOpacity 
           style={[styles.navTab, activeTab === 'Posts' && styles.activeNavTab]}
           activeOpacity={0.7}
           onPress={() => handleTabPress('Posts')}
         >
           <Text style={[styles.navTabText, activeTab === 'Posts' && styles.activeNavTabText]}>Posts</Text>
+        </TouchableOpacity>
+        <TouchableOpacity 
+          style={[styles.navTab, activeTab === 'Info' && styles.activeNavTab]}
+          activeOpacity={0.7}
+          onPress={() => handleTabPress('Info')}
+        >
+          <Text style={[styles.navTabText, activeTab === 'Info' && styles.activeNavTabText]}>Info</Text>
         </TouchableOpacity>
         <TouchableOpacity 
           style={[styles.navTab, activeTab === 'Marketplace' && styles.activeNavTab]}
@@ -596,8 +775,13 @@ const VendorStoreScreen = ({ route, navigation }) => {
         </TouchableOpacity>
       </View>
 
+      {/* Visual Separator */}
+      <View style={styles.contentSeparator} />
+
       {/* Dynamic Content Based on Active Tab */}
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+        {activeTab === 'Posts' && renderVendorPosts()}
+
         {activeTab === 'Info' && (
           <>
             {/* Enhanced Business Information */}
@@ -667,8 +851,6 @@ const VendorStoreScreen = ({ route, navigation }) => {
           </>
         )}
 
-        {activeTab === 'Posts' && renderVendorPosts()}
-
         {activeTab === 'Marketplace' && (
           <View style={styles.marketplaceContainer}>
             <View style={styles.emptyStateContainer}>
@@ -733,6 +915,29 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.08,
     shadowRadius: 8,
     elevation: 4,
+  },
+  // Vendor Banner Styles
+  vendorBannerContainer: {
+    position: 'relative',
+    height: 120,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  vendorBanner: {
+    width: '100%',
+    height: '100%',
+  },
+  bannerOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.1)',
   },
   statusBarSpacer: {
     height: 44, // Status bar height
@@ -835,16 +1040,17 @@ const styles = StyleSheet.create({
   vendorDetails: {
     flex: 1,
     paddingTop: 4,
-    minHeight: 60,
+    minHeight: 70,
     justifyContent: 'center',
+    paddingRight: 16, // Add padding to prevent text from touching edge
   },
   vendorTitle: {
-    fontSize: 20,
+    fontSize: 22,
     fontWeight: '700',
     color: '#1F2937',
-    marginBottom: 4,
+    marginBottom: 6,
     fontFamily: 'Inter',
-    lineHeight: 24,
+    lineHeight: 28,
     flexWrap: 'wrap',
   },
   vendorSubtitle: {
@@ -881,28 +1087,6 @@ const styles = StyleSheet.create({
   statusText: {
     fontSize: 12,
     color: '#065F46',
-    fontWeight: '600',
-  },
-  contactNowButton: {
-    backgroundColor: '#8B5CF6',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    shadowColor: '#8B5CF6',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
-    marginLeft: 12,
-  },
-  contactButtonIcon: {
-    marginRight: 6,
-  },
-  contactNowText: {
-    color: '#FFFFFF',
-    fontSize: 14,
     fontWeight: '600',
   },
   locationAndInfoContainer: {
@@ -943,6 +1127,22 @@ const styles = StyleSheet.create({
     color: '#6B7280',
     fontWeight: '500',
     marginLeft: 4,
+  },
+  // Visual Separators
+  headerSeparator: {
+    height: 8,
+    backgroundColor: '#F8FAFC',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  sectionSeparator: {
+    height: 1,
+    backgroundColor: '#E5E7EB',
+    marginHorizontal: 20,
+  },
+  contentSeparator: {
+    height: 1,
+    backgroundColor: '#E5E7EB',
   },
   // Enhanced Contact Action Bar
   contactActionsContainer: {
@@ -1007,13 +1207,22 @@ const styles = StyleSheet.create({
   // Content Styles
   content: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F8FAFC',
+    paddingTop: 8,
   },
   businessInfoCard: {
     backgroundColor: '#FFFFFF',
     padding: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F3F4F6',
+    marginHorizontal: 16,
+    marginVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 1,
   },
   businessInfoHeader: {
     flexDirection: 'row',
@@ -1129,6 +1338,16 @@ const styles = StyleSheet.create({
   productsCard: {
     backgroundColor: '#FFFFFF',
     padding: 20,
+    marginHorizontal: 16,
+    marginVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 1,
   },
   productsHeader: {
     flexDirection: 'row',
@@ -1272,13 +1491,15 @@ const styles = StyleSheet.create({
   },
   // Posts Styles
   postsContainer: {
-    backgroundColor: '#FFFFFF',
-    padding: 20,
+    backgroundColor: '#F8FAFC',
+    paddingHorizontal: 16,
+    paddingTop: 8,
   },
   postsHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 20,
+    paddingHorizontal: 4,
   },
   postsTitle: {
     fontSize: 18,
@@ -1292,18 +1513,22 @@ const styles = StyleSheet.create({
     marginLeft: 8,
     fontWeight: '500',
   },
-  postsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  postItem: {
-    width: '48%',
-    aspectRatio: 1,
+  demoBadge: {
+    backgroundColor: '#FEF3C7',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
     borderRadius: 12,
-    overflow: 'hidden',
-    backgroundColor: '#F3F4F6',
+    marginLeft: 12,
+  },
+  demoBadgeText: {
+    fontSize: 12,
+    color: '#F59E0B',
+    fontWeight: '600',
+  },
+  postCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    marginBottom: 16,
     borderWidth: 1,
     borderColor: '#E5E7EB',
     shadowColor: '#000',
@@ -1311,22 +1536,52 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 2,
-    position: 'relative',
+    overflow: 'hidden',
   },
-  postImage: {
+  postCardImage: {
     width: '100%',
-    height: '100%',
+    height: 200,
   },
-  postOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.3)',
-    justifyContent: 'center',
+  postCardContent: {
+    padding: 16,
+  },
+  postCardTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1F2937',
+    marginBottom: 8,
+    lineHeight: 22,
+  },
+  postCardDescription: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginBottom: 12,
+    lineHeight: 20,
+  },
+  postCardFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    opacity: 0,
+  },
+  postCardDate: {
+    fontSize: 12,
+    color: '#9CA3AF',
+    fontWeight: '500',
+  },
+  postCardStats: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+  },
+  postStat: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  postStatText: {
+    fontSize: 12,
+    color: '#6B7280',
+    fontWeight: '500',
   },
 });
 

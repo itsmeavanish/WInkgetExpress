@@ -21,8 +21,10 @@ import CategoryGrid from './components/CategoryGrid';
 import { FadeInView, FadeInUpView } from './components/animations';
 import FeaturedBusinesses from './components/FeaturedBusinesses';
 import JustdialBanner from './components/JustdialBanner';
-import ServiceIcons from './components/ServiceIcons';
-import FestivalBanner from './components/FestivalBanner';
+import QuickLinksSection from './components/QuickLinksSection';
+import TrendingServicesSection from './components/TrendingServicesSection';
+import DealsSection from './components/DealsSection';
+import AdvertiseSection from './components/AdvertiseSection';
 
 const { width, height } = Dimensions.get('window');
 
@@ -167,6 +169,52 @@ const DashboardScreen = ({ navigation }) => {
     console.log('Banner pressed:', banner);
   };
 
+  const handleQuickLinkPress = (link) => {
+    console.log('Quick link pressed:', link);
+    // Navigate to search results for the quick link
+    navigation.navigate('SearchResults', { 
+      query: link.name,
+      category: link.name 
+    });
+  };
+
+  const handleTrendingServicePress = (service) => {
+    console.log('Trending service pressed:', service);
+    // Navigate to service details or business profile
+    navigation.navigate('VendorStore', { 
+      vendorId: service.id,
+      vendorName: service.name,
+      vendor: service
+    });
+  };
+
+  const handleTrendingViewAllPress = () => {
+    console.log('View all trending services');
+    // Navigate to trending services page
+    navigation.navigate('TrendingServices');
+  };
+
+  const handleDealPress = (deal) => {
+    console.log('Deal pressed:', deal);
+    // Navigate to deal details or business profile
+    navigation.navigate('DealDetails', { 
+      dealId: deal.id,
+      deal: deal
+    });
+  };
+
+  const handleDealsViewAllPress = () => {
+    console.log('View all deals');
+    // Navigate to all deals page
+    navigation.navigate('AllDeals');
+  };
+
+  const handleAdvertisePress = () => {
+    console.log('Advertise business pressed');
+    // Navigate to business listing/registration page
+    navigation.navigate('BusinessRegistration');
+  };
+
   return (
     <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 20 }}>
       <FadeInView>
@@ -196,6 +244,18 @@ const DashboardScreen = ({ navigation }) => {
             <CategoryGrid categories={categories} onPressCategory={handleCategoryPress} />
           </View>
         </FadeInUpView>
+        
+        {/* Justdial-style Banner - Moved below Business Categories */}
+        <FadeInUpView delay={160}>
+          <JustdialBanner 
+            onPress={() => {
+              console.log('Justdial banner pressed');
+              // Navigate to business listing page
+            }}
+          />
+        </FadeInUpView>
+        
+        {/* Featured Vendors Section - Moved after Justdial Banner */}
         <FadeInUpView delay={180}>
           <FeaturedBusinesses
             onPressViewAll={() => {
@@ -214,35 +274,30 @@ const DashboardScreen = ({ navigation }) => {
           />
         </FadeInUpView>
         
-        {/* Justdial-style Banner */}
+        {/* Popular Searches / Quick Links Section */}
+        <FadeInUpView delay={200}>
+          <QuickLinksSection onPressLink={handleQuickLinkPress} />
+        </FadeInUpView>
+        
+        {/* Trending Services Section */}
+        <FadeInUpView delay={210}>
+          <TrendingServicesSection 
+            onPressService={handleTrendingServicePress}
+            onPressViewAll={handleTrendingViewAllPress}
+          />
+        </FadeInUpView>
+        
+        {/* Deals Section */}
         <FadeInUpView delay={220}>
-          <JustdialBanner 
-            onPress={() => {
-              console.log('Justdial banner pressed');
-              // Navigate to business listing page
-            }}
+          <DealsSection 
+            onPressDeal={handleDealPress}
+            onPressViewAll={handleDealsViewAllPress}
           />
         </FadeInUpView>
         
-        {/* Service Icons Section */}
-        <FadeInUpView delay={240}>
-          <ServiceIcons 
-            onServicePress={(service) => {
-              console.log('Service pressed:', service);
-              // Handle service navigation
-            }}
-          />
-        </FadeInUpView>
-        
-        {/* Festival Decorators Banner */}
-        <FadeInUpView delay={260}>
-          <FestivalBanner 
-            onPress={() => {
-              console.log('Festival banner pressed');
-              // Navigate to event organizers or decorators
-              navigation.navigate('CategoryBusinessList', { category: 'Event Organisers' });
-            }}
-          />
+        {/* Advertise Your Business Section */}
+        <FadeInUpView delay={230}>
+          <AdvertiseSection onPressAdvertise={handleAdvertisePress} />
         </FadeInUpView>
       </View>
     </ScrollView>
