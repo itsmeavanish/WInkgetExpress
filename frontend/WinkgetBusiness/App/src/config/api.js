@@ -113,7 +113,7 @@ api.interceptors.response.use(
 export const API_ENDPOINTS = {
   AUTH: {
     REGISTER: "/business/auth/signup",
-    LOGIN: "/business/auth/login",
+    LOGIN: "/auth/login",
     PROFILE: "/business/auth/me",
     UPDATE_PROFILE: "/business/auth/me",
   },
@@ -121,6 +121,18 @@ export const API_ENDPOINTS = {
     LIST: "/business/vendors/public",
     BY_CATEGORY: "/business/vendors/category",
     DETAILS: "/business/vendors/public",
+  },
+  ORDERS: {
+    CREATE: "/business/orders/create",
+    PAYMENT: "/business/orders/payment",
+    GET_BY_ID: "/business/orders",
+    GET_USER_ORDERS: "/business/orders/user",
+    UPDATE_STATUS: "/business/orders",
+    CANCEL: "/business/orders",
+    TIMELINE: "/business/orders",
+    STATISTICS: "/business/orders/admin/statistics",
+    SEARCH: "/business/orders/search/orders",
+    EXPORT: "/business/orders/export/orders"
   },
 };
 

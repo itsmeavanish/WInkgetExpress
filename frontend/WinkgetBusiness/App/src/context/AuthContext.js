@@ -76,12 +76,18 @@ export const AuthProvider = ({ children }) => {
       const response = await api.post(API_ENDPOINTS.AUTH.LOGIN, {
         email: (email || '').trim().toLowerCase(),
         password,
-        role: 'vendor', // Business app uses vendor role by default
+        role: 'user', 
       });
 
       const { token, user } = response.data;
 
       // Store token and user data
+      console.log("userData");
+      console.log("userData");
+      console.log("userData");
+      console.log(user);
+      console.log("userData");
+      console.log("userData");
       await AsyncStorage.setItem('authToken', token);
       await AsyncStorage.setItem('userData', JSON.stringify(user));
 

@@ -9,9 +9,10 @@ import VendorStoreScreen from '../screens/dashboard/VendorStoreScreen';
 import MyBusinessScreen from '../screens/business/MyBusinessScreen';
 import MyStoreScreen from '../screens/store/MyStoreScreen';
 import ProductDetailScreen from '../screens/store/ProductDetailScreen';
+import OrderPage from '../screens/store/OrderPage';
 import AddressScreen from '../screens/store/AddressScreen';
-import OrderSummaryScreen from '../screens/store/OrderSummaryScreen';
-import PaymentScreen from '../screens/store/PaymentScreen';
+import OrderSummary from '../screens/store/OrderSummary';
+import PaymentPage from '../screens/store/PaymentPage';
 import ProfileScreen from '../screens/profile/ProfileScreen';
 import MyOrdersScreen from '../screens/profile/MyOrdersScreen';
 import WishlistScreen from '../screens/profile/WishlistScreen';
@@ -33,9 +34,10 @@ const DashboardStack = () => {
       <Stack.Screen name="MyBusiness" component={MyBusinessScreen} />
       <Stack.Screen name="MyStore" component={MyStoreScreen} />
       <Stack.Screen name="ProductDetail" component={ProductDetailScreen} />
+      <Stack.Screen name="Order" component={OrderPage} />
       <Stack.Screen name="Address" component={AddressScreen} />
-      <Stack.Screen name="OrderSummary" component={OrderSummaryScreen} />
-      <Stack.Screen name="Payment" component={PaymentScreen} />
+      <Stack.Screen name="OrderSummary" component={OrderSummary} />
+      <Stack.Screen name="Payment" component={PaymentPage} />
       <Stack.Screen name="Profile" component={ProfileScreen} />
       <Stack.Screen name="MyOrders" component={MyOrdersScreen} />
       <Stack.Screen name="Wishlist" component={WishlistScreen} />
