@@ -112,10 +112,10 @@ api.interceptors.response.use(
 // 📁 API Endpoints
 export const API_ENDPOINTS = {
   AUTH: {
-    REGISTER: "/business/auth/signup",
-    LOGIN: "/business/auth/login",
-    PROFILE: "/business/auth/me",
-    UPDATE_PROFILE: "/business/auth/me",
+    REGISTER: "/auth/signup",
+    LOGIN: "/auth/login",
+    PROFILE: "/auth/profile",
+    // UPDATE_PROFILE: "/business/auth/me",
   },
   VENDORS: {
     LIST: "/business/vendors/public",

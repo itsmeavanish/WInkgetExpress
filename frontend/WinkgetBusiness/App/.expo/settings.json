@@ -1,3 +1,6 @@
 {
-  "urlRandomness": "V5VzsUs"
+  "urlRandomness": "V5VzsUs",
+  "dev": true,
+  "minify": false,
+  "https": false
 }

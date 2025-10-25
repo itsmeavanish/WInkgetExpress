@@ -286,6 +286,10 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
         containerOpen: false,
     });
 
+    // Modal states for content selection
+    const [contentModalVisible, setContentModalVisible] = useState(false);
+    const [currentContentForm, setCurrentContentForm] = useState(null); // 'local' or 'allIndia'
+
     const [allIndiaForm, setAllIndiaForm] = useState({
         pkgType: 'Documents',
         weight: '',
@@ -414,24 +418,57 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
 
     // Helper function to handle content type selection
     const toggleContentType = (contentKey) => {
-        setParcelForm((prev) => {
-            const currentTypes = prev.contentTypes || [];
-            const isSelected = currentTypes.includes(contentKey);
-            
-            if (isSelected) {
-                // Remove from selection
-                return {
-                    ...prev,
-                    contentTypes: currentTypes.filter(type => type !== contentKey)
-                };
-            } else {
-                // Add to selection
-                return {
-                    ...prev,
-                    contentTypes: [...currentTypes, contentKey]
-                };
-            }
-        });
+        if (currentContentForm === 'local') {
+            setParcelForm((prev) => {
+                const currentTypes = prev.contentTypes || [];
+                const isSelected = currentTypes.includes(contentKey);
+                
+                if (isSelected) {
+                    // Remove from selection
+                    return {
+                        ...prev,
+                        contentTypes: currentTypes.filter(type => type !== contentKey)
+                    };
+                } else {
+                    // Add to selection
+                    return {
+                        ...prev,
+                        contentTypes: [...currentTypes, contentKey]
+                    };
+                }
+            });
+        } else if (currentContentForm === 'allIndia') {
+            setAllIndiaForm((prev) => {
+                const currentTypes = prev.contentTypes || [];
+                const isSelected = currentTypes.includes(contentKey);
+                
+                if (isSelected) {
+                    // Remove from selection
+                    return {
+                        ...prev,
+                        contentTypes: currentTypes.filter(type => type !== contentKey)
+                    };
+                } else {
+                    // Add to selection
+                    return {
+                        ...prev,
+                        contentTypes: [...currentTypes, contentKey]
+                    };
+                }
+            });
+        }
+    };
+
+    // Function to open content selection modal
+    const openContentModal = (formType) => {
+        setCurrentContentForm(formType);
+        setContentModalVisible(true);
+    };
+
+    // Function to close content selection modal
+    const closeContentModal = () => {
+        setContentModalVisible(false);
+        setCurrentContentForm(null);
     };
 
     // Helper functions for drawer management
@@ -718,7 +755,7 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
         let shouldCalculate = false;
 
         if (service === 'local_parcel') {
-            shouldCalculate = parcelForm.name && parcelForm.size && parcelForm.weight && 
+            shouldCalculate = parcelForm.name && parcelForm.size && 
                             parcelForm.receiverName && parcelForm.receiverContact &&
                             parcelForm.contentTypes && parcelForm.contentTypes.length > 0;
         } else if (service === 'all_india_parcel') {
@@ -915,12 +952,8 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
             if (!pickup || !delivery) { Alert.alert('Missing', 'Select pickup and delivery first'); return; }
             setLoading(true);
             if (service === 'local_parcel') {
-                const weightNum = parseFloat(parcelForm.weight);
-                if (!parcelForm.name || !parcelForm.size || !parcelForm.weight || !parcelForm.receiverName || !parcelForm.receiverContact) {
+                if (!parcelForm.name || !parcelForm.size || !parcelForm.receiverName || !parcelForm.receiverContact) {
                     Alert.alert('Missing fields', 'Please fill all required fields'); setLoading(false); return;
-                }
-                if (isNaN(weightNum) || weightNum <= 0 || weightNum > 50) {
-                    Alert.alert('Invalid weight', 'Weight must be between 0.1 and 50 kg.'); setLoading(false); return;
                 }
                 if (!parcelForm.contentTypes || parcelForm.contentTypes.length === 0) {
                     Alert.alert('Missing content', 'Please select at least one content type'); setLoading(false); return;
@@ -939,7 +972,7 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
                     package: {
                         name: parcelForm.name,
                         size: parcelForm.size,
-                        weight: weightNum,
+                        weight: 0, // Default weight since input is removed
                         description: parcelForm.contentTypes?.join(', ') || '', // Convert array to comma-separated string
                         contentTypes: parcelForm.contentTypes || [], // Keep as array for backend
                         value: parseFloat(parcelForm.value || '0'),
@@ -1136,16 +1169,6 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
                         'resize-outline'
                     )}
 
-                    {/* Weight Input */}
-                    <Text style={styles.fieldLabel}>Weight (kg)</Text>
-                    <TextInput
-                        style={styles.input}
-                        value={parcelForm.weight}
-                        onChangeText={(text) => setParcelForm((s) => ({ ...s, weight: text }))}
-                        placeholder="Enter weight in kg"
-                        keyboardType="numeric"
-                        maxLength={5}
-                    />
 
                     {/* Package Category Drawer Selector */}
                     {renderDrawerSelector(
@@ -1158,45 +1181,23 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
                         'cube-outline'
                     )}
 
-                    {/* Package Content Multi-Selector */}
-                    <Text style={styles.fieldLabel}>Package Content (Select Multiple)</Text>
-                    <View style={styles.multiSelectContainer}>
-                        {PACKAGE_CONTENTS.map((content) => {
-                            const isSelected = parcelForm.contentTypes?.includes(content.key) || false;
-                            return (
-                                <TouchableOpacity
-                                    key={content.key}
-                                    style={[
-                                        styles.multiSelectItem,
-                                        isSelected ? styles.multiSelectItemActive : null
-                                    ]}
-                                    onPress={() => toggleContentType(content.key)}
-                                >
-                                    <View style={styles.multiSelectItemContent}>
-                                        <View style={[
-                                            styles.multiSelectCheckbox,
-                                            isSelected ? styles.multiSelectCheckboxActive : null
-                                        ]}>
-                                            {isSelected && (
-                                                <Ionicons name="checkmark" size={16} color="#fff" />
-                                            )}
-                                        </View>
-                                        <Ionicons 
-                                            name={content.icon} 
-                                            size={20} 
-                                            color={isSelected ? '#fff' : Colors.primary} 
-                                        />
-                                        <Text style={[
-                                            styles.multiSelectItemText,
-                                            isSelected ? styles.multiSelectItemTextActive : null
-                                        ]}>
-                                            {content.label}
-                                        </Text>
-                                    </View>
-                                </TouchableOpacity>
-                            );
-                        })}
-                    </View>
+                    {/* Package Content Selection Button */}
+                    <Text style={styles.fieldLabel}>Package Content</Text>
+                    <TouchableOpacity 
+                        style={styles.contentSelectionButton}
+                        onPress={() => openContentModal('local')}
+                    >
+                        <View style={styles.contentSelectionButtonContent}>
+                            <Ionicons name="cube-outline" size={20} color={Colors.primary} />
+                            <Text style={styles.contentSelectionButtonText}>
+                                {parcelForm.contentTypes && parcelForm.contentTypes.length > 0 
+                                    ? `${parcelForm.contentTypes.length} content type${parcelForm.contentTypes.length > 1 ? 's' : ''} selected`
+                                    : 'Select package content'
+                                }
+                            </Text>
+                            <Ionicons name="chevron-forward" size={16} color={Colors.mutedText} />
+                        </View>
+                    </TouchableOpacity>
                     
                     {/* Selected Content Summary */}
                     {parcelForm.contentTypes && parcelForm.contentTypes.length > 0 && (
@@ -1316,45 +1317,23 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
                                 'archive-outline'
                             )}
                             
-                            {/* Content Types Multi-Selector */}
-                            <Text style={styles.fieldLabel}>Content Types (Select Multiple)</Text>
-                            <View style={styles.multiSelectContainer}>
-                                {PACKAGE_CONTENTS.map((content) => {
-                                    const isSelected = allIndiaForm.contentTypes?.includes(content.key) || false;
-                                    return (
-                                        <TouchableOpacity
-                                            key={content.key}
-                                            style={[
-                                                styles.multiSelectItem,
-                                                isSelected ? styles.multiSelectItemActive : null
-                                            ]}
-                                            onPress={() => toggleAllIndiaContentType(content.key)}
-                                        >
-                                            <View style={styles.multiSelectItemContent}>
-                                                <View style={[
-                                                    styles.multiSelectCheckbox,
-                                                    isSelected ? styles.multiSelectCheckboxActive : null
-                                                ]}>
-                                                    {isSelected && (
-                                                        <Ionicons name="checkmark" size={16} color="#fff" />
-                                                    )}
-                                                </View>
-                                                <Ionicons 
-                                                    name={content.icon} 
-                                                    size={20} 
-                                                    color={isSelected ? '#fff' : Colors.primary} 
-                                                />
-                                                <Text style={[
-                                                    styles.multiSelectItemText,
-                                                    isSelected ? styles.multiSelectItemTextActive : null
-                                                ]}>
-                                                    {content.label}
-                                                </Text>
-                                            </View>
-                                        </TouchableOpacity>
-                                    );
-                                })}
-                            </View>
+                            {/* Content Types Selection Button */}
+                            <Text style={styles.fieldLabel}>Content Types</Text>
+                            <TouchableOpacity 
+                                style={styles.contentSelectionButton}
+                                onPress={() => openContentModal('allIndia')}
+                            >
+                                <View style={styles.contentSelectionButtonContent}>
+                                    <Ionicons name="cube-outline" size={20} color={Colors.primary} />
+                                    <Text style={styles.contentSelectionButtonText}>
+                                        {allIndiaForm.contentTypes && allIndiaForm.contentTypes.length > 0 
+                                            ? `${allIndiaForm.contentTypes.length} content type${allIndiaForm.contentTypes.length > 1 ? 's' : ''} selected`
+                                            : 'Select content types'
+                                        }
+                                    </Text>
+                                    <Ionicons name="chevron-forward" size={16} color={Colors.mutedText} />
+                                </View>
+                            </TouchableOpacity>
                             
                             {/* Selected Content Summary */}
                             {allIndiaForm.contentTypes && allIndiaForm.contentTypes.length > 0 && (
@@ -1709,8 +1688,6 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
                         <View style={styles.divider} />
                         {renderRow('Size', parcelForm.size)}
                         <View style={styles.divider} />
-                        {renderRow('Weight (kg)', parcelForm.weight)}
-                        <View style={styles.divider} />
                         {renderRow('Content Types', parcelForm.contentTypes?.join(', ') || 'None selected')}
                         <View style={styles.divider} />
                         {renderRow('Container Type', parcelForm.containerType)}
@@ -2018,6 +1995,72 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
                             onPress={() => setEditingAddress(null)}
                         >
                             <Text style={styles.cancelButtonText}>Cancel</Text>
+                        </TouchableOpacity>
+                    </View>
+                </View>
+            )}
+
+            {/* Content Selection Modal */}
+            {contentModalVisible && (
+                <View style={styles.contentModal}>
+                    <View style={styles.contentModalContent}>
+                        <View style={styles.contentModalHeader}>
+                            <Text style={styles.contentModalTitle}>Select Package Content</Text>
+                            <TouchableOpacity 
+                                style={styles.closeModalButton} 
+                                onPress={closeContentModal}
+                            >
+                                <Ionicons name="close" size={24} color={Colors.mutedText} />
+                            </TouchableOpacity>
+                        </View>
+                        
+                        <ScrollView style={styles.contentModalList}>
+                            {PACKAGE_CONTENTS.map((content) => {
+                                const currentContentTypes = currentContentForm === 'local' 
+                                    ? parcelForm.contentTypes 
+                                    : allIndiaForm.contentTypes;
+                                const isSelected = currentContentTypes?.includes(content.key) || false;
+                                
+                                return (
+                                    <TouchableOpacity
+                                        key={content.key}
+                                        style={[
+                                            styles.contentModalItem,
+                                            isSelected ? styles.contentModalItemActive : null
+                                        ]}
+                                        onPress={() => toggleContentType(content.key)}
+                                    >
+                                        <View style={styles.contentModalItemContent}>
+                                            <View style={[
+                                                styles.contentModalCheckbox,
+                                                isSelected ? styles.contentModalCheckboxActive : null
+                                            ]}>
+                                                {isSelected && (
+                                                    <Ionicons name="checkmark" size={16} color="#fff" />
+                                                )}
+                                            </View>
+                                            <Ionicons 
+                                                name={content.icon} 
+                                                size={24} 
+                                                color={isSelected ? '#fff' : Colors.primary} 
+                                            />
+                                            <Text style={[
+                                                styles.contentModalItemText,
+                                                isSelected ? styles.contentModalItemTextActive : null
+                                            ]}>
+                                                {content.label}
+                                            </Text>
+                                        </View>
+                                    </TouchableOpacity>
+                                );
+                            })}
+                        </ScrollView>
+                        
+                        <TouchableOpacity 
+                            style={styles.doneButton} 
+                            onPress={closeContentModal}
+                        >
+                            <Text style={styles.doneButtonText}>Done</Text>
                         </TouchableOpacity>
                     </View>
                 </View>
@@ -3716,6 +3759,139 @@ const styles = StyleSheet.create({
     readOnlyText: {
         color: '#6B7280',
         fontStyle: 'italic'
+    },
+    // Content Selection Button Styles
+    contentSelectionButton: {
+        backgroundColor: '#fff',
+        borderRadius: Radius.lg,
+        borderWidth: 1,
+        borderColor: Colors.border,
+        marginBottom: Spacing.md,
+        shadowColor: Colors.shadow,
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.08,
+        shadowRadius: 8,
+        elevation: 3
+    },
+    contentSelectionButtonContent: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: Spacing.md,
+        paddingHorizontal: Spacing.lg,
+        gap: Spacing.md
+    },
+    contentSelectionButtonText: {
+        flex: 1,
+        fontSize: 16,
+        fontWeight: '600',
+        color: Colors.mutedText
+    },
+    // Content Selection Modal Styles
+    contentModal: {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        backgroundColor: 'rgba(0, 0, 0, 0.5)',
+        zIndex: 25,
+        justifyContent: 'center',
+        alignItems: 'center'
+    },
+    contentModalContent: {
+        backgroundColor: '#fff',
+        borderRadius: Radius.xl,
+        width: '90%',
+        maxHeight: '80%',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.3,
+        shadowRadius: 16,
+        elevation: 10
+    },
+    contentModalHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: Spacing.xl,
+        paddingVertical: Spacing.lg,
+        borderBottomWidth: 1,
+        borderBottomColor: Colors.border
+    },
+    contentModalTitle: {
+        fontSize: 18,
+        fontWeight: '700',
+        color: Colors.text
+    },
+    closeModalButton: {
+        width: 32,
+        height: 32,
+        borderRadius: 16,
+        backgroundColor: '#f8f9fa',
+        alignItems: 'center',
+        justifyContent: 'center'
+    },
+    contentModalList: {
+        maxHeight: 300,
+        paddingHorizontal: Spacing.lg
+    },
+    contentModalItem: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: Spacing.md,
+        paddingHorizontal: Spacing.lg,
+        borderRadius: Radius.md,
+        marginVertical: 2
+    },
+    contentModalItemActive: {
+        backgroundColor: Colors.primary
+    },
+    contentModalItemContent: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: Spacing.md,
+        flex: 1
+    },
+    contentModalCheckbox: {
+        width: 20,
+        height: 20,
+        borderRadius: 4,
+        borderWidth: 2,
+        borderColor: Colors.border,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: '#fff'
+    },
+    contentModalCheckboxActive: {
+        backgroundColor: Colors.primary,
+        borderColor: Colors.primary
+    },
+    contentModalItemText: {
+        fontSize: 16,
+        fontWeight: '600',
+        color: Colors.text
+    },
+    contentModalItemTextActive: {
+        color: '#fff',
+        fontWeight: '700'
+    },
+    doneButton: {
+        backgroundColor: Colors.primary,
+        marginHorizontal: Spacing.xl,
+        marginVertical: Spacing.lg,
+        paddingVertical: Spacing.md,
+        borderRadius: Radius.lg,
+        alignItems: 'center',
+        shadowColor: Colors.primary,
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.3,
+        shadowRadius: 8,
+        elevation: 6
+    },
+    doneButtonText: {
+        color: '#fff',
+        fontSize: 16,
+        fontWeight: '700'
     },
 });
 
