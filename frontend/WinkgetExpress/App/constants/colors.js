@@ -1,15 +1,15 @@
 // Color palette for the app
 export const Colors = {
-    // Modern palette: royal blue primary, teal accent, amber warning
-    background: '#F6F9FC',
-    primary: '#1E40AF', // royal blue
-    accent: '#0FB9B1',  // teal
-    warning: '#F59E0B', // amber
+    // Modern palette: yellow primary, amber accent, golden warning
+    background: '#FEFBF3',
+    primary: '#F59E0B', // amber/yellow
+    accent: '#FBBF24',  // golden yellow
+    warning: '#EF4444', // red for warnings
     text: '#0F172A',
     mutedText: '#64748B',
     card: '#FFFFFF',
-    border: '#E5E7EB',
-    shadow: 'rgba(2, 6, 23, 0.08)'
+    border: '#FDE68A', // light yellow border
+    shadow: 'rgba(245, 158, 11, 0.08)'
 };
 
 export const Spacing = {
