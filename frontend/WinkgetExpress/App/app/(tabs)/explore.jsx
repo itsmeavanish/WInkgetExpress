@@ -21,6 +21,7 @@ export default function ExploreScreen() {
     const [searchResults, setSearchResults] = useState({ pickup: [], delivery: [] });
     const [showResults, setShowResults] = useState({ pickup: false, delivery: false });
     const [refreshing, setRefreshing] = useState(false);
+    const [drawerOpen, setDrawerOpen] = useState(false);
     const searchTimeoutRef = useRef(null);
 
     const region = useMemo(() => ({ latitude: 28.6139, longitude: 77.2090, latitudeDelta: 0.08, longitudeDelta: 0.08 }), []);
@@ -126,12 +127,14 @@ export default function ExploreScreen() {
             Alert.alert('Select addresses', 'Please set both pickup and delivery');
             return;
         }
+        setDrawerOpen(true);
         drawerRef.current?.open({ pickup, delivery });
     };
 
 	return (
         <SafeAreaView style={styles.safe}>
             <StatusBar barStyle="dark-content" />
+            
             <ScrollView 
                 style={styles.container}
                 contentContainerStyle={styles.contentContainer}
@@ -146,28 +149,8 @@ export default function ExploreScreen() {
                 showsVerticalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
             >
-                <View style={styles.banner}>
-                    <View style={styles.bannerLeft}>
-                        <View style={styles.iconCircle}><Ionicons name="flash" size={22} color="#fff" /></View>
-                        <View style={{ marginLeft: 10 }}>
-                            <Text style={styles.bannerTitle}>Winkget Express</Text>
-                            <Text style={styles.bannerSubtitle}>Fast rides, reliable delivery</Text>
-                        </View>
-                    </View>
-                    <TouchableOpacity onPress={openDrawerIfReady} style={styles.bannerCta}>
-                        <Text style={styles.bannerCtaTxt}>Get Quote</Text>
-                    </TouchableOpacity>
-                </View>
-
-                <Text style={styles.heading}>Plan your ride or parcel</Text>
-                <Text style={styles.subHeading}>Pick addresses, compare fares, book in seconds.</Text>
-
-                <View style={styles.featureRow}>
-                    <View style={styles.chip}><Ionicons name="bicycle-outline" size={16} color={Colors.primary} /><Text style={styles.chipText}>Bike</Text></View>
-                    <View style={styles.chip}><Ionicons name="car-outline" size={16} color={Colors.primary} /><Text style={styles.chipText}>Cab</Text></View>
-                    <View style={styles.chip}><Ionicons name="bus-outline" size={16} color={Colors.primary} /><Text style={styles.chipText}>Truck</Text></View>
-                    <View style={styles.chip}><Ionicons name="cube-outline" size={16} color={Colors.primary} /><Text style={styles.chipText}>Parcel</Text></View>
-                </View>
+                <Text style={styles.heading}>Where are you going?</Text>
+                <Text style={styles.subHeading}>Enter pickup and destination addresses</Text>
 
                 <Text style={styles.label}>Pickup</Text>
                 <View style={styles.searchContainer}>
@@ -207,45 +190,34 @@ export default function ExploreScreen() {
                     ) : null}
                 </View>
 
-                <View style={styles.mapWrap}>
-                    <MapView ref={mapRef} style={styles.map} initialRegion={region} onPress={onMapPress}>
-                        <UrlTile urlTemplate={tileUrl} maximumZ={19} flipY={false} />
-                        {pickup && (<Marker coordinate={{ latitude: pickup.lat, longitude: pickup.lng }} pinColor={Colors.primary} title="Pickup" />)}
-                        {delivery && (<Marker coordinate={{ latitude: delivery.lat, longitude: delivery.lng }} pinColor={Colors.accent} title="Delivery" />)}
-                        {pickup && delivery && (
-                            <Polyline coordinates={[{ latitude: pickup.lat, longitude: pickup.lng }, { latitude: delivery.lat, longitude: delivery.lng }]} strokeColor={Colors.primary} strokeWidth={3} />
-                        )}
-                    </MapView>
-                </View>
-
                 <TouchableOpacity style={styles.cta} onPress={openDrawerIfReady} activeOpacity={0.9}>
                     <Ionicons name="arrow-forward-circle" size={18} color="#fff" />
                     <Text style={[styles.ctaTxt, { marginLeft: 8 }]}>Continue</Text>
                 </TouchableOpacity>
-
-                <View style={styles.footer}>
-                    <View style={styles.footerItem}>
-                        <Ionicons name="shield-checkmark-outline" size={18} color={Colors.mutedText} />
-                        <Text style={styles.footerText}>Secure</Text>
-                    </View>
-                    <View style={styles.footerDivider} />
-                    <View style={styles.footerItem}>
-                        <Ionicons name="time-outline" size={18} color={Colors.mutedText} />
-                        <Text style={styles.footerText}>On-time</Text>
-                    </View>
-                    <View style={styles.footerDivider} />
-                    <View style={styles.footerItem}>
-                        <Ionicons name="chatbubbles-outline" size={18} color={Colors.mutedText} />
-                        <Text style={styles.footerText}>Support</Text>
-                    </View>
-                </View>
             </ScrollView>
-            <ServiceFlowDrawer ref={drawerRef} onSuccess={(res) => {
-                try {
-                    if (res?.type === 'parcel' && res?.id) router.push({ pathname: '/parcel-tracking', params: { id: res.id } });
-                    if (res?.type === 'transport' && res?.id) router.push({ pathname: '/transport-tracking', params: { id: res.id } });
-                } catch {}
-            }} />
+
+            <ServiceFlowDrawer 
+                ref={drawerRef} 
+                pickup={pickup}
+                delivery={delivery}
+                onAddressEdit={(type, newAddress) => {
+                    if (type === 'pickup') {
+                        setPickup(newAddress);
+                        setPickupSearch(newAddress.address);
+                    } else {
+                        setDelivery(newAddress);
+                        setDeliverySearch(newAddress.address);
+                    }
+                }}
+                onSuccess={(res) => {
+                    try {
+                        setDrawerOpen(false);
+                        if (res?.type === 'parcel' && res?.id) router.push({ pathname: '/parcel-tracking', params: { id: res.id } });
+                        if (res?.type === 'transport' && res?.id) router.push({ pathname: '/transport-tracking', params: { id: res.id } });
+                    } catch {}
+                }}
+                onClose={() => setDrawerOpen(false)}
+            />
             <LoadingOverlay visible={loading} />
         </SafeAreaView>
 	);
@@ -254,35 +226,73 @@ export default function ExploreScreen() {
 const styles = StyleSheet.create({
     safe: { flex: 1, backgroundColor: Colors.background },
     container: { flex: 1 },
-    contentContainer: { padding: Spacing.xl, paddingBottom: Spacing.xxl },
-    heading: { fontSize: 22, fontWeight: '800', color: Colors.text, marginBottom: 4 },
-    subHeading: { color: Colors.mutedText, marginBottom: Spacing.md },
-    label: { fontWeight: '700', color: Colors.text, marginBottom: 6, marginTop: Spacing.sm },
-    input: { backgroundColor: '#fff', borderWidth: 1, borderColor: Colors.border, borderRadius: Radius.md, paddingHorizontal: Spacing.md, paddingVertical: 12, minHeight: 52, fontSize: 15, textAlignVertical: 'center' },
-    searchContainer: { position: 'relative', marginBottom: Spacing.md },
-    searchResults: { position: 'absolute', top: 56, left: 0, right: 0, backgroundColor: '#fff', borderWidth: 1, borderColor: Colors.border, borderRadius: Radius.md, zIndex: 10 },
-    searchResultItem: { padding: Spacing.md, borderBottomWidth: 1, borderBottomColor: Colors.border },
-    searchResultText: { color: Colors.text },
-    mapWrap: { height: 220, borderRadius: Radius.lg, overflow: 'hidden', marginTop: Spacing.md, marginBottom: Spacing.lg, borderWidth: 1, borderColor: Colors.border, backgroundColor: '#fff',
-        shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 6, elevation: 2 },
-    map: { flex: 1 },
-    cta: { backgroundColor: Colors.primary, padding: Spacing.lg, borderRadius: Radius.lg, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', marginBottom: Spacing.lg },
-    ctaTxt: { color: '#fff', fontWeight: '700' },
-    banner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: Spacing.lg, borderRadius: Radius.lg, marginBottom: Spacing.lg,
-        backgroundColor: '#2A5EE4' },
-    bannerLeft: { flexDirection: 'row', alignItems: 'center' },
-    iconCircle: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
-    bannerTitle: { color: '#fff', fontWeight: '800' },
-    bannerSubtitle: { color: 'rgba(255,255,255,0.85)', fontSize: 12 },
-    bannerCta: { backgroundColor: '#fff', paddingVertical: 8, paddingHorizontal: 14, borderRadius: Radius.md },
-    bannerCtaTxt: { color: '#0E4D92', fontWeight: '800' },
-    featureRow: { flexDirection: 'row', gap: 8, marginBottom: Spacing.md },
-    chip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#fff', borderWidth: 1, borderColor: Colors.border, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 20 },
-    chipText: { color: Colors.text, fontWeight: '700', fontSize: 12 },
-    footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, paddingTop: Spacing.md },
-    footerItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    footerText: { color: Colors.mutedText, fontWeight: '700', fontSize: 12 },
-    footerDivider: { width: 1, height: 14, backgroundColor: Colors.border },
+    contentContainer: { padding: Spacing.xl, paddingTop: 60, paddingBottom: Spacing.xxl },
+    heading: { 
+        fontSize: 28, 
+        fontWeight: '800', 
+        color: Colors.text, 
+        marginBottom: 8,
+        textAlign: 'center',
+    },
+    subHeading: { 
+        color: Colors.mutedText, 
+        marginBottom: Spacing.xl,
+        textAlign: 'center',
+        fontSize: 16,
+    },
+    label: { 
+        fontWeight: '700', 
+        color: Colors.text, 
+        marginBottom: 6, 
+        marginTop: Spacing.md 
+    },
+    input: { 
+        backgroundColor: '#fff', 
+        borderWidth: 1, 
+        borderColor: Colors.border, 
+        borderRadius: Radius.md, 
+        paddingHorizontal: Spacing.md, 
+        paddingVertical: 12, 
+        minHeight: 52, 
+        fontSize: 15, 
+        textAlignVertical: 'center' 
+    },
+    searchContainer: { 
+        position: 'relative', 
+        marginBottom: Spacing.md 
+    },
+    searchResults: { 
+        position: 'absolute', 
+        top: 56, 
+        left: 0, 
+        right: 0, 
+        backgroundColor: '#fff', 
+        borderWidth: 1, 
+        borderColor: Colors.border, 
+        borderRadius: Radius.md, 
+        zIndex: 10 
+    },
+    searchResultItem: { 
+        padding: Spacing.md, 
+        borderBottomWidth: 1, 
+        borderBottomColor: Colors.border 
+    },
+    searchResultText: { 
+        color: Colors.text 
+    },
+    cta: { 
+        backgroundColor: Colors.primary, 
+        padding: Spacing.lg, 
+        borderRadius: Radius.lg, 
+        alignItems: 'center', 
+        justifyContent: 'center', 
+        flexDirection: 'row', 
+        marginTop: Spacing.xl 
+    },
+    ctaTxt: { 
+        color: '#fff', 
+        fontWeight: '700' 
+    },
 });
 
 async function getAddressFromCoords(lat, lng) {

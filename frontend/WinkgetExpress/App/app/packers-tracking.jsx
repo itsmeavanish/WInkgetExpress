@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, ScrollView, RefreshControl, Animated } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { getPackersById } from '../services/packersService';
 import { Colors, Spacing, Radius } from '../constants/colors';
 import { Ionicons } from '@expo/vector-icons';
@@ -142,7 +143,7 @@ export default function PackersTrackingScreen() {
   const totalItems = getTotalItems();
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
@@ -298,7 +299,7 @@ export default function PackersTrackingScreen() {
           </View>
         </Animated.View>
       </ScrollView>
-    </View>
+    </SafeAreaView>
   );
 }
 

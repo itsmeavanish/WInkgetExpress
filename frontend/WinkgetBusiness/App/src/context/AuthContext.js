@@ -80,6 +80,9 @@ export const AuthProvider = ({ children }) => {
       });
 
       const { token, user } = response.data;
+      console.log('token', token);
+      console.log('user', user);
+      
 
       // Store token and user data
       console.log("userData");
