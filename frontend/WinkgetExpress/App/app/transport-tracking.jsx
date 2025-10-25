@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, ScrollView, RefreshControl, Animated, Linking, Alert } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Spacing, Radius } from '../constants/colors';
 import { Ionicons } from '@expo/vector-icons';
 import { listTransportByUser, getTransportById } from '../services/transportService';
@@ -197,7 +198,7 @@ export default function TransportTrackingScreen() {
   const statusConfig = getStatusConfig(trip.status);
 
     return (
-        <View style={styles.container}>
+        <SafeAreaView style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
@@ -235,6 +236,48 @@ export default function TransportTrackingScreen() {
               <Text style={styles.statusDate}>Created: {formatDate(trip.createdAt)}</Text>
             </View>
           </View>
+
+          {/* Captain Details (if accepted) - Moved to top */}
+          {(trip.status === 'accepted' || trip.status === 'in_progress' || trip.status === 'completed') && trip.captainRef && (
+            <View style={styles.card}>
+              <View style={styles.cardHeader}>
+                <Ionicons name="person-circle" size={20} color={Colors.primary} />
+                <Text style={styles.cardTitle}>Captain Details</Text>
+              </View>
+              <View style={styles.captainContainer}>
+                <View style={styles.captainRow}>
+                  <View style={styles.captainAvatar}>
+                    <Ionicons name="person" size={22} color="#fff" />
+                  </View>
+                  <View style={styles.captainInfo}>
+                    <Text style={styles.captainName}>
+                      {trip.captainRef.fullName || trip.captainRef.name || 'Assigned Captain'}
+                    </Text>
+                    <Text style={styles.captainMeta}>
+                      {trip.captainRef.phone || 'Phone pending'}
+                    </Text>
+                    {(trip.captainRef.vehicleType || trip.captainRef.vehicleSubType) && (
+                      <Text style={styles.captainMeta}>
+                        {trip.captainRef.vehicleType}
+                        {trip.captainRef.vehicleSubType ? ` • ${trip.captainRef.vehicleSubType}` : ''}
+                      </Text>
+                    )}
+                  </View>
+                  {trip.captainRef.phone && (
+                    <TouchableOpacity
+                      style={styles.callBtn}
+                      onPress={() => Linking.openURL(`tel:${trip.captainRef.phone}`)}
+                    >
+                      <Ionicons name="call" size={18} color="#fff" />
+                    </TouchableOpacity>
+                  )}
+                </View>
+                <Text style={styles.captainSubtext}>
+                  Your captain will contact you soon
+                </Text>
+              </View>
+            </View>
+          )}
 
           {/* Route Card */}
           <View style={styles.card}>
@@ -283,47 +326,6 @@ export default function TransportTrackingScreen() {
             </View>
           </View>
 
-          {/* Captain Details (if accepted) */}
-          {(trip.status === 'accepted' || trip.status === 'in_progress' || trip.status === 'completed') && trip.captainRef && (
-            <View style={styles.card}>
-              <View style={styles.cardHeader}>
-                <Ionicons name="person-circle" size={20} color={Colors.primary} />
-                <Text style={styles.cardTitle}>Captain Details</Text>
-              </View>
-              <View style={styles.captainContainer}>
-                <View style={styles.captainRow}>
-                  <View style={styles.captainAvatar}>
-                    <Ionicons name="person" size={22} color="#fff" />
-                  </View>
-                  <View style={styles.captainInfo}>
-                    <Text style={styles.captainName}>
-                      {trip.captainRef.fullName || trip.captainRef.name || 'Assigned Captain'}
-                    </Text>
-                    <Text style={styles.captainMeta}>
-                      {trip.captainRef.phone || 'Phone pending'}
-                    </Text>
-                    {(trip.captainRef.vehicleType || trip.captainRef.vehicleSubType) && (
-                      <Text style={styles.captainMeta}>
-                        {trip.captainRef.vehicleType}
-                        {trip.captainRef.vehicleSubType ? ` • ${trip.captainRef.vehicleSubType}` : ''}
-                      </Text>
-                    )}
-                  </View>
-                  {trip.captainRef.phone && (
-                    <TouchableOpacity
-                      style={styles.callBtn}
-                      onPress={() => Linking.openURL(`tel:${trip.captainRef.phone}`)}
-                    >
-                      <Ionicons name="call" size={18} color="#fff" />
-                    </TouchableOpacity>
-                  )}
-                </View>
-                <Text style={styles.captainSubtext}>
-                  Your captain will contact you soon
-                </Text>
-              </View>
-            </View>
-          )}
 
           {/* Action Buttons */}
           <View style={styles.actionContainer}>
@@ -338,7 +340,7 @@ export default function TransportTrackingScreen() {
           </View>
         </Animated.View>
       </ScrollView>
-		</View>
+		</SafeAreaView>
 	);
 }
 

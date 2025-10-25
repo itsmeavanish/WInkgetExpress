@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, ScrollView, RefreshControl, Animated, TextInput, Linking, Alert } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Spacing, Radius } from '../constants/colors';
 import { Ionicons } from '@expo/vector-icons';
 import { getParcelTracking, verifyOtp, confirmPayment, getCaptainById } from '../services/parcelService';
@@ -198,7 +199,7 @@ export default function ParcelTrackingScreen() {
   const statusConfig = getStatusConfig(parcel.status);
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
@@ -236,6 +237,63 @@ export default function ParcelTrackingScreen() {
               <Text style={styles.statusDate}>Created: {formatDate(parcel.createdAt)}</Text>
             </View>
           </View>
+
+          {/* Captain Details (if accepted) - Moved to top */}
+          {parcel.status === "accepted" && parcel.captainRef && (
+            <View style={styles.card}>
+              <View style={styles.cardHeader}>
+                <Ionicons name="person-circle" size={20} color={Colors.primary} />
+                <Text style={styles.cardTitle}>Captain Details</Text>
+              </View>
+              <View style={styles.captainContainer}>
+                <View style={styles.captainRow}>
+                  <View style={styles.captainAvatar}>
+                    <Ionicons name="person" size={22} color="#fff" />
+                  </View>
+                  <View style={styles.captainInfo}>
+                    <Text style={styles.captainName}>
+                      {parcel.captainRef.fullName ||
+                        parcel.captainRef.name ||
+                        parcel.captainRef.username ||
+                        "Assigned Captain"}
+                    </Text>
+                    <Text style={styles.captainMeta}>
+                      {parcel.captainRef.phone ||
+                        parcel.captainRef.mobile ||
+                        parcel.captainRef.contact ||
+                        "Phone pending"}
+                    </Text>
+                    {(parcel.captainRef.vehicle || parcel.captainRef.vehicleType || parcel.captainRef.vehicleNumber || parcel.captainRef.vehicleSubType) && (
+                      <Text style={styles.captainMeta}>
+                        {parcel.captainRef.vehicleType ||
+                          parcel.captainRef.vehicle?.type ||
+                          parcel.captainRef.vehicleSubType ||
+                          "Vehicle"}{" "}
+                        {parcel.captainRef.vehicleNumber
+                          ? `• ${parcel.captainRef.vehicleNumber}`
+                          : ""}
+                      </Text>
+                    )}
+                  </View>
+                  {(parcel.captainRef.phone || parcel.captainRef.mobile) && (
+                    <TouchableOpacity
+                      style={styles.callBtn}
+                      onPress={() =>
+                        Linking.openURL(
+                          `tel:${parcel.captainRef.phone || parcel.captainRef.mobile}`
+                        )
+                      }
+                    >
+                      <Ionicons name="call" size={18} color="#fff" />
+                    </TouchableOpacity>
+                  )}
+                </View>
+                <Text style={styles.captainSubtext}>
+                  Captain has accepted your order
+                </Text>
+              </View>
+            </View>
+          )}
 
           {/* Route Card */}
           <View style={styles.card}>
@@ -306,62 +364,6 @@ export default function ParcelTrackingScreen() {
             </View>
           </View>
 
-          {/* Captain Details (if accepted) */}
-          {parcel.status === "accepted" && parcel.captainRef && (
-            <View style={styles.card}>
-              <View style={styles.cardHeader}>
-                <Ionicons name="person-circle" size={20} color={Colors.primary} />
-                <Text style={styles.cardTitle}>Captain Details</Text>
-              </View>
-              <View style={styles.captainContainer}>
-                <View style={styles.captainRow}>
-                  <View style={styles.captainAvatar}>
-                    <Ionicons name="person" size={22} color="#fff" />
-                  </View>
-                  <View style={styles.captainInfo}>
-                    <Text style={styles.captainName}>
-                      {parcel.captainRef.fullName ||
-                        parcel.captainRef.name ||
-                        parcel.captainRef.username ||
-                        "Assigned Captain"}
-                    </Text>
-                    <Text style={styles.captainMeta}>
-                      {parcel.captainRef.phone ||
-                        parcel.captainRef.mobile ||
-                        parcel.captainRef.contact ||
-                        "Phone pending"}
-                    </Text>
-                    {(parcel.captainRef.vehicle || parcel.captainRef.vehicleType || parcel.captainRef.vehicleNumber || parcel.captainRef.vehicleSubType) && (
-                      <Text style={styles.captainMeta}>
-                        {parcel.captainRef.vehicleType ||
-                          parcel.captainRef.vehicle?.type ||
-                          parcel.captainRef.vehicleSubType ||
-                          "Vehicle"}{" "}
-                        {parcel.captainRef.vehicleNumber
-                          ? `• ${parcel.captainRef.vehicleNumber}`
-                          : ""}
-                      </Text>
-                    )}
-                  </View>
-                  {(parcel.captainRef.phone || parcel.captainRef.mobile) && (
-                    <TouchableOpacity
-                      style={styles.callBtn}
-                      onPress={() =>
-                        Linking.openURL(
-                          `tel:${parcel.captainRef.phone || parcel.captainRef.mobile}`
-                        )
-                      }
-                    >
-                      <Ionicons name="call" size={18} color="#fff" />
-                    </TouchableOpacity>
-                  )}
-                </View>
-                <Text style={styles.captainSubtext}>
-                  Captain has accepted your order
-                </Text>
-              </View>
-            </View>
-          )}
 
           {/* OTP Verification (only when delivered) */}
           {parcel.status === "delivered" && !parcel.otp?.verified && (
@@ -418,7 +420,7 @@ export default function ParcelTrackingScreen() {
           </View>
         </Animated.View>
       </ScrollView>
-    </View>
+    </SafeAreaView>
   );
 }
 
