@@ -21,6 +21,7 @@ const VendorStoreScreen = ({ route, navigation }) => {
   const [loading, setLoading] = useState(!initialVendor);
   const [products, setProducts] = useState([]);
   const [activeTab, setActiveTab] = useState('Posts');
+  const [activeSubTab, setActiveSubTab] = useState('About');
 
   useEffect(() => {
     if (!initialVendor) {
@@ -162,9 +163,14 @@ const VendorStoreScreen = ({ route, navigation }) => {
       // Posts tab content will be rendered by renderVendorPosts()
     } else if (tabName === 'Marketplace') {
       // Navigate to MyStore screen for this vendor
+      console.log('🏪 Navigating to MyStore with vendorId:', vendorId);
+      console.log('🏪 Vendor name:', getVendorDisplayName());
+      console.log('🏪 Vendor data:', vendor);
+      
       navigation.navigate('MyStore', {
         vendorId: vendorId,
         vendorName: getVendorDisplayName(),
+        businessName: getVendorDisplayName(), // Also pass as businessName for compatibility
         vendor: vendor
       });
     } else if (tabName === 'Reviews') {
@@ -410,6 +416,176 @@ const VendorStoreScreen = ({ route, navigation }) => {
         likes: 28,
         comments: 5
       }
+    ];
+  };
+
+  const renderAboutSection = () => {
+    const aboutText = vendor?.aboutBusiness || getDemoAboutText();
+    
+    return (
+      <View style={styles.aboutContainer}>
+        <View style={styles.aboutHeader}>
+          <View style={styles.sectionIconContainer}>
+            <Ionicons name="information-circle" size={20} color="#8B5CF6" />
+          </View>
+          <Text style={styles.aboutTitle}>About {getVendorDisplayName()}</Text>
+        </View>
+        <View style={styles.aboutContent}>
+          <Text style={styles.aboutText}>{aboutText}</Text>
+          <View style={styles.aboutFeatures}>
+            <View style={styles.aboutFeature}>
+              <Ionicons name="checkmark-circle" size={16} color="#10B981" />
+              <Text style={styles.aboutFeatureText}>Verified Business</Text>
+            </View>
+            <View style={styles.aboutFeature}>
+              <Ionicons name="time" size={16} color="#10B981" />
+              <Text style={styles.aboutFeatureText}>24/7 Available</Text>
+            </View>
+            <View style={styles.aboutFeature}>
+              <Ionicons name="star" size={16} color="#10B981" />
+              <Text style={styles.aboutFeatureText}>High Quality Service</Text>
+            </View>
+          </View>
+        </View>
+      </View>
+    );
+  };
+
+  const renderServicesSection = () => {
+    const services = getDemoServices();
+    
+    return (
+      <View style={styles.servicesContainer}>
+        <View style={styles.servicesHeader}>
+          <View style={styles.sectionIconContainer}>
+            <Ionicons name="construct" size={20} color="#8B5CF6" />
+          </View>
+          <Text style={styles.servicesTitle}>Our Services</Text>
+        </View>
+        <View style={styles.servicesContent}>
+          {services.map((service, index) => (
+            <View key={index} style={styles.serviceItem}>
+              <View style={styles.serviceIconContainer}>
+                <Ionicons name={service.icon} size={24} color="#8B5CF6" />
+              </View>
+              <View style={styles.serviceDetails}>
+                <Text style={styles.serviceName}>{service.name}</Text>
+                <Text style={styles.serviceDescription}>{service.description}</Text>
+                <Text style={styles.servicePrice}>{service.price}</Text>
+              </View>
+            </View>
+          ))}
+        </View>
+      </View>
+    );
+  };
+
+  const renderInfoSection = () => {
+    return (
+      <View style={styles.businessInfoCard}>
+        <View style={styles.businessInfoHeader}>
+          <View style={styles.sectionIconContainer}>
+            <Ionicons name="business" size={20} color="#8B5CF6" />
+          </View>
+          <Text style={styles.businessInfoTitle}>Business Information</Text>
+        </View>
+        <View style={styles.businessInfoContent}>
+          <TouchableOpacity style={styles.businessInfoRow} activeOpacity={0.7}>
+            <View style={styles.businessInfoIconContainer}>
+              <Ionicons name="mail" size={16} color="#6B7280" />
+            </View>
+            <Text style={styles.businessInfoValue}>{vendor.businessEmail || 'No email provided'}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.businessInfoRow} activeOpacity={0.7}>
+            <View style={styles.businessInfoIconContainer}>
+              <Ionicons name="call" size={16} color="#6B7280" />
+            </View>
+            <Text style={styles.businessInfoValue}>{vendor.businessContact || 'No contact provided'}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.businessInfoRow} activeOpacity={0.7}>
+            <View style={styles.businessInfoIconContainer}>
+              <Ionicons name="location" size={16} color="#6B7280" />
+            </View>
+            <Text style={styles.businessInfoValue}>{formatAddress()}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.businessInfoRow} activeOpacity={0.7}>
+            <View style={styles.businessInfoIconContainer}>
+              <Ionicons name="document-text" size={16} color="#6B7280" />
+            </View>
+            <Text style={styles.businessInfoValue}>{vendor.aboutBusiness || 'No description provided.'}</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  };
+
+  const renderReviewsSection = () => {
+    return renderDemoReviews();
+  };
+
+  const getDemoAboutText = () => {
+    const category = getVendorCategory();
+    const vendorName = getVendorDisplayName();
+    
+    const aboutTextsByCategory = {
+      'Electronics': `Welcome to ${vendorName}, your trusted electronics partner! We specialize in providing high-quality electronic devices, gadgets, and accessories. With years of experience in the industry, we offer the latest technology products at competitive prices. Our team is dedicated to helping you find the perfect electronic solutions for your needs.`,
+      'Fashion': `At ${vendorName}, we believe fashion is a form of self-expression. We offer trendy, stylish clothing and accessories for every occasion. Our carefully curated collection features the latest fashion trends while maintaining quality and affordability. We're committed to helping you look and feel your best.`,
+      'Restaurants': `${vendorName} is more than just a restaurant - it's a culinary experience. We serve delicious, authentic dishes made with fresh, locally-sourced ingredients. Our chefs bring years of expertise to create memorable dining experiences. Whether you're dining in or ordering takeout, we promise exceptional taste and service.`,
+      'Beauty & Personal Care': `${vendorName} is your destination for beauty and wellness. We offer premium beauty products, skincare solutions, and personal care items. Our knowledgeable staff provides expert advice to help you achieve your beauty goals. We believe everyone deserves to feel confident and beautiful.`,
+      'Home & Furniture': `Transform your living space with ${vendorName}'s exquisite furniture collection. We offer modern, stylish furniture for every room in your home. Our pieces combine functionality with aesthetic appeal, creating comfortable and beautiful living environments. Quality craftsmanship and customer satisfaction are our top priorities.`,
+      'Grocery & Essentials': `${vendorName} is your neighborhood grocery store, providing fresh produce, daily essentials, and household items. We source the finest products to ensure quality and freshness. Our friendly staff and convenient location make shopping a pleasant experience. We're committed to serving our community with excellence.`,
+    };
+    
+    return aboutTextsByCategory[category] || `Welcome to ${vendorName}! We are a dedicated business committed to providing excellent products and services to our valued customers. With a focus on quality, customer satisfaction, and innovation, we strive to exceed expectations in everything we do. Thank you for choosing us!`;
+  };
+
+  const getDemoServices = () => {
+    const category = getVendorCategory();
+    
+    const servicesByCategory = {
+      'Electronics': [
+        { name: 'Device Repair', description: 'Professional repair services for smartphones, laptops, and tablets', price: 'Starting from ₹500', icon: 'build' },
+        { name: 'Technical Support', description: 'Expert technical assistance and troubleshooting', price: '₹200/hour', icon: 'headset' },
+        { name: 'Product Installation', description: 'Professional installation of electronic devices', price: '₹300/service', icon: 'settings' },
+        { name: 'Warranty Service', description: 'Comprehensive warranty and after-sales support', price: 'Free', icon: 'shield-checkmark' },
+      ],
+      'Fashion': [
+        { name: 'Personal Styling', description: 'Professional styling consultation and wardrobe advice', price: '₹1000/session', icon: 'person' },
+        { name: 'Custom Tailoring', description: 'Bespoke clothing tailored to your measurements', price: 'Starting from ₹2000', icon: 'cut' },
+        { name: 'Fashion Consultation', description: 'Expert advice on trends and styling', price: '₹500/session', icon: 'chatbubble' },
+        { name: 'Alteration Services', description: 'Professional clothing alterations and adjustments', price: 'Starting from ₹200', icon: 'construct' },
+      ],
+      'Restaurants': [
+        { name: 'Dine-in Service', description: 'Comfortable dining experience with full service', price: 'Menu prices', icon: 'restaurant' },
+        { name: 'Takeaway Orders', description: 'Quick and convenient takeaway service', price: 'Menu prices', icon: 'bag' },
+        { name: 'Catering Services', description: 'Professional catering for events and parties', price: '₹500/person', icon: 'people' },
+        { name: 'Home Delivery', description: 'Fast and reliable home delivery service', price: '₹50 delivery charge', icon: 'car' },
+      ],
+      'Beauty & Personal Care': [
+        { name: 'Skincare Consultation', description: 'Personalized skincare advice and treatment plans', price: '₹800/session', icon: 'flower' },
+        { name: 'Beauty Treatments', description: 'Professional beauty and wellness treatments', price: 'Starting from ₹1000', icon: 'sparkles' },
+        { name: 'Product Recommendations', description: 'Expert product recommendations for your needs', price: 'Free consultation', icon: 'thumbs-up' },
+        { name: 'Home Services', description: 'Beauty services at your convenience', price: '₹200 extra', icon: 'home' },
+      ],
+      'Home & Furniture': [
+        { name: 'Interior Design', description: 'Professional interior design consultation', price: '₹2000/room', icon: 'color-palette' },
+        { name: 'Furniture Assembly', description: 'Professional furniture assembly and setup', price: '₹500/item', icon: 'construct' },
+        { name: 'Home Delivery', description: 'Safe and secure furniture delivery', price: '₹300 delivery', icon: 'car' },
+        { name: 'Maintenance Service', description: 'Furniture repair and maintenance services', price: 'Starting from ₹400', icon: 'build' },
+      ],
+      'Grocery & Essentials': [
+        { name: 'Home Delivery', description: 'Fresh groceries delivered to your doorstep', price: '₹50 delivery charge', icon: 'car' },
+        { name: 'Bulk Orders', description: 'Special pricing for bulk and wholesale orders', price: 'Contact for pricing', icon: 'cube' },
+        { name: 'Fresh Produce', description: 'Daily fresh fruits and vegetables', price: 'Market rates', icon: 'leaf' },
+        { name: 'Special Orders', description: 'Custom orders for specific items', price: 'As per availability', icon: 'list' },
+      ],
+    };
+    
+    return servicesByCategory[category] || [
+      { name: 'Consultation', description: 'Professional consultation and advice', price: '₹500/session', icon: 'chatbubble' },
+      { name: 'Custom Service', description: 'Tailored solutions for your specific needs', price: 'Contact for pricing', icon: 'construct' },
+      { name: 'Support', description: 'Ongoing customer support and assistance', price: 'Free', icon: 'headset' },
+      { name: 'Quality Assurance', description: 'Quality guarantee on all our services', price: 'Included', icon: 'shield-checkmark' },
     ];
   };
 
@@ -693,164 +869,93 @@ const VendorStoreScreen = ({ route, navigation }) => {
         </View>
       </View>
 
-      {/* Visual Separator */}
-      <View style={styles.headerSeparator} />
+      {/* Scrollable Content */}
+      <ScrollView style={styles.scrollableContent} showsVerticalScrollIndicator={false}>
+        {/* Visual Separator */}
+        <View style={styles.headerSeparator} />
 
-      {/* Enhanced Contact Action Bar */}
-      <View style={styles.contactActionsContainer}>
-        <TouchableOpacity 
-          style={styles.contactActionButton} 
-          onPress={handleCallVendor}
-          activeOpacity={0.7}
-        >
-          <View style={styles.contactActionIconContainer}>
-            <Ionicons name="call" size={20} color="#8B5CF6" />
-          </View>
-          <Text style={styles.contactActionLabel}>Call</Text>
-        </TouchableOpacity>
-        <TouchableOpacity 
-          style={styles.contactActionButton} 
-          onPress={() => handleSocialMedia('whatsapp')}
-          activeOpacity={0.7}
-        >
-          <View style={styles.contactActionIconContainer}>
-            <Ionicons name="logo-whatsapp" size={20} color="#8B5CF6" />
-          </View>
-          <Text style={styles.contactActionLabel}>Whatsapp</Text>
-        </TouchableOpacity>
-        <TouchableOpacity 
-          style={styles.contactActionButton} 
-          onPress={handleOpenLocation}
-          activeOpacity={0.7}
-        >
-          <View style={styles.contactActionIconContainer}>
-            <Ionicons name="location" size={20} color="#8B5CF6" />
-          </View>
-          <Text style={styles.contactActionLabel}>Location</Text>
-        </TouchableOpacity>
-        <TouchableOpacity 
-          style={styles.contactActionButton} 
-          onPress={handleShareVendor}
-          activeOpacity={0.7}
-        >
-          <View style={styles.contactActionIconContainer}>
-            <Ionicons name="share" size={20} color="#8B5CF6" />
-          </View>
-          <Text style={styles.contactActionLabel}>Share</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Visual Separator */}
-      <View style={styles.sectionSeparator} />
-
-      {/* Enhanced Navigation Tabs */}
-      <View style={styles.navigationTabs}>
-        <TouchableOpacity 
-          style={[styles.navTab, activeTab === 'Posts' && styles.activeNavTab]}
-          activeOpacity={0.7}
-          onPress={() => handleTabPress('Posts')}
-        >
-          <Text style={[styles.navTabText, activeTab === 'Posts' && styles.activeNavTabText]}>Posts</Text>
-        </TouchableOpacity>
-        <TouchableOpacity 
-          style={[styles.navTab, activeTab === 'Info' && styles.activeNavTab]}
-          activeOpacity={0.7}
-          onPress={() => handleTabPress('Info')}
-        >
-          <Text style={[styles.navTabText, activeTab === 'Info' && styles.activeNavTabText]}>Info</Text>
-        </TouchableOpacity>
-        <TouchableOpacity 
-          style={[styles.navTab, activeTab === 'Marketplace' && styles.activeNavTab]}
-          activeOpacity={0.7}
-          onPress={() => handleTabPress('Marketplace')}
-        >
-          <Text style={[styles.navTabText, activeTab === 'Marketplace' && styles.activeNavTabText]}>Marketplace</Text>
-        </TouchableOpacity>
-        <TouchableOpacity 
-          style={[styles.navTab, activeTab === 'Reviews' && styles.activeNavTab]}
-          activeOpacity={0.7}
-          onPress={() => handleTabPress('Reviews')}
-        >
-          <Text style={[styles.navTabText, activeTab === 'Reviews' && styles.activeNavTabText]}>Reviews</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Visual Separator */}
-      <View style={styles.contentSeparator} />
-
-      {/* Dynamic Content Based on Active Tab */}
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-        {activeTab === 'Posts' && renderVendorPosts()}
-
-        {activeTab === 'Info' && (
-          <>
-            {/* Enhanced Business Information */}
-            <View style={styles.businessInfoCard}>
-              <View style={styles.businessInfoHeader}>
-                <View style={styles.sectionIconContainer}>
-                  <Ionicons name="business" size={20} color="#8B5CF6" />
-                </View>
-                <Text style={styles.businessInfoTitle}>Business Information</Text>
-              </View>
-              <View style={styles.businessInfoContent}>
-                <TouchableOpacity style={styles.businessInfoRow} activeOpacity={0.7}>
-                  <View style={styles.businessInfoIconContainer}>
-                    <Ionicons name="mail" size={16} color="#6B7280" />
-                  </View>
-                  <Text style={styles.businessInfoValue}>{vendor.businessEmail || 'No email provided'}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.businessInfoRow} activeOpacity={0.7}>
-                  <View style={styles.businessInfoIconContainer}>
-                    <Ionicons name="call" size={16} color="#6B7280" />
-                  </View>
-                  <Text style={styles.businessInfoValue}>{vendor.businessContact || 'No contact provided'}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.businessInfoRow} activeOpacity={0.7}>
-                  <View style={styles.businessInfoIconContainer}>
-                    <Ionicons name="location" size={16} color="#6B7280" />
-                  </View>
-                  <Text style={styles.businessInfoValue}>{formatAddress()}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.businessInfoRow} activeOpacity={0.7}>
-                  <View style={styles.businessInfoIconContainer}>
-                    <Ionicons name="document-text" size={16} color="#6B7280" />
-                  </View>
-                  <Text style={styles.businessInfoValue}>{vendor.aboutBusiness || 'No description provided.'}</Text>
-                </TouchableOpacity>
-              </View>
+        {/* Enhanced Contact Action Bar */}
+        <View style={styles.contactActionsContainer}>
+          <TouchableOpacity 
+            style={styles.contactActionButton} 
+            onPress={handleCallVendor}
+            activeOpacity={0.7}
+          >
+            <View style={styles.contactActionIconContainer}>
+              <Ionicons name="call" size={20} color="#8B5CF6" />
             </View>
+            <Text style={styles.contactActionLabel}>Call</Text>
+          </TouchableOpacity>
+          <TouchableOpacity 
+            style={styles.contactActionButton} 
+            onPress={() => handleSocialMedia('whatsapp')}
+            activeOpacity={0.7}
+          >
+            <View style={styles.contactActionIconContainer}>
+              <Ionicons name="logo-whatsapp" size={20} color="#8B5CF6" />
+            </View>
+            <Text style={styles.contactActionLabel}>Whatsapp</Text>
+          </TouchableOpacity>
+          <TouchableOpacity 
+            style={styles.contactActionButton} 
+            onPress={handleOpenLocation}
+            activeOpacity={0.7}
+          >
+            <View style={styles.contactActionIconContainer}>
+              <Ionicons name="location" size={20} color="#8B5CF6" />
+            </View>
+            <Text style={styles.contactActionLabel}>Location</Text>
+          </TouchableOpacity>
+        </View>
 
-            {/* Enhanced Vendor Products Section */}
-            {products.length > 0 && (
-              <View style={styles.productsCard}>
-                <View style={styles.productsHeader}>
-                  <View style={styles.sectionIconContainer}>
-                    <Ionicons name="grid" size={20} color="#8B5CF6" />
-                  </View>
-                  <Text style={styles.productsTitle}>Available Products</Text>
-                </View>
-                <ScrollView 
-                  horizontal 
-                  showsHorizontalScrollIndicator={false} 
-                  contentContainerStyle={styles.productsScrollContainer}
-                  decelerationRate="fast"
-                >
-                  {products.map((product) => (
-                    <TouchableOpacity key={product.id} style={styles.productItem} activeOpacity={0.8}>
-                      <View style={styles.productImagePlaceholder}>
-                        <Ionicons name="image" size={24} color="#6B7280" />
-                      </View>
-                      <Text style={styles.productName}>{product.name}</Text>
-                      <Text style={styles.productDescription}>{product.description}</Text>
-                      <Text style={styles.productPrice}>₹{product.price}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
-              </View>
-            )}
-          </>
-        )}
+        {/* Visual Separator */}
+        <View style={styles.sectionSeparator} />
 
+        {/* About/Services Section */}
+        <View style={styles.aboutServicesContainer}>
+          <TouchableOpacity 
+            style={[styles.aboutServiceTab, activeSubTab === 'About' && styles.activeAboutServiceTab]}
+            activeOpacity={0.7}
+            onPress={() => setActiveSubTab('About')}
+          >
+            <Text style={[styles.aboutServiceTabText, activeSubTab === 'About' && styles.activeAboutServiceTabText]}>About</Text>
+          </TouchableOpacity>
+          <TouchableOpacity 
+            style={[styles.aboutServiceTab, activeSubTab === 'Services' && styles.activeAboutServiceTab]}
+            activeOpacity={0.7}
+            onPress={() => setActiveSubTab('Services')}
+          >
+            <Text style={[styles.aboutServiceTabText, activeSubTab === 'Services' && styles.activeAboutServiceTabText]}>Services</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* About/Services Content - Show directly below tabs */}
+        {activeSubTab === 'About' && renderAboutSection()}
+        {activeSubTab === 'Services' && renderServicesSection()}
+
+        {/* Visual Separator */}
+        <View style={styles.sectionSeparator} />
+
+        {/* Enhanced Navigation Tabs */}
+        <View style={styles.navigationTabs}>
+          <TouchableOpacity 
+            style={[styles.navTab, activeTab === 'Posts' && styles.activeNavTab]}
+            activeOpacity={0.7}
+            onPress={() => handleTabPress('Posts')}
+          >
+            <Text style={[styles.navTabText, activeTab === 'Posts' && styles.activeNavTabText]}>Posts</Text>
+          </TouchableOpacity>
+          <TouchableOpacity 
+            style={[styles.navTab, activeTab === 'Marketplace' && styles.activeNavTab]}
+            activeOpacity={0.7}
+            onPress={() => handleTabPress('Marketplace')}
+          >
+            <Text style={[styles.navTabText, activeTab === 'Marketplace' && styles.activeNavTabText]}>Marketplace</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Posts/Marketplace Content - Show directly below tabs */}
+        {activeTab === 'Posts' && renderVendorPosts()}
         {activeTab === 'Marketplace' && (
           <View style={styles.marketplaceContainer}>
             <View style={styles.emptyStateContainer}>
@@ -863,7 +968,14 @@ const VendorStoreScreen = ({ route, navigation }) => {
           </View>
         )}
 
-        {activeTab === 'Reviews' && renderDemoReviews()}
+        {/* Visual Separator */}
+        <View style={styles.contentSeparator} />
+
+        {/* Info Section - Always visible after Posts/Marketplace */}
+        {renderInfoSection()}
+
+        {/* Reviews Section - Always visible after Info */}
+        {renderReviewsSection()}
       </ScrollView>
     </View>
   );
@@ -1204,11 +1316,10 @@ const styles = StyleSheet.create({
     color: '#8B5CF6',
     fontWeight: '600',
   },
-  // Content Styles
-  content: {
+  // Scrollable Content Styles
+  scrollableContent: {
     flex: 1,
     backgroundColor: '#F8FAFC',
-    paddingTop: 8,
   },
   businessInfoCard: {
     backgroundColor: '#FFFFFF',
@@ -1473,6 +1584,7 @@ const styles = StyleSheet.create({
   marketplaceContainer: {
     backgroundColor: '#FFFFFF',
     padding: 20,
+    paddingTop: 0,
     flex: 1,
   },
   emptyStateTitle: {
@@ -1493,7 +1605,8 @@ const styles = StyleSheet.create({
   postsContainer: {
     backgroundColor: '#F8FAFC',
     paddingHorizontal: 16,
-    paddingTop: 8,
+    paddingTop: 0,
+    paddingBottom: 8,
   },
   postsHeader: {
     flexDirection: 'row',
@@ -1582,6 +1695,162 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#6B7280',
     fontWeight: '500',
+  },
+  // About/Services Section Styles
+  aboutServicesContainer: {
+    flexDirection: 'row',
+    backgroundColor: '#FFFFFF',
+    marginHorizontal: 16,
+    marginVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 1,
+  },
+  aboutServiceTab: {
+    flex: 1,
+    paddingVertical: 16,
+    paddingHorizontal: 20,
+    alignItems: 'center',
+    borderRadius: 12,
+  },
+  activeAboutServiceTab: {
+    backgroundColor: '#8B5CF6',
+  },
+  aboutServiceTabText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#6B7280',
+  },
+  activeAboutServiceTabText: {
+    color: '#FFFFFF',
+  },
+  aboutContainer: {
+    backgroundColor: '#FFFFFF',
+    marginHorizontal: 16,
+    marginTop: 0,
+    marginBottom: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 1,
+  },
+  aboutHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6',
+  },
+  aboutTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#1F2937',
+    marginLeft: 12,
+  },
+  aboutContent: {
+    padding: 20,
+  },
+  aboutText: {
+    fontSize: 14,
+    color: '#6B7280',
+    lineHeight: 22,
+    marginBottom: 20,
+  },
+  aboutFeatures: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  aboutFeature: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F0FDF4',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
+  },
+  aboutFeatureText: {
+    fontSize: 12,
+    color: '#059669',
+    fontWeight: '500',
+    marginLeft: 6,
+  },
+  servicesContainer: {
+    backgroundColor: '#FFFFFF',
+    marginHorizontal: 16,
+    marginTop: 0,
+    marginBottom: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 1,
+  },
+  servicesHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6',
+  },
+  servicesTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#1F2937',
+    marginLeft: 12,
+  },
+  servicesContent: {
+    padding: 20,
+  },
+  serviceItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6',
+  },
+  serviceIconContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#F3F4F6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 16,
+  },
+  serviceDetails: {
+    flex: 1,
+  },
+  serviceName: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1F2937',
+    marginBottom: 4,
+  },
+  serviceDescription: {
+    fontSize: 13,
+    color: '#6B7280',
+    lineHeight: 18,
+    marginBottom: 6,
+  },
+  servicePrice: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#8B5CF6',
   },
 });
 

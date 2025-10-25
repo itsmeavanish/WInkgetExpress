@@ -30,7 +30,7 @@ const { width, height } = Dimensions.get("window");
 
 const ProductDetailScreen = ({ route, navigation }) => {
   const { product } = route.params;
-  const { addToCart, isInCart, getCartItem } = useCart();
+  const { addToCart, removeFromCart, isInCart, getCartItem } = useCart();
 
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);
@@ -67,12 +67,44 @@ const ProductDetailScreen = ({ route, navigation }) => {
   };
 
   const handleAddToCart = () => {
-    addToCart(product, quantity);
-    Alert.alert(
-      "Added to Cart",
-      `${product.title || product.name} has been added to your cart`,
-      [{ text: "OK" }]
-    );
+    if (isInCartItem) {
+      // If already in cart, update quantity
+      const currentCartQuantity = cartItem?.quantity || 0;
+      const quantityDifference = quantity - currentCartQuantity;
+      
+      if (quantityDifference > 0) {
+        addToCart(product, quantityDifference);
+        Alert.alert(
+          "Cart Updated",
+          `Added ${quantityDifference} more ${product.title || product.name} to your cart`,
+          [{ text: "OK" }]
+        );
+      } else if (quantityDifference < 0) {
+        const removeQuantity = Math.abs(quantityDifference);
+        for (let i = 0; i < removeQuantity; i++) {
+          removeFromCart(product._id);
+        }
+        Alert.alert(
+          "Cart Updated",
+          `Removed ${removeQuantity} ${product.title || product.name} from your cart`,
+          [{ text: "OK" }]
+        );
+      } else {
+        Alert.alert(
+          "Cart Updated",
+          `Cart quantity is already set to ${quantity}`,
+          [{ text: "OK" }]
+        );
+      }
+    } else {
+      // Add new item to cart
+      addToCart(product, quantity);
+      Alert.alert(
+        "Added to Cart",
+        `${quantity}x ${product.title || product.name} has been added to your cart`,
+        [{ text: "OK" }]
+      );
+    }
   };
 
   const handleBuyNow = () => {
@@ -97,7 +129,28 @@ const ProductDetailScreen = ({ route, navigation }) => {
 
   const handleQuantityChange = (change) => {
     const newQuantity = Math.max(1, quantity + change);
-    setQuantity(newQuantity);
+    const maxStock = product.stock || product.units || 0;
+    
+    if (newQuantity <= maxStock) {
+      setQuantity(newQuantity);
+      
+      // If item is already in cart, update cart quantity
+      if (isInCartItem) {
+        const currentCartQuantity = cartItem?.quantity || 0;
+        const quantityDifference = newQuantity - currentCartQuantity;
+        
+        if (quantityDifference > 0) {
+          // Add more items to cart
+          addToCart(product, quantityDifference);
+        } else if (quantityDifference < 0) {
+          // Remove items from cart
+          const removeQuantity = Math.abs(quantityDifference);
+          for (let i = 0; i < removeQuantity; i++) {
+            removeFromCart(product._id);
+          }
+        }
+      }
+    }
   };
 
   const renderImageGallery = () => {
@@ -106,7 +159,7 @@ const ProductDetailScreen = ({ route, navigation }) => {
         <View style={styles.modernImageContainer}>
           <View style={styles.noImagePlaceholder}>
             <View style={styles.noImageIconContainer}>
-              <Ionicons name="image-outline" size={60} color="#007BFF" />
+              <Ionicons name="image-outline" size={60} color="#2563EB" />
             </View>
             <Text style={styles.noImageText}>No Image Available</Text>
             <Text style={styles.noImageSubtext}>Images will appear here</Text>
@@ -151,7 +204,7 @@ const ProductDetailScreen = ({ route, navigation }) => {
                   {
                     backgroundColor:
                       selectedImageIndex === index
-                        ? "#007BFF"
+                        ? "#2563EB"
                         : "rgba(255, 255, 255, 0.6)",
                   },
                 ]}
@@ -247,7 +300,7 @@ const ProductDetailScreen = ({ route, navigation }) => {
       <View style={styles.modernStockContainer}>
         <View style={styles.modernStockItem}>
           <View style={styles.stockIconContainer}>
-            <Ionicons name="cube-outline" size={18} color="#007BFF" />
+            <Ionicons name="cube-outline" size={18} color="#2563EB" />
           </View>
           <Text style={styles.modernStockText}>
             {product.stock || product.units || 0} in stock
@@ -311,7 +364,7 @@ const ProductDetailScreen = ({ route, navigation }) => {
             <Ionicons
               name={showFullDescription ? "chevron-up" : "chevron-down"}
               size={16}
-              color="#10B981"
+              color="#2563EB"
             />
           </TouchableOpacity>
         )}
@@ -345,29 +398,67 @@ const ProductDetailScreen = ({ route, navigation }) => {
   };
 
   const renderQuantitySelector = () => (
-    <Card style={styles.quantityCard}>
+    <Card style={styles.modernQuantityCard}>
       <Card.Content>
-        <Text style={styles.sectionTitle}>Quantity</Text>
-        <View style={styles.quantityContainer}>
+        <View style={styles.quantityHeader}>
+          <Text style={styles.modernSectionTitle}>Quantity</Text>
+          <View style={styles.stockInfo}>
+            <Ionicons name="cube-outline" size={16} color="#2563EB" />
+            <Text style={styles.stockInfoText}>
+              {product.stock || product.units || 0} available
+            </Text>
+          </View>
+        </View>
+        
+        <View style={styles.modernQuantityContainer}>
           <TouchableOpacity
-            style={styles.quantityButton}
+            style={[
+              styles.modernQuantityButton,
+              quantity <= 1 && styles.disabledButton
+            ]}
             onPress={() => handleQuantityChange(-1)}
             disabled={quantity <= 1}
           >
             <Ionicons
               name="remove"
               size={20}
-              color={quantity <= 1 ? "#9CA3AF" : "#10B981"}
+              color={quantity <= 1 ? "#9CA3AF" : "#2563EB"}
             />
           </TouchableOpacity>
-          <Text style={styles.quantityText}>{quantity}</Text>
+          
+          <View style={styles.quantityDisplay}>
+            <Text style={styles.modernQuantityText}>{quantity}</Text>
+            {isInCartItem && cartItem && (
+              <Text style={styles.cartQuantityText}>
+                ({cartItem.quantity} in cart)
+              </Text>
+            )}
+          </View>
+          
           <TouchableOpacity
-            style={styles.quantityButton}
+            style={[
+              styles.modernQuantityButton,
+              quantity >= (product.stock || product.units || 0) && styles.disabledButton
+            ]}
             onPress={() => handleQuantityChange(1)}
+            disabled={quantity >= (product.stock || product.units || 0)}
           >
-            <Ionicons name="add" size={20} color="#10B981" />
+            <Ionicons 
+              name="add" 
+              size={20} 
+              color={quantity >= (product.stock || product.units || 0) ? "#9CA3AF" : "#2563EB"} 
+            />
           </TouchableOpacity>
         </View>
+        
+        {quantity > 1 && (
+          <View style={styles.totalPriceContainer}>
+            <Text style={styles.totalPriceLabel}>Total:</Text>
+            <Text style={styles.totalPriceValue}>
+              {formatPrice(product.price * quantity)}
+            </Text>
+          </View>
+        )}
       </Card.Content>
     </Card>
   );
@@ -382,12 +473,12 @@ const ProductDetailScreen = ({ route, navigation }) => {
         onPress={handleAddToCart}
       >
         <Ionicons
-          name={isInCartItem ? "checkmark" : "cart-outline"}
+          name={isInCartItem ? "checkmark-circle" : "cart-outline"}
           size={22}
           color="white"
         />
         <Text style={styles.modernAddToCartText}>
-          {isInCartItem ? "Added to Cart" : "Add to Cart"}
+          {isInCartItem ? "Update Cart" : "Add to Cart"}
         </Text>
         {isInCartItem && cartItem && (
           <View style={styles.modernCartBadge}>
@@ -400,20 +491,27 @@ const ProductDetailScreen = ({ route, navigation }) => {
         style={styles.modernBuyNowButton}
         onPress={handleBuyNow}
       >
-        <Ionicons name="flash" size={22} color="white" />
-        <Text style={styles.modernBuyNowText}>Buy Now</Text>
+        <LinearGradient
+          colors={['#10B981', '#059669']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          style={styles.buyNowGradient}
+        >
+          <Ionicons name="flash" size={22} color="white" />
+          <Text style={styles.modernBuyNowText}>Buy Now</Text>
+        </LinearGradient>
       </TouchableOpacity>
     </View>
   );
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#007BFF" />
+      <StatusBar barStyle="light-content" backgroundColor="#2563EB" />
 
       {/* Modern Header */}
       <View style={styles.modernHeader}>
         <LinearGradient
-          colors={["#007BFF", "#4FC3F7", "#EAF3FF"]}
+          colors={["#2563EB", "#3B82F6", "#F1F5F9"]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.headerGradient}
@@ -428,7 +526,7 @@ const ProductDetailScreen = ({ route, navigation }) => {
             <View style={styles.headerTitleContainer}>
               <Text style={styles.headerTitle}>Product Details</Text>
               <Text style={styles.headerSubtitle}>
-                Explore this amazing product
+                {product.title || product.name}
               </Text>
             </View>
             <TouchableOpacity style={styles.shareButton} onPress={handleShare}>
@@ -461,7 +559,7 @@ const ProductDetailScreen = ({ route, navigation }) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: "#F9FAFB",
   },
   // Modern Header
   modernHeader: {
@@ -469,14 +567,14 @@ const styles = StyleSheet.create({
   },
   headerGradient: {
     paddingTop: 60,
-    paddingBottom: 24,
-    paddingHorizontal: 20,
-    borderBottomLeftRadius: 30,
-    borderBottomRightRadius: 30,
-    elevation: 8,
+    paddingBottom: 20,
+    paddingHorizontal: 24,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
+    elevation: 2,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
     shadowRadius: 8,
   },
   headerContent: {
@@ -485,17 +583,17 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   backButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: "rgba(255, 255, 255, 0.2)",
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "rgba(255, 255, 255, 0.15)",
     justifyContent: "center",
     alignItems: "center",
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 4,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 1,
   },
   headerTitleContainer: {
     flex: 1,
@@ -503,35 +601,32 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
   },
   headerTitle: {
-    fontSize: 20,
-    fontWeight: "800",
+    fontSize: 18,
+    fontWeight: "600",
     color: "#FFFFFF",
     textAlign: "center",
-    marginBottom: 4,
+    marginBottom: 2,
     fontFamily: "Inter",
-    textShadowColor: "rgba(0, 0, 0, 0.2)",
-    textShadowOffset: { width: 1, height: 1 },
-    textShadowRadius: 4,
   },
   headerSubtitle: {
-    fontSize: 14,
-    color: "#F0F9FF",
-    opacity: 0.9,
+    fontSize: 13,
+    color: "rgba(255, 255, 255, 0.8)",
     textAlign: "center",
     fontFamily: "Inter",
+    fontWeight: "400",
   },
   shareButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: "rgba(255, 255, 255, 0.2)",
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "rgba(255, 255, 255, 0.15)",
     justifyContent: "center",
     alignItems: "center",
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 4,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 1,
   },
   scrollView: {
     flex: 1,
@@ -542,61 +637,61 @@ const styles = StyleSheet.create({
   // Modern Image Gallery
   modernImageGalleryContainer: {
     position: "relative",
-    height: height * 0.45,
+    height: height * 0.4,
     backgroundColor: "white",
-    marginHorizontal: 20,
-    marginTop: 20,
-    borderRadius: 20,
+    marginHorizontal: 16,
+    marginTop: 16,
+    borderRadius: 16,
     overflow: "hidden",
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
     shadowRadius: 8,
-    elevation: 4,
+    elevation: 2,
   },
   modernImageContainer: {
-    height: height * 0.45,
+    height: height * 0.4,
     backgroundColor: "#F8FAFC",
-    marginHorizontal: 20,
-    marginTop: 20,
-    borderRadius: 20,
+    marginHorizontal: 16,
+    marginTop: 16,
+    borderRadius: 16,
     justifyContent: "center",
     alignItems: "center",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
     elevation: 2,
   },
   modernProductImage: {
-    width: width - 40,
-    height: height * 0.45,
+    width: width - 32,
+    height: height * 0.4,
   },
   noImagePlaceholder: {
     alignItems: "center",
   },
   noImageIconContainer: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: "#EAF3FF",
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: "#F1F5F9",
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: 16,
+    marginBottom: 12,
   },
   noImageText: {
-    fontSize: 18,
-    color: "#1F2937",
-    fontWeight: "600",
+    fontSize: 16,
+    color: "#374151",
+    fontWeight: "500",
     marginBottom: 4,
   },
   noImageSubtext: {
-    fontSize: 14,
-    color: "#6B7280",
+    fontSize: 13,
+    color: "#9CA3AF",
   },
   modernImageIndicators: {
     position: "absolute",
-    bottom: 20,
+    bottom: 16,
     left: 0,
     right: 0,
     flexDirection: "row",
@@ -604,19 +699,19 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   modernIndicator: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    marginHorizontal: 4,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginHorizontal: 3,
   },
   modernImageCounter: {
     position: "absolute",
-    top: 20,
-    right: 20,
-    backgroundColor: "rgba(0, 0, 0, 0.7)",
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
+    top: 16,
+    right: 16,
+    backgroundColor: "rgba(0, 0, 0, 0.6)",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
   },
   modernImageCounterText: {
     color: "white",
@@ -625,49 +720,49 @@ const styles = StyleSheet.create({
   },
   modernImageActions: {
     position: "absolute",
-    top: 20,
-    left: 20,
+    top: 16,
+    left: 16,
     flexDirection: "row",
   },
   modernActionButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: "rgba(0, 0, 0, 0.6)",
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
     justifyContent: "center",
     alignItems: "center",
-    marginRight: 12,
+    marginRight: 8,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 3,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 1,
   },
   // Modern Product Info
   modernProductInfo: {
     backgroundColor: "white",
-    marginHorizontal: 20,
-    marginTop: 20,
-    padding: 24,
-    borderRadius: 20,
+    marginHorizontal: 16,
+    marginTop: 16,
+    padding: 20,
+    borderRadius: 16,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
     shadowRadius: 8,
-    elevation: 4,
+    elevation: 2,
   },
   modernProductHeader: {
-    marginBottom: 20,
+    marginBottom: 16,
   },
   modernTitleContainer: {
     flex: 1,
   },
   modernProductTitle: {
-    fontSize: 26,
-    fontWeight: "800",
-    color: "#1F2937",
-    lineHeight: 34,
-    marginBottom: 12,
+    fontSize: 22,
+    fontWeight: "600",
+    color: "#111827",
+    lineHeight: 28,
+    marginBottom: 8,
     fontFamily: "Inter",
   },
   modernRatingContainer: {
@@ -680,130 +775,128 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   modernRatingText: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: "#1F2937",
-    marginLeft: 6,
+    fontSize: 14,
+    fontWeight: "500",
+    color: "#374151",
+    marginLeft: 4,
   },
   modernRatingCount: {
-    fontSize: 14,
-    color: "#6B7280",
-    fontWeight: "500",
+    fontSize: 13,
+    color: "#9CA3AF",
+    fontWeight: "400",
   },
   modernPriceContainer: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 20,
+    marginBottom: 16,
   },
   modernCurrentPrice: {
-    fontSize: 32,
-    fontWeight: "800",
-    color: "#007BFF",
+    fontSize: 28,
+    fontWeight: "700",
+    color: "#2563EB",
     fontFamily: "Inter",
   },
   modernPriceDetails: {
     flexDirection: "row",
     alignItems: "center",
-    marginLeft: 20,
+    marginLeft: 16,
   },
   modernOriginalPrice: {
-    fontSize: 20,
+    fontSize: 18,
     color: "#9CA3AF",
     textDecorationLine: "line-through",
-    marginRight: 12,
-    fontWeight: "500",
+    marginRight: 8,
+    fontWeight: "400",
   },
   modernDiscountBadge: {
-    backgroundColor: "#FEE2E2",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: "#FECACA",
+    backgroundColor: "#FEF2F2",
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
   },
   modernDiscountText: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: "#EF4444",
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#DC2626",
   },
   modernStockContainer: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginBottom: 20,
-    gap: 4,
+    marginBottom: 16,
+    gap: 8,
   },
   modernStockItem: {
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: "#F8FAFC",
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: "#E5E7EB",
   },
   stockIconContainer: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: "#EAF3FF",
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: "#F1F5F9",
     justifyContent: "center",
     alignItems: "center",
-    marginRight: 4,
+    marginRight: 6,
   },
   modernStockText: {
-    fontSize: 14,
+    fontSize: 13,
     color: "#374151",
-    fontWeight: "600",
+    fontWeight: "500",
   },
   soldIconContainer: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: "#ECFDF5",
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: "#F0FDF4",
     justifyContent: "center",
     alignItems: "center",
-    marginRight: 10,
+    marginRight: 6,
   },
   modernSoldText: {
-    fontSize: 14,
+    fontSize: 13,
     color: "#059669",
-    fontWeight: "600",
+    fontWeight: "500",
   },
   modernCategoryContainer: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 10,
+    gap: 8,
   },
   modernCategoryChip: {
-    backgroundColor: "#EAF3FF",
-    borderColor: "#007BFF",
+    backgroundColor: "#F1F5F9",
+    borderColor: "#E2E8F0",
     borderWidth: 1,
   },
   modernCategoryChipText: {
-    fontSize: 13,
-    color: "#007BFF",
-    fontWeight: "600",
+    fontSize: 12,
+    color: "#475569",
+    fontWeight: "500",
   },
   modernSubcategoryChip: {
-    backgroundColor: "#F3F4F6",
-    borderColor: "#E5E7EB",
+    backgroundColor: "#F8FAFC",
+    borderColor: "#E2E8F0",
     borderWidth: 1,
   },
   modernSubcategoryChipText: {
-    fontSize: 13,
-    color: "#6B7280",
-    fontWeight: "500",
+    fontSize: 12,
+    color: "#64748B",
+    fontWeight: "400",
   },
   modernBrandChip: {
-    backgroundColor: "#ECFDF5",
-    borderColor: "#10B981",
+    backgroundColor: "#F0FDF4",
+    borderColor: "#BBF7D0",
     borderWidth: 1,
   },
   modernBrandChipText: {
-    fontSize: 13,
-    color: "#10B981",
-    fontWeight: "600",
+    fontSize: 12,
+    color: "#059669",
+    fontWeight: "500",
   },
   imageGalleryContainer: {
     position: "relative",
@@ -990,43 +1083,46 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   descriptionCard: {
-    marginTop: 12,
-    marginHorizontal: 20,
-    marginBottom: 12,
-    elevation: 2,
+    marginTop: 8,
+    marginHorizontal: 16,
+    marginBottom: 8,
+    elevation: 1,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
     shadowRadius: 4,
+    borderRadius: 12,
   },
   specificationsCard: {
-    marginHorizontal: 20,
-    marginBottom: 12,
-    elevation: 2,
+    marginHorizontal: 16,
+    marginBottom: 8,
+    elevation: 1,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
     shadowRadius: 4,
+    borderRadius: 12,
   },
   quantityCard: {
-    marginHorizontal: 20,
-    marginBottom: 12,
-    elevation: 2,
+    marginHorizontal: 16,
+    marginBottom: 8,
+    elevation: 1,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
     shadowRadius: 4,
+    borderRadius: 12,
   },
   sectionTitle: {
-    fontSize: 18,
-    fontWeight: "bold",
-    color: "#1F2937",
-    marginBottom: 12,
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#111827",
+    marginBottom: 8,
   },
   descriptionText: {
-    fontSize: 16,
+    fontSize: 14,
     color: "#6B7280",
-    lineHeight: 24,
+    lineHeight: 20,
   },
   readMoreButton: {
     flexDirection: "row",
@@ -1034,28 +1130,28 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   readMoreText: {
-    fontSize: 14,
-    color: "#10B981",
-    fontWeight: "600",
+    fontSize: 13,
+    color: "#2563EB",
+    fontWeight: "500",
     marginRight: 4,
   },
   specRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    paddingVertical: 8,
+    paddingVertical: 6,
     borderBottomWidth: 1,
-    borderBottomColor: "#F3F4F6",
+    borderBottomColor: "#F1F5F9",
   },
   specKey: {
-    fontSize: 14,
-    color: "#6B7280",
-    fontWeight: "500",
+    fontSize: 13,
+    color: "#64748B",
+    fontWeight: "400",
     flex: 1,
   },
   specValue: {
-    fontSize: 14,
-    color: "#1F2937",
-    fontWeight: "600",
+    fontSize: 13,
+    color: "#374151",
+    fontWeight: "500",
     flex: 1,
     textAlign: "right",
   },
@@ -1089,17 +1185,17 @@ const styles = StyleSheet.create({
     right: 0,
     backgroundColor: "white",
     borderTopWidth: 1,
-    borderTopColor: "#E5E7EB",
+    borderTopColor: "#F1F5F9",
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.1,
+    shadowOffset: { width: 0, height: -1 },
+    shadowOpacity: 0.05,
     shadowRadius: 8,
-    elevation: 8,
+    elevation: 4,
   },
   actionContainer: {
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    paddingBottom: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    paddingBottom: 16,
   },
   actionButtonsContainer: {
     flexDirection: "row",
@@ -1148,31 +1244,31 @@ const styles = StyleSheet.create({
   // Modern Action Buttons
   modernActionButtonsContainer: {
     flexDirection: "row",
-    gap: 16,
+    gap: 12,
   },
   modernAddToCartButton: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#3B82F6",
-    paddingVertical: 16,
-    borderRadius: 12,
+    backgroundColor: "#2563EB",
+    paddingVertical: 14,
+    borderRadius: 10,
     position: "relative",
-    shadowColor: "#3B82F6",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 6,
+    shadowColor: "#2563EB",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 3,
   },
   modernAddToCartButtonActive: {
     backgroundColor: "#1D4ED8",
   },
   modernAddToCartText: {
-    fontSize: 12,
-    fontWeight: "700",
+    fontSize: 14,
+    fontWeight: "600",
     color: "white",
-    marginLeft: 8,
+    marginLeft: 6,
   },
   modernCartBadge: {
     position: "absolute",
@@ -1197,20 +1293,129 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#1F2937",
-    paddingVertical: 16,
-    borderRadius: 12,
-    shadowColor: "#1F2937",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 6,
+    backgroundColor: "#059669",
+    paddingVertical: 14,
+    borderRadius: 10,
+    shadowColor: "#059669",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 3,
   },
   modernBuyNowText: {
-    fontSize: 16,
-    fontWeight: "700",
+    fontSize: 14,
+    fontWeight: "600",
     color: "white",
-    marginLeft: 8,
+    marginLeft: 6,
+  },
+  buyNowGradient: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 14,
+    borderRadius: 10,
+    flex: 1,
+  },
+  // Enhanced Quantity Selector Styles
+  modernQuantityCard: {
+    marginHorizontal: 16,
+    marginBottom: 8,
+    elevation: 1,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    borderRadius: 12,
+  },
+  quantityHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 12,
+  },
+  modernSectionTitle: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#111827",
+  },
+  stockInfo: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#F1F5F9",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  stockInfoText: {
+    fontSize: 11,
+    color: "#475569",
+    fontWeight: "500",
+    marginLeft: 3,
+  },
+  modernQuantityContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#F8FAFC",
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+  },
+  modernQuantityButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "white",
+    justifyContent: "center",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "#2563EB",
+    shadowColor: "#2563EB",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 1,
+  },
+  disabledButton: {
+    borderColor: "#E5E7EB",
+    backgroundColor: "#F9FAFB",
+  },
+  quantityDisplay: {
+    alignItems: "center",
+    marginHorizontal: 20,
+    minWidth: 50,
+  },
+  modernQuantityText: {
+    fontSize: 20,
+    fontWeight: "600",
+    color: "#111827",
+    marginBottom: 2,
+  },
+  cartQuantityText: {
+    fontSize: 11,
+    color: "#9CA3AF",
+    fontWeight: "400",
+  },
+  totalPriceContainer: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: "#F1F5F9",
+  },
+  totalPriceLabel: {
+    fontSize: 14,
+    fontWeight: "500",
+    color: "#64748B",
+  },
+  totalPriceValue: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: "#2563EB",
   },
 });
 

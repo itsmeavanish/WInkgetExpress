@@ -10,10 +10,17 @@ const http = require("http").createServer(app);
 const { Server } = require("socket.io");
 const { setIO } = require("./WinkgetExpress/utils/socket");
 const PORT = process.env.PORT || 5000;
-const SERVER_IP = process.env.SERVER_IP || 'localhost';
+const SERVER_IP = '0.0.0.0'; // Bind to all interfaces for emulator access
 
 // Configure CORS to allow credentials
-const corsOrigins = process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',') : ['http://localhost:5173', 'http://localhost:3000', 'http://localhost:3001','*'];
+const corsOrigins = process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',') : [
+  'http://localhost:5173', 
+  'http://localhost:3000', 
+  'http://localhost:3001',
+  'http://10.0.2.2:5000', // Android emulator
+  'http://10.0.2.2:3000', // Android emulator dev server
+  '*'
+];
 app.use(cors({
   origin: corsOrigins,
   credentials: true,
@@ -118,4 +125,4 @@ io.on("connection", (socket) => {
   });
 });
 
-http.listen(PORT, '0.0.0.0', () => console.log(`Server running on 0.0.0.0:${PORT}`));
+http.listen(PORT, SERVER_IP, () => console.log(`Server running on ${SERVER_IP}:${PORT}`));
