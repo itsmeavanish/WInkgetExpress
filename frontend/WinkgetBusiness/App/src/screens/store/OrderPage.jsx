@@ -15,8 +15,6 @@ import {
 } from 'react-native';
 import {
   Card,
-  Button,
-  Surface,
   RadioButton,
   Chip,
 } from 'react-native-paper';
