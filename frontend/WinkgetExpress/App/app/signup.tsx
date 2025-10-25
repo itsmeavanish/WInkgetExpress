@@ -310,8 +310,8 @@ function OptionButton({
 const styles = StyleSheet.create({
   container: { 
     flex: 1, 
-    backgroundColor: "#F8FAFC",
-    paddingTop: Platform.OS === 'ios' ? 50 : 30,
+    backgroundColor: "#FEFBF3",
+    paddingTop: Platform.OS === 'ios' ? 80 : 60,
   },
   scrollContent: { 
     flexGrow: 1, 
@@ -354,9 +354,9 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   tagActive: { 
-    backgroundColor: "#FB923C", 
-    borderColor: "#FB923C",
-    shadowColor: "#FB923C",
+    backgroundColor: "#F59E0B", 
+    borderColor: "#F59E0B",
+    shadowColor: "#F59E0B",
     shadowOpacity: 0.3,
   },
   tagTxt: { 
@@ -418,9 +418,9 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   optionBtnActive: { 
-    borderColor: "#FB923C", 
-    backgroundColor: "#FEF3E7",
-    shadowColor: "#FB923C",
+    borderColor: "#F59E0B", 
+    backgroundColor: "#fef3c7",
+    shadowColor: "#F59E0B",
     shadowOpacity: 0.2,
   },
   optionTxt: { 
@@ -429,17 +429,17 @@ const styles = StyleSheet.create({
     color: "#6B7280",
   },
   optionTxtActive: { 
-    color: "#FB923C",
+    color: "#F59E0B",
     fontWeight: "700",
   },
 
   btn: { 
-    backgroundColor: "#FB923C",
+    backgroundColor: "#F59E0B",
     padding: 16,
     borderRadius: 16,
     alignItems: "center",
     marginTop: 20,
-    shadowColor: "#FB923C",
+    shadowColor: "#F59E0B",
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.3,
     shadowRadius: 12,

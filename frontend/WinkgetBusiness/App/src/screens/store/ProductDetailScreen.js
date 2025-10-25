@@ -108,7 +108,7 @@ const ProductDetailScreen = ({ route, navigation }) => {
   };
 
   const handleBuyNow = () => {
-    navigation.navigate("Address", {
+    navigation.navigate("Order", {
       product,
       quantity,
     });

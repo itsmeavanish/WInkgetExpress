@@ -8,24 +8,14 @@ export default function TabsLayout() {
 	return (
 		<Tabs
 			screenOptions={{
-				headerStyle: { backgroundColor: Colors.background },
-				headerTintColor: Colors.text,
-				headerTitle: ({ children }) => <HeaderTitle>{children}</HeaderTitle>,
+				headerShown: false,
 				tabBarActiveTintColor: Colors.primary,
 				tabBarInactiveTintColor: Colors.mutedText,
 				tabBarStyle: { backgroundColor: Colors.background, borderTopColor: Colors.border, height: 60, paddingBottom: 8 },
 				tabBarLabelStyle: { fontSize: 12, fontWeight: '700' },
 			}}
+			initialRouteName="explore"
 		>
-			<Tabs.Screen
-				name="index"
-				options={{
-					title: 'Home',
-					tabBarIcon: ({ color, size, focused }) => (
-						<Ionicons name={focused ? 'home' : 'home-outline'} color={color} size={size} />
-					),
-				}}
-			/>
 			<Tabs.Screen
 				name="explore"
 				options={{

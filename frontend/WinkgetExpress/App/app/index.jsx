@@ -19,7 +19,7 @@ export default function HomeScreen() {
 	const { user, loading } = useAuth();
 	useEffect(() => {
 		if (!loading) {
-			if (!user) router.replace('/login'); else router.replace('/(tabs)');
+			if (!user) router.replace('/login'); else router.replace('/(tabs)/explore');
 		}
 	}, [loading, user]);
 	return (
@@ -46,7 +46,7 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
 	safe: { flex: 1, backgroundColor: Colors.background },
-	container: { flex: 1, padding: 24, paddingTop: 32 },
+	container: { flex: 1, padding: 24, paddingTop: 60 },
 	heading: { 
 		fontSize: 28, 
 		fontWeight: '800', 
