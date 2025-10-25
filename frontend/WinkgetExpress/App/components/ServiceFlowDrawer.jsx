@@ -1,5 +1,6 @@
 import React, { forwardRef, useImperativeHandle, useRef, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Modal, Animated, Easing, ScrollView, TextInput, Alert } from 'react-native';
+import MapView, { Marker, Polyline, UrlTile } from 'react-native-maps';
 import { Colors, Spacing, Radius } from '../constants/colors';
 import LoadingOverlay from './LoadingOverlay';
 import { estimateFare as estimateParcelFare, createParcel } from '../services/parcelService';
@@ -7,6 +8,7 @@ import { estimatePackers, createPackersBooking } from '../services/packersServic
 import { estimateFareKm, haversineKm } from '../utils/fareCalculator';
 import { estimateTransport, createTransport } from '../services/transportService';
 import { requestPackersMovers } from '../services/api';
+import { getRoutePolyline } from '../app/captain/services/api';
 import { Ionicons } from '@expo/vector-icons';
 import Slider from '@react-native-community/slider';
 
@@ -21,12 +23,10 @@ const SERVICES = [
 
 // Package size options
 const PACKAGE_SIZES = [
-    { key: 'XS', label: 'XS', description: 'Extra Small', icon: 'ellipse-outline' },
-    { key: 'S', label: 'S', description: 'Small', icon: 'ellipse-outline' },
-    { key: 'M', label: 'M', description: 'Medium', icon: 'ellipse-outline' },
-    { key: 'L', label: 'L', description: 'Large', icon: 'ellipse-outline' },
-    { key: 'XL', label: 'XL', description: 'Extra Large', icon: 'ellipse-outline' },
-    { key: 'XXL', label: 'XXL', description: 'Extra Extra Large', icon: 'ellipse-outline' },
+    { key: 'S', label: 'S (0-2kg)', description: 'Small (0-2kg)', icon: 'ellipse-outline' },
+    { key: 'M', label: 'M (2-20kg)', description: 'Medium (2-20kg)', icon: 'ellipse-outline' },
+    { key: 'L', label: 'L (20-50kg)', description: 'Large (20-50kg)', icon: 'ellipse-outline' },
+    { key: 'XL', label: 'XL (above 50kg)', description: 'Extra Large (above 50kg)', icon: 'ellipse-outline' },
 ];
 
 // Package category options
@@ -158,16 +158,109 @@ const TRUCK_VEHICLES = [
     }
 ];
 
-const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess }, ref) => {
+const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, onAddressEdit }, ref) => {
     const [visible, setVisible] = useState(false);
     const [loading, setLoading] = useState(false);
-    const translateY = useRef(new Animated.Value(360)).current;
+    const translateY = useRef(new Animated.Value(0)).current;
     const contextRef = useRef({ pickup: null, delivery: null });
+    const mapRef = useRef(null);
+    const [editingAddress, setEditingAddress] = useState(null);
+    const [editSearch, setEditSearch] = useState('');
+    const [editResults, setEditResults] = useState([]);
+    const [showEditResults, setShowEditResults] = useState(false);
+    const [addressUpdateTrigger, setAddressUpdateTrigger] = useState(0);
+    const [routeCoordinates, setRouteCoordinates] = useState([]);
+
+    // Map configuration
+    const mapTilerKey = process.env.EXPO_PUBLIC_MAPTILER_KEY;
+    const tileUrl = mapTilerKey
+        ? `https://api.maptiler.com/maps/streets/512/{z}/{x}/{y}.png?key=${mapTilerKey}`
+        : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+
+    const region = pickup && delivery ? {
+        latitude: (pickup.lat + delivery.lat) / 2,
+        longitude: (pickup.lng + delivery.lng) / 2,
+        latitudeDelta: Math.abs(pickup.lat - delivery.lat) * 1.5 + 0.01,
+        longitudeDelta: Math.abs(pickup.lng - delivery.lng) * 1.5 + 0.01,
+    } : { latitude: 28.6139, longitude: 77.2090, latitudeDelta: 0.08, longitudeDelta: 0.08 };
+
+    // Address editing functions
+    const handleEditAddress = (type) => {
+        setEditingAddress(type);
+        setEditSearch(type === 'pickup' ? pickup?.address || '' : delivery?.address || '');
+        setEditResults([]);
+        setShowEditResults(false);
+    };
+
+    const handleEditSearch = async (text) => {
+        setEditSearch(text);
+        if (text.length < 3) {
+            setEditResults([]);
+            setShowEditResults(false);
+            return;
+        }
+        try {
+            const results = await searchPlaces(text);
+            setEditResults(results);
+            setShowEditResults(results.length > 0);
+        } catch {
+            setEditResults([]);
+            setShowEditResults(false);
+        }
+    };
+
+    const handleSelectEditAddress = (address) => {
+        if (onAddressEdit) {
+            onAddressEdit(editingAddress, address);
+        }
+        
+        // Update contextRef.current with the new address
+        if (contextRef.current) {
+            if (editingAddress === 'pickup') {
+                contextRef.current.pickup = address;
+            } else {
+                contextRef.current.delivery = address;
+            }
+        }
+        
+        // Trigger re-render to update all components and recalculate fare
+        setAddressUpdateTrigger(prev => prev + 1);
+        
+        // Reset estimated fare to trigger recalculation
+        setEstimatedFare(null);
+        
+        setEditingAddress(null);
+        setEditSearch('');
+        setEditResults([]);
+        setShowEditResults(false);
+    };
+
+    // Function to fetch route between pickup and delivery
+    const fetchRoute = async (pickup, delivery) => {
+        if (!pickup || !delivery) return;
+        
+        try {
+            const routeData = await getRoutePolyline(pickup, delivery, 'driving');
+            const coordinates = routeData.coordinates.map(coord => ({
+                latitude: coord[1],
+                longitude: coord[0]
+            }));
+            setRouteCoordinates(coordinates);
+        } catch (error) {
+            console.warn('Failed to fetch route:', error);
+            // Fallback to direct line if routing fails
+            setRouteCoordinates([
+                { latitude: pickup.lat, longitude: pickup.lng },
+                { latitude: delivery.lat, longitude: delivery.lng }
+            ]);
+        }
+    };
 
     const [step, setStep] = useState(0); // 0: select, 1: details, 2: review
     const [service, setService] = useState(null);
     const [estimatedFare, setEstimatedFare] = useState(null);
     const [fareLoading, setFareLoading] = useState(false);
+    const [autoCalculateFare, setAutoCalculateFare] = useState(false);
     
     // Packers & Movers specific state
     const [packersStep, setPackersStep] = useState(0); // 0: receiver info, 1: item selection, 2: review
@@ -177,7 +270,7 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess }, ref) => {
     const [parcelForm, setParcelForm] = useState({
         name: '',
         size: '',
-        weight: '1',
+        weight: '',
         description: '',
         value: '',
         receiverName: '',
@@ -195,11 +288,13 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess }, ref) => {
 
     const [allIndiaForm, setAllIndiaForm] = useState({
         pkgType: 'Documents',
-        weight: '1',
+        weight: '',
         dimensions: '',
         length: '',
         width: '',
         height: '',
+        senderName: '',
+        senderPhone: '',
         receiverName: '',
         receiverPhone: '',
         description: '',
@@ -230,6 +325,9 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess }, ref) => {
         containerType: '',
         size: '',
     });
+    
+    // Truck booking step state
+    const [truckStep, setTruckStep] = useState(0); // 0: vehicle selection, 1: receiver details, 2: review
 
     // Drawer states for truck booking
     const [truckDrawerStates, setTruckDrawerStates] = useState({
@@ -260,17 +358,29 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess }, ref) => {
         setStep(0);
         setService(null);
         setSelectedTruckVehicle(null);
+        setTruckStep(0);
         setPackersStep(0);
         setSelectedItems({});
         setItemSearchQuery('');
+        setEstimatedFare(null);
+        setAutoCalculateFare(true);
         setVisible(true);
+        
+        // Start with drawer off-screen (below the screen)
+        translateY.setValue(400);
+        
         requestAnimationFrame(() => {
-            Animated.timing(translateY, { toValue: 0, duration: 250, easing: Easing.out(Easing.ease), useNativeDriver: true }).start();
+            Animated.timing(translateY, { toValue: 0, duration: 300, easing: Easing.out(Easing.ease), useNativeDriver: true }).start();
         });
+        
+        // Fetch route when drawer opens
+        if (context.pickup && context.delivery) {
+            fetchRoute(context.pickup, context.delivery);
+        }
     };
 
     const close = () => {
-        Animated.timing(translateY, { toValue: 360, duration: 200, easing: Easing.in(Easing.ease), useNativeDriver: true }).start(() => {
+        Animated.timing(translateY, { toValue: 400, duration: 250, easing: Easing.in(Easing.ease), useNativeDriver: true }).start(() => {
             setVisible(false);
             onClose && onClose();
         });
@@ -511,7 +621,21 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess }, ref) => {
                                         styles.drawerOptionText,
                                         selectedValue === option.key ? styles.drawerOptionTextSelected : null
                                     ]}>
-                                        {option.label}
+                                        <Text style={[
+                                            styles.drawerOptionSizeSymbol,
+                                            selectedValue === option.key ? styles.drawerOptionSizeSymbolSelected : null
+                                        ]}>
+                                            {option.key}
+                                        </Text>
+                                        <Text style={[
+                                            styles.drawerOptionWeightRange,
+                                            selectedValue === option.key ? styles.drawerOptionWeightRangeSelected : null
+                                        ]}>
+                                            {option.key === 'S' && ' (0-2kg)'}
+                                            {option.key === 'M' && ' (2-20kg)'}
+                                            {option.key === 'L' && ' (20-50kg)'}
+                                            {option.key === 'XL' && ' (above 50kg)'}
+                                        </Text>
                                     </Text>
                                 </View>
                                 {selectedValue === option.key && (
@@ -544,11 +668,18 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess }, ref) => {
                 // Call existing parcel estimate API
                 const res = await estimateParcelFare({ pickup, delivery, vehicleType });
                 fare = res.fare;
-            } else if (service === 'all_india_parcel' || service === 'truck') {
+            } else if (service === 'all_india_parcel') {
                 vehicleType = 'truck';
                 // Call existing parcel estimate API for truck
                 const res = await estimateParcelFare({ pickup, delivery, vehicleType, typeOfDelivery: allIndiaForm.typeOfDelivery });
                 fare = res.fare;
+            } else if (service === 'truck') {
+                vehicleType = 'truck';
+                // Calculate fare directly using selected vehicle pricing
+                if (selectedTruckVehicle) {
+                    const km = haversineKm(pickup, delivery);
+                    fare = selectedTruckVehicle.baseFare + (km * selectedTruckVehicle.perKmRate);
+                }
             } else if (service === 'bike') {
                 vehicleType = 'bike';
                 // Call existing transport estimate API
@@ -577,100 +708,136 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess }, ref) => {
         }
     };
 
+    // Auto calculate fare when form is complete
+    const checkAndCalculateFare = async () => {
+        if (!autoCalculateFare) return;
+        
+        const { pickup, delivery } = contextRef.current;
+        if (!pickup || !delivery) return;
+
+        let shouldCalculate = false;
+
+        if (service === 'local_parcel') {
+            shouldCalculate = parcelForm.name && parcelForm.size && parcelForm.weight && 
+                            parcelForm.receiverName && parcelForm.receiverContact &&
+                            parcelForm.contentTypes && parcelForm.contentTypes.length > 0;
+        } else if (service === 'all_india_parcel') {
+            shouldCalculate = allIndiaForm.pkgType && allIndiaForm.weight && 
+                            allIndiaForm.senderName && allIndiaForm.senderPhone &&
+                            allIndiaForm.receiverName && allIndiaForm.receiverPhone &&
+                            allIndiaForm.contentTypes && allIndiaForm.contentTypes.length > 0;
+        } else if (service === 'truck') {
+            shouldCalculate = selectedTruckVehicle && truckForm.receiverName && truckForm.receiverPhone;
+        } else if (service === 'packers') {
+            shouldCalculate = packersForm.receiverName && packersForm.receiverPhone && 
+                            getTotalSelectedItems() > 0;
+        } else if (service === 'bike' || service === 'cab') {
+            shouldCalculate = true; // No form required
+        }
+
+        if (shouldCalculate && !fareLoading) {
+            // Always recalculate fare when addresses change or form is complete
+            await estimateFare();
+        }
+    };
+
+    // Effect to auto calculate fare
+    React.useEffect(() => {
+        checkAndCalculateFare();
+    }, [parcelForm, allIndiaForm, truckForm, packersForm, selectedItems, selectedTruckVehicle, service, autoCalculateFare, addressUpdateTrigger]);
+
+    // Effect to fetch route when addresses change
+    React.useEffect(() => {
+        if (contextRef.current?.pickup && contextRef.current?.delivery) {
+            fetchRoute(contextRef.current.pickup, contextRef.current.delivery);
+        }
+    }, [addressUpdateTrigger]);
+
+    // Effect to auto-fill dimensions field
+    React.useEffect(() => {
+        const { length, width, height } = allIndiaForm;
+        if (length && width && height) {
+            const dimensions = `${length}cm × ${width}cm × ${height}cm`;
+            setAllIndiaForm(prev => ({ ...prev, dimensions }));
+        } else if (length || width || height) {
+            // If only some dimensions are filled, show partial info
+            const parts = [];
+            if (length) parts.push(`${length}cm`);
+            if (width) parts.push(`${width}cm`);
+            if (height) parts.push(`${height}cm`);
+            const dimensions = parts.join(' × ');
+            setAllIndiaForm(prev => ({ ...prev, dimensions }));
+        } else {
+            // Clear dimensions if no individual dimensions are filled
+            setAllIndiaForm(prev => ({ ...prev, dimensions: '' }));
+        }
+    }, [allIndiaForm.length, allIndiaForm.width, allIndiaForm.height]);
+
     const renderTruckVehicleSelection = () => {
         return (
             <View>
-                <View style={styles.enhancedHeader}>
-                    <Text style={styles.enhancedTitle}>Choose Your Truck</Text>
-                    <Text style={styles.enhancedSubtitle}>Select the perfect vehicle for your cargo needs</Text>
+                <View style={styles.compactHeader}>
+                    <Text style={styles.compactSubtitle}>
+                        {selectedTruckVehicle 
+                            ? `Currently selected: ${selectedTruckVehicle.name}` 
+                            : 'Select the perfect vehicle for your cargo needs'
+                        }
+                    </Text>
                 </View>
                 
-                <View style={styles.enhancedVehicleGrid}>
+                <View style={styles.compactVehicleGrid}>
                     {TRUCK_VEHICLES.map((vehicle) => (
                         <TouchableOpacity 
                             key={vehicle.id}
                             style={[
-                                styles.enhancedVehicleCard, 
-                                selectedTruckVehicle?.id === vehicle.id ? styles.enhancedVehicleCardActive : null
+                                styles.compactVehicleCard, 
+                                selectedTruckVehicle?.id === vehicle.id ? styles.compactVehicleCardActive : null
                             ]}
-                            onPress={() => setSelectedTruckVehicle(vehicle)}
+                            onPress={() => {
+                                setSelectedTruckVehicle(vehicle);
+                                // Move to receiver details step
+                                setTruckStep(1);
+                            }}
                         >
                             <View style={[
-                                styles.enhancedVehicleIconContainer,
+                                styles.compactVehicleIconContainer,
                                 { backgroundColor: selectedTruckVehicle?.id === vehicle.id ? vehicle.color : '#f8f9fa' }
                             ]}>
-                                <Text style={styles.enhancedVehicleIcon}>{vehicle.icon}</Text>
+                                <Text style={styles.compactVehicleIcon}>{vehicle.icon}</Text>
                             </View>
                             
-                            <View style={styles.enhancedVehicleContent}>
+                            <View style={styles.compactVehicleContent}>
                                 <Text style={[
-                                    styles.enhancedVehicleName,
-                                    selectedTruckVehicle?.id === vehicle.id ? styles.enhancedVehicleNameActive : null
+                                    styles.compactVehicleName,
+                                    selectedTruckVehicle?.id === vehicle.id ? styles.compactVehicleNameActive : null
                                 ]}>
                                     {vehicle.name}
                                 </Text>
                                 
-                                <Text style={styles.enhancedVehicleDescription}>{vehicle.description}</Text>
-                                
-                                <View style={styles.enhancedVehicleSpecs}>
-                                    <View style={styles.enhancedSpecItem}>
-                                        <Ionicons name="scale-outline" size={16} color={Colors.mutedText} />
-                                        <Text style={styles.enhancedSpecText}>{vehicle.capacityPayloadKg}kg</Text>
+                                <View style={styles.compactVehicleSpecs}>
+                                    <View style={styles.compactSpecItem}>
+                                        <Ionicons name="scale-outline" size={14} color={Colors.mutedText} />
+                                        <Text style={styles.compactSpecText}>{vehicle.capacityPayloadKg}kg</Text>
                                     </View>
-                                    <View style={styles.enhancedSpecItem}>
-                                        <Ionicons name="resize-outline" size={16} color={Colors.mutedText} />
-                                        <Text style={styles.enhancedSpecText}>{vehicle.vehicleLengthFt}' × {vehicle.vehicleWidthFt}'</Text>
+                                    <View style={styles.compactSpecItem}>
+                                        <Ionicons name="resize-outline" size={14} color={Colors.mutedText} />
+                                        <Text style={styles.compactSpecText}>{vehicle.vehicleLengthFt}' × {vehicle.vehicleWidthFt}'</Text>
                                     </View>
                                 </View>
                                 
-                                <View style={styles.enhancedVehiclePricing}>
-                                    <View style={styles.enhancedPriceItem}>
-                                        <Text style={styles.enhancedPriceLabel}>Base</Text>
-                                        <Text style={styles.enhancedPriceValue}>₹{vehicle.baseFare}</Text>
-                                    </View>
-                                    <View style={styles.enhancedPriceItem}>
-                                        <Text style={styles.enhancedPriceLabel}>Per Km</Text>
-                                        <Text style={styles.enhancedPriceValue}>₹{vehicle.perKmRate}</Text>
-                                    </View>
-                                </View>
-                                
-                                <View style={styles.enhancedUseCases}>
-                                    {vehicle.useCases.slice(0, 2).map((useCase, index) => (
-                                        <View key={index} style={[
-                                            styles.enhancedUseCaseTag,
-                                            { backgroundColor: selectedTruckVehicle?.id === vehicle.id ? 'rgba(255,255,255,0.2)' : '#f0f0f0' }
-                                        ]}>
-                                            <Text style={[
-                                                styles.enhancedUseCaseText,
-                                                { color: selectedTruckVehicle?.id === vehicle.id ? '#fff' : Colors.mutedText }
-                                            ]}>
-                                                {useCase}
-                                            </Text>
-                                        </View>
-                                    ))}
+                                <View style={styles.compactVehiclePricing}>
+                                    <Text style={styles.compactPriceText}>Base: ₹{vehicle.baseFare} | Per Km: ₹{vehicle.perKmRate}</Text>
                                 </View>
                             </View>
                             
                             {selectedTruckVehicle?.id === vehicle.id && (
-                                <View style={styles.enhancedSelectedIndicator}>
-                                    <Ionicons name="checkmark-circle" size={24} color="#fff" />
+                                <View style={styles.compactSelectedIndicator}>
+                                    <Ionicons name="checkmark-circle" size={20} color="#fff" />
                                 </View>
                             )}
                         </TouchableOpacity>
                     ))}
                 </View>
-                
-                <TouchableOpacity 
-                    style={[
-                        styles.enhancedPrimaryBtn, 
-                        !selectedTruckVehicle ? styles.enhancedPrimaryBtnDisabled : null
-                    ]} 
-                    disabled={!selectedTruckVehicle} 
-                    onPress={() => setStep(1)}
-                >
-                    <Ionicons name="arrow-forward" size={20} color="#fff" />
-                    <Text style={styles.enhancedPrimaryBtnText}>Continue with {selectedTruckVehicle?.name}</Text>
-                </TouchableOpacity>
             </View>
         );
     };
@@ -749,11 +916,11 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess }, ref) => {
             setLoading(true);
             if (service === 'local_parcel') {
                 const weightNum = parseFloat(parcelForm.weight);
-                if (!parcelForm.name || !parcelForm.size || !weightNum || !parcelForm.receiverName || !parcelForm.receiverContact) {
+                if (!parcelForm.name || !parcelForm.size || !parcelForm.weight || !parcelForm.receiverName || !parcelForm.receiverContact) {
                     Alert.alert('Missing fields', 'Please fill all required fields'); setLoading(false); return;
                 }
                 if (isNaN(weightNum) || weightNum <= 0 || weightNum > 50) {
-                    Alert.alert('Invalid weight', 'Weight must be between 0 and 50 kg.'); setLoading(false); return;
+                    Alert.alert('Invalid weight', 'Weight must be between 0.1 and 50 kg.'); setLoading(false); return;
                 }
                 if (!parcelForm.contentTypes || parcelForm.contentTypes.length === 0) {
                     Alert.alert('Missing content', 'Please select at least one content type'); setLoading(false); return;
@@ -789,8 +956,11 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess }, ref) => {
                 close();
             } else if (service === 'all_india_parcel') {
                 const weightNum = Number(allIndiaForm.weight) || 0;
-                if (!allIndiaForm.pkgType || !weightNum || !allIndiaForm.receiverName || !allIndiaForm.receiverPhone) {
+                if (!allIndiaForm.pkgType || !allIndiaForm.weight || !allIndiaForm.senderName || !allIndiaForm.senderPhone || !allIndiaForm.receiverName || !allIndiaForm.receiverPhone) {
                     Alert.alert('Missing fields', 'Fill all required fields'); setLoading(false); return;
+                }
+                if (isNaN(weightNum) || weightNum <= 0 || weightNum > 50) {
+                    Alert.alert('Invalid weight', 'Weight must be between 0.1 and 50 kg.'); setLoading(false); return;
                 }
                 
                 if (!allIndiaForm.contentTypes || allIndiaForm.contentTypes.length === 0) {
@@ -812,6 +982,8 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess }, ref) => {
                         width: parseFloat(allIndiaForm.width || '0'),
                         height: parseFloat(allIndiaForm.height || '0')
                     },
+                    senderName: allIndiaForm.senderName,
+                    senderContact: allIndiaForm.senderPhone,
                     receiverName: allIndiaForm.receiverName,
                     receiverContact: allIndiaForm.receiverPhone,
                     vehicleType: 'admin',
@@ -847,18 +1019,9 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess }, ref) => {
                 if (!selectedTruckVehicle) {
                     Alert.alert('Missing Vehicle', 'Please select a truck vehicle'); setLoading(false); return;
                 }
-                const { senderName, senderPhone, receiverName, receiverPhone, pkgType, weight, dimensions } = truckForm;
-                if (!senderName || !senderPhone || !receiverName || !receiverPhone) {
-                    Alert.alert('Missing fields', 'Please enter sender and receiver details'); setLoading(false); return;
-                }
-                
-                const weightNum = Number(weight || '0');
-                if (weightNum > selectedTruckVehicle.capacityPayloadKg) {
-                    Alert.alert('Weight Exceeded', `Weight cannot exceed ${selectedTruckVehicle.capacityPayloadKg}kg for selected vehicle`); setLoading(false); return;
-                }
-                
-                if (!truckForm.contentTypes || truckForm.contentTypes.length === 0) {
-                    Alert.alert('Missing content', 'Please select at least one content type'); setLoading(false); return;
+                const { receiverName, receiverPhone } = truckForm;
+                if (!receiverName || !receiverPhone) {
+                    Alert.alert('Missing fields', 'Please enter receiver details'); setLoading(false); return;
                 }
                 
                 const km = haversineKm(pickup, delivery);
@@ -867,12 +1030,12 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess }, ref) => {
                     pickup: { lat: pickup.lat, lng: pickup.lng, address: pickup.address },
                     delivery: { lat: delivery.lat, lng: delivery.lng, address: delivery.address },
                     package: { 
-                        name: pkgType || 'Household', 
-                        size: truckForm.size || dimensions || 'standard', 
-                        weight: weightNum, 
-                        description: truckForm.contentTypes?.join(', ') || '',
-                        contentTypes: truckForm.contentTypes || [],
-                        containerType: truckForm.containerType || '',
+                        name: 'Truck Booking', 
+                        size: 'standard', 
+                        weight: 0, 
+                        description: 'Truck booking service',
+                        contentTypes: [],
+                        containerType: '',
                         vehicleType: selectedTruckVehicle.id,
                         vehicleName: selectedTruckVehicle.name,
                         vehicleCapacity: selectedTruckVehicle.capacityPayloadKg
@@ -973,25 +1136,16 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess }, ref) => {
                         'resize-outline'
                     )}
 
-                    {/* Weight Selection */}
-                    <Text style={styles.fieldLabel}>Weight: {parcelForm.weight} kg</Text>
-                    <View style={styles.sliderContainer}>
-                        <Slider
-                            style={styles.slider}
-                            minimumValue={0}
-                            maximumValue={50}
-                            value={parseFloat(parcelForm.weight) || 1}
-                            onValueChange={(value) => setParcelForm((s) => ({ ...s, weight: value.toString() }))}
-                            minimumTrackTintColor={Colors.primary}
-                            maximumTrackTintColor={Colors.border}
-                            thumbStyle={styles.sliderThumb}
-                            trackStyle={styles.sliderTrack}
-                        />
-                        <View style={styles.sliderLabels}>
-                            <Text style={styles.sliderLabel}>0 kg</Text>
-                            <Text style={styles.sliderLabel}>50 kg</Text>
-                        </View>
-                    </View>
+                    {/* Weight Input */}
+                    <Text style={styles.fieldLabel}>Weight (kg)</Text>
+                    <TextInput
+                        style={styles.input}
+                        value={parcelForm.weight}
+                        onChangeText={(text) => setParcelForm((s) => ({ ...s, weight: text }))}
+                        placeholder="Enter weight in kg"
+                        keyboardType="numeric"
+                        maxLength={5}
+                    />
 
                     {/* Package Category Drawer Selector */}
                     {renderDrawerSelector(
@@ -1102,8 +1256,6 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess }, ref) => {
                         value={parcelForm.receiverContact} 
                         onChangeText={(t) => setParcelForm((s) => ({ ...s, receiverContact: t }))} 
                     />
-                    
-                    {renderEstimateFare()}
                     </View>
                 </TouchableOpacity>
             );
@@ -1142,25 +1294,16 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess }, ref) => {
                                 'resize-outline'
                             )}
                             
-                            {/* Weight Slider */}
-                            <Text style={styles.fieldLabel}>Weight: {allIndiaForm.weight} kg</Text>
-                            <View style={styles.enhancedSliderContainer}>
-                                <Slider
-                                    style={styles.slider}
-                                    minimumValue={0}
-                                    maximumValue={50}
-                                    value={parseFloat(allIndiaForm.weight) || 1}
-                                    onValueChange={(value) => setAllIndiaForm((s) => ({ ...s, weight: value.toString() }))}
-                                    minimumTrackTintColor={Colors.primary}
-                                    maximumTrackTintColor={Colors.border}
-                                    thumbStyle={styles.sliderThumb}
-                                    trackStyle={styles.sliderTrack}
-                                />
-                                <View style={styles.sliderLabels}>
-                                    <Text style={styles.sliderLabel}>0 kg</Text>
-                                    <Text style={styles.sliderLabel}>50 kg</Text>
-                                </View>
-                            </View>
+                            {/* Weight Input */}
+                            <Text style={styles.fieldLabel}>Weight (kg)</Text>
+                            <TextInput
+                                style={styles.input}
+                                value={allIndiaForm.weight}
+                                onChangeText={(text) => setAllIndiaForm((s) => ({ ...s, weight: text }))}
+                                placeholder="Enter weight in kg"
+                                keyboardType="numeric"
+                                maxLength={5}
+                            />
                             
                             {/* Container Type */}
                             {renderDrawerSelector(
@@ -1233,15 +1376,15 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess }, ref) => {
                                 </View>
                             )}
                             
-                            {/* Dimensions */}
-                            <Text style={styles.fieldLabel}>Dimensions (Optional)</Text>
-                            <View style={styles.enhancedInputContainer}>
+                            {/* Dimensions - Auto-filled */}
+                            <Text style={styles.fieldLabel}>Dimensions (Auto-filled)</Text>
+                            <View style={[styles.enhancedInputContainer, styles.readOnlyInput]}>
                                 <Ionicons name="resize-outline" size={20} color={Colors.mutedText} />
                                 <TextInput 
-                                    style={styles.enhancedInput} 
-                                    placeholder="e.g., 10ft × 6ft × 4ft" 
+                                    style={[styles.enhancedInput, styles.readOnlyText]} 
+                                    placeholder="Fill length, width & height below" 
                                     value={allIndiaForm.dimensions} 
-                                    onChangeText={(t) => setAllIndiaForm((s) => ({ ...s, dimensions: t }))} 
+                                    editable={false}
                                 />
                             </View>
                             
@@ -1286,6 +1429,32 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess }, ref) => {
                                         />
                                     </View>
                                 </View>
+                            </View>
+                        </View>
+                        
+                        {/* Enhanced Sender Details */}
+                        <View style={styles.enhancedSection}>
+                            <Text style={styles.enhancedSectionTitle}>Sender Details</Text>
+                            
+                            <View style={styles.enhancedInputContainer}>
+                                <Ionicons name="person-outline" size={20} color={Colors.mutedText} />
+                                <TextInput 
+                                    style={styles.enhancedInput} 
+                                    placeholder="Sender Name" 
+                                    value={allIndiaForm.senderName} 
+                                    onChangeText={(t) => setAllIndiaForm((s) => ({ ...s, senderName: t }))} 
+                                />
+                            </View>
+                            
+                            <View style={styles.enhancedInputContainer}>
+                                <Ionicons name="call-outline" size={20} color={Colors.mutedText} />
+                                <TextInput 
+                                    style={styles.enhancedInput} 
+                                    placeholder="Sender Phone" 
+                                    keyboardType="phone-pad" 
+                                    value={allIndiaForm.senderPhone} 
+                                    onChangeText={(t) => setAllIndiaForm((s) => ({ ...s, senderPhone: t }))} 
+                                />
                             </View>
                         </View>
                         
@@ -1369,244 +1538,42 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess }, ref) => {
                                 ))}
                             </View>
                         </View>
-                        
-                        {renderEstimateFare()}
                     </View>
                 </TouchableOpacity>
             );
         }
         if (service === 'truck') {
-            if (!selectedTruckVehicle) {
+            if (truckStep === 0) {
+                // Show vehicle selection
                 return renderTruckVehicleSelection();
-            }
-            
-            return (
-                <TouchableOpacity 
-                    style={styles.formContainer} 
-                    activeOpacity={1} 
-                    onPress={closeAllTruckDrawers}
-                >
+            } else if (truckStep === 1) {
+                // Show receiver details form
+                return (
                     <View>
-                        {/* Enhanced Selected Vehicle Info */}
-                        <View style={styles.enhancedSelectedVehicleCard}>
-                            <View style={styles.enhancedSelectedVehicleHeader}>
-                                <View style={[
-                                    styles.enhancedSelectedVehicleIconContainer,
-                                    { backgroundColor: selectedTruckVehicle.color }
-                                ]}>
-                                    <Text style={styles.enhancedSelectedVehicleIcon}>{selectedTruckVehicle.icon}</Text>
-                                </View>
-                                <View style={styles.enhancedSelectedVehicleInfo}>
-                                    <Text style={styles.enhancedSelectedVehicleName}>{selectedTruckVehicle.name}</Text>
-                                    <Text style={styles.enhancedSelectedVehicleCapacity}>
-                                        {selectedTruckVehicle.capacityPayloadKg}kg • {selectedTruckVehicle.vehicleLengthFt}' × {selectedTruckVehicle.vehicleWidthFt}'
-                                    </Text>
-                                </View>
-                                <TouchableOpacity 
-                                    style={styles.enhancedChangeVehicleBtn}
-                                    onPress={() => setSelectedTruckVehicle(null)}
-                                >
-                                    <Ionicons name="refresh-outline" size={16} color="#fff" />
-                                    <Text style={styles.enhancedChangeVehicleBtnText}>Change</Text>
-                                </TouchableOpacity>
-                            </View>
-                        </View>
-                        
-                        {/* Enhanced Package Details */}
-                        <View style={styles.enhancedSection}>
-                            <Text style={styles.enhancedSectionTitle}>Package Details</Text>
-                            
-                            {/* Package Category */}
-                            {renderDrawerSelector(
-                                'Package Category',
-                                truckDrawerStates.categoryOpen,
-                                () => toggleTruckDrawer('categoryOpen'),
-                                PACKAGE_CATEGORIES,
-                                truckForm.pkgType,
-                                selectTruckCategory,
-                                'cube-outline'
-                            )}
-                            
-                            {/* Package Size */}
-                            {renderDrawerSelector(
-                                'Package Size',
-                                truckDrawerStates.sizeOpen,
-                                () => toggleTruckDrawer('sizeOpen'),
-                                PACKAGE_SIZES,
-                                truckForm.size,
-                                selectTruckSize,
-                                'resize-outline'
-                            )}
-                            
-                            {/* Weight Slider for Trucks */}
-                            <Text style={styles.fieldLabel}>Weight: {truckForm.weight} kg</Text>
-                            <View style={styles.enhancedSliderContainer}>
-                                <Slider
-                                    style={styles.slider}
-                                    minimumValue={0}
-                                    maximumValue={selectedTruckVehicle.capacityPayloadKg}
-                                    value={parseFloat(truckForm.weight) || 10}
-                                    onValueChange={(value) => setTruckForm((s) => ({ ...s, weight: value.toString() }))}
-                                    minimumTrackTintColor={selectedTruckVehicle.color}
-                                    maximumTrackTintColor={Colors.border}
-                                    thumbStyle={styles.sliderThumb}
-                                    trackStyle={styles.sliderTrack}
-                                />
-                                <View style={styles.sliderLabels}>
-                                    <Text style={styles.sliderLabel}>0 kg</Text>
-                                    <Text style={styles.sliderLabel}>{selectedTruckVehicle.capacityPayloadKg} kg</Text>
-                                </View>
-                            </View>
-                            
-                            {/* Container Type */}
-                            {renderDrawerSelector(
-                                'Container Type',
-                                truckDrawerStates.containerOpen,
-                                () => toggleTruckDrawer('containerOpen'),
-                                CONTAINER_TYPES,
-                                truckForm.containerType,
-                                selectTruckContainer,
-                                'archive-outline'
-                            )}
-                            
-                            {/* Content Types Multi-Selector */}
-                            <Text style={styles.fieldLabel}>Content Types (Select Multiple)</Text>
-                            <View style={styles.multiSelectContainer}>
-                                {PACKAGE_CONTENTS.map((content) => {
-                                    const isSelected = truckForm.contentTypes?.includes(content.key) || false;
-                                    return (
-                                        <TouchableOpacity
-                                            key={content.key}
-                                            style={[
-                                                styles.multiSelectItem,
-                                                isSelected ? styles.multiSelectItemActive : null
-                                            ]}
-                                            onPress={() => toggleTruckContentType(content.key)}
-                                        >
-                                            <View style={styles.multiSelectItemContent}>
-                                                <View style={[
-                                                    styles.multiSelectCheckbox,
-                                                    isSelected ? styles.multiSelectCheckboxActive : null
-                                                ]}>
-                                                    {isSelected && (
-                                                        <Ionicons name="checkmark" size={16} color="#fff" />
-                                                    )}
-                                                </View>
-                                                <Ionicons 
-                                                    name={content.icon} 
-                                                    size={20} 
-                                                    color={isSelected ? '#fff' : Colors.primary} 
-                                                />
-                                                <Text style={[
-                                                    styles.multiSelectItemText,
-                                                    isSelected ? styles.multiSelectItemTextActive : null
-                                                ]}>
-                                                    {content.label}
-                                                </Text>
-                                            </View>
-                                        </TouchableOpacity>
-                                    );
-                                })}
-                            </View>
-                            
-                            {/* Selected Content Summary */}
-                            {truckForm.contentTypes && truckForm.contentTypes.length > 0 && (
-                                <View style={styles.selectedContentSummary}>
-                                    <Text style={styles.selectedContentTitle}>
-                                        Selected: {truckForm.contentTypes.length} content type{truckForm.contentTypes.length > 1 ? 's' : ''}
-                                    </Text>
-                                    <View style={styles.selectedContentTags}>
-                                        {truckForm.contentTypes.map((contentKey) => {
-                                            const content = PACKAGE_CONTENTS.find(c => c.key === contentKey);
-                                            return (
-                                                <View key={contentKey} style={styles.selectedContentTag}>
-                                                    <Ionicons name={content?.icon} size={14} color={Colors.primary} />
-                                                    <Text style={styles.selectedContentTagText}>{content?.label}</Text>
-                                                </View>
-                                            );
-                                        })}
-                                    </View>
-                                </View>
-                            )}
-                            
-                            {/* Dimensions */}
-                            <Text style={styles.fieldLabel}>Dimensions (Optional)</Text>
-                            <View style={styles.enhancedInputContainer}>
-                                <Ionicons name="resize-outline" size={20} color={Colors.mutedText} />
-                                <TextInput 
-                                    style={styles.enhancedInput} 
-                                    placeholder="e.g., 10ft × 6ft × 4ft" 
-                                    value={truckForm.dimensions} 
-                                    onChangeText={(t) => setTruckForm((s) => ({ ...s, dimensions: t }))} 
-                                />
-                            </View>
-                        </View>
-                        
-                        {/* Enhanced Sender Details */}
-                        <View style={styles.enhancedSection}>
-                            <Text style={styles.enhancedSectionTitle}>Sender Details</Text>
-                            
-                            <View style={styles.enhancedInputContainer}>
-                                <Ionicons name="person-outline" size={20} color={Colors.mutedText} />
-                                <TextInput 
-                                    style={styles.enhancedInput} 
-                                    placeholder="Sender Name" 
-                                    value={truckForm.senderName} 
-                                    onChangeText={(t) => setTruckForm((s) => ({ ...s, senderName: t }))} 
-                                />
-                            </View>
-                            
-                            <View style={styles.enhancedInputContainer}>
-                                <Ionicons name="call-outline" size={20} color={Colors.mutedText} />
-                                <TextInput 
-                                    style={styles.enhancedInput} 
-                                    placeholder="Sender Phone" 
-                                    keyboardType="phone-pad" 
-                                    value={truckForm.senderPhone} 
-                                    onChangeText={(t) => setTruckForm((s) => ({ ...s, senderPhone: t }))} 
-                                />
-                            </View>
-                        </View>
-                        
-                        {/* Enhanced Receiver Details */}
-                        <View style={styles.enhancedSection}>
-                            <Text style={styles.enhancedSectionTitle}>Receiver Details</Text>
-                            
-                            <View style={styles.enhancedInputContainer}>
-                                <Ionicons name="person-outline" size={20} color={Colors.mutedText} />
-                                <TextInput 
-                                    style={styles.enhancedInput} 
-                                    placeholder="Receiver Name" 
-                                    value={truckForm.receiverName} 
-                                    onChangeText={(t) => setTruckForm((s) => ({ ...s, receiverName: t }))} 
-                                />
-                            </View>
-                            
-                            <View style={styles.enhancedInputContainer}>
-                                <Ionicons name="call-outline" size={20} color={Colors.mutedText} />
-                                <TextInput 
-                                    style={styles.enhancedInput} 
-                                    placeholder="Receiver Phone" 
-                                    keyboardType="phone-pad" 
-                                    value={truckForm.receiverPhone} 
-                                    onChangeText={(t) => setTruckForm((s) => ({ ...s, receiverPhone: t }))} 
-                                />
-                            </View>
-                        </View>
-                        
-                        {renderEstimateFare()}
+                        <Text style={styles.sectionTitle}>Receiver Details</Text>
+                        <Text style={styles.fieldLabel}>Receiver Name *</Text>
+                        <TextInput 
+                            style={styles.input} 
+                            placeholder="Enter receiver name" 
+                            value={truckForm.receiverName} 
+                            onChangeText={(t) => setTruckForm((s) => ({ ...s, receiverName: t }))} 
+                        />
+
+                        <Text style={styles.fieldLabel}>Receiver Phone *</Text>
+                        <TextInput 
+                            style={styles.input} 
+                            placeholder="Enter phone number" 
+                            keyboardType="phone-pad"
+                            value={truckForm.receiverPhone} 
+                            onChangeText={(t) => setTruckForm((s) => ({ ...s, receiverPhone: t }))} 
+                        />
                     </View>
-                </TouchableOpacity>
-            );
+                );
+            }
         }
         if (service === 'bike' || service === 'cab') {
-            return (
-                <View>
-                    <Text style={styles.meta}>No extra details required.</Text>
-                    
-                    {renderEstimateFare()}
-                </View>
-            );
+            // For bike and cab, go directly to review
+            return null;
         }
         if (service === 'packers') {
             if (packersStep === 0) {
@@ -1709,8 +1676,6 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess }, ref) => {
                                 <Text style={styles.summaryTitle}>Selected Items: {getTotalSelectedItems()}</Text>
                             </View>
                         )}
-                        
-                        {renderEstimateFare()}
                 </View>
             );
             }
@@ -1788,6 +1753,15 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess }, ref) => {
 
                 {service === 'all_india_parcel' && (
                     <View style={styles.reviewBox}>
+                        <Text style={styles.sectionTitle}>Sender Details</Text>
+                        {renderRow('Name', allIndiaForm.senderName)}
+                        <View style={styles.divider} />
+                        {renderRow('Phone', allIndiaForm.senderPhone)}
+                    </View>
+                )}
+
+                {service === 'all_india_parcel' && (
+                    <View style={styles.reviewBox}>
                         <Text style={styles.sectionTitle}>Receiver Details</Text>
                         {renderRow('Name', allIndiaForm.receiverName)}
                         <View style={styles.divider} />
@@ -1831,32 +1805,10 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess }, ref) => {
 
                 {service === 'truck' && (
                     <View style={styles.reviewBox}>
-                        <Text style={styles.sectionTitle}>Sender Details</Text>
-                        {renderRow('Name', truckForm.senderName)}
-                        <View style={styles.divider} />
-                        {renderRow('Phone', truckForm.senderPhone)}
-                    </View>
-                )}
-
-                {service === 'truck' && (
-                    <View style={styles.reviewBox}>
                         <Text style={styles.sectionTitle}>Receiver Details</Text>
                         {renderRow('Name', truckForm.receiverName)}
                         <View style={styles.divider} />
                         {renderRow('Phone', truckForm.receiverPhone)}
-                    </View>
-                )}
-
-                {service === 'truck' && (
-                    <View style={styles.reviewBox}>
-                        <Text style={styles.sectionTitle}>Cargo Details</Text>
-                        {renderRow('Type', truckForm.pkgType)}
-                        <View style={styles.divider} />
-                        {renderRow('Weight (kg)', truckForm.weight)}
-                        <View style={styles.divider} />
-                        {renderRow('Dimensions', truckForm.dimensions)}
-                        <View style={styles.divider} />
-                        {renderRow('Description', truckForm.description)}
                     </View>
                 )}
 
@@ -1927,7 +1879,150 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess }, ref) => {
     return (
         <Modal visible={visible} transparent animationType="fade" onRequestClose={close}>
             <LoadingOverlay visible={loading} />
-            <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={close} />
+            
+            {/* Map Background */}
+            <View style={styles.mapBackground}>
+                <MapView 
+                    ref={mapRef} 
+                    style={styles.map} 
+                    initialRegion={region}
+                    showsUserLocation={true}
+                    showsMyLocationButton={false}
+                    scrollEnabled={true}
+                    zoomEnabled={true}
+                    pitchEnabled={true}
+                    rotateEnabled={true}
+                >
+                    <UrlTile urlTemplate={tileUrl} maximumZ={19} flipY={false} />
+                    {contextRef.current?.pickup && (
+                        <Marker 
+                            coordinate={{ latitude: contextRef.current.pickup.lat, longitude: contextRef.current.pickup.lng }} 
+                            pinColor="green" 
+                            title="Pickup"
+                        />
+                    )}
+                    {contextRef.current?.delivery && (
+                        <Marker 
+                            coordinate={{ latitude: contextRef.current.delivery.lat, longitude: contextRef.current.delivery.lng }} 
+                            pinColor="red" 
+                            title="Delivery"
+                        />
+                    )}
+                    {routeCoordinates.length > 0 && (
+                        <Polyline 
+                            coordinates={routeCoordinates} 
+                            strokeColor={Colors.primary} 
+                            strokeWidth={4} 
+                        />
+                    )}
+                </MapView>
+            </View>
+
+            {/* Back Button */}
+            <TouchableOpacity style={styles.backButton} onPress={() => {
+                if (step === 0) {
+                    close();
+                } else if (step === 1) {
+                    if (service === 'truck') {
+                        if (truckStep === 0) {
+                            setStep(0); // Go back to service selection
+                        } else if (truckStep === 1) {
+                            setTruckStep(0); // Go back to vehicle selection
+                        }
+                    } else {
+                        setStep(0);
+                    }
+                } else if (step === 2) {
+                    if (service === 'packers' && packersStep === 1) {
+                        setPackersStep(0);
+                    } else if (service === 'bike' || service === 'cab') {
+                        setStep(0);
+                    } else if (service === 'truck') {
+                        setStep(1); // Go back to receiver details step
+                        setTruckStep(1);
+                    } else {
+                        setStep(1);
+                    }
+                }
+            }}>
+                <Ionicons name="arrow-back" size={24} color="#fff" />
+            </TouchableOpacity>
+
+            {/* Address Labels Overlay */}
+            <View style={styles.addressOverlay}>
+                {contextRef.current?.pickup && (
+                    <View style={[styles.addressLabel, styles.pickupLabel]}>
+                        <View style={styles.labelHeader}>
+                            <View style={styles.labelIconContainer}>
+                                <Ionicons name="location" size={18} color="#fff" />
+                            </View>
+                            <Text style={styles.addressLabelText}>PICKUP</Text>
+                            <TouchableOpacity 
+                                style={styles.editButton} 
+                                onPress={() => handleEditAddress('pickup')}
+                            >
+                                <Ionicons name="create-outline" size={16} color="#fff" />
+                            </TouchableOpacity>
+                        </View>
+                        <Text style={styles.addressText} numberOfLines={2}>{contextRef.current.pickup.address}</Text>
+                    </View>
+                )}
+                {contextRef.current?.delivery && (
+                    <View style={[styles.addressLabel, styles.deliveryLabel]}>
+                        <View style={styles.labelHeader}>
+                            <View style={styles.labelIconContainer}>
+                                <Ionicons name="flag" size={18} color="#fff" />
+                            </View>
+                            <Text style={styles.addressLabelText}>DESTINATION</Text>
+                            <TouchableOpacity 
+                                style={styles.editButton} 
+                                onPress={() => handleEditAddress('delivery')}
+                            >
+                                <Ionicons name="create-outline" size={16} color="#fff" />
+                            </TouchableOpacity>
+                        </View>
+                        <Text style={styles.addressText} numberOfLines={2}>{contextRef.current.delivery.address}</Text>
+                    </View>
+                )}
+            </View>
+
+            {/* Address Editing Modal */}
+            {editingAddress && (
+                <View style={styles.editModal}>
+                    <View style={styles.editModalContent}>
+                        <Text style={styles.editModalTitle}>
+                            Edit {editingAddress === 'pickup' ? 'Pickup' : 'Destination'} Address
+                        </Text>
+                        <TextInput
+                            style={styles.editInput}
+                            placeholder="Search address"
+                            value={editSearch}
+                            onChangeText={handleEditSearch}
+                            onFocus={() => setShowEditResults(true)}
+                        />
+                        {showEditResults && editResults.length > 0 && (
+                            <ScrollView style={styles.editResults}>
+                                {editResults.map((result, index) => (
+                                    <TouchableOpacity
+                                        key={index}
+                                        style={styles.editResultItem}
+                                        onPress={() => handleSelectEditAddress(result)}
+                                    >
+                                        <Text style={styles.editResultText}>{result.address}</Text>
+                                    </TouchableOpacity>
+                                ))}
+                            </ScrollView>
+                        )}
+                        <TouchableOpacity 
+                            style={styles.cancelButton} 
+                            onPress={() => setEditingAddress(null)}
+                        >
+                            <Text style={styles.cancelButtonText}>Cancel</Text>
+                        </TouchableOpacity>
+                    </View>
+                </View>
+            )}
+
             <Animated.View style={[styles.sheet, { transform: [{ translateY }] }]}> 
                 <View style={styles.handle} />
                 <ScrollView contentContainerStyle={styles.content}>
@@ -1943,7 +2038,14 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess }, ref) => {
                                             styles.serviceCard, 
                                             service === s.key ? styles.serviceCardActive : null
                                         ]} 
-                                        onPress={() => setService(s.key)}
+                                        onPress={() => {
+                                            setService(s.key);
+                                            setAutoCalculateFare(true);
+                                            if (s.key === 'bike' || s.key === 'cab') {
+                                                // For bike and cab, go directly to review
+                                                setStep(2);
+                                            }
+                                        }}
                                     >
                                         <View style={[
                                             styles.serviceCardIconContainer,
@@ -1964,68 +2066,96 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess }, ref) => {
                                     </TouchableOpacity>
                                 ))}
                             </View>
-                            <TouchableOpacity style={[styles.primaryBtn, !service ? styles.primaryBtnDisabled : null]} disabled={!service} onPress={() => setStep(1)}>
+                            <TouchableOpacity 
+                                style={[styles.primaryBtn, !service ? styles.primaryBtnDisabled : null]} 
+                                disabled={!service} 
+                                onPress={() => {
+                                    if (service === 'bike' || service === 'cab') {
+                                        setStep(2); // Go directly to review
+                                    } else if (service === 'truck') {
+                                        setStep(1); // Go to vehicle selection
+                                    } else {
+                                        setStep(1); // Go to details form
+                                    }
+                                }}
+                            >
                                 <Text style={styles.primaryBtnTxt}>Continue</Text>
                             </TouchableOpacity>
                         </View>
                     ) : step === 1 ? (
                         <View>
-                            <Text style={styles.title}>Enter Details</Text>
+                            {service !== 'truck' && <Text style={styles.title}>Enter Details</Text>}
+                            {service === 'truck' && truckStep === 0 && <Text style={styles.title}>Choose Your Truck</Text>}
+                            {service === 'truck' && truckStep === 1 && <Text style={styles.title}>Receiver Details</Text>}
                             {renderDetails()}
-                            <View style={styles.rowBetween}>
-                                <TouchableOpacity style={styles.secondaryBtn} onPress={() => setStep(0)}>
-                                    <Text style={styles.secondaryBtnTxt}>Back</Text>
-                                </TouchableOpacity>
-                                {service === 'packers' ? (
+                            {service !== 'truck' && (
+                                <View style={styles.rowBetween}>
+                                    {service === 'packers' ? (
+                                        <TouchableOpacity 
+                                            style={[
+                                                styles.primaryBtn, 
+                                                packersStep === 0 && (!packersForm.receiverName || !packersForm.receiverPhone) ? styles.primaryBtnDisabled : null,
+                                                packersStep === 1 && getTotalSelectedItems() === 0 ? styles.primaryBtnDisabled : null
+                                            ]} 
+                                            disabled={
+                                                (packersStep === 0 && (!packersForm.receiverName || !packersForm.receiverPhone)) ||
+                                                (packersStep === 1 && getTotalSelectedItems() === 0)
+                                            }
+                                            onPress={() => {
+                                                if (packersStep === 0) {
+                                                    setPackersStep(1);
+                                                } else if (packersStep === 1) {
+                                                    setStep(2);
+                                                }
+                                            }}
+                                        >
+                                            <Text style={styles.primaryBtnTxt}>
+                                                {packersStep === 0 ? 'Select Items' : 'Review'}
+                                            </Text>
+                                        </TouchableOpacity>
+
+                                    ) : (
+                                    <TouchableOpacity 
+                                        style={styles.primaryBtn} 
+                                        onPress={() => setStep(2)}
+                                    >
+                                        <Text style={styles.primaryBtnTxt}>Review</Text>
+                                    </TouchableOpacity>
+                                    )}
+                                </View>
+                            )}
+                            
+                            {service === 'truck' && (
+                                <View style={styles.rowBetween}>
                                     <TouchableOpacity 
                                         style={[
                                             styles.primaryBtn, 
-                                            packersStep === 0 && (!packersForm.receiverName || !packersForm.receiverPhone) ? styles.primaryBtnDisabled : null,
-                                            packersStep === 1 && getTotalSelectedItems() === 0 ? styles.primaryBtnDisabled : null
+                                            truckStep === 1 && (!truckForm.receiverName || !truckForm.receiverPhone) ? styles.primaryBtnDisabled : null
                                         ]} 
-                                        disabled={
-                                            (packersStep === 0 && (!packersForm.receiverName || !packersForm.receiverPhone)) ||
-                                            (packersStep === 1 && getTotalSelectedItems() === 0)
-                                        }
+                                        disabled={truckStep === 1 && (!truckForm.receiverName || !truckForm.receiverPhone)}
                                         onPress={() => {
-                                            if (packersStep === 0) {
-                                                setPackersStep(1);
-                                            } else if (packersStep === 1) {
+                                            if (truckStep === 0) {
+                                                // This shouldn't happen as vehicle selection auto-advances
+                                                setTruckStep(1);
+                                            } else if (truckStep === 1) {
                                                 setStep(2);
                                             }
                                         }}
                                     >
                                         <Text style={styles.primaryBtnTxt}>
-                                            {packersStep === 0 ? 'Select Items' : 'Review'}
+                                            {truckStep === 0 ? 'Continue' : 'Review'}
                                         </Text>
                                     </TouchableOpacity>
-
-                                ) : (
-                                <TouchableOpacity style={styles.primaryBtn} onPress={() => setStep(2)}>
-                                    <Text style={styles.primaryBtnTxt}>Review</Text>
-                                </TouchableOpacity>
-                                )}
-                            </View>
+                                </View>
+                            )}
                         </View>
                     ) : (
                         <View>
                             <Text style={styles.title}>Review</Text>
                             {renderReview()}
                             <View style={styles.rowBetween}>
-                                <TouchableOpacity 
-                                    style={styles.secondaryBtn} 
-                                    onPress={() => {
-                                        if (service === 'packers' && packersStep === 1) {
-                                            setPackersStep(0);
-                                        } else {
-                                            setStep(1);
-                                        }
-                                    }}
-                                >
-                                    <Text style={styles.secondaryBtnTxt}>Back</Text>
-                                </TouchableOpacity>
-                                <TouchableOpacity style={styles.primaryBtn} onPress={submit}>
-                                    <Text style={styles.primaryBtnTxt}>Submit</Text>
+                                <TouchableOpacity style={styles.fullWidthBtn} onPress={submit}>
+                                    <Text style={styles.fullWidthBtnTxt}>Book Now</Text>
                                 </TouchableOpacity>
                             </View>
                         </View>
@@ -2036,10 +2166,190 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess }, ref) => {
     );
 });
 
+// Helper function for address search
+async function searchPlaces(query) {
+    const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=5&addressdetails=1&countrycodes=in`;
+    const res = await fetch(url, { headers: { 'Accept-Language': 'en', 'User-Agent': 'WinkgetExpress/1.0' } });
+    const contentType = res.headers.get('content-type');
+    if (!contentType || !contentType.includes('application/json')) return [];
+    const list = await res.json();
+    if (!Array.isArray(list)) return [];
+    return list.map((item) => {
+        let displayAddress = item.display_name;
+        if (item.address) {
+            const a = item.address; const parts = [];
+            if (a.house_number) parts.push(a.house_number);
+            if (a.road) parts.push(a.road);
+            if (a.suburb) parts.push(a.suburb);
+            if (a.city || a.town || a.village) parts.push(a.city || a.town || a.village);
+            if (a.state) parts.push(a.state);
+            if (a.postcode) parts.push(a.postcode);
+            if (parts.length) displayAddress = parts.join(', ');
+        }
+        return { lat: parseFloat(item.lat), lng: parseFloat(item.lon), address: displayAddress };
+    });
+}
+
 const styles = StyleSheet.create({
-    backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.25)' },
-    sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(255,255,255,0.94)', borderTopLeftRadius: Radius.xl, borderTopRightRadius: Radius.xl, paddingBottom: Spacing.lg, maxHeight: '85%',
-        shadowColor: Colors.shadow, shadowOffset: { width: 0, height: -12 }, shadowOpacity: 0.2, shadowRadius: 24 },
+    // Map background styles
+    mapBackground: { 
+        position: 'absolute', 
+        top: 0, 
+        left: 0, 
+        right: 0, 
+        bottom: 0, 
+        zIndex: 1 
+    },
+    map: { 
+        flex: 1 
+    },
+    // Back button styles
+    backButton: {
+        position: 'absolute',
+        bottom: '45%',
+        left: 20,
+        width: 48,
+        height: 48,
+        borderRadius: 24,
+        backgroundColor: 'rgba(0, 0, 0, 0.6)',
+        alignItems: 'center',
+        justifyContent: 'center',
+        zIndex: 20,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.3,
+        shadowRadius: 4,
+        elevation: 5,
+        marginBottom: 10,
+    },
+    // Address overlay styles
+    addressOverlay: { 
+        position: 'absolute', 
+        top: 20, 
+        left: Spacing.lg, 
+        right: Spacing.lg, 
+        zIndex: 12 
+    },
+    addressLabel: { 
+        borderRadius: 12, 
+        marginBottom: Spacing.sm,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.1,
+        shadowRadius: 6,
+        elevation: 4,
+        overflow: 'hidden',
+    },
+    pickupLabel: {
+        backgroundColor: 'rgba(76, 175, 80, 0.8)',
+        borderLeftWidth: 3,
+        borderLeftColor: 'rgba(46, 125, 50, 0.6)',
+    },
+    deliveryLabel: {
+        backgroundColor: 'rgba(255, 87, 34, 0.8)',
+        borderLeftWidth: 3,
+        borderLeftColor: 'rgba(216, 67, 21, 0.6)',
+    },
+    labelHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: Spacing.sm,
+        paddingTop: Spacing.xs,
+        paddingBottom: Spacing.xs,
+    },
+    labelIconContainer: {
+        width: 24,
+        height: 24,
+        borderRadius: 12,
+        backgroundColor: 'rgba(255, 255, 255, 0.2)',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginRight: Spacing.xs,
+    },
+    addressLabelText: { 
+        fontSize: 10, 
+        fontWeight: '600', 
+        color: '#fff', 
+        letterSpacing: 0.3,
+        flex: 1,
+    },
+    addressText: { 
+        fontSize: 12, 
+        color: '#fff', 
+        lineHeight: 16,
+        paddingHorizontal: Spacing.sm,
+        paddingBottom: Spacing.sm,
+        fontWeight: '400',
+    },
+    editButton: { 
+        width: 28,
+        height: 28,
+        borderRadius: 14,
+        backgroundColor: 'rgba(255, 255, 255, 0.2)',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    // Address editing modal styles
+    editModal: { 
+        position: 'absolute', 
+        top: 0, 
+        left: 0, 
+        right: 0, 
+        bottom: 0, 
+        backgroundColor: 'rgba(0, 0, 0, 0.5)', 
+        zIndex: 20, 
+        justifyContent: 'center', 
+        alignItems: 'center' 
+    },
+    editModalContent: { 
+        backgroundColor: '#fff', 
+        borderRadius: Radius.lg, 
+        padding: Spacing.xl, 
+        width: '90%', 
+        maxHeight: '70%' 
+    },
+    editModalTitle: { 
+        fontSize: 18, 
+        fontWeight: '700', 
+        color: Colors.text, 
+        marginBottom: Spacing.lg, 
+        textAlign: 'center' 
+    },
+    editInput: { 
+        backgroundColor: '#f8f9fa', 
+        borderWidth: 1, 
+        borderColor: Colors.border, 
+        borderRadius: Radius.md, 
+        padding: Spacing.md, 
+        fontSize: 16, 
+        marginBottom: Spacing.md 
+    },
+    editResults: { 
+        maxHeight: 200, 
+        marginBottom: Spacing.lg 
+    },
+    editResultItem: { 
+        padding: Spacing.md, 
+        borderBottomWidth: 1, 
+        borderBottomColor: Colors.border 
+    },
+    editResultText: { 
+        fontSize: 14, 
+        color: Colors.text 
+    },
+    cancelButton: { 
+        backgroundColor: Colors.border, 
+        padding: Spacing.md, 
+        borderRadius: Radius.md, 
+        alignItems: 'center' 
+    },
+    cancelButtonText: { 
+        color: Colors.text, 
+        fontWeight: '600' 
+    },
+    backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'transparent', zIndex: 5 },
+    sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '50%', backgroundColor: 'rgba(255,255,255,0.98)', borderTopLeftRadius: Radius.xl, borderTopRightRadius: Radius.xl, paddingTop: Spacing.lg, paddingBottom: Spacing.lg,
+        shadowColor: Colors.shadow, shadowOffset: { width: 0, height: -12 }, shadowOpacity: 0.2, shadowRadius: 24, zIndex: 15 },
     handle: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: Colors.border, marginTop: Spacing.md },
     content: { padding: Spacing.xl, gap: Spacing.md },
     title: { fontSize: 16, fontWeight: '800', color: Colors.text, marginBottom: Spacing.sm },
@@ -2048,11 +2358,11 @@ const styles = StyleSheet.create({
     grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     serviceBtn: { paddingVertical: 10, paddingHorizontal: 12, borderRadius: 18, borderWidth: 1, borderColor: Colors.border, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', gap: 8,
         shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 8 },
-    serviceBtnActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
+    serviceBtnActive: { backgroundColor: '#F59E0B', borderColor: '#F59E0B' },
     serviceTxt: { color: Colors.text },
-    serviceIconWrap: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(42,94,228,0.08)' },
+    serviceIconWrap: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(245,158,11,0.08)' },
     serviceTxtActive: { color: '#fff', fontWeight: '700' },
-    primaryBtn: { backgroundColor: Colors.primary, paddingVertical: 12, paddingHorizontal: 18, borderRadius: Radius.lg, alignItems: 'center', marginTop: Spacing.md },
+    primaryBtn: { backgroundColor: '#F59E0B', paddingVertical: 12, paddingHorizontal: 18, borderRadius: Radius.lg, alignItems: 'center', marginTop: Spacing.md },
     primaryBtnDisabled: { opacity: 0.5 },
     primaryBtnTxt: { color: '#fff', fontWeight: '700' },
     secondaryBtn: { backgroundColor: Colors.background, borderWidth: 1, borderColor: Colors.border, paddingVertical: 12, paddingHorizontal: 18, borderRadius: Radius.lg },
@@ -2066,7 +2376,7 @@ const styles = StyleSheet.create({
     tagActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
     tagTxt: { color: Colors.text },
     tagTxtActive: { color: '#fff' },
-    rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: Spacing.sm },
+    rowBetween: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: Spacing.sm },
     timeline: { flexDirection: 'row', alignItems: 'center', marginBottom: Spacing.sm },
     timelineRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 6, paddingHorizontal: Spacing.md },
     timelineStep: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flex: 1 },
@@ -2074,12 +2384,12 @@ const styles = StyleSheet.create({
     labelItem: { flex: 1, alignItems: 'center' },
     timelineItem: { flexDirection: 'row', alignItems: 'center' },
     bullet: { width: 12, height: 12, borderRadius: 6, backgroundColor: Colors.border },
-    bulletActive: { backgroundColor: Colors.primary },
+    bulletActive: { backgroundColor: '#F59E0B' },
     connector: { width: 24, height: 2, backgroundColor: Colors.border, marginHorizontal: 8 },
     connectorFlex: { flex: 1, height: 2, backgroundColor: Colors.border, marginHorizontal: 8 },
     connectorHalf: { flex: 1, height: 2, backgroundColor: Colors.border },
     connectorHalfEmpty: { flex: 1, height: 2, backgroundColor: 'transparent' },
-    connectorActive: { backgroundColor: Colors.primary },
+    connectorActive: { backgroundColor: '#F59E0B' },
     bulletLabel: { color: Colors.mutedText, textAlign: 'center' },
     bulletLabelActive: { color: Colors.text, fontWeight: '700' },
     reviewBox: { backgroundColor: '#fff', borderWidth: 1, borderColor: Colors.border, borderRadius: Radius.md, padding: Spacing.md, marginBottom: Spacing.md,
@@ -2091,12 +2401,12 @@ const styles = StyleSheet.create({
     // Estimate Fare Styles
     estimateFareContainer: { marginTop: Spacing.md, marginBottom: Spacing.sm },
     estimateFareBtn: { 
-        backgroundColor: Colors.primary, 
+        backgroundColor: '#F59E0B', 
         borderRadius: Radius.lg, 
         paddingVertical: 14, 
         paddingHorizontal: 20,
         marginBottom: Spacing.md,
-        shadowColor: Colors.shadow, 
+        shadowColor: '#F59E0B', 
         shadowOffset: { width: 0, height: 4 }, 
         shadowOpacity: 0.15, 
         shadowRadius: 8,
@@ -2118,9 +2428,9 @@ const styles = StyleSheet.create({
         fontSize: 16 
     },
     fareDisplay: { 
-        backgroundColor: '#f8f9ff', 
+        backgroundColor: '#fefbf3', 
         borderWidth: 1, 
-        borderColor: Colors.primary, 
+        borderColor: '#F59E0B', 
         borderRadius: Radius.md, 
         padding: Spacing.md,
         marginTop: Spacing.sm 
@@ -2132,7 +2442,7 @@ const styles = StyleSheet.create({
         marginBottom: 8 
     },
     fareLabel: { 
-        color: Colors.primary, 
+        color: '#F59E0B', 
         fontWeight: '700', 
         fontSize: 14 
     },
@@ -2851,6 +3161,24 @@ const styles = StyleSheet.create({
         color: '#fff',
         fontWeight: '700'
     },
+    drawerOptionSizeSymbol: {
+        fontSize: 16,
+        fontWeight: '700',
+        color: Colors.text
+    },
+    drawerOptionSizeSymbolSelected: {
+        color: '#fff',
+        fontWeight: '800'
+    },
+    drawerOptionWeightRange: {
+        fontSize: 16,
+        fontWeight: '400',
+        color: Colors.mutedText
+    },
+    drawerOptionWeightRangeSelected: {
+        color: 'rgba(255, 255, 255, 0.8)',
+        fontWeight: '500'
+    },
     formContainer: {
         flex: 1
     },
@@ -3198,8 +3526,8 @@ const styles = StyleSheet.create({
         marginBottom: Spacing.md
     },
     serviceCardActive: {
-        borderColor: Colors.primary,
-        backgroundColor: '#F8FAFF',
+        borderColor: '#F59E0B',
+        backgroundColor: '#fefbf3',
         shadowOpacity: 0.15,
         elevation: 6
     },
@@ -3207,18 +3535,18 @@ const styles = StyleSheet.create({
         width: 56,
         height: 56,
         borderRadius: 28,
-        backgroundColor: '#F0F9FF',
+        backgroundColor: '#fef3c7',
         alignItems: 'center',
         justifyContent: 'center',
         marginBottom: Spacing.md,
-        shadowColor: Colors.primary,
+        shadowColor: '#F59E0B',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.1,
         shadowRadius: 4,
         elevation: 2
     },
     serviceCardIconContainerActive: {
-        backgroundColor: Colors.primary,
+        backgroundColor: '#F59E0B',
         shadowOpacity: 0.2,
         elevation: 4
     },
@@ -3230,8 +3558,164 @@ const styles = StyleSheet.create({
         lineHeight: 18
     },
     serviceCardTextActive: {
-        color: Colors.primary,
+        color: '#F59E0B',
         fontWeight: '700'
+    },
+    // Compact Truck Vehicle Styles
+    compactHeader: {
+        alignItems: 'center',
+        marginBottom: Spacing.lg,
+        paddingHorizontal: Spacing.lg
+    },
+    compactTitle: {
+        fontSize: 18,
+        fontWeight: '800',
+        color: '#F59E0B',
+        marginBottom: Spacing.sm,
+        textAlign: 'center'
+    },
+    compactSubtitle: {
+        fontSize: 14,
+        color: '#6B7280',
+        textAlign: 'center',
+        lineHeight: 20
+    },
+    compactVehicleGrid: {
+        gap: Spacing.md,
+        marginBottom: Spacing.lg
+    },
+    compactVehicleCard: {
+        backgroundColor: '#fff',
+        borderRadius: 12,
+        padding: Spacing.md,
+        borderWidth: 2,
+        borderColor: '#E5E7EB',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.08,
+        shadowRadius: 8,
+        elevation: 3,
+        position: 'relative',
+        flexDirection: 'row',
+        alignItems: 'center'
+    },
+    compactVehicleCardActive: {
+        borderColor: '#1E3A8A',
+        backgroundColor: '#F8FAFC',
+        shadowOpacity: 0.15,
+        elevation: 6
+    },
+    compactVehicleIconContainer: {
+        width: 48,
+        height: 48,
+        borderRadius: 24,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginRight: Spacing.md,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.1,
+        shadowRadius: 4,
+        elevation: 2
+    },
+    compactVehicleIcon: {
+        fontSize: 24
+    },
+    compactVehicleContent: {
+        flex: 1
+    },
+    compactVehicleName: {
+        fontSize: 16,
+        fontWeight: '700',
+        color: '#1F2937',
+        marginBottom: Spacing.xs
+    },
+    compactVehicleNameActive: {
+        color: '#1E3A8A'
+    },
+    compactVehicleSpecs: {
+        flexDirection: 'row',
+        marginBottom: Spacing.xs,
+        gap: Spacing.md
+    },
+    compactSpecItem: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4
+    },
+    compactSpecText: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: '#6B7280'
+    },
+    compactVehiclePricing: {
+        marginTop: Spacing.xs
+    },
+    compactPriceText: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: '#1E3A8A'
+    },
+    compactSelectedIndicator: {
+        position: 'absolute',
+        top: Spacing.sm,
+        right: Spacing.sm,
+        backgroundColor: '#10B981',
+        borderRadius: 10,
+        padding: 2
+    },
+    compactPrimaryBtn: {
+        backgroundColor: '#1E3A8A',
+        borderRadius: 12,
+        paddingVertical: Spacing.md,
+        paddingHorizontal: Spacing.lg,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: Spacing.sm,
+        shadowColor: '#1E3A8A',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.3,
+        shadowRadius: 8,
+        elevation: 6
+    },
+    compactPrimaryBtnDisabled: {
+        backgroundColor: '#9CA3AF',
+        shadowOpacity: 0.1
+    },
+    compactPrimaryBtnText: {
+        color: '#fff',
+        fontWeight: '700',
+        fontSize: 16
+    },
+    // Full Width Button Styles
+    fullWidthBtn: {
+        backgroundColor: '#F59E0B',
+        paddingVertical: 16,
+        paddingHorizontal: 24,
+        borderRadius: 12,
+        alignItems: 'center',
+        marginTop: Spacing.md,
+        width: '100%',
+        shadowColor: '#F59E0B',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.3,
+        shadowRadius: 8,
+        elevation: 6
+    },
+    fullWidthBtnTxt: {
+        color: '#fff',
+        fontWeight: '700',
+        fontSize: 18
+    },
+    // Read-only input styles
+    readOnlyInput: {
+        backgroundColor: '#F9FAFB',
+        borderColor: '#E5E7EB'
+    },
+    readOnlyText: {
+        color: '#6B7280',
+        fontStyle: 'italic'
     },
 });
 

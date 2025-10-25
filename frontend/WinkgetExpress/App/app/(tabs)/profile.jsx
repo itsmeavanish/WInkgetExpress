@@ -101,7 +101,7 @@ const renderHistoryTab = () => {
 }
 
 const styles = StyleSheet.create({
-	container: { flex: 1, backgroundColor: Colors.background },
+	container: { flex: 1, backgroundColor: Colors.background, paddingTop: 60 },
     tabContainer: { flexDirection: 'row', backgroundColor: '#fff', marginHorizontal: Spacing.lg, marginTop: Spacing.lg, borderRadius: Radius.lg, padding: 4, borderWidth: 1, borderColor: Colors.border,
         shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.08, shadowRadius: 12, elevation: 2 },
 	tab: { 

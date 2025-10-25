@@ -171,7 +171,7 @@ export default function ParcelTracking({ parcelId, onStatusUpdate }) {
     <View style={styles.container}>
       <LoadingOverlay visible={loading && !refreshing} />
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} style={{ paddingTop: 60 }}>
         {/* Header */}
         <View style={styles.header}>
           <Text style={styles.title}>Parcel #{parcel._id?.slice(-6)}</Text>
@@ -188,49 +188,7 @@ export default function ParcelTracking({ parcelId, onStatusUpdate }) {
 
         <Text style={styles.description}>{statusConfig.description}</Text>
 
-        {/* Parcel Details */}
-        <View style={styles.detailsCard}>
-          <Text style={styles.cardTitle}>Parcel Details</Text>
-          <View style={styles.detailRow}>
-            <Text style={styles.detailLabel}>Fare:</Text>
-            <Text style={styles.detailValue}>₹{parcel.fareEstimate}</Text>
-          </View>
-          <View style={styles.detailRow}>
-            <Text style={styles.detailLabel}>Vehicle:</Text>
-            <Text style={styles.detailValue}>
-              {parcel.vehicleType === 'truck' && parcel.vehicleSubType 
-                ? parcel.vehicleSubType 
-                : parcel.vehicleType}
-            </Text>
-          </View>
-          <View style={styles.detailRow}>
-            <Text style={styles.detailLabel}>Package:</Text>
-            <Text style={styles.detailValue}>
-              {parcel.package?.name} ({parcel.package?.size})
-            </Text>
-          </View>
-        </View>
-
-        {/* Location Details */}
-        <View style={styles.detailsCard}>
-          <Text style={styles.cardTitle}>Location Details</Text>
-          <View style={styles.locationRow}>
-            <Text style={styles.locationLabel}>From:</Text>
-            <Text style={styles.locationValue}>{parcel.pickup?.address}</Text>
-          </View>
-          <View style={styles.locationRow}>
-            <Text style={styles.locationLabel}>To:</Text>
-            <Text style={styles.locationValue}>{parcel.delivery?.address}</Text>
-          </View>
-          <View style={styles.locationRow}>
-            <Text style={styles.locationLabel}>Receiver:</Text>
-            <Text style={styles.locationValue}>
-              {parcel.receiverName} • {parcel.receiverContact}
-            </Text>
-          </View>
-        </View>
-
-        {/* Captain Details (if accepted) */}
+        {/* Captain Details (if accepted) - Show immediately after status */}
         {parcel.status === "accepted" && parcel.captainRef && (
           <View style={styles.detailsCard}>
             <Text style={styles.cardTitle}>Captain Details</Text>
@@ -286,6 +244,48 @@ export default function ParcelTracking({ parcelId, onStatusUpdate }) {
             </Text>
           </View>
         )}
+
+        {/* Parcel Details */}
+        <View style={styles.detailsCard}>
+          <Text style={styles.cardTitle}>Parcel Details</Text>
+          <View style={styles.detailRow}>
+            <Text style={styles.detailLabel}>Fare:</Text>
+            <Text style={styles.detailValue}>₹{parcel.fareEstimate}</Text>
+          </View>
+          <View style={styles.detailRow}>
+            <Text style={styles.detailLabel}>Vehicle:</Text>
+            <Text style={styles.detailValue}>
+              {parcel.vehicleType === 'truck' && parcel.vehicleSubType 
+                ? parcel.vehicleSubType 
+                : parcel.vehicleType}
+            </Text>
+          </View>
+          <View style={styles.detailRow}>
+            <Text style={styles.detailLabel}>Package:</Text>
+            <Text style={styles.detailValue}>
+              {parcel.package?.name} ({parcel.package?.size})
+            </Text>
+          </View>
+        </View>
+
+        {/* Location Details */}
+        <View style={styles.detailsCard}>
+          <Text style={styles.cardTitle}>Location Details</Text>
+          <View style={styles.locationRow}>
+            <Text style={styles.locationLabel}>From:</Text>
+            <Text style={styles.locationValue}>{parcel.pickup?.address}</Text>
+          </View>
+          <View style={styles.locationRow}>
+            <Text style={styles.locationLabel}>To:</Text>
+            <Text style={styles.locationValue}>{parcel.delivery?.address}</Text>
+          </View>
+          <View style={styles.locationRow}>
+            <Text style={styles.locationLabel}>Receiver:</Text>
+            <Text style={styles.locationValue}>
+              {parcel.receiverName} • {parcel.receiverContact}
+            </Text>
+          </View>
+        </View>
 
         {/* OTP Verification (only when delivered) */}
         {parcel.status === "delivered" && !parcel.otp?.verified && (
