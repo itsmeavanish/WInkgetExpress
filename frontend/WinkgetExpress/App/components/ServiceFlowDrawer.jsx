@@ -174,11 +174,14 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
     const [routeCoordinates, setRouteCoordinates] = useState([]);
     const [drawerHeight, setDrawerHeight] = useState(0.5); // 50% of screen height
     const [isDragging, setIsDragging] = useState(false);
+    const [isResizing, setIsResizing] = useState(false);
+    const [startY, setStartY] = useState(0);
+    const [startHeight, setStartHeight] = useState(0);
     
     // Screen dimensions
     const screenHeight = Dimensions.get('window').height;
-    const minHeight = screenHeight * 0.3; // 30% from bottom
-    const maxHeight = screenHeight * 0.95; // 95% of screen
+    const minHeight = screenHeight * 0.2; // 20% minimum for freestyle
+    const maxHeight = screenHeight * 0.9; // 90% maximum for freestyle
 
     // Map configuration
     const mapTilerKey = process.env.EXPO_PUBLIC_MAPTILER_KEY;
@@ -378,6 +381,8 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
         setEstimatedFare(null);
         setAutoCalculateFare(true);
         setDrawerHeight(0.5); // Reset to 50% height
+        setIsResizing(false); // Reset resizing state
+        setIsDragging(false); // Reset dragging state
         setVisible(true);
         
         // Start with drawer off-screen (below the screen)
@@ -394,6 +399,8 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
     };
 
     const close = () => {
+        setIsResizing(false); // Reset resizing state
+        setIsDragging(false); // Reset dragging state
         Animated.timing(translateY, { toValue: 400, duration: 250, easing: Easing.in(Easing.ease), useNativeDriver: true }).start(() => {
             setVisible(false);
             onClose && onClose();
@@ -405,19 +412,86 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
     // Track the starting height when gesture begins
     const startHeightRef = useRef(0);
     
-    // Pan gesture for dragging the drawer
+    // Touch handlers for resizing
+    const handleTouchStart = (event) => {
+        const touch = event.nativeEvent.touches[0];
+        setStartY(touch.pageY);
+        setStartHeight(drawerHeight * screenHeight);
+        setIsResizing(true);
+        setIsDragging(false); // Disable pan gesture when resizing
+        // Temporarily disable scrolling during resize
+        if (scrollViewRef.current) {
+            scrollViewRef.current.setNativeProps({ scrollEnabled: false });
+        }
+    };
+    
+    const handleTouchMove = (event) => {
+        if (!isResizing) return;
+        
+        const touch = event.nativeEvent.touches[0];
+        const deltaY = startY - touch.pageY; // Inverted: drag up = positive delta
+        const newHeight = startHeight + deltaY;
+        
+        // Apply limits with smooth resistance
+        let clampedHeight = Math.max(minHeight, Math.min(maxHeight, newHeight));
+        
+        // Add resistance at edges
+        if (newHeight < minHeight) {
+            const resistance = (minHeight - newHeight) * 0.3;
+            clampedHeight = minHeight - resistance;
+        } else if (newHeight > maxHeight) {
+            const resistance = (newHeight - maxHeight) * 0.3;
+            clampedHeight = maxHeight + resistance;
+        }
+        
+        const newDrawerHeight = clampedHeight / screenHeight;
+        setDrawerHeight(newDrawerHeight);
+    };
+    
+    const handleTouchEnd = () => {
+        if (!isResizing) return;
+        
+        setIsResizing(false);
+        setIsDragging(true); // Re-enable pan gesture
+        
+        // Re-enable scrolling after resize
+        if (scrollViewRef.current) {
+            scrollViewRef.current.setNativeProps({ scrollEnabled: true });
+        }
+        
+        // Snap back to limits if dragged beyond
+        const currentHeight = drawerHeight * screenHeight;
+        let finalHeight = currentHeight;
+        
+        if (currentHeight < minHeight) {
+            finalHeight = minHeight;
+        } else if (currentHeight > maxHeight) {
+            finalHeight = maxHeight;
+        }
+        
+        if (finalHeight !== currentHeight) {
+            const finalDrawerHeight = finalHeight / screenHeight;
+            setDrawerHeight(finalDrawerHeight);
+        }
+    };
+    
+    // Pan gesture for dragging the drawer (only when not resizing)
     const panGesture = Gesture.Pan()
+        .enabled(!isResizing) // Disable when resizing
         .onStart(() => {
+            if (isResizing) return;
             startHeightRef.current = drawerHeight * screenHeight;
             setIsDragging(true);
         })
         .onUpdate((event) => {
+            if (isResizing) return;
             const newHeight = startHeightRef.current - event.translationY;
             const clampedHeight = Math.max(minHeight, Math.min(maxHeight, newHeight));
             const newDrawerHeight = clampedHeight / screenHeight;
             setDrawerHeight(newDrawerHeight);
         })
         .onEnd((event) => {
+            if (isResizing) return;
             setIsDragging(false);
             const currentHeight = drawerHeight * screenHeight;
             const velocity = event.velocityY;
@@ -430,13 +504,13 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
                 // Fast swipe down - go to min height
                 targetHeight = minHeight;
             } else {
-                // Snap to nearest position (30%, 50%, 95%)
-                if (currentHeight <= screenHeight * 0.4) {
-                    targetHeight = minHeight; // 30%
+                // Snap to nearest position (20%, 50%, 90%)
+                if (currentHeight <= screenHeight * 0.35) {
+                    targetHeight = minHeight; // 20%
                 } else if (currentHeight <= screenHeight * 0.7) {
                     targetHeight = screenHeight * 0.5; // 50%
                 } else {
-                    targetHeight = maxHeight; // 95%
+                    targetHeight = maxHeight; // 90%
                 }
             }
             
@@ -1965,35 +2039,6 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
                 </MapView>
             </View>
 
-            {/* Back Button */}
-            <TouchableOpacity style={styles.backButton} onPress={() => {
-                if (step === 0) {
-                    close();
-                } else if (step === 1) {
-                    if (service === 'truck') {
-                        if (truckStep === 0) {
-                            setStep(0); // Go back to service selection
-                        } else if (truckStep === 1) {
-                            setTruckStep(0); // Go back to vehicle selection
-                        }
-                    } else {
-                        setStep(0);
-                    }
-                } else if (step === 2) {
-                    if (service === 'packers' && packersStep === 1) {
-                        setPackersStep(0);
-                    } else if (service === 'bike' || service === 'cab') {
-                        setStep(0);
-                    } else if (service === 'truck') {
-                        setStep(1); // Go back to receiver details step
-                        setTruckStep(1);
-                    } else {
-                        setStep(1);
-                    }
-                }
-            }}>
-                <Ionicons name="arrow-back" size={24} color="#fff" />
-            </TouchableOpacity>
 
             {/* Address Labels Overlay */}
             <View style={styles.addressOverlay}>
@@ -2139,14 +2184,57 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
             <Animated.View style={[styles.sheet, { height: drawerHeight * screenHeight, transform: [{ translateY }] }]}> 
                 <GestureDetector gesture={panGesture}>
                     <View style={styles.handleContainer}>
-                        <View style={styles.handle} />
+                        <View 
+                            style={[styles.handle, isResizing && styles.handleResizing]}
+                            onTouchStart={handleTouchStart}
+                            onTouchMove={handleTouchMove}
+                            onTouchEnd={handleTouchEnd}
+                        />
+                        {/* Resize indicator */}
+                        {isResizing && (
+                            <Animated.View style={styles.resizeIndicator}>
+                                <Text style={styles.resizeText}>
+                                    {Math.round(drawerHeight * 100)}% of screen
+                                </Text>
+                            </Animated.View>
+                        )}
                     </View>
                 </GestureDetector>
+                
+                {/* Back Button - Now inside drawer */}
+                <TouchableOpacity style={styles.backButtonRelative} onPress={() => {
+                    if (step === 0) {
+                        close();
+                    } else if (step === 1) {
+                        if (service === 'truck') {
+                            if (truckStep === 0) {
+                                setStep(0); // Go back to service selection
+                            } else if (truckStep === 1) {
+                                setTruckStep(0); // Go back to vehicle selection
+                            }
+                        } else {
+                            setStep(0);
+                        }
+                    } else if (step === 2) {
+                        if (service === 'packers' && packersStep === 1) {
+                            setPackersStep(0);
+                        } else if (service === 'bike' || service === 'cab') {
+                            setStep(0);
+                        } else if (service === 'truck') {
+                            setStep(1); // Go back to receiver details step
+                            setTruckStep(1);
+                        } else {
+                            setStep(1);
+                        }
+                    }
+                }}>
+                    <Ionicons name="arrow-back" size={24} color="#fff" />
+                </TouchableOpacity>
                 <ScrollView 
                     ref={scrollViewRef}
                     contentContainerStyle={styles.content}
                     showsVerticalScrollIndicator={false}
-                    scrollEnabled={!isDragging}
+                    scrollEnabled={true}
                 >
                     {renderTimeline()}
                     {step === 0 ? (
@@ -2325,7 +2413,7 @@ const styles = StyleSheet.create({
     map: { 
         flex: 1 
     },
-    // Back button styles
+    // Back button styles - Fixed position (old)
     backButton: {
         position: 'absolute',
         bottom: '45%',
@@ -2343,6 +2431,24 @@ const styles = StyleSheet.create({
         shadowRadius: 4,
         elevation: 5,
         marginBottom: 10,
+    },
+    // Back button styles - Relative to drawer
+    backButtonRelative: {
+        position: 'absolute',
+        top: 5,
+        left: 10,
+        width: 40,
+        height: 40,
+        borderRadius: 20,
+        backgroundColor: 'rgba(0, 0, 0, 0.6)',
+        alignItems: 'center',
+        justifyContent: 'center',
+        zIndex: 20,
+        shadowColor: '#333333',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.3,
+        shadowRadius: 4,
+        elevation: 5,
     },
     // Address overlay styles
     addressOverlay: { 
@@ -2488,9 +2594,12 @@ const styles = StyleSheet.create({
     },
     handleContainer: {
         alignItems: 'center',
-        paddingVertical: Spacing.md,
-        paddingHorizontal: Spacing.lg,
-        backgroundColor: 'transparent'
+        paddingVertical: Spacing.sm,
+        paddingHorizontal: Spacing.md,
+        backgroundColor: 'transparent',
+        // Make the entire handle area touchable for resizing
+        minHeight: 36,
+        justifyContent: 'center'
     },
     handle: { 
         width: 44, 
@@ -2501,9 +2610,43 @@ const styles = StyleSheet.create({
         shadowOffset: { width: 0, height: 1 },
         shadowOpacity: 0.2,
         shadowRadius: 2,
-        elevation: 2
+        elevation: 2,
+        // Make it more touchable
+        minHeight: 20,
+        paddingVertical: 8
     },
-    content: { padding: Spacing.xl, gap: Spacing.md },
+    handleResizing: {
+        backgroundColor: Colors.primary,
+        width: 50,
+        height: 6,
+        shadowOpacity: 0.3,
+        shadowRadius: 4,
+        elevation: 4,
+        shadowColor: Colors.primary
+    },
+    // Resize indicator styles
+    resizeIndicator: {
+        position: 'absolute',
+        top: -30,
+        left: '50%',
+        transform: [{ translateX: -50 }],
+        backgroundColor: 'rgba(0, 0, 0, 0.8)',
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: 16,
+        zIndex: 20
+    },
+    resizeText: {
+        color: '#fff',
+        fontSize: 12,
+        fontWeight: '600',
+        textAlign: 'center'
+    },
+    content: { 
+        padding: Spacing.sm, 
+        paddingTop: 45, // Minimal padding for very small back button
+        gap: Spacing.xs 
+    },
     title: { fontSize: 16, fontWeight: '800', color: Colors.text, marginBottom: Spacing.sm },
     sectionTitle: { fontSize: 14, fontWeight: '700', color: Colors.text, marginBottom: 6 },
     fieldLabel: { fontSize: 12, fontWeight: '700', color: Colors.mutedText, marginBottom: 6, marginLeft: 2 },
@@ -2544,7 +2687,7 @@ const styles = StyleSheet.create({
     tagTxtActive: { color: '#fff' },
     rowBetween: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: Spacing.sm },
     timeline: { flexDirection: 'row', alignItems: 'center', marginBottom: Spacing.sm },
-    timelineRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 6, paddingHorizontal: Spacing.md },
+    timelineRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 4, paddingHorizontal: Spacing.sm },
     timelineStep: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flex: 1 },
     timelineLabels: { flexDirection: 'row', alignItems: 'center' },
     labelItem: { flex: 1, alignItems: 'center' },
