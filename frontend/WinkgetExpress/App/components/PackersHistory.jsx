@@ -6,8 +6,8 @@ import { getPackersHistory } from '../services/packersService';
 import { useRouter } from 'expo-router';
 
 const STATUS_CONFIG = {
-  pending: { label: 'Pending', color: Colors.warning || '#FFA500', icon: '⏳' },
-  accepted: { label: 'Accepted', color: Colors.info || '#007AFF', icon: '✅' },
+  pending: { label: 'Pending', color: '#FFB366', icon: '⏳' }, // Light orange
+  accepted: { label: 'Accepted', color: '#86EFAC', icon: '✅' }, // Light green
   in_transit: { label: 'In Transit', color: Colors.primary, icon: '🚚' },
   delivered: { label: 'Delivered', color: Colors.success || '#34C759', icon: '📦' },
   cancelled: { label: 'Cancelled', color: Colors.error || '#FF3B30', icon: '❌' },
@@ -95,12 +95,12 @@ export default function PackersHistory() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
   list: { padding: Spacing.lg },
-  card: { backgroundColor: '#fff', borderRadius: Radius.lg, padding: Spacing.lg, marginBottom: Spacing.md, borderWidth: 1, borderColor: Colors.border, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4, elevation: 2 },
+  card: { backgroundColor: '#fff', borderRadius: Radius.lg, padding: Spacing.lg, marginBottom: Spacing.md, borderWidth: 1, borderColor: Colors.border, shadowColor: '#333333', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4, elevation: 2 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.sm },
   id: { fontSize: 16, fontWeight: '700', color: Colors.text },
   badge: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Spacing.sm, paddingVertical: 4, borderRadius: Radius.md },
-  badgeIcon: { fontSize: 12, marginRight: 4, color: '#fff' },
-  badgeText: { color: '#fff', fontWeight: '600', fontSize: 11 },
+  badgeIcon: { fontSize: 12, marginRight: 4, color: '#374151' }, // Dark gray for better contrast
+  badgeText: { color: '#374151', fontWeight: '600', fontSize: 11 }, // Dark gray for better contrast
   body: { marginBottom: Spacing.sm },
   route: { fontSize: 14, fontWeight: '600', color: Colors.text, marginBottom: 4 },
   sub: { fontSize: 12, color: Colors.mutedText },

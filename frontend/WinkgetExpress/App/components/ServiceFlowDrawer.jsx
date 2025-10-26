@@ -1,6 +1,7 @@
-import React, { forwardRef, useImperativeHandle, useRef, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Modal, Animated, Easing, ScrollView, TextInput, Alert } from 'react-native';
+import React, { forwardRef, useImperativeHandle, useRef, useState, useEffect } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, Modal, Animated, Easing, ScrollView, TextInput, Alert, Dimensions } from 'react-native';
 import MapView, { Marker, Polyline, UrlTile } from 'react-native-maps';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { Colors, Spacing, Radius } from '../constants/colors';
 import LoadingOverlay from './LoadingOverlay';
 import { estimateFare as estimateParcelFare, createParcel } from '../services/parcelService';
@@ -123,8 +124,8 @@ const TRUCK_VEHICLES = [
         icon: "🚛",
         examples: ["Tata 407", "Eicher Pro 1049", "Mahindra Bolero Pickup"],
         useCases: ["Construction material", "Industrial supply", "Bulk retail movement"],
-        color: "#FBBF24", // Amber
-        gradient: ["#FBBF24", "#F59E0B"]
+        color: "#86EFAC", // Even Lighter Green
+        gradient: ["#86EFAC", "#4ADE80"]
     },
     {
         id: "medium_truck",
@@ -164,12 +165,20 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
     const translateY = useRef(new Animated.Value(0)).current;
     const contextRef = useRef({ pickup: null, delivery: null });
     const mapRef = useRef(null);
+    const scrollViewRef = useRef(null);
     const [editingAddress, setEditingAddress] = useState(null);
     const [editSearch, setEditSearch] = useState('');
     const [editResults, setEditResults] = useState([]);
     const [showEditResults, setShowEditResults] = useState(false);
     const [addressUpdateTrigger, setAddressUpdateTrigger] = useState(0);
     const [routeCoordinates, setRouteCoordinates] = useState([]);
+    const [drawerHeight, setDrawerHeight] = useState(0.5); // 50% of screen height
+    const [isDragging, setIsDragging] = useState(false);
+    
+    // Screen dimensions
+    const screenHeight = Dimensions.get('window').height;
+    const minHeight = screenHeight * 0.3; // 30% from bottom
+    const maxHeight = screenHeight * 0.95; // 95% of screen
 
     // Map configuration
     const mapTilerKey = process.env.EXPO_PUBLIC_MAPTILER_KEY;
@@ -368,6 +377,7 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
         setItemSearchQuery('');
         setEstimatedFare(null);
         setAutoCalculateFare(true);
+        setDrawerHeight(0.5); // Reset to 50% height
         setVisible(true);
         
         // Start with drawer off-screen (below the screen)
@@ -391,6 +401,64 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
     };
 
     useImperativeHandle(ref, () => ({ open, close }));
+
+    // Track the starting height when gesture begins
+    const startHeightRef = useRef(0);
+    
+    // Pan gesture for dragging the drawer
+    const panGesture = Gesture.Pan()
+        .onStart(() => {
+            startHeightRef.current = drawerHeight * screenHeight;
+            setIsDragging(true);
+        })
+        .onUpdate((event) => {
+            const newHeight = startHeightRef.current - event.translationY;
+            const clampedHeight = Math.max(minHeight, Math.min(maxHeight, newHeight));
+            const newDrawerHeight = clampedHeight / screenHeight;
+            setDrawerHeight(newDrawerHeight);
+        })
+        .onEnd((event) => {
+            setIsDragging(false);
+            const currentHeight = drawerHeight * screenHeight;
+            const velocity = event.velocityY;
+            
+            let targetHeight;
+            if (velocity < -500) {
+                // Fast swipe up - go to max height
+                targetHeight = maxHeight;
+            } else if (velocity > 500) {
+                // Fast swipe down - go to min height
+                targetHeight = minHeight;
+            } else {
+                // Snap to nearest position (30%, 50%, 95%)
+                if (currentHeight <= screenHeight * 0.4) {
+                    targetHeight = minHeight; // 30%
+                } else if (currentHeight <= screenHeight * 0.7) {
+                    targetHeight = screenHeight * 0.5; // 50%
+                } else {
+                    targetHeight = maxHeight; // 95%
+                }
+            }
+            
+            const targetDrawerHeight = targetHeight / screenHeight;
+            setDrawerHeight(targetDrawerHeight);
+        });
+
+    // Function to scroll to top when step changes
+    const scrollToTop = () => {
+        if (scrollViewRef.current) {
+            scrollViewRef.current.scrollTo({ y: 0, animated: true });
+        }
+    };
+
+    // Effect to scroll to top whenever step changes
+    useEffect(() => {
+        // Small delay to ensure the content is rendered
+        const timer = setTimeout(() => {
+            scrollToTop();
+        }, 100);
+        return () => clearTimeout(timer);
+    }, [step, truckStep, packersStep]);
 
     // Packers & Movers helper functions
     const updateItemQuantity = (itemId, change) => {
@@ -1375,7 +1443,7 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
                                         <Ionicons name="resize-outline" size={16} color={Colors.mutedText} />
                                         <TextInput 
                                             style={styles.enhancedInput} 
-                                            placeholder="Length" 
+                                            placeholder="L" 
                                             keyboardType="numeric" 
                                             value={allIndiaForm.length} 
                                             onChangeText={(t) => setAllIndiaForm((s) => ({ ...s, length: t }))} 
@@ -1388,7 +1456,7 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
                                         <Ionicons name="resize-outline" size={16} color={Colors.mutedText} />
                                         <TextInput 
                                             style={styles.enhancedInput} 
-                                            placeholder="Width" 
+                                            placeholder="W" 
                                             keyboardType="numeric" 
                                             value={allIndiaForm.width} 
                                             onChangeText={(t) => setAllIndiaForm((s) => ({ ...s, width: t }))} 
@@ -1401,7 +1469,7 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
                                         <Ionicons name="resize-outline" size={16} color={Colors.mutedText} />
                                         <TextInput 
                                             style={styles.enhancedInput} 
-                                            placeholder="Height" 
+                                            placeholder="H" 
                                             keyboardType="numeric" 
                                             value={allIndiaForm.height} 
                                             onChangeText={(t) => setAllIndiaForm((s) => ({ ...s, height: t }))} 
@@ -1480,7 +1548,7 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
                                         label: 'Express Delivery', 
                                         description: '1-2 days (+50%)', 
                                         icon: 'flash-outline',
-                                        color: '#F59E0B'
+                                        color: '#4ADE80'
                                     }
                                 ].map((option) => (
                                     <TouchableOpacity 
@@ -1874,22 +1942,24 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
                     {contextRef.current?.pickup && (
                         <Marker 
                             coordinate={{ latitude: contextRef.current.pickup.lat, longitude: contextRef.current.pickup.lng }} 
-                            pinColor="green" 
-                            title="Pickup"
+                            pinColor="#4ADE80" 
+                            title="Pickup Location"
+                            description={contextRef.current.pickup.address}
                         />
                     )}
                     {contextRef.current?.delivery && (
                         <Marker 
                             coordinate={{ latitude: contextRef.current.delivery.lat, longitude: contextRef.current.delivery.lng }} 
-                            pinColor="red" 
-                            title="Delivery"
+                            pinColor="#FF6B6B" 
+                            title="Delivery Location"
+                            description={contextRef.current.delivery.address}
                         />
                     )}
                     {routeCoordinates.length > 0 && (
                         <Polyline 
                             coordinates={routeCoordinates} 
-                            strokeColor={Colors.primary} 
-                            strokeWidth={4} 
+                            strokeColor="#666666" 
+                            strokeWidth={3} 
                         />
                     )}
                 </MapView>
@@ -2066,9 +2136,18 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
                 </View>
             )}
 
-            <Animated.View style={[styles.sheet, { transform: [{ translateY }] }]}> 
-                <View style={styles.handle} />
-                <ScrollView contentContainerStyle={styles.content}>
+            <Animated.View style={[styles.sheet, { height: drawerHeight * screenHeight, transform: [{ translateY }] }]}> 
+                <GestureDetector gesture={panGesture}>
+                    <View style={styles.handleContainer}>
+                        <View style={styles.handle} />
+                    </View>
+                </GestureDetector>
+                <ScrollView 
+                    ref={scrollViewRef}
+                    contentContainerStyle={styles.content}
+                    showsVerticalScrollIndicator={false}
+                    scrollEnabled={!isDragging}
+                >
                     {renderTimeline()}
                     {step === 0 ? (
                         <View>
@@ -2258,7 +2337,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         zIndex: 20,
-        shadowColor: '#000',
+        shadowColor: '#333333',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.3,
         shadowRadius: 4,
@@ -2276,7 +2355,7 @@ const styles = StyleSheet.create({
     addressLabel: { 
         borderRadius: 12, 
         marginBottom: Spacing.sm,
-        shadowColor: '#000',
+        shadowColor: '#333333',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.1,
         shadowRadius: 6,
@@ -2391,9 +2470,39 @@ const styles = StyleSheet.create({
         fontWeight: '600' 
     },
     backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'transparent', zIndex: 5 },
-    sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '50%', backgroundColor: 'rgba(255,255,255,0.98)', borderTopLeftRadius: Radius.xl, borderTopRightRadius: Radius.xl, paddingTop: Spacing.lg, paddingBottom: Spacing.lg,
-        shadowColor: Colors.shadow, shadowOffset: { width: 0, height: -12 }, shadowOpacity: 0.2, shadowRadius: 24, zIndex: 15 },
-    handle: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: Colors.border, marginTop: Spacing.md },
+    sheet: { 
+        position: 'absolute', 
+        left: 0, 
+        right: 0, 
+        bottom: 0, 
+        backgroundColor: 'rgba(255,255,255,0.98)', 
+        borderTopLeftRadius: Radius.xl, 
+        borderTopRightRadius: Radius.xl, 
+        paddingTop: Spacing.lg, 
+        paddingBottom: Spacing.lg,
+        shadowColor: Colors.shadow, 
+        shadowOffset: { width: 0, height: -12 }, 
+        shadowOpacity: 0.2, 
+        shadowRadius: 24, 
+        zIndex: 15 
+    },
+    handleContainer: {
+        alignItems: 'center',
+        paddingVertical: Spacing.md,
+        paddingHorizontal: Spacing.lg,
+        backgroundColor: 'transparent'
+    },
+    handle: { 
+        width: 44, 
+        height: 5, 
+        borderRadius: 3, 
+        backgroundColor: Colors.border,
+        shadowColor: '#333333',
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.2,
+        shadowRadius: 2,
+        elevation: 2
+    },
     content: { padding: Spacing.xl, gap: Spacing.md },
     title: { fontSize: 16, fontWeight: '800', color: Colors.text, marginBottom: Spacing.sm },
     sectionTitle: { fontSize: 14, fontWeight: '700', color: Colors.text, marginBottom: 6 },
@@ -2401,17 +2510,31 @@ const styles = StyleSheet.create({
     grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     serviceBtn: { paddingVertical: 10, paddingHorizontal: 12, borderRadius: 18, borderWidth: 1, borderColor: Colors.border, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', gap: 8,
         shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 8 },
-    serviceBtnActive: { backgroundColor: '#F59E0B', borderColor: '#F59E0B' },
+    serviceBtnActive: { backgroundColor: '#4ADE80', borderColor: '#4ADE80' },
     serviceTxt: { color: Colors.text },
-    serviceIconWrap: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(245,158,11,0.08)' },
+    serviceIconWrap: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(74,222,128,0.08)' },
     serviceTxtActive: { color: '#fff', fontWeight: '700' },
-    primaryBtn: { backgroundColor: '#F59E0B', paddingVertical: 12, paddingHorizontal: 18, borderRadius: Radius.lg, alignItems: 'center', marginTop: Spacing.md },
+    primaryBtn: { backgroundColor: '#4ADE80', paddingVertical: 12, paddingHorizontal: 18, borderRadius: Radius.lg, alignItems: 'center', marginTop: Spacing.md },
     primaryBtnDisabled: { opacity: 0.5 },
     primaryBtnTxt: { color: '#fff', fontWeight: '700' },
     secondaryBtn: { backgroundColor: Colors.background, borderWidth: 1, borderColor: Colors.border, paddingVertical: 12, paddingHorizontal: 18, borderRadius: Radius.lg },
     secondaryBtnTxt: { color: Colors.text, fontWeight: '700' },
-    input: { backgroundColor: '#fff', borderWidth: 1, borderColor: Colors.border, borderRadius: Radius.md, padding: Spacing.md, marginBottom: Spacing.md,
-        shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.06, shadowRadius: 6 },
+    input: { 
+        backgroundColor: '#fff', 
+        borderWidth: 1, 
+        borderColor: Colors.border, 
+        borderRadius: Radius.md, 
+        paddingHorizontal: Spacing.md, 
+        paddingVertical: Spacing.sm, 
+        marginBottom: Spacing.md,
+        fontSize: 16,
+        color: Colors.text,
+        minHeight: 48,
+        shadowColor: Colors.shadow, 
+        shadowOffset: { width: 0, height: 1 }, 
+        shadowOpacity: 0.06, 
+        shadowRadius: 6 
+    },
     multiline: { height: 80, textAlignVertical: 'top' },
     meta: { color: Colors.mutedText },
     segmentRow: { flexDirection: 'row', gap: 8 },
@@ -2427,12 +2550,12 @@ const styles = StyleSheet.create({
     labelItem: { flex: 1, alignItems: 'center' },
     timelineItem: { flexDirection: 'row', alignItems: 'center' },
     bullet: { width: 12, height: 12, borderRadius: 6, backgroundColor: Colors.border },
-    bulletActive: { backgroundColor: '#F59E0B' },
+    bulletActive: { backgroundColor: '#4ADE80' },
     connector: { width: 24, height: 2, backgroundColor: Colors.border, marginHorizontal: 8 },
     connectorFlex: { flex: 1, height: 2, backgroundColor: Colors.border, marginHorizontal: 8 },
     connectorHalf: { flex: 1, height: 2, backgroundColor: Colors.border },
     connectorHalfEmpty: { flex: 1, height: 2, backgroundColor: 'transparent' },
-    connectorActive: { backgroundColor: '#F59E0B' },
+    connectorActive: { backgroundColor: '#4ADE80' },
     bulletLabel: { color: Colors.mutedText, textAlign: 'center' },
     bulletLabelActive: { color: Colors.text, fontWeight: '700' },
     reviewBox: { backgroundColor: '#fff', borderWidth: 1, borderColor: Colors.border, borderRadius: Radius.md, padding: Spacing.md, marginBottom: Spacing.md,
@@ -2444,12 +2567,12 @@ const styles = StyleSheet.create({
     // Estimate Fare Styles
     estimateFareContainer: { marginTop: Spacing.md, marginBottom: Spacing.sm },
     estimateFareBtn: { 
-        backgroundColor: '#F59E0B', 
+        backgroundColor: '#4ADE80', 
         borderRadius: Radius.lg, 
         paddingVertical: 14, 
         paddingHorizontal: 20,
         marginBottom: Spacing.md,
-        shadowColor: '#F59E0B', 
+        shadowColor: '#4ADE80', 
         shadowOffset: { width: 0, height: 4 }, 
         shadowOpacity: 0.15, 
         shadowRadius: 8,
@@ -2471,9 +2594,9 @@ const styles = StyleSheet.create({
         fontSize: 16 
     },
     fareDisplay: { 
-        backgroundColor: '#fefbf3', 
+        backgroundColor: '#F0FDF4', 
         borderWidth: 1, 
-        borderColor: '#F59E0B', 
+        borderColor: '#4ADE80', 
         borderRadius: Radius.md, 
         padding: Spacing.md,
         marginTop: Spacing.sm 
@@ -2485,7 +2608,7 @@ const styles = StyleSheet.create({
         marginBottom: 8 
     },
     fareLabel: { 
-        color: '#F59E0B', 
+        color: '#4ADE80', 
         fontWeight: '700', 
         fontSize: 14 
     },
@@ -3254,7 +3377,7 @@ const styles = StyleSheet.create({
         padding: Spacing.xl,
         borderWidth: 2,
         borderColor: '#E5E7EB',
-        shadowColor: '#000',
+        shadowColor: '#333333',
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.1,
         shadowRadius: 12,
@@ -3274,7 +3397,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         marginBottom: Spacing.lg,
-        shadowColor: '#000',
+        shadowColor: '#333333',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.1,
         shadowRadius: 8,
@@ -3395,7 +3518,7 @@ const styles = StyleSheet.create({
         marginBottom: Spacing.lg,
         borderWidth: 1,
         borderColor: '#E5E7EB',
-        shadowColor: '#000',
+        shadowColor: '#333333',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.05,
         shadowRadius: 8,
@@ -3448,7 +3571,7 @@ const styles = StyleSheet.create({
         borderRadius: 16,
         padding: Spacing.lg,
         marginBottom: Spacing.lg,
-        shadowColor: '#000',
+        shadowColor: '#333333',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.05,
         shadowRadius: 8,
@@ -3474,7 +3597,7 @@ const styles = StyleSheet.create({
         backgroundColor: '#F9FAFB',
         borderRadius: 12,
         paddingHorizontal: Spacing.lg,
-        paddingVertical: Spacing.md,
+        paddingVertical: Spacing.sm,
         marginBottom: Spacing.md,
         borderWidth: 1,
         borderColor: '#E5E7EB'
@@ -3506,7 +3629,7 @@ const styles = StyleSheet.create({
         padding: Spacing.lg,
         borderWidth: 2,
         borderColor: '#E5E7EB',
-        shadowColor: '#000',
+        shadowColor: '#333333',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.08,
         shadowRadius: 8,
@@ -3561,7 +3684,7 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         borderWidth: 2,
         borderColor: '#E5E7EB',
-        shadowColor: '#000',
+        shadowColor: '#333333',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.08,
         shadowRadius: 8,
@@ -3569,8 +3692,8 @@ const styles = StyleSheet.create({
         marginBottom: Spacing.md
     },
     serviceCardActive: {
-        borderColor: '#F59E0B',
-        backgroundColor: '#fefbf3',
+        borderColor: '#4ADE80',
+        backgroundColor: '#F0FDF4',
         shadowOpacity: 0.15,
         elevation: 6
     },
@@ -3578,18 +3701,18 @@ const styles = StyleSheet.create({
         width: 56,
         height: 56,
         borderRadius: 28,
-        backgroundColor: '#fef3c7',
+        backgroundColor: '#DCFCE7',
         alignItems: 'center',
         justifyContent: 'center',
         marginBottom: Spacing.md,
-        shadowColor: '#F59E0B',
+        shadowColor: '#4ADE80',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.1,
         shadowRadius: 4,
         elevation: 2
     },
     serviceCardIconContainerActive: {
-        backgroundColor: '#F59E0B',
+        backgroundColor: '#4ADE80',
         shadowOpacity: 0.2,
         elevation: 4
     },
@@ -3601,7 +3724,7 @@ const styles = StyleSheet.create({
         lineHeight: 18
     },
     serviceCardTextActive: {
-        color: '#F59E0B',
+        color: '#4ADE80',
         fontWeight: '700'
     },
     // Compact Truck Vehicle Styles
@@ -3613,7 +3736,7 @@ const styles = StyleSheet.create({
     compactTitle: {
         fontSize: 18,
         fontWeight: '800',
-        color: '#F59E0B',
+        color: '#4ADE80',
         marginBottom: Spacing.sm,
         textAlign: 'center'
     },
@@ -3633,7 +3756,7 @@ const styles = StyleSheet.create({
         padding: Spacing.md,
         borderWidth: 2,
         borderColor: '#E5E7EB',
-        shadowColor: '#000',
+        shadowColor: '#333333',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.08,
         shadowRadius: 8,
@@ -3655,7 +3778,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         marginRight: Spacing.md,
-        shadowColor: '#000',
+        shadowColor: '#333333',
         shadowOffset: { width: 0, height: 1 },
         shadowOpacity: 0.1,
         shadowRadius: 4,
@@ -3733,14 +3856,14 @@ const styles = StyleSheet.create({
     },
     // Full Width Button Styles
     fullWidthBtn: {
-        backgroundColor: '#F59E0B',
+        backgroundColor: '#4ADE80',
         paddingVertical: 16,
         paddingHorizontal: 24,
         borderRadius: 12,
         alignItems: 'center',
         marginTop: Spacing.md,
         width: '100%',
-        shadowColor: '#F59E0B',
+        shadowColor: '#4ADE80',
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.3,
         shadowRadius: 8,
@@ -3803,7 +3926,7 @@ const styles = StyleSheet.create({
         borderRadius: Radius.xl,
         width: '90%',
         maxHeight: '80%',
-        shadowColor: '#000',
+        shadowColor: '#333333',
         shadowOffset: { width: 0, height: 8 },
         shadowOpacity: 0.3,
         shadowRadius: 16,
@@ -3892,7 +4015,7 @@ const styles = StyleSheet.create({
         color: '#fff',
         fontSize: 16,
         fontWeight: '700'
-    },
+    }
 });
 
 export default ServiceFlowDrawer;
