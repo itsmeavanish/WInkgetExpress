@@ -1497,58 +1497,48 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
                                 </View>
                             )}
                             
-                            {/* Dimensions - Auto-filled */}
-                            <Text style={styles.fieldLabel}>Dimensions (Auto-filled)</Text>
-                            <View style={[styles.enhancedInputContainer, styles.readOnlyInput]}>
-                                <Ionicons name="resize-outline" size={20} color={Colors.mutedText} />
-                                <TextInput 
-                                    style={[styles.enhancedInput, styles.readOnlyText]} 
-                                    placeholder="Fill length, width & height below" 
-                                    value={allIndiaForm.dimensions} 
-                                    editable={false}
-                                />
+                            {/* Dimensions - Badge Display */}
+                            <Text style={styles.fieldLabel}>Dimensions</Text>
+                            <View style={styles.dimensionsBadgeContainer}>
+                                <View style={styles.dimensionsBadge}>
+                                    <Ionicons name="resize-outline" size={16} color={Colors.primary} />
+                                    <Text style={styles.dimensionsBadgeText}>
+                                        {allIndiaForm.dimensions || 'Fill dimensions below'}
+                                    </Text>
+                                </View>
                             </View>
                             
                             {/* Individual Dimensions */}
                             <View style={styles.dimensionsRow}>
                                 <View style={styles.dimensionInput}>
                                     <Text style={styles.fieldLabel}>Length (cm)</Text>
-                                    <View style={styles.enhancedInputContainer}>
-                                        <Ionicons name="resize-outline" size={16} color={Colors.mutedText} />
-                                        <TextInput 
-                                            style={styles.enhancedInput} 
-                                            placeholder="L" 
-                                            keyboardType="numeric" 
-                                            value={allIndiaForm.length} 
-                                            onChangeText={(t) => setAllIndiaForm((s) => ({ ...s, length: t }))} 
-                                        />
-                                    </View>
+                                    <TextInput 
+                                        style={styles.input} 
+                                        placeholder="Length" 
+                                        keyboardType="numeric" 
+                                        value={allIndiaForm.length} 
+                                        onChangeText={(t) => setAllIndiaForm((s) => ({ ...s, length: t }))} 
+                                    />
                                 </View>
                                 <View style={styles.dimensionInput}>
                                     <Text style={styles.fieldLabel}>Width (cm)</Text>
-                                    <View style={styles.enhancedInputContainer}>
-                                        <Ionicons name="resize-outline" size={16} color={Colors.mutedText} />
-                                        <TextInput 
-                                            style={styles.enhancedInput} 
-                                            placeholder="W" 
-                                            keyboardType="numeric" 
-                                            value={allIndiaForm.width} 
-                                            onChangeText={(t) => setAllIndiaForm((s) => ({ ...s, width: t }))} 
-                                        />
-                                    </View>
+                                    <TextInput 
+                                        style={styles.input} 
+                                        placeholder="Width" 
+                                        keyboardType="numeric" 
+                                        value={allIndiaForm.width} 
+                                        onChangeText={(t) => setAllIndiaForm((s) => ({ ...s, width: t }))} 
+                                    />
                                 </View>
                                 <View style={styles.dimensionInput}>
                                     <Text style={styles.fieldLabel}>Height (cm)</Text>
-                                    <View style={styles.enhancedInputContainer}>
-                                        <Ionicons name="resize-outline" size={16} color={Colors.mutedText} />
-                                        <TextInput 
-                                            style={styles.enhancedInput} 
-                                            placeholder="H" 
-                                            keyboardType="numeric" 
-                                            value={allIndiaForm.height} 
-                                            onChangeText={(t) => setAllIndiaForm((s) => ({ ...s, height: t }))} 
-                                        />
-                                    </View>
+                                    <TextInput 
+                                        style={styles.input} 
+                                        placeholder="Height" 
+                                        keyboardType="numeric" 
+                                        value={allIndiaForm.height} 
+                                        onChangeText={(t) => setAllIndiaForm((s) => ({ ...s, height: t }))} 
+                                    />
                                 </View>
                             </View>
                         </View>
@@ -1557,52 +1547,44 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
                         <View style={styles.enhancedSection}>
                             <Text style={styles.enhancedSectionTitle}>Sender Details</Text>
                             
-                            <View style={styles.enhancedInputContainer}>
-                                <Ionicons name="person-outline" size={20} color={Colors.mutedText} />
-                                <TextInput 
-                                    style={styles.enhancedInput} 
-                                    placeholder="Sender Name" 
-                                    value={allIndiaForm.senderName} 
-                                    onChangeText={(t) => setAllIndiaForm((s) => ({ ...s, senderName: t }))} 
-                                />
-                            </View>
+                            <Text style={styles.fieldLabel}>Sender Name</Text>
+                            <TextInput 
+                                style={styles.input} 
+                                placeholder="Sender Name" 
+                                value={allIndiaForm.senderName} 
+                                onChangeText={(t) => setAllIndiaForm((s) => ({ ...s, senderName: t }))} 
+                            />
                             
-                            <View style={styles.enhancedInputContainer}>
-                                <Ionicons name="call-outline" size={20} color={Colors.mutedText} />
-                                <TextInput 
-                                    style={styles.enhancedInput} 
-                                    placeholder="Sender Phone" 
-                                    keyboardType="phone-pad" 
-                                    value={allIndiaForm.senderPhone} 
-                                    onChangeText={(t) => setAllIndiaForm((s) => ({ ...s, senderPhone: t }))} 
-                                />
-                            </View>
+                            <Text style={styles.fieldLabel}>Sender Phone</Text>
+                            <TextInput 
+                                style={styles.input} 
+                                placeholder="Sender Phone" 
+                                keyboardType="phone-pad" 
+                                value={allIndiaForm.senderPhone} 
+                                onChangeText={(t) => setAllIndiaForm((s) => ({ ...s, senderPhone: t }))} 
+                            />
                         </View>
                         
                         {/* Enhanced Receiver Details */}
                         <View style={styles.enhancedSection}>
                             <Text style={styles.enhancedSectionTitle}>Receiver Details</Text>
                             
-                            <View style={styles.enhancedInputContainer}>
-                                <Ionicons name="person-outline" size={20} color={Colors.mutedText} />
-                                <TextInput 
-                                    style={styles.enhancedInput} 
-                                    placeholder="Receiver Name" 
-                                    value={allIndiaForm.receiverName} 
-                                    onChangeText={(t) => setAllIndiaForm((s) => ({ ...s, receiverName: t }))} 
-                                />
-                            </View>
+                            <Text style={styles.fieldLabel}>Receiver Name</Text>
+                            <TextInput 
+                                style={styles.input} 
+                                placeholder="Receiver Name" 
+                                value={allIndiaForm.receiverName} 
+                                onChangeText={(t) => setAllIndiaForm((s) => ({ ...s, receiverName: t }))} 
+                            />
                             
-                            <View style={styles.enhancedInputContainer}>
-                                <Ionicons name="call-outline" size={20} color={Colors.mutedText} />
-                                <TextInput 
-                                    style={styles.enhancedInput} 
-                                    placeholder="Receiver Phone" 
-                                    keyboardType="phone-pad" 
-                                    value={allIndiaForm.receiverPhone} 
-                                    onChangeText={(t) => setAllIndiaForm((s) => ({ ...s, receiverPhone: t }))} 
-                                />
-                            </View>
+                            <Text style={styles.fieldLabel}>Receiver Phone</Text>
+                            <TextInput 
+                                style={styles.input} 
+                                placeholder="Receiver Phone" 
+                                keyboardType="phone-pad" 
+                                value={allIndiaForm.receiverPhone} 
+                                onChangeText={(t) => setAllIndiaForm((s) => ({ ...s, receiverPhone: t }))} 
+                            />
                         </View>
                         
                         {/* Enhanced Delivery Type Selection */}
@@ -3760,6 +3742,28 @@ const styles = StyleSheet.create({
     },
     dimensionInput: {
         flex: 1
+    },
+    // Dimensions Badge Styles
+    dimensionsBadgeContainer: {
+        marginBottom: Spacing.md,
+        alignItems: 'flex-start'
+    },
+    dimensionsBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: 'rgba(74, 222, 128, 0.1)',
+        borderWidth: 1,
+        borderColor: 'rgba(74, 222, 128, 0.3)',
+        borderRadius: 20,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        gap: 6
+    },
+    dimensionsBadgeText: {
+        fontSize: 14,
+        fontWeight: '600',
+        color: Colors.primary,
+        fontFamily: 'Inter-SemiBold'
     },
     enhancedDeliveryTypeContainer: {
         gap: Spacing.md
