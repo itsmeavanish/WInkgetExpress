@@ -9,18 +9,15 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  ImageBackground,
 } from "react-native";
 import { useRouter, Link } from "expo-router";
 import { useAuth } from "../context/AuthContext";
-import { motion } from "framer-motion";
-
-type Role = "User" | "Captain";
 
 export default function LoginScreen() {
   const router = useRouter();
-  const { login, loginCaptain } = useAuth();
+  const { login } = useAuth();
 
-  const [role, setRole] = useState<Role>("User");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -31,20 +28,8 @@ export default function LoginScreen() {
 
     setLoading(true);
     try {
-      if (role === "User") {
-        await login(email.trim(), password);
-        router.replace("/(tabs)/explore"); // navigate directly to explore page
-      } else {
-        const result = await loginCaptain({ email: email.trim(), password });
-        
-        // Check if captain requires approval
-        if (result && result.requiresApproval) {
-          // Stay on login screen, approval pending will be shown by index.tsx
-          router.replace("/captain/app");
-        } else {
-          router.replace("/captain/app/(captabs)"); // navigate to captain index screen
-        }
-      }
+      await login(email.trim(), password);
+      router.replace("/(tabs)/explore"); // navigate directly to explore page
     } catch (e: any) {
       Alert.alert("Login failed", e?.message || "Please try again");
     } finally {
@@ -53,92 +38,65 @@ export default function LoginScreen() {
   };
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-      style={styles.container}
+    <ImageBackground 
+      source={require('../assets/images/homebg.png')} 
+      style={styles.backgroundImage}
+      resizeMode="cover"
     >
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        style={styles.container}
       >
-        <Text style={styles.title}>Welcome back</Text>
-        <Text style={styles.subtitle}>Sign in to continue to Winkget</Text>
-
-        <View style={styles.toggleRow}>
-          <RoleTag
-            label="User"
-            active={role === "User"}
-            onPress={() => setRole("User")}
-          />
-          <RoleTag
-            label="Captain"
-            active={role === "Captain"}
-            onPress={() => setRole("Captain")}
-          />
-        </View>
-
-        <TextInput
-          style={styles.input}
-          placeholder="Email"
-          keyboardType="email-address"
-          autoCapitalize="none"
-          value={email}
-          onChangeText={setEmail}
-        />
-        <TextInput
-          style={styles.input}
-          placeholder="Password"
-          secureTextEntry
-          value={password}
-          onChangeText={setPassword}
-        />
-
-        <TouchableOpacity
-          style={[styles.btn, loading && styles.btnDisabled]}
-          disabled={loading}
-          onPress={onSubmit}
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
         >
-          <Text style={styles.btnTxt}>
-            {loading ? "Please wait…" : "Login"}
+          <Text style={styles.title}>Welcome back</Text>
+          <Text style={styles.subtitle}>Sign in to continue to Winkget Express</Text>
+
+          <TextInput
+            style={styles.input}
+            placeholder="Email"
+            keyboardType="email-address"
+            autoCapitalize="none"
+            value={email}
+            onChangeText={setEmail}
+          />
+          <TextInput
+            style={styles.input}
+            placeholder="Password"
+            secureTextEntry
+            value={password}
+            onChangeText={setPassword}
+          />
+
+          <TouchableOpacity
+            style={[styles.btn, loading && styles.btnDisabled]}
+            disabled={loading}
+            onPress={onSubmit}
+          >
+            <Text style={styles.btnTxt}>
+              {loading ? "Please wait…" : "Login"}
+            </Text>
+          </TouchableOpacity>
+
+          <Text style={styles.switchTxt}>
+            {"Don't have an account? "}
+            <Link href="/signup" style={styles.link}>
+              Sign up
+            </Link>
           </Text>
-        </TouchableOpacity>
-
-        <Text style={styles.switchTxt}>
-          {"Don't have an account? "}
-          <Link href="/signup" style={styles.link}>
-            Sign up
-          </Link>
-        </Text>
-      </ScrollView>
-    </KeyboardAvoidingView>
-  );
-}
-
-function RoleTag({
-  label,
-  active,
-  onPress,
-}: {
-  label: Role;
-  active: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <TouchableOpacity
-      onPress={onPress}
-      style={[styles.tag, active ? styles.tagActive : null]}
-    >
-      <Text style={[styles.tagTxt, active ? styles.tagTxtActive : null]}>
-        {label}
-      </Text>
-    </TouchableOpacity>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </ImageBackground>
   );
 }
 
 const styles = StyleSheet.create({
+  backgroundImage: { flex: 1 },
   container: { 
     flex: 1, 
-    backgroundColor: "#FEFBF3",
+    backgroundColor: "transparent",
     paddingTop: Platform.OS === 'ios' ? 80 : 60,
   },
   scrollContent: { 
@@ -160,66 +118,31 @@ const styles = StyleSheet.create({
     marginBottom: 32,
     textAlign: "center",
   },
-  toggleRow: { 
-    flexDirection: "row", 
-    gap: 8, 
-    marginBottom: 24,
-    justifyContent: "center",
-  },
-  tag: {
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    borderRadius: 25,
-    borderWidth: 2,
-    borderColor: "#E5E7EB",
-    marginRight: 6,
-    backgroundColor: "#FFFFFF",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  tagActive: { 
-    backgroundColor: "#F59E0B", 
-    borderColor: "#F59E0B",
-    shadowColor: "#F59E0B",
-    shadowOpacity: 0.3,
-  },
-  tagTxt: { 
-    color: "#374151", 
-    fontWeight: "600",
-    fontSize: 16,
-  },
-  tagTxtActive: { 
-    color: "#FFFFFF",
-    fontWeight: "700",
-  },
   input: { 
-    backgroundColor: "#FFFFFF", 
+    backgroundColor: "rgba(255, 255, 255, 0.95)", 
     borderWidth: 2, 
     borderColor: "#E5E7EB", 
     borderRadius: 16, 
     padding: 16, 
     marginBottom: 16, 
-    fontSize: 16, 
-    shadowColor: "#000", 
+    fontSize: 16,
+    shadowColor: "#333333", 
     shadowOffset: { width: 0, height: 1 }, 
     shadowOpacity: 0.05, 
     shadowRadius: 2, 
     elevation: 1, 
   },
   btn: { 
-    backgroundColor: "#F59E0B", 
+    backgroundColor: "#4ADE80", 
     padding: 16, 
     borderRadius: 16, 
     alignItems: "center", 
     marginTop: 12, 
-    shadowColor: "#F59E0B", 
+    shadowColor: "#4ADE80", 
     shadowOffset: { width: 0, height: 6 }, 
     shadowOpacity: 0.3, 
     shadowRadius: 12, 
-    elevation: 6, 
+    elevation: 6,
   },
   btnDisabled: { opacity: 0.7 },
   btnTxt: { 
@@ -234,7 +157,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   link: { 
-    color: "#F59E0B", 
+    color: "#4ADE80", 
     fontWeight: "700",
   },
 });

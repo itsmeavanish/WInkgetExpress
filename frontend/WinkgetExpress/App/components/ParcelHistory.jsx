@@ -8,8 +8,8 @@ import { useRouter } from 'expo-router';
 import { useAuth } from '../context/AuthContext';
 
 const STATUS_CONFIG = {
-    pending: { label: 'Pending', color: Colors.warning || '#FFA500', icon: '⏳' },
-    accepted: { label: 'Accepted', color: Colors.info || '#007AFF', icon: '✅' },
+    pending: { label: 'Pending', color: '#FFB366', icon: '⏳' }, // Light orange
+    accepted: { label: 'Accepted', color: '#86EFAC', icon: '✅' }, // Light green
     in_transit: { label: 'In Transit', color: Colors.primary, icon: '🚚' },
     delivered: { label: 'Delivered', color: Colors.success || '#34C759', icon: '📦' },
     cancelled: { label: 'Cancelled', color: Colors.error || '#FF3B30', icon: '❌' }
@@ -206,7 +206,7 @@ const styles = StyleSheet.create({
         marginBottom: Spacing.md,
         borderWidth: 1,
         borderColor: Colors.border,
-        shadowColor: '#000',
+        shadowColor: '#333333',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.1,
         shadowRadius: 4,
@@ -232,10 +232,11 @@ const styles = StyleSheet.create({
     },
     statusIcon: {
         fontSize: 12,
-        marginRight: 4
+        marginRight: 4,
+        color: '#374151' // Dark gray for better contrast
     },
     statusText: {
-        color: '#fff',
+        color: '#374151', // Dark gray for better contrast with light colors
         fontWeight: '600',
         fontSize: 11
     },

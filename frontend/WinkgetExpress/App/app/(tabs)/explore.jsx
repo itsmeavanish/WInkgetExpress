@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, StatusBar, TextInput, TouchableOpacity, Alert, ScrollView, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, SafeAreaView, StatusBar, TextInput, TouchableOpacity, Alert, ScrollView, RefreshControl, ImageBackground } from 'react-native';
 import MapView, { Marker, Polyline, UrlTile } from 'react-native-maps';
 import * as Location from 'expo-location';
 import { useRouter } from 'expo-router';
@@ -132,25 +132,32 @@ export default function ExploreScreen() {
     };
 
 	return (
-        <SafeAreaView style={styles.safe}>
-            <StatusBar barStyle="dark-content" />
-            
-            <ScrollView 
-                style={styles.container}
-                contentContainerStyle={styles.contentContainer}
-                refreshControl={
-                    <RefreshControl
-                        refreshing={refreshing}
-                        onRefresh={onRefresh}
-                        tintColor={Colors.primary}
-                        colors={[Colors.primary]}
-                    />
-                }
-                showsVerticalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled"
-            >
-                <Text style={styles.heading}>Where are you going?</Text>
-                <Text style={styles.subHeading}>Enter pickup and destination addresses</Text>
+        <ImageBackground 
+            source={require('../../assets/images/homebg.png')} 
+            style={styles.backgroundImage}
+            resizeMode="cover"
+        >
+            <SafeAreaView style={styles.safe}>
+                <StatusBar barStyle="dark-content" />
+                
+                <ScrollView 
+                    style={styles.container}
+                    contentContainerStyle={styles.contentContainer}
+                    refreshControl={
+                        <RefreshControl
+                            refreshing={refreshing}
+                            onRefresh={onRefresh}
+                            tintColor={Colors.primary}
+                            colors={[Colors.primary]}
+                        />
+                    }
+                    showsVerticalScrollIndicator={false}
+                    keyboardShouldPersistTaps="handled"
+                >
+                <Text style={styles.heading}>Winkget Express</Text>
+                <Text style={styles.subHeading}>Your trusted logistics partner</Text>
+
+                <Text style={styles.label}>Where are you going?</Text>
 
                 <Text style={styles.label}>Pickup</Text>
                 <View style={styles.searchContainer}>
@@ -169,7 +176,7 @@ export default function ExploreScreen() {
                             ))}
                         </View>
                     ) : null}
-				</View>
+                </View>
 
                 <Text style={styles.label}>Delivery / Destination</Text>
                 <View style={styles.searchContainer}>
@@ -194,6 +201,72 @@ export default function ExploreScreen() {
                     <Ionicons name="arrow-forward-circle" size={18} color="#fff" />
                     <Text style={[styles.ctaTxt, { marginLeft: 8 }]}>Continue</Text>
                 </TouchableOpacity>
+                
+                {/* Service Offerings Section */}
+                <View style={styles.servicesSection}>
+                    <Text style={styles.servicesTitle}>Our Services</Text>
+                    <View style={styles.servicesGrid}>
+                        <View style={styles.serviceCard}>
+                            <View style={styles.serviceIcon}>
+                                <Ionicons name="cube" size={20} color="#4ADE80" />
+                            </View>
+                            <Text style={styles.serviceName}>Local Parcel</Text>
+                        </View>
+                        <View style={styles.serviceCard}>
+                            <View style={styles.serviceIcon}>
+                                <Ionicons name="bus-outline" size={20} color="#4ADE80" />
+                            </View>
+                            <Text style={styles.serviceName}>Truck Booking</Text>
+                        </View>
+                        <View style={styles.serviceCard}>
+                            <View style={styles.serviceIcon}>
+                                <Ionicons name="bicycle" size={20} color="#4ADE80" />
+                            </View>
+                            <Text style={styles.serviceName}>Bike Booking</Text>
+                        </View>
+                        <View style={styles.serviceCard}>
+                            <View style={styles.serviceIcon}>
+                                <Ionicons name="car" size={20} color="#4ADE80" />
+                            </View>
+                            <Text style={styles.serviceName}>Cab Booking</Text>
+                        </View>
+                        <View style={styles.serviceCard}>
+                            <View style={styles.serviceIcon}>
+                                <Ionicons name="airplane" size={20} color="#4ADE80" />
+                            </View>
+                            <Text style={styles.serviceName}>All India Parcel</Text>
+                        </View>
+                        <View style={styles.serviceCard}>
+                            <View style={styles.serviceIcon}>
+                                <Ionicons name="home" size={20} color="#4ADE80" />
+                            </View>
+                            <Text style={styles.serviceName}>Packers & Movers</Text>
+                        </View>
+                    </View>
+                </View>
+
+                {/* Features Section */}
+                <View style={styles.featuresSection}>
+                    <Text style={styles.featuresTitle}>Why Choose Winkget Express?</Text>
+                    <View style={styles.featuresList}>
+                        <View style={styles.featureItem}>
+                            <Ionicons name="shield-checkmark" size={20} color="#4ADE80" />
+                            <Text style={styles.featureText}>Secure & Insured</Text>
+                        </View>
+                        <View style={styles.featureItem}>
+                            <Ionicons name="time" size={20} color="#4ADE80" />
+                            <Text style={styles.featureText}>24/7 Support</Text>
+                        </View>
+                        <View style={styles.featureItem}>
+                            <Ionicons name="star" size={20} color="#4ADE80" />
+                            <Text style={styles.featureText}>Rated 4.8+ Stars</Text>
+                        </View>
+                        <View style={styles.featureItem}>
+                            <Ionicons name="flash" size={20} color="#4ADE80" />
+                            <Text style={styles.featureText}>Fast Delivery</Text>
+                        </View>
+                    </View>
+                </View>
             </ScrollView>
 
             <ServiceFlowDrawer 
@@ -219,14 +292,16 @@ export default function ExploreScreen() {
                 onClose={() => setDrawerOpen(false)}
             />
             <LoadingOverlay visible={loading} />
-        </SafeAreaView>
+            </SafeAreaView>
+        </ImageBackground>
 	);
 }
 
 const styles = StyleSheet.create({
-    safe: { flex: 1, backgroundColor: Colors.background },
+    backgroundImage: { flex: 1 },
+    safe: { flex: 1, backgroundColor: 'transparent' },
     container: { flex: 1 },
-    contentContainer: { padding: Spacing.xl, paddingTop: 60, paddingBottom: Spacing.xxl },
+    contentContainer: { paddingHorizontal: Spacing.md, paddingVertical: Spacing.xl, paddingTop: 60, paddingBottom: Spacing.xxl },
     heading: { 
         fontSize: 28, 
         fontWeight: '800', 
@@ -236,7 +311,7 @@ const styles = StyleSheet.create({
     },
     subHeading: { 
         color: Colors.mutedText, 
-        marginBottom: Spacing.xl,
+        marginBottom: Spacing.md,
         textAlign: 'center',
         fontSize: 16,
     },
@@ -252,10 +327,16 @@ const styles = StyleSheet.create({
         borderColor: Colors.border, 
         borderRadius: Radius.md, 
         paddingHorizontal: Spacing.md, 
-        paddingVertical: 12, 
-        minHeight: 52, 
-        fontSize: 15, 
-        textAlignVertical: 'center' 
+        paddingVertical: Spacing.sm, 
+        minHeight: 48, 
+        fontSize: 16, 
+        color: Colors.text,
+        textAlignVertical: 'center',
+        shadowColor: Colors.shadow,
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.08,
+        shadowRadius: 4,
+        elevation: 2
     },
     searchContainer: { 
         position: 'relative', 
@@ -287,11 +368,107 @@ const styles = StyleSheet.create({
         alignItems: 'center', 
         justifyContent: 'center', 
         flexDirection: 'row', 
-        marginTop: Spacing.xl 
+        marginTop: Spacing.xl,
+        marginBottom: Spacing.xl
     },
     ctaTxt: { 
         color: '#fff', 
         fontWeight: '700' 
+    },
+    // Service Offerings Styles
+    servicesSection: {
+        marginBottom: Spacing.xl,
+        backgroundColor: 'rgba(255, 255, 255, 0.85)',
+        borderRadius: Radius.lg,
+        padding: Spacing.md,
+        shadowColor: Colors.shadow,
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.1,
+        shadowRadius: 8,
+        elevation: 3
+    },
+    servicesTitle: {
+        fontSize: 20,
+        fontWeight: '800',
+        color: Colors.text,
+        marginBottom: Spacing.md,
+        textAlign: 'center'
+    },
+    servicesGrid: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        justifyContent: 'space-between',
+        gap: Spacing.sm
+    },
+    serviceCard: {
+        width: '31%',
+        backgroundColor: '#F0FDF4',
+        borderRadius: Radius.md,
+        padding: Spacing.sm,
+        alignItems: 'center',
+        borderWidth: 1,
+        borderColor: '#BBF7D0',
+        marginBottom: Spacing.sm,
+        minHeight: 80
+    },
+    serviceIcon: {
+        width: 36,
+        height: 36,
+        borderRadius: 18,
+        backgroundColor: '#DCFCE7',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginBottom: Spacing.xs
+    },
+    serviceName: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: Colors.text,
+        textAlign: 'center',
+        lineHeight: 14
+    },
+    // Features Section Styles
+    featuresSection: {
+        marginBottom: Spacing.xl,
+        backgroundColor: 'rgba(255, 255, 255, 0.85)',
+        borderRadius: Radius.lg,
+        padding: Spacing.md,
+        shadowColor: Colors.shadow,
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.1,
+        shadowRadius: 8,
+        elevation: 3
+    },
+    featuresTitle: {
+        fontSize: 18,
+        fontWeight: '800',
+        color: Colors.text,
+        marginBottom: Spacing.md,
+        textAlign: 'center'
+    },
+    featuresList: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        justifyContent: 'space-between',
+        gap: Spacing.sm
+    },
+    featureItem: {
+        width: '48%',
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#F0FDF4',
+        padding: Spacing.sm,
+        borderRadius: Radius.md,
+        borderWidth: 1,
+        borderColor: '#BBF7D0',
+        marginBottom: Spacing.sm
+    },
+    featureText: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: Colors.text,
+        marginLeft: Spacing.sm,
+        flex: 1
     },
 });
 

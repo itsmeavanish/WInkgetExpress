@@ -27,7 +27,7 @@ const styles = StyleSheet.create({
 		justifyContent: 'flex-end',
 		borderWidth: 1,
 		borderColor: Colors.border,
-		shadowColor: '#000',
+		shadowColor: '#333333',
 		shadowOpacity: 0.12,
 		shadowRadius: 12,
 		shadowOffset: { width: 0, height: 4 },
