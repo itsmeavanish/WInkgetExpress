@@ -51,15 +51,38 @@ export const AuthProvider = ({ children }) => {
 
   const checkAuthState = async () => {
     try {
+      console.log('[Auth] Restoring auth state...');
       const token = await AsyncStorage.getItem('authToken');
       const userData = await AsyncStorage.getItem('userData');
-      
+      console.log('[Auth] Stored token:', !!token, 'stored userData:', !!userData);
+
       if (token && userData) {
-        const user = JSON.parse(userData);
-        dispatch({
-          type: 'LOGIN_SUCCESS',
-          payload: { user, token },
-        });
+        try {
+          const user = JSON.parse(userData);
+          console.log('[Auth] Parsed userData:', user?.email || user?.name || '<no-name>');
+          dispatch({
+            type: 'LOGIN_SUCCESS',
+            payload: { user, token },
+          });
+        } catch (parseErr) {
+          console.warn('[Auth] Failed to parse stored userData, will attempt to fetch profile', parseErr);
+          // try to refresh profile from server using the token
+          const fetched = await fetchProfileWithToken(token);
+          if (fetched) {
+            dispatch({ type: 'LOGIN_SUCCESS', payload: { user: fetched, token } });
+          } else {
+            dispatch({ type: 'SET_LOADING', payload: false });
+          }
+        }
+      } else if (token && !userData) {
+        // Token present but no user data — try fetching profile
+        console.log('[Auth] Token present but no userData, fetching profile with token');
+        const fetched = await fetchProfileWithToken(token);
+        if (fetched) {
+          dispatch({ type: 'LOGIN_SUCCESS', payload: { user: fetched, token } });
+        } else {
+          dispatch({ type: 'SET_LOADING', payload: false });
+        }
       } else {
         dispatch({ type: 'SET_LOADING', payload: false });
       }
@@ -69,30 +92,64 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  // Helper: fetch profile using a raw token (used during restore)
+  const fetchProfileWithToken = async (rawToken) => {
+    if (!rawToken) return null;
+    try {
+      console.log('[Auth] Attempting profile fetch with token');
+      // Temporarily set header for this request
+      const prev = api.defaults.headers?.Authorization;
+      api.defaults.headers = api.defaults.headers || {};
+      api.defaults.headers.Authorization = `Bearer ${rawToken}`;
+      const res = await api.get(API_ENDPOINTS.VENDORS ? API_ENDPOINTS.AUTH?.PROFILE || '/business/auth/me' : '/business/auth/me');
+      // restore previous header
+      if (prev) api.defaults.headers.Authorization = prev;
+      else delete api.defaults.headers.Authorization;
+
+      if (res && res.data) {
+        const fetchedUser = res.data.user || res.data;
+        // persist fetched user
+        try {
+          await AsyncStorage.setItem('userData', JSON.stringify(fetchedUser));
+        } catch (e) {
+          console.warn('[Auth] Failed to persist fetched userData', e);
+        }
+        return fetchedUser;
+      }
+      return null;
+    } catch (err) {
+      console.warn('[Auth] fetchProfileWithToken failed', err?.message || err);
+      try {
+        if (api?.defaults?.headers) delete api.defaults.headers.Authorization;
+      } catch (e) { }
+      return null;
+    }
+  };
+
   const login = async (email, password) => {
     try {
       dispatch({ type: 'SET_LOADING', payload: true });
-      
+
       const response = await api.post(API_ENDPOINTS.AUTH.LOGIN, {
         email: (email || '').trim().toLowerCase(),
         password,
-        role: 'user', 
+        role: 'user',
       });
 
       const { token, user } = response.data;
-      console.log('token', token);
-      console.log('user', user);
-      
+
 
       // Store token and user data
-      console.log("userData");
-      console.log("userData");
-      console.log("userData");
-      console.log(user);
-      console.log("userData");
-      console.log("userData");
-      await AsyncStorage.setItem('authToken', token);
-      await AsyncStorage.setItem('userData', JSON.stringify(user));
+      try {
+        await AsyncStorage.setItem('authToken', token);
+        await AsyncStorage.setItem('userData', JSON.stringify(user));
+        // verify
+        const verifyToken = await AsyncStorage.getItem('authToken');
+        const verifyUser = await AsyncStorage.getItem('userData');
+        console.log('[Auth] Saved token/user to AsyncStorage:', !!verifyToken, !!verifyUser);
+      } catch (storageErr) {
+        console.warn('[Auth] Failed to persist auth data to AsyncStorage', storageErr);
+      }
 
       dispatch({
         type: 'LOGIN_SUCCESS',
@@ -102,10 +159,10 @@ export const AuthProvider = ({ children }) => {
       return { success: true };
     } catch (error) {
       dispatch({ type: 'SET_LOADING', payload: false });
-      
+
       // Enhanced error handling for network issues
       let message = 'Login failed';
-      
+
       if (error.code === 'NETWORK_ERROR' || error.message?.includes('Network Error')) {
         message = 'Network Error: Unable to connect to server. Please check your internet connection.';
       } else if (error.code === 'ECONNREFUSED' || error.message?.includes('ECONNREFUSED')) {
@@ -119,7 +176,7 @@ export const AuthProvider = ({ children }) => {
       } else if (error.message) {
         message = error.message;
       }
-      
+
       console.error('Login error details:', {
         code: error.code,
         message: error.message,
@@ -128,7 +185,7 @@ export const AuthProvider = ({ children }) => {
         url: error.config?.url,
         baseURL: error.config?.baseURL
       });
-      
+
       return { success: false, error: message };
     }
   };
@@ -136,30 +193,30 @@ export const AuthProvider = ({ children }) => {
   const register = async (userData) => {
     try {
       dispatch({ type: 'SET_LOADING', payload: true });
-      
+
       const payload = {
-        role: 'vendor', // Business app uses vendor role by default
+        role: 'user', // Use 'user' role for regular users
         name: (userData?.name || '').trim(),
         email: (userData?.email || '').trim().toLowerCase(),
         password: userData?.password,
-        storeName: (userData?.storeName || userData?.name || '').trim(), // Use name as storeName if not provided
         phone: userData?.phone || undefined,
       };
-      console.log('📤 Sending registration request:', payload);
-      
       const response = await api.post(API_ENDPOINTS.AUTH.REGISTER, payload);
-      console.log('✅ API call successful, received response:', response.status);
 
       const { token, user } = response.data;
 
-      console.log('📋 Full response data:', response.data);
-      console.log('🔑 Extracted token and user:', {token: !!token, user: !!user});
-      
-      
+
 
       // Store token and user data
-      await AsyncStorage.setItem('authToken', token);
-      await AsyncStorage.setItem('userData', JSON.stringify(user));
+      try {
+        await AsyncStorage.setItem('authToken', token);
+        await AsyncStorage.setItem('userData', JSON.stringify(user));
+        const verifyToken = await AsyncStorage.getItem('authToken');
+        const verifyUser = await AsyncStorage.getItem('userData');
+        console.log('[Auth] Saved token/user to AsyncStorage (register):', !!verifyToken, !!verifyUser);
+      } catch (storageErr) {
+        console.warn('[Auth] Failed to persist auth data to AsyncStorage (register)', storageErr);
+      }
 
       // Dispatch LOGIN_SUCCESS to set isAuthenticated to true
       dispatch({
@@ -178,7 +235,7 @@ export const AuthProvider = ({ children }) => {
         url: error?.config?.url,
         baseURL: error?.config?.baseURL
       });
-      
+
       dispatch({ type: 'SET_LOADING', payload: false });
       const message = error?.response?.data?.message
         || error?.response?.data?.error
@@ -201,10 +258,10 @@ export const AuthProvider = ({ children }) => {
   const updateProfile = async (profileData) => {
     try {
       const response = await api.put(API_ENDPOINTS.AUTH.UPDATE_PROFILE, profileData);
-      
+
       const updatedUser = response.data.user;
       await AsyncStorage.setItem('userData', JSON.stringify(updatedUser));
-      
+
       dispatch({
         type: 'UPDATE_USER',
         payload: updatedUser,

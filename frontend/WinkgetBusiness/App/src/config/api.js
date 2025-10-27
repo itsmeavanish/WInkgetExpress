@@ -6,15 +6,15 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 const getBaseUrl = () => {
   // Check for environment variable first
   const envUrl = process.env.EXPO_PUBLIC_API_BASE;
-
+  
   if (envUrl) {
     return envUrl.endsWith("/api") ? envUrl : `${envUrl.replace(/\/$/, "")}/api`;
   }
 
-  // Android: use 10.0.2.2 for emulator to access host machine
+  // For Android, we'll try multiple IPs and use the first working one
   if (Platform.OS === "android") {
-    console.log("🤖 Android detected - using emulator IP");
-    return "http://10.0.2.2:5000/api";
+    console.log("🤖 Android detected - will test multiple IPs");
+    return "http://192.168.29.201:5000/api"; // Start with current machine IP
   }
 
   // iOS simulator / web - use localhost
@@ -27,86 +27,74 @@ console.log("📡 Base API URL:", BASE_URL);
 console.log("🌐 Platform:", Platform.OS);
 console.log("🔧 Environment URL:", process.env.EXPO_PUBLIC_API_BASE);
 
-// Test connectivity with fallback
-// Alternative IP addresses for Android emulator
-const ANDROID_IP_ALTERNATIVES = [
-  "http://10.0.2.2:5000/api", // Android emulator IP
-  "http://10.134.88.162:5000/api", // Machine IP fallback
-  "http://localhost:5000/api", // Localhost fallback
-];
-
-// Function to update base URL dynamically (function declaration so it's hoisted)
-function updateBaseURL(newURL) {
-  currentBaseURL = newURL;
-  // If api exists, update defaults — some module systems may call this file twice, so guard it
-  try {
-    if (api && api.defaults) api.defaults.baseURL = newURL;
-  } catch (e) {
-    // ignore if axios instance isn't created yet
-  }
-  console.log("🔄 Updated API base URL to:", newURL);
-}
-
-// Test connectivity with fallback (tries alternatives sequentially)
+// Test connectivity with multiple IPs for Android
 const testConnectivity = async () => {
-  const baseUrl = BASE_URL.replace("/api", "");
-  console.log("🔍 Testing connectivity to:", baseUrl);
-
-  // helper to attempt a candidate base (without /api)
-  const tryCandidate = async (candidateBase) => {
-    // sanitize candidate (trim whitespace, collapse duplicate dots/colons/slashes)
-    let sanitized = String(candidateBase).trim();
-    // remove accidental double dots like 10.134.88..162
-    sanitized = sanitized.replace(/\.+/g, (m) => (m.length > 1 ? "." : "."));
-    // remove duplicate colons (but keep the protocol `http://`)
-    sanitized = sanitized.replace(/([^:]):{2,}/g, "$1:");
-    // collapse multiple slashes after protocol
-    sanitized = sanitized.replace(/(^https?:\/\/)(\/+)/i, (m, p1) => p1);
-
-    console.log("🔬 Trying connectivity candidate (sanitized):", sanitized);
+  if (Platform.OS !== "android") {
+    // For iOS/Web, just test the current URL
+    const baseUrl = BASE_URL.replace("/api", "");
+    console.log("🔍 Testing connectivity to:", baseUrl);
+    
     try {
-      // Validate URL format
-      try {
-        /* eslint-disable no-new */
-        new URL(sanitized);
-      } catch (urlErr) {
-        console.warn("⚠️ Skipping invalid candidate URL:", sanitized, urlErr.message);
-        return false;
+      const response = await fetch(`${baseUrl}/health`);
+      const data = await response.json();
+      console.log("✅ Backend connectivity test:", data);
+      console.log("🎯 API Base URL is working correctly:", BASE_URL);
+    } catch (error) {
+      console.error("❌ Backend connectivity test failed:", error.message);
+    }
+    return;
+  }
+
+  // For Android, test all available IPs
+  console.log("🤖 Android detected - testing all available IPs");
+  console.log("🔍 Current BASE_URL:", BASE_URL);
+  
+  const testUrls = [
+    "http://192.168.29.201:5000", // Current machine IP (most likely to work)
+    "http://10.0.2.2:5000", // Android emulator IP
+    "http://10.134.88.162:5000", // Previous machine IP
+    "http://localhost:5000", // Localhost fallback
+  ];
+
+  for (let i = 0; i < testUrls.length; i++) {
+    const testUrl = testUrls[i];
+    const apiUrl = `${testUrl}/api`;
+    
+    console.log(`🔍 Testing IP ${i + 1}/${testUrls.length}: ${testUrl}`);
+    
+    try {
+      const response = await fetch(`${testUrl}/health`, {
+        method: 'GET',
+        timeout: 5000, // 5 second timeout
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        console.log("✅ Connectivity test successful:", data);
+        console.log("🎯 Switching to working URL:", apiUrl);
+        updateBaseURL(apiUrl);
+        return; // Exit on first successful connection
+      } else {
+        console.log(`❌ IP ${testUrl} returned status: ${response.status}`);
       }
-
-      const res = await fetch(`${sanitized}/health`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      console.log("✅ Connectivity test successful for:", sanitized, data);
-      // switch axios base to candidate + /api
-      updateBaseURL(`${sanitized.replace(/\/$/, "")}/api`);
-      return true;
-    } catch (err) {
-      console.warn("⚠️ Connectivity test failed for:", sanitized, err.message || err);
-      return false;
+    } catch (error) {
+      console.log(`❌ IP ${testUrl} failed:`, error.message);
+      if (i === testUrls.length - 1) {
+        console.error("🚨 All IP addresses failed! Check if backend server is running.");
+        console.error("🔍 Last error details:", {
+          baseURL: apiUrl,
+          code: error.code,
+          message: error.message,
+          response: error.response,
+          status: error.status
+        });
+      }
     }
-  };
-
-  // First try the current base
-  const ok = await tryCandidate(baseUrl);
-  if (ok) return;
-
-  // If on Android, try the list of alternatives
-  if (Platform.OS === "android") {
-    console.log("🔄 Android detected — trying alternatives...");
-    for (const alt of ANDROID_IP_ALTERNATIVES) {
-      const candidate = alt.replace(/\/api\/?$/, "");
-      const succeeded = await tryCandidate(candidate);
-      if (succeeded) return;
-    }
-    console.error("❌ All connectivity attempts failed for Android alternatives.");
-  } else {
-    console.error("❌ Connectivity failed for current base and platform is not android.");
   }
 };
 
-// Run connectivity test (fire-and-forget; errors handled inside)
-testConnectivity().catch((e) => console.warn("Connectivity test error:", e.message));
+// Run connectivity test
+testConnectivity();
 
 // 🚀 Create Axios instance with dynamic base URL
 let currentBaseURL = BASE_URL;
@@ -119,7 +107,57 @@ const api = axios.create({
   },
 });
 
-// (updateBaseURL and ANDROID_IP_ALTERNATIVES are declared earlier)
+// Function to update base URL dynamically
+const updateBaseURL = (newURL) => {
+  currentBaseURL = newURL;
+  api.defaults.baseURL = newURL;
+  console.log("🔄 Updated API base URL to:", newURL);
+};
+
+// Function to manually test and switch to working IP
+const findWorkingIP = async () => {
+  if (Platform.OS !== 'android') {
+    console.log("🔍 Non-Android platform, skipping IP testing");
+    return currentBaseURL;
+  }
+
+  console.log("🔍 Manually testing all IPs to find working connection...");
+  
+  const testUrls = [
+    "http://192.168.29.201:5000",
+    "http://10.0.2.2:5000",
+    "http://10.134.88.162:5000", 
+    "http://localhost:5000",
+  ];
+
+  for (const testUrl of testUrls) {
+    try {
+      console.log(`🔍 Testing: ${testUrl}`);
+      const response = await fetch(`${testUrl}/health`, { timeout: 5000 });
+      
+      if (response.ok) {
+        const data = await response.json();
+        const apiUrl = `${testUrl}/api`;
+        console.log("✅ Found working IP:", apiUrl);
+        updateBaseURL(apiUrl);
+        return apiUrl;
+      }
+    } catch (error) {
+      console.log(`❌ ${testUrl} failed:`, error.message);
+    }
+  }
+  
+  console.error("🚨 No working IP found!");
+  return null;
+};
+
+// Alternative IP addresses for Android emulator
+const ANDROID_IP_ALTERNATIVES = [
+  "http://192.168.29.201:5000/api", // Current machine IP (most likely to work)
+  "http://10.0.2.2:5000/api", // Android emulator IP
+  "http://10.134.88.162:5000/api", // Previous machine IP
+  "http://localhost:5000/api", // Localhost fallback
+];
 
 // 🔐 Request interceptor to attach auth token
 api.interceptors.request.use(
@@ -138,10 +176,43 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// ⚠️ Response interceptor to handle unauthorized errors
+// ⚠️ Response interceptor to handle errors and retry network failures
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
+    // Handle network errors with retry logic for Android
+    if (error.code === 'ERR_NETWORK' && Platform.OS === 'android') {
+      console.log("🔄 Network error detected, attempting to find working IP...");
+      
+      // Try to find a working IP and retry the request
+      const testUrls = [
+        "http://192.168.29.201:5000",
+        "http://10.0.2.2:5000",
+        "http://10.134.88.162:5000", 
+        "http://localhost:5000",
+      ];
+      
+      for (const testUrl of testUrls) {
+        try {
+          const response = await fetch(`${testUrl}/health`, { timeout: 3000 });
+          if (response.ok) {
+            const newApiUrl = `${testUrl}/api`;
+            console.log("✅ Found working IP, switching to:", newApiUrl);
+            updateBaseURL(newApiUrl);
+            
+            // Retry the original request with new URL
+            const originalConfig = error.config;
+            originalConfig.baseURL = newApiUrl;
+            return api.request(originalConfig);
+          }
+        } catch (testError) {
+          console.log(`❌ IP ${testUrl} not working:`, testError.message);
+        }
+      }
+      
+      console.error("🚨 No working IP found after network error");
+    }
+    
     if (error.response?.status === 401) {
       // Token expired or invalid — clear stored data
       await AsyncStorage.removeItem("authToken");
@@ -149,6 +220,7 @@ api.interceptors.response.use(
       console.warn("⚠️ Auth token invalid — user logged out.");
       // You can dispatch a logout or navigation action here if needed
     }
+    
     return Promise.reject(error);
   }
 );
@@ -156,29 +228,17 @@ api.interceptors.response.use(
 // 📁 API Endpoints
 export const API_ENDPOINTS = {
   AUTH: {
-    REGISTER: "/auth/signup",
-    LOGIN: "/auth/login",
-    PROFILE: "/auth/profile",
-    // UPDATE_PROFILE: "/business/auth/me",
+    REGISTER: "/business/auth/signup",
+    LOGIN: "/business/auth/login",
+    PROFILE: "/business/auth/me",
+    UPDATE_PROFILE: "/business/auth/me",
   },
   VENDORS: {
     LIST: "/business/vendors/public",
     BY_CATEGORY: "/business/vendors/category",
     DETAILS: "/business/vendors/public",
   },
-  ORDERS: {
-    CREATE: "/business/orders/create",
-    PAYMENT: "/business/orders/payment",
-    GET_BY_ID: "/business/orders",
-    GET_USER_ORDERS: "/business/orders/user",
-    UPDATE_STATUS: "/business/orders",
-    CANCEL: "/business/orders",
-    TIMELINE: "/business/orders",
-    STATISTICS: "/business/orders/admin/statistics",
-    SEARCH: "/business/orders/search/orders",
-    EXPORT: "/business/orders/export/orders"
-  },
 };
 
 export default api;
-export { updateBaseURL, ANDROID_IP_ALTERNATIVES };
+export { updateBaseURL, findWorkingIP, ANDROID_IP_ALTERNATIVES };

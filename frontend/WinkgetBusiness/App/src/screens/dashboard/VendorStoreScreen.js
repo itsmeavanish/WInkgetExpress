@@ -173,6 +173,9 @@ const VendorStoreScreen = ({ route, navigation }) => {
         businessName: getVendorDisplayName(), // Also pass as businessName for compatibility
         vendor: vendor
       });
+    } else if (tabName === 'Website') {
+      // Handle website redirection
+      handleOpenWebsite();
     } else if (tabName === 'Reviews') {
       // This will be handled by the reviews component
     }
@@ -465,8 +468,8 @@ const VendorStoreScreen = ({ route, navigation }) => {
         <View style={styles.servicesContent}>
           {services.map((service, index) => (
             <View key={index} style={styles.serviceItem}>
-              <View style={styles.serviceIconContainer}>
-                <Ionicons name={service.icon} size={24} color="#8B5CF6" />
+              <View style={styles.serviceBulletContainer}>
+                <Text style={styles.serviceBulletNumber}>{index + 1}</Text>
               </View>
               <View style={styles.serviceDetails}>
                 <Text style={styles.serviceName}>{service.name}</Text>
@@ -480,44 +483,6 @@ const VendorStoreScreen = ({ route, navigation }) => {
     );
   };
 
-  const renderInfoSection = () => {
-    return (
-      <View style={styles.businessInfoCard}>
-        <View style={styles.businessInfoHeader}>
-          <View style={styles.sectionIconContainer}>
-            <Ionicons name="business" size={20} color="#8B5CF6" />
-          </View>
-          <Text style={styles.businessInfoTitle}>Business Information</Text>
-        </View>
-        <View style={styles.businessInfoContent}>
-          <TouchableOpacity style={styles.businessInfoRow} activeOpacity={0.7}>
-            <View style={styles.businessInfoIconContainer}>
-              <Ionicons name="mail" size={16} color="#6B7280" />
-            </View>
-            <Text style={styles.businessInfoValue}>{vendor.businessEmail || 'No email provided'}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.businessInfoRow} activeOpacity={0.7}>
-            <View style={styles.businessInfoIconContainer}>
-              <Ionicons name="call" size={16} color="#6B7280" />
-            </View>
-            <Text style={styles.businessInfoValue}>{vendor.businessContact || 'No contact provided'}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.businessInfoRow} activeOpacity={0.7}>
-            <View style={styles.businessInfoIconContainer}>
-              <Ionicons name="location" size={16} color="#6B7280" />
-            </View>
-            <Text style={styles.businessInfoValue}>{formatAddress()}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.businessInfoRow} activeOpacity={0.7}>
-            <View style={styles.businessInfoIconContainer}>
-              <Ionicons name="document-text" size={16} color="#6B7280" />
-            </View>
-            <Text style={styles.businessInfoValue}>{vendor.aboutBusiness || 'No description provided.'}</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-    );
-  };
 
   const renderReviewsSection = () => {
     return renderDemoReviews();
@@ -741,6 +706,52 @@ const VendorStoreScreen = ({ route, navigation }) => {
     );
   };
 
+  const renderWebsiteContent = () => {
+    const websiteUrl = vendor?.website;
+    
+    return (
+      <View style={styles.websiteContainer}>
+        <View style={styles.websiteHeader}>
+          <View style={styles.sectionIconContainer}>
+            <Ionicons name="globe" size={20} color="#8B5CF6" />
+          </View>
+          <Text style={styles.websiteTitle}>Visit Our Website</Text>
+        </View>
+        
+        {websiteUrl ? (
+          <View style={styles.websiteContent}>
+            <View style={styles.websiteCard}>
+              <View style={styles.websiteIconContainer}>
+                <Ionicons name="globe-outline" size={48} color="#8B5CF6" />
+              </View>
+              <Text style={styles.websiteName}>{getVendorDisplayName()}</Text>
+              <Text style={styles.websiteUrl}>{websiteUrl}</Text>
+              <Text style={styles.websiteDescription}>
+                Visit our official website to explore more products, services, and information about our business.
+              </Text>
+              <TouchableOpacity 
+                style={styles.websiteButton}
+                onPress={handleOpenWebsite}
+                activeOpacity={0.8}
+              >
+                <Ionicons name="open-outline" size={20} color="#FFFFFF" />
+                <Text style={styles.websiteButtonText}>Open Website</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        ) : (
+          <View style={styles.noWebsiteContainer}>
+            <Ionicons name="globe-outline" size={64} color="#D1D5DB" />
+            <Text style={styles.noWebsiteTitle}>No Website Available</Text>
+            <Text style={styles.noWebsiteText}>
+              This vendor hasn't provided a website link yet. Please contact them directly for more information.
+            </Text>
+          </View>
+        )}
+      </View>
+    );
+  };
+
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
@@ -906,7 +917,60 @@ const VendorStoreScreen = ({ route, navigation }) => {
             </View>
             <Text style={styles.contactActionLabel}>Location</Text>
           </TouchableOpacity>
+          <TouchableOpacity 
+            style={styles.contactActionButton} 
+            onPress={handleShareVendor}
+            activeOpacity={0.7}
+          >
+            <View style={styles.contactActionIconContainer}>
+              <Ionicons name="share-outline" size={20} color="#8B5CF6" />
+            </View>
+            <Text style={styles.contactActionLabel}>Share</Text>
+          </TouchableOpacity>
         </View>
+
+        {/* Visual Separator */}
+        <View style={styles.sectionSeparator} />
+
+        {/* Enhanced Navigation Tabs */}
+        <View style={styles.navigationTabs}>
+          <TouchableOpacity 
+            style={[styles.navTab, activeTab === 'Posts' && styles.activeNavTab]}
+            activeOpacity={0.7}
+            onPress={() => handleTabPress('Posts')}
+          >
+            <Text style={[styles.navTabText, activeTab === 'Posts' && styles.activeNavTabText]}>Posts</Text>
+          </TouchableOpacity>
+          <TouchableOpacity 
+            style={[styles.navTab, activeTab === 'Marketplace' && styles.activeNavTab]}
+            activeOpacity={0.7}
+            onPress={() => handleTabPress('Marketplace')}
+          >
+            <Text style={[styles.navTabText, activeTab === 'Marketplace' && styles.activeNavTabText]}>Marketplace</Text>
+          </TouchableOpacity>
+          <TouchableOpacity 
+            style={[styles.navTab, activeTab === 'Website' && styles.activeNavTab]}
+            activeOpacity={0.7}
+            onPress={() => handleTabPress('Website')}
+          >
+            <Text style={[styles.navTabText, activeTab === 'Website' && styles.activeNavTabText]}>Website</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Posts/Marketplace/Website Content - Show directly below tabs */}
+        {activeTab === 'Posts' && renderVendorPosts()}
+        {activeTab === 'Marketplace' && (
+          <View style={styles.marketplaceContainer}>
+            <View style={styles.emptyStateContainer}>
+              <Ionicons name="storefront-outline" size={64} color="#D1D5DB" />
+              <Text style={styles.emptyStateTitle}>Marketplace Coming Soon</Text>
+              <Text style={styles.emptyStateText}>
+                The marketplace feature will be available soon. You'll be able to browse and purchase products directly from vendors.
+              </Text>
+            </View>
+          </View>
+        )}
+        {activeTab === 'Website' && renderWebsiteContent()}
 
         {/* Visual Separator */}
         <View style={styles.sectionSeparator} />
@@ -934,47 +998,9 @@ const VendorStoreScreen = ({ route, navigation }) => {
         {activeSubTab === 'Services' && renderServicesSection()}
 
         {/* Visual Separator */}
-        <View style={styles.sectionSeparator} />
-
-        {/* Enhanced Navigation Tabs */}
-        <View style={styles.navigationTabs}>
-          <TouchableOpacity 
-            style={[styles.navTab, activeTab === 'Posts' && styles.activeNavTab]}
-            activeOpacity={0.7}
-            onPress={() => handleTabPress('Posts')}
-          >
-            <Text style={[styles.navTabText, activeTab === 'Posts' && styles.activeNavTabText]}>Posts</Text>
-          </TouchableOpacity>
-          <TouchableOpacity 
-            style={[styles.navTab, activeTab === 'Marketplace' && styles.activeNavTab]}
-            activeOpacity={0.7}
-            onPress={() => handleTabPress('Marketplace')}
-          >
-            <Text style={[styles.navTabText, activeTab === 'Marketplace' && styles.activeNavTabText]}>Marketplace</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Posts/Marketplace Content - Show directly below tabs */}
-        {activeTab === 'Posts' && renderVendorPosts()}
-        {activeTab === 'Marketplace' && (
-          <View style={styles.marketplaceContainer}>
-            <View style={styles.emptyStateContainer}>
-              <Ionicons name="storefront-outline" size={64} color="#D1D5DB" />
-              <Text style={styles.emptyStateTitle}>Marketplace Coming Soon</Text>
-              <Text style={styles.emptyStateText}>
-                The marketplace feature will be available soon. You'll be able to browse and purchase products directly from vendors.
-              </Text>
-            </View>
-          </View>
-        )}
-
-        {/* Visual Separator */}
         <View style={styles.contentSeparator} />
 
-        {/* Info Section - Always visible after Posts/Marketplace */}
-        {renderInfoSection()}
-
-        {/* Reviews Section - Always visible after Info */}
+        {/* Reviews Section - Always visible after About/Services */}
         {renderReviewsSection()}
       </ScrollView>
     </View>
@@ -1031,7 +1057,10 @@ const styles = StyleSheet.create({
   // Vendor Banner Styles
   vendorBannerContainer: {
     position: 'relative',
-    height: 120,
+    height: 140,
+    marginHorizontal: 16,
+    marginTop: 8,
+    borderRadius: 12,
     overflow: 'hidden',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
@@ -1095,6 +1124,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     paddingHorizontal: 20,
+    paddingTop: 20,
     paddingBottom: 16,
   },
   vendorProfileSection: {
@@ -1321,25 +1351,6 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#F8FAFC',
   },
-  businessInfoCard: {
-    backgroundColor: '#FFFFFF',
-    padding: 20,
-    marginHorizontal: 16,
-    marginVertical: 8,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
-  },
-  businessInfoHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 20,
-  },
   sectionIconContainer: {
     width: 32,
     height: 32,
@@ -1350,41 +1361,6 @@ const styles = StyleSheet.create({
     marginRight: 12,
     borderWidth: 1,
     borderColor: '#E5E7EB',
-  },
-  businessInfoTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#1F2937',
-  },
-  businessInfoContent: {
-    gap: 16,
-  },
-  businessInfoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-  },
-  businessInfoIconContainer: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#FFFFFF',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-  },
-  businessInfoValue: {
-    fontSize: 14,
-    color: '#1F2937',
-    flex: 1,
-    fontWeight: '500',
   },
   socialLinksCard: {
     backgroundColor: '#FFFFFF',
@@ -1818,19 +1794,25 @@ const styles = StyleSheet.create({
   },
   serviceItem: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     paddingVertical: 16,
     borderBottomWidth: 1,
     borderBottomColor: '#F3F4F6',
   },
-  serviceIconContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: '#F3F4F6',
+  serviceBulletContainer: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#8B5CF6',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 16,
+    marginTop: 4,
+  },
+  serviceBulletNumber: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '700',
   },
   serviceDetails: {
     flex: 1,
@@ -1851,6 +1833,111 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     color: '#8B5CF6',
+  },
+  // Website Styles
+  websiteContainer: {
+    backgroundColor: '#F8FAFC',
+    paddingHorizontal: 16,
+    paddingTop: 0,
+    paddingBottom: 8,
+  },
+  websiteHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 20,
+    paddingHorizontal: 4,
+  },
+  websiteTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#1F2937',
+    marginLeft: 12,
+  },
+  websiteContent: {
+    paddingHorizontal: 4,
+  },
+  websiteCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 24,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  websiteIconContainer: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: '#F8FAFC',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  websiteName: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#1F2937',
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  websiteUrl: {
+    fontSize: 14,
+    color: '#8B5CF6',
+    marginBottom: 16,
+    textAlign: 'center',
+    fontWeight: '500',
+  },
+  websiteDescription: {
+    fontSize: 14,
+    color: '#6B7280',
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: 24,
+  },
+  websiteButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#8B5CF6',
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  websiteButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
+    marginLeft: 8,
+  },
+  noWebsiteContainer: {
+    alignItems: 'center',
+    paddingVertical: 40,
+    paddingHorizontal: 20,
+  },
+  noWebsiteTitle: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: '#1F2937',
+    marginTop: 16,
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  noWebsiteText: {
+    fontSize: 16,
+    color: '#6B7280',
+    textAlign: 'center',
+    lineHeight: 24,
   },
 });
 
