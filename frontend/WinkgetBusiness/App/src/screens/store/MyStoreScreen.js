@@ -42,26 +42,26 @@ const MyStoreScreen = () => {
   const { addToCart, isInCart } = useCart();
 
   // Debug: Log the route params
-  console.log('🏪 MyStoreScreen route params:', route.params);
-  console.log('🏪 Received vendorId:', vendorId);
-  console.log('🏪 Received businessName:', businessName);
-  console.log('🏪 Received vendorName:', vendorName);
+  console.log("🏪 MyStoreScreen route params:", route.params);
+  console.log("🏪 Received vendorId:", vendorId);
+  console.log("🏪 Received businessName:", businessName);
+  console.log("🏪 Received vendorName:", vendorName);
 
   // Use the vendorId from navigation params, fallback to default
-  const currentVendorId = vendorId 
-  
-  console.log('🏪 Using vendorId:', currentVendorId);
-  
+  const currentVendorId = vendorId;
+
+  console.log("🏪 Using vendorId:", currentVendorId);
+
   // Show warning if no vendorId was provided
   if (!vendorId) {
-    console.warn('⚠️ No vendorId provided in route params');
+    console.warn("⚠️ No vendorId provided in route params");
   }
 
   // State management
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
-  
+
   // Store data
   const [storeData, setStoreData] = useState({
     name: businessName || vendorName || "Loading...",
@@ -81,59 +81,77 @@ const MyStoreScreen = () => {
       setLoading(true);
       setError(null);
 
-      console.log("Fetching store data from:", `${api.defaults.baseURL}${VENDOR_PRODUCTS_ENDPOINT}/${currentVendorId}`);
+      console.log(
+        "Fetching store data from:",
+        `${api.defaults.baseURL}${VENDOR_PRODUCTS_ENDPOINT}/${currentVendorId}`
+      );
 
       // First, try to get vendor information
       try {
-        const vendorResponse = await api.get(`/business/vendors/public/${currentVendorId}`);
+        const vendorResponse = await api.get(
+          `/business/vendors/public/${currentVendorId}`
+        );
         if (vendorResponse.data) {
           const vendorData = vendorResponse.data;
           console.log("🏪 Fetched vendor data:", vendorData);
           console.log("🏪 Vendor shopName:", vendorData.shopName);
           console.log("🏪 Vendor name:", vendorData.name);
           console.log("🏪 Vendor storeName:", vendorData.storeName);
-          
+
           // Update store data with real vendor information
-          setStoreData(prev => ({
+          setStoreData((prev) => ({
             ...prev,
-            name: vendorData.shopName || vendorData.name || vendorData.storeName || businessName || vendorName || "Unknown Store",
-            category: vendorData.businessCategory || vendorData.category || "General",
+            name:
+              vendorData.shopName ||
+              vendorData.name ||
+              vendorData.storeName ||
+              businessName ||
+              vendorName ||
+              "Unknown Store",
+            category:
+              vendorData.businessCategory || vendorData.category || "General",
             rating: vendorData.rating || 4.8,
             totalReviews: vendorData.totalReviews || 156,
-            isOnline: vendorData.isOnline !== undefined ? vendorData.isOnline : true,
+            isOnline:
+              vendorData.isOnline !== undefined ? vendorData.isOnline : true,
           }));
-          
+
           console.log("🏪 Updated store data with vendor info");
         }
       } catch (vendorError) {
-        console.log("⚠️ Could not fetch vendor info, using route params:", vendorError.message);
+        console.log(
+          "⚠️ Could not fetch vendor info, using route params:",
+          vendorError.message
+        );
         // Fallback to route params
-        setStoreData(prev => ({
+        setStoreData((prev) => ({
           ...prev,
           name: businessName || vendorName || "Unknown Store",
         }));
       }
 
       // Then fetch products
-      const response = await api.get(`${VENDOR_PRODUCTS_ENDPOINT}/${currentVendorId}`);
+      const response = await api.get(
+        `${VENDOR_PRODUCTS_ENDPOINT}/${currentVendorId}`
+      );
 
       if (response.data) {
-      const data = response.data;
-      let productsArray = [];
-        
-      if (Array.isArray(data)) {
-        productsArray = data;
-      } else if (Array.isArray(data.products)) {
-        productsArray = data.products;
-      } else if (Array.isArray(data.result)) {
-        productsArray = data.result;
-      } else if (data.data && Array.isArray(data.data.products)) {
-        productsArray = data.data.products;
-      } else {
-        productsArray = [data];
-      }
+        const data = response.data;
+        let productsArray = [];
 
-      setProducts(productsArray);
+        if (Array.isArray(data)) {
+          productsArray = data;
+        } else if (Array.isArray(data.products)) {
+          productsArray = data.products;
+        } else if (Array.isArray(data.result)) {
+          productsArray = data.result;
+        } else if (data.data && Array.isArray(data.data.products)) {
+          productsArray = data.data.products;
+        } else {
+          productsArray = [data];
+        }
+
+        setProducts(productsArray);
         setFeaturedProducts(productsArray.slice(0, 3));
       }
     } catch (err) {
@@ -165,31 +183,43 @@ const MyStoreScreen = () => {
 
   // Handler functions for components
   const handleEditStore = () => {
-    Alert.alert('Edit Store', 'Edit store functionality will be implemented here');
+    Alert.alert(
+      "Edit Store",
+      "Edit store functionality will be implemented here"
+    );
   };
 
   const handleToggleStatus = (isOnline) => {
-    setStoreData(prev => ({ ...prev, isOnline }));
+    setStoreData((prev) => ({ ...prev, isOnline }));
   };
 
   const handleEditProduct = (product) => {
-    Alert.alert('Edit Product', `Edit ${product.name} functionality will be implemented here`);
+    Alert.alert(
+      "Edit Product",
+      `Edit ${product.name} functionality will be implemented here`
+    );
   };
 
   const handleToggleProduct = (product) => {
-    Alert.alert('Toggle Product', `Toggle ${product.name} visibility`);
+    Alert.alert("Toggle Product", `Toggle ${product.name} visibility`);
   };
 
   const handleViewProduct = (product) => {
-    Alert.alert('View Product', `View ${product.name} details`);
+    Alert.alert("View Product", `View ${product.name} details`);
   };
 
   const handlePromoteProduct = () => {
-    Alert.alert('Promote Product', 'Promote product functionality will be implemented here');
+    Alert.alert(
+      "Promote Product",
+      "Promote product functionality will be implemented here"
+    );
   };
 
   const handleViewPromotions = () => {
-    Alert.alert('View Promotions', 'View promotions functionality will be implemented here');
+    Alert.alert(
+      "View Promotions",
+      "View promotions functionality will be implemented here"
+    );
   };
 
   const onRefresh = async () => {
@@ -201,7 +231,7 @@ const MyStoreScreen = () => {
   // Update store data immediately when route params change
   useEffect(() => {
     if (businessName || vendorName) {
-      setStoreData(prev => ({
+      setStoreData((prev) => ({
         ...prev,
         name: businessName || vendorName || prev.name,
       }));
@@ -265,97 +295,61 @@ const MyStoreScreen = () => {
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
-        data={[{ id: 'main' }]}
+        data={[{ id: "main" }]}
         renderItem={() => (
           <>
             {/* Enhanced Store Header */}
             <View style={styles.enhancedHeader}>
-        <LinearGradient
-                colors={['#007BFF', '#4FC3F7', '#EAF3FF']}
+              <LinearGradient
+                colors={["#0056B3", "#66B2FF"]} // darker blue to lighter blue
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
-          style={styles.headerGradient}
-        >
+                style={styles.headerGradient}
+              >
                 <View style={styles.headerContent}>
                   {/* Store Status & Actions */}
-                  <View style={styles.headerTop}>
-              <TouchableOpacity
-                      style={[
-                        styles.statusToggle,
-                        storeData.isOnline ? styles.statusOnline : styles.statusOffline
-                      ]}
-                      onPress={() => handleToggleStatus(!storeData.isOnline)}
-                    >
-                      <View style={[
-                        styles.statusDot,
-                        storeData.isOnline ? styles.statusDotOnline : styles.statusDotOffline
-                      ]} />
-                      <Text style={[
-                        styles.statusText,
-                        storeData.isOnline ? styles.statusTextOnline : styles.statusTextOffline
-                      ]}>
-                        {storeData.isOnline ? 'Online' : 'Offline'}
-                      </Text>
-              </TouchableOpacity>
-                    
-                    <TouchableOpacity style={styles.editButton} onPress={handleEditStore}>
-                      <Ionicons name="create-outline" size={20} color="white" />
-                      <Text style={styles.editButtonText}>Edit Store</Text>
-              </TouchableOpacity>
-            </View>
 
                   {/* Store Info */}
                   <View style={styles.storeInfo}>
                     <View style={styles.storeDetails}>
-                      <Text style={styles.storeName}>{storeData.name}</Text>
+                      <Text style={styles.storeName}>{storeData.name.toUpperCase()}</Text>
                       <View style={styles.categoryContainer}>
-                <Chip
+                        <Chip
                           mode="outlined"
                           style={styles.categoryChip}
                           textStyle={styles.categoryChipText}
                           icon="store"
                         >
                           {storeData.category}
-                </Chip>
-          </View>
-                      
+                        </Chip>
+                      </View>
+
                       {/* Rating and Reviews */}
-                        <View style={styles.ratingContainer}>
+                      <View style={styles.ratingContainer}>
                         <View style={styles.ratingStars}>
                           {[1, 2, 3, 4, 5].map((star) => (
-                        <Ionicons
+                            <Ionicons
                               key={star}
-                              name={star <= Math.floor(storeData.rating) ? "star" : "star-outline"}
+                              name={
+                                star <= Math.floor(storeData.rating)
+                                  ? "star"
+                                  : "star-outline"
+                              }
                               size={18}
                               color="#F59E0B"
                             />
                           ))}
-                          </View>
+                        </View>
                         <Text style={styles.ratingText}>
-                          {storeData.rating.toFixed(1)} ({storeData.totalReviews} reviews)
+                          {storeData.rating.toFixed(1)} (
+                          {storeData.totalReviews} reviews)
                         </Text>
                       </View>
-              </View>
-          </View>
-
-                  {/* Quick Stats */}
-                  <View style={styles.quickStats}>
-                    <View style={styles.statItem}>
-                      <Text style={styles.statNumber}>{products.length}</Text>
-                      <Text style={styles.statLabel}>Products</Text>
-          </View>
-                    <View style={styles.statItem}>
-                      <Text style={styles.statNumber}>12</Text>
-                      <Text style={styles.statLabel}>Active Orders</Text>
                     </View>
-                    <View style={styles.statItem}>
-                      <Text style={styles.statNumber}>234</Text>
-                      <Text style={styles.statLabel}>Completed</Text>
+                  </View>
                 </View>
-          </View>
-        </View>
               </LinearGradient>
-          </View>
+            </View>
 
             {/* Product Management */}
             <ProductManagement
@@ -482,24 +476,24 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   headerTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: 20,
   },
   statusToggle: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    backgroundColor: "rgba(255, 255, 255, 0.2)",
   },
   statusOnline: {
-    backgroundColor: 'rgba(16, 185, 129, 0.2)',
+    backgroundColor: "rgba(16, 185, 129, 0.2)",
   },
   statusOffline: {
-    backgroundColor: 'rgba(239, 68, 68, 0.2)',
+    backgroundColor: "rgba(239, 68, 68, 0.2)",
   },
   statusDot: {
     width: 8,
@@ -508,49 +502,49 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   statusDotOnline: {
-    backgroundColor: '#10B981',
+    backgroundColor: "#10B981",
   },
   statusDotOffline: {
-    backgroundColor: '#EF4444',
+    backgroundColor: "#EF4444",
   },
   statusText: {
     fontSize: 14,
-    fontWeight: '600',
-    color: 'white',
+    fontWeight: "600",
+    color: "white",
   },
   statusTextOnline: {
-    color: '#10B981',
+    color: "#10B981",
   },
   statusTextOffline: {
-    color: '#EF4444',
+    color: "#EF4444",
   },
   editButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    backgroundColor: "rgba(255, 255, 255, 0.2)",
   },
   editButtonText: {
     fontSize: 14,
-    fontWeight: '600',
-    color: 'white',
+    fontWeight: "600",
+    color: "white",
     marginLeft: 6,
   },
   storeInfo: {
     marginBottom: 20,
   },
   storeDetails: {
-    alignItems: 'center',
+    alignItems: "center",
   },
   storeName: {
     fontSize: 28,
-    fontWeight: 'bold',
-    color: 'white',
-    textAlign: 'center',
+    fontWeight: "bold",
+    color: "white",
+    textAlign: "center",
     marginBottom: 12,
-    textShadowColor: 'rgba(0, 0, 0, 0.3)',
+    textShadowColor: "rgba(0, 0, 0, 0.3)",
     textShadowOffset: { width: 1, height: 1 },
     textShadowRadius: 3,
   },
@@ -558,47 +552,48 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   categoryChip: {
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    borderColor: 'rgba(255, 255, 255, 0.3)',
+    backgroundColor: "#ffffff",
+    borderColor: "rgba(255, 255, 255, 0.3)",
   },
   categoryChipText: {
-    color: 'white',
-    fontWeight: '600',
+    fontSize: 12,
+    color: "black",
+    fontWeight: "600",
   },
   ratingContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
   },
   ratingStars: {
-    flexDirection: 'row',
+    flexDirection: "row",
     marginRight: 8,
   },
   ratingText: {
     fontSize: 16,
-    color: 'rgba(255, 255, 255, 0.9)',
-    fontWeight: '500',
+    color: "rgba(255, 255, 255, 0.9)",
+    fontWeight: "500",
   },
   quickStats: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    flexDirection: "row",
+    justifyContent: "space-around",
+    backgroundColor: "rgba(255, 255, 255, 0.1)",
     borderRadius: 16,
     paddingVertical: 16,
     paddingHorizontal: 20,
   },
   statItem: {
-    alignItems: 'center',
+    alignItems: "center",
   },
   statNumber: {
     fontSize: 24,
-    fontWeight: 'bold',
-    color: 'white',
+    fontWeight: "bold",
+    color: "white",
     marginBottom: 4,
   },
   statLabel: {
     fontSize: 12,
-    color: 'rgba(255, 255, 255, 0.8)',
-    fontWeight: '500',
+    color: "rgba(255, 255, 255, 0.8)",
+    fontWeight: "500",
   },
 });
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState } from "react";
 import {
   View,
   Text,
@@ -8,46 +8,49 @@ import {
   Dimensions,
   ScrollView,
   FlatList,
-} from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { Card, Chip, Button } from 'react-native-paper';
-import { LinearGradient } from 'expo-linear-gradient';
+} from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { Card, Chip, Button } from "react-native-paper";
+import { LinearGradient } from "expo-linear-gradient";
 
-const { width } = Dimensions.get('window');
+const { width } = Dimensions.get("window");
 
-const FeaturedSection = ({ 
+const FeaturedSection = ({
   featuredProducts = [],
   promotions = [],
   onPromoteProduct,
-  onViewPromotions
+  onViewPromotions,
 }) => {
-  const [activeTab, setActiveTab] = useState('featured'); // 'featured' or 'promotions'
+  const [activeTab, setActiveTab] = useState("featured"); // 'featured' or 'promotions'
 
   // Sample data if none provided
   const sampleFeaturedProducts = [
     {
-      id: '1',
-      name: 'iPhone 15 Pro',
+      id: "1",
+      name: "iPhone 15 Pro",
       price: 99999,
-      image: 'https://images.unsplash.com/photo-1593640408182-31c70c8268f5?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&q=80',
+      image:
+        "https://images.unsplash.com/photo-1593640408182-31c70c8268f5?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&q=80",
       rating: 4.8,
       sold: 45,
       isPromoted: true,
     },
     {
-      id: '2',
-      name: 'Samsung Galaxy S24',
+      id: "2",
+      name: "Samsung Galaxy S24",
       price: 79999,
-      image: 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&q=80',
+      image:
+        "https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&q=80",
       rating: 4.6,
       sold: 32,
       isPromoted: false,
     },
     {
-      id: '3',
-      name: 'MacBook Pro M3',
+      id: "3",
+      name: "MacBook Pro M3",
       price: 149999,
-      image: 'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&q=80',
+      image:
+        "https://images.unsplash.com/photo-1517336714731-489689fd1ca8?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&q=80",
       rating: 4.9,
       sold: 12,
       isPromoted: true,
@@ -56,32 +59,36 @@ const FeaturedSection = ({
 
   const samplePromotions = [
     {
-      id: '1',
-      title: 'Weekend Sale',
-      description: 'Get 20% off on all electronics',
-      image: 'https://images.unsplash.com/photo-1607082349566-187342175e2f?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80',
-      status: 'active',
+      id: "1",
+      title: "Weekend Sale",
+      description: "Get 20% off on all electronics",
+      image:
+        "https://images.unsplash.com/photo-1607082349566-187342175e2f?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80",
+      status: "active",
       views: 1250,
       clicks: 89,
     },
     {
-      id: '2',
-      title: 'New Arrivals',
-      description: 'Latest tech products now available',
-      image: 'https://images.unsplash.com/photo-1557804506-669a67965ba0?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80',
-      status: 'pending',
+      id: "2",
+      title: "New Arrivals",
+      description: "Latest tech products now available",
+      image:
+        "https://images.unsplash.com/photo-1557804506-669a67965ba0?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80",
+      status: "pending",
       views: 0,
       clicks: 0,
     },
   ];
 
-  const displayFeaturedProducts = featuredProducts.length > 0 ? featuredProducts : sampleFeaturedProducts;
-  const displayPromotions = promotions.length > 0 ? promotions : samplePromotions;
+  const displayFeaturedProducts =
+    featuredProducts.length > 0 ? featuredProducts : sampleFeaturedProducts;
+  const displayPromotions =
+    promotions.length > 0 ? promotions : samplePromotions;
 
   const formatPrice = (price) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
+    return new Intl.NumberFormat("en-IN", {
+      style: "currency",
+      currency: "INR",
       maximumFractionDigits: 0,
     }).format(price);
   };
@@ -90,7 +97,7 @@ const FeaturedSection = ({
     if (onPromoteProduct) {
       onPromoteProduct();
     } else {
-      console.log('Promote product functionality');
+      console.log("Promote product functionality");
     }
   };
 
@@ -98,7 +105,7 @@ const FeaturedSection = ({
     if (onViewPromotions) {
       onViewPromotions();
     } else {
-      console.log('View promotions functionality');
+      console.log("View promotions functionality");
     }
   };
 
@@ -114,13 +121,13 @@ const FeaturedSection = ({
             </View>
           )}
         </View>
-        
+
         <View style={styles.productInfo}>
           <Text style={styles.productName} numberOfLines={2}>
             {product.name}
           </Text>
           <Text style={styles.productPrice}>{formatPrice(product.price)}</Text>
-          
+
           <View style={styles.productStats}>
             <View style={styles.ratingContainer}>
               <Ionicons name="star" size={12} color="#F59E0B" />
@@ -136,8 +143,11 @@ const FeaturedSection = ({
   const renderPromotion = ({ item: promotion }) => (
     <TouchableOpacity style={styles.promotionCard}>
       <Card style={styles.promotionCardContent} elevation={2}>
-        <Image source={{ uri: promotion.image }} style={styles.promotionImage} />
-        
+        <Image
+          source={{ uri: promotion.image }}
+          style={styles.promotionImage}
+        />
+
         <View style={styles.promotionInfo}>
           <View style={styles.promotionHeader}>
             <Text style={styles.promotionTitle}>{promotion.title}</Text>
@@ -145,19 +155,25 @@ const FeaturedSection = ({
               mode="outlined"
               style={[
                 styles.statusChip,
-                promotion.status === 'active' ? styles.activeChip : styles.pendingChip
+                promotion.status === "active"
+                  ? styles.activeChip
+                  : styles.pendingChip,
               ]}
               textStyle={[
                 styles.statusChipText,
-                promotion.status === 'active' ? styles.activeChipText : styles.pendingChipText
+                promotion.status === "active"
+                  ? styles.activeChipText
+                  : styles.pendingChipText,
               ]}
             >
               {promotion.status}
             </Chip>
           </View>
-          
-          <Text style={styles.promotionDescription}>{promotion.description}</Text>
-          
+
+          <Text style={styles.promotionDescription}>
+            {promotion.description}
+          </Text>
+
           <View style={styles.promotionStats}>
             <View style={styles.statItem}>
               <Ionicons name="eye" size={14} color="#6B7280" />
@@ -180,18 +196,28 @@ const FeaturedSection = ({
         <Text style={styles.sectionTitle}>Featured & Promotions</Text>
         <View style={styles.tabContainer}>
           <TouchableOpacity
-            style={[styles.tab, activeTab === 'featured' && styles.activeTab]}
-            onPress={() => setActiveTab('featured')}
+            style={[styles.tab, activeTab === "featured" && styles.activeTab]}
+            onPress={() => setActiveTab("featured")}
           >
-            <Text style={[styles.tabText, activeTab === 'featured' && styles.activeTabText]}>
+            <Text
+              style={[
+                styles.tabText,
+                activeTab === "featured" && styles.activeTabText,
+              ]}
+            >
               Featured
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={[styles.tab, activeTab === 'promotions' && styles.activeTab]}
-            onPress={() => setActiveTab('promotions')}
+            style={[styles.tab, activeTab === "promotions" && styles.activeTab]}
+            onPress={() => setActiveTab("promotions")}
           >
-            <Text style={[styles.tabText, activeTab === 'promotions' && styles.activeTabText]}>
+            <Text
+              style={[
+                styles.tabText,
+                activeTab === "promotions" && styles.activeTabText,
+              ]}
+            >
               Promotions
             </Text>
           </TouchableOpacity>
@@ -199,7 +225,7 @@ const FeaturedSection = ({
       </View>
 
       {/* Content based on active tab */}
-      {activeTab === 'featured' ? (
+      {activeTab === "featured" ? (
         <View>
           <ScrollView
             horizontal
@@ -213,14 +239,14 @@ const FeaturedSection = ({
               </View>
             ))}
           </ScrollView>
-          
+
           <View style={styles.featuredActions}>
             <TouchableOpacity
               style={styles.promoteButton}
               onPress={handlePromoteProduct}
             >
               <LinearGradient
-                colors={['#007BFF', '#0056CC']}
+                colors={["#007BFF", "#0056CC"]}
                 style={styles.promoteButtonGradient}
               >
                 <Ionicons name="star" size={18} color="#FFFFFF" />
@@ -243,7 +269,7 @@ const FeaturedSection = ({
               </View>
             ))}
           </ScrollView>
-          
+
           <View style={styles.promotionsActions}>
             <TouchableOpacity
               style={styles.createPromotionButton}
@@ -252,7 +278,7 @@ const FeaturedSection = ({
               <Ionicons name="add-circle" size={20} color="#007BFF" />
               <Text style={styles.createPromotionText}>Create Promotion</Text>
             </TouchableOpacity>
-            
+
             <TouchableOpacity
               style={styles.viewAllButton}
               onPress={handleViewPromotions}
@@ -263,43 +289,31 @@ const FeaturedSection = ({
           </View>
         </View>
       )}
-
-      {/* Quick Tips */}
-      <Card style={styles.tipsCard} elevation={1}>
-        <View style={styles.tipsHeader}>
-          <Ionicons name="bulb" size={20} color="#F59E0B" />
-          <Text style={styles.tipsTitle}>Pro Tips</Text>
-        </View>
-        <Text style={styles.tipsText}>
-          Promote your best-selling products to increase visibility and boost sales. 
-          Use eye-catching images and compelling descriptions.
-        </Text>
-      </Card>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: "#FFFFFF",
     paddingVertical: 16,
     marginBottom: 8,
   },
   header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     paddingHorizontal: 20,
     marginBottom: 16,
   },
   sectionTitle: {
     fontSize: 18,
-    fontWeight: 'bold',
-    color: '#1F2937',
+    fontWeight: "bold",
+    color: "#1F2937",
   },
   tabContainer: {
-    flexDirection: 'row',
-    backgroundColor: '#F3F4F6',
+    flexDirection: "row",
+    backgroundColor: "#F3F4F6",
     borderRadius: 8,
     padding: 2,
   },
@@ -309,8 +323,8 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   activeTab: {
-    backgroundColor: '#FFFFFF',
-    shadowColor: '#000',
+    backgroundColor: "#FFFFFF",
+    shadowColor: "#000",
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
     shadowRadius: 2,
@@ -318,12 +332,12 @@ const styles = StyleSheet.create({
   },
   tabText: {
     fontSize: 12,
-    color: '#6B7280',
-    fontWeight: '500',
+    color: "#6B7280",
+    fontWeight: "500",
   },
   activeTabText: {
-    color: '#007BFF',
-    fontWeight: '600',
+    color: "#007BFF",
+    fontWeight: "600",
   },
   featuredList: {
     paddingHorizontal: 20,
@@ -334,31 +348,31 @@ const styles = StyleSheet.create({
   },
   productCard: {
     borderRadius: 12,
-    overflow: 'hidden',
+    overflow: "hidden",
   },
   productImageContainer: {
-    position: 'relative',
+    position: "relative",
     height: 100,
   },
   productImage: {
-    width: '100%',
-    height: '100%',
+    width: "100%",
+    height: "100%",
   },
   promotedBadge: {
-    position: 'absolute',
+    position: "absolute",
     top: 8,
     right: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(245, 158, 11, 0.9)',
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(245, 158, 11, 0.9)",
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 8,
   },
   promotedText: {
-    color: '#FFFFFF',
+    color: "#FFFFFF",
     fontSize: 10,
-    fontWeight: 'bold',
+    fontWeight: "bold",
     marginLeft: 2,
   },
   productInfo: {
@@ -366,33 +380,33 @@ const styles = StyleSheet.create({
   },
   productName: {
     fontSize: 14,
-    fontWeight: '600',
-    color: '#1F2937',
+    fontWeight: "600",
+    color: "#1F2937",
     marginBottom: 4,
   },
   productPrice: {
     fontSize: 16,
-    fontWeight: 'bold',
-    color: '#007BFF',
+    fontWeight: "bold",
+    color: "#007BFF",
     marginBottom: 8,
   },
   productStats: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
   },
   ratingContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
   },
   rating: {
     fontSize: 12,
-    color: '#6B7280',
+    color: "#6B7280",
     marginLeft: 2,
   },
   soldText: {
     fontSize: 12,
-    color: '#6B7280',
+    color: "#6B7280",
   },
   featuredActions: {
     paddingHorizontal: 20,
@@ -400,19 +414,19 @@ const styles = StyleSheet.create({
   },
   promoteButton: {
     borderRadius: 12,
-    overflow: 'hidden',
+    overflow: "hidden",
   },
   promoteButtonGradient: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
     paddingVertical: 12,
     paddingHorizontal: 16,
   },
   promoteButtonText: {
-    color: '#FFFFFF',
+    color: "#FFFFFF",
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: "600",
     marginLeft: 8,
   },
   promotionsList: {
@@ -424,25 +438,25 @@ const styles = StyleSheet.create({
   },
   promotionCardContent: {
     borderRadius: 12,
-    overflow: 'hidden',
+    overflow: "hidden",
   },
   promotionImage: {
-    width: '100%',
+    width: "100%",
     height: 80,
   },
   promotionInfo: {
     padding: 12,
   },
   promotionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: 8,
   },
   promotionTitle: {
     fontSize: 14,
-    fontWeight: '600',
-    color: '#1F2937',
+    fontWeight: "600",
+    color: "#1F2937",
     flex: 1,
     marginRight: 8,
   },
@@ -450,67 +464,67 @@ const styles = StyleSheet.create({
     height: 20,
   },
   activeChip: {
-    backgroundColor: '#D1FAE5',
+    backgroundColor: "#D1FAE5",
   },
   pendingChip: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: "#FEF3C7",
   },
   statusChipText: {
     fontSize: 10,
   },
   activeChipText: {
-    color: '#065F46',
+    color: "#065F46",
   },
   pendingChipText: {
-    color: '#92400E',
+    color: "#92400E",
   },
   promotionDescription: {
     fontSize: 12,
-    color: '#6B7280',
+    color: "#6B7280",
     marginBottom: 8,
   },
   promotionStats: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: 12,
   },
   statItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
   },
   statText: {
     fontSize: 10,
-    color: '#6B7280',
+    color: "#6B7280",
     marginLeft: 4,
   },
   promotionsActions: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     paddingHorizontal: 20,
     marginTop: 16,
   },
   createPromotionButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     paddingVertical: 8,
     paddingHorizontal: 12,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: "#F3F4F6",
     borderRadius: 8,
   },
   createPromotionText: {
     fontSize: 14,
-    color: '#007BFF',
-    fontWeight: '600',
+    color: "#007BFF",
+    fontWeight: "600",
     marginLeft: 6,
   },
   viewAllButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
   },
   viewAllText: {
     fontSize: 14,
-    color: '#007BFF',
-    fontWeight: '600',
+    color: "#007BFF",
+    fontWeight: "600",
     marginRight: 4,
   },
   tipsCard: {
@@ -518,22 +532,22 @@ const styles = StyleSheet.create({
     marginTop: 16,
     borderRadius: 12,
     padding: 16,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: "#F8FAFC",
   },
   tipsHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     marginBottom: 8,
   },
   tipsTitle: {
     fontSize: 14,
-    fontWeight: '600',
-    color: '#1F2937',
+    fontWeight: "600",
+    color: "#1F2937",
     marginLeft: 8,
   },
   tipsText: {
     fontSize: 12,
-    color: '#6B7280',
+    color: "#6B7280",
     lineHeight: 18,
   },
 });

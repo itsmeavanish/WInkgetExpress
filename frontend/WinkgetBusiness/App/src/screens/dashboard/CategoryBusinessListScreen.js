@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -7,13 +7,20 @@ import {
   TouchableOpacity,
   Image,
   Alert,
+  Linking,
   RefreshControl,
   TextInput,
-} from 'react-native';
-import { Card, Title, Paragraph, Button, ActivityIndicator } from 'react-native-paper';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
-import api, { API_ENDPOINTS } from '../../config/api';
+} from "react-native";
+import {
+  Card,
+  Title,
+  Paragraph,
+  Button,
+  ActivityIndicator,
+} from "react-native-paper";
+import { LinearGradient } from "expo-linear-gradient";
+import { Ionicons } from "@expo/vector-icons";
+import api, { API_ENDPOINTS } from "../../config/api";
 
 const CategoryBusinessListScreen = ({ route, navigation }) => {
   const { category } = route.params;
@@ -21,7 +28,7 @@ const CategoryBusinessListScreen = ({ route, navigation }) => {
   const [filteredBusinesses, setFilteredBusinesses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
     loadBusinesses();
@@ -29,12 +36,17 @@ const CategoryBusinessListScreen = ({ route, navigation }) => {
 
   useEffect(() => {
     // Filter businesses based on search query
-    if (searchQuery.trim() === '') {
+    if (searchQuery.trim() === "") {
       setFilteredBusinesses(businesses);
     } else {
-      const filtered = businesses.filter(business => {
-        const businessName = (business.shopName || business.storeName || business.name || '').toLowerCase();
-        const ownerName = (business.ownerName || '').toLowerCase();
+      const filtered = businesses.filter((business) => {
+        const businessName = (
+          business.shopName ||
+          business.storeName ||
+          business.name ||
+          ""
+        ).toLowerCase();
+        const ownerName = (business.ownerName || "").toLowerCase();
         const query = searchQuery.toLowerCase();
         return businessName.includes(query) || ownerName.includes(query);
       });
@@ -45,63 +57,66 @@ const CategoryBusinessListScreen = ({ route, navigation }) => {
   const loadBusinesses = async () => {
     try {
       setLoading(true);
-      
+
       // Debug: Log the API endpoint being called
-      const endpoint = `${API_ENDPOINTS.VENDORS.BY_CATEGORY}/${encodeURIComponent(category)}`;
-      console.log('🔍 API Endpoint:', endpoint);
-      console.log('📡 Base URL:', api.defaults.baseURL);
-      console.log('🎯 Full URL:', `${api.defaults.baseURL}${endpoint}`);
-      
+      const endpoint = `${
+        API_ENDPOINTS.VENDORS.BY_CATEGORY
+      }/${encodeURIComponent(category)}`;
+      console.log("🔍 API Endpoint:", endpoint);
+      console.log("📡 Base URL:", api.defaults.baseURL);
+      console.log("🎯 Full URL:", `${api.defaults.baseURL}${endpoint}`);
+
       // Send request to backend with category parameter
       const response = await api.get(endpoint);
-      
-      console.log('✅ Response received:', response.data);
-      
+
+      console.log("✅ Response received:", response.data);
+
       // Handle the enhanced backend response
       if (response.data && response.data.success) {
         const { vendors, totalFound, message } = response.data;
-        
+
         // Display vendor details dynamically
         setBusinesses(vendors || []);
         setFilteredBusinesses(vendors || []);
-        
+
         // Show success message if no vendors found (empty results)
         if (totalFound === 0) {
           Alert.alert(
-            'No Results',
+            "No Results",
             message || `No businesses found in the ${category} category.`,
-            [{ text: 'OK' }]
+            [{ text: "OK" }]
           );
         }
       } else {
         // Handle backend error response
-        const errorMessage = response.data?.message || 'Failed to load businesses';
+        const errorMessage =
+          response.data?.message || "Failed to load businesses";
         setBusinesses([]);
-        Alert.alert('Error', errorMessage, [{ text: 'OK' }]);
+        Alert.alert("Error", errorMessage, [{ text: "OK" }]);
       }
     } catch (error) {
-      console.error('❌ Error loading businesses:', error);
-      console.error('❌ Error details:', {
+      console.error("❌ Error loading businesses:", error);
+      console.error("❌ Error details:", {
         message: error.message,
         code: error.code,
         response: error.response?.data,
         status: error.response?.status,
-        config: error.config?.url
+        config: error.config?.url,
       });
-      
+
       // Proper error handling for different error types
-      let errorMessage = 'Failed to load businesses. Please try again.';
-      
+      let errorMessage = "Failed to load businesses. Please try again.";
+
       if (error.response) {
         // Server responded with error status
         const { status, data } = error.response;
-        
+
         if (status === 400) {
-          errorMessage = data?.message || 'Invalid category parameter';
+          errorMessage = data?.message || "Invalid category parameter";
         } else if (status === 404) {
           errorMessage = `Category "${category}" not found or API endpoint not available`;
         } else if (status === 500) {
-          errorMessage = 'Server error. Please try again later.';
+          errorMessage = "Server error. Please try again later.";
         } else {
           errorMessage = data?.message || `Server error (${status})`;
         }
@@ -110,11 +125,11 @@ const CategoryBusinessListScreen = ({ route, navigation }) => {
         errorMessage = `Network error. Please check if the server is running at ${api.defaults.baseURL}`;
       } else {
         // Other error
-        errorMessage = error.message || 'An unexpected error occurred';
+        errorMessage = error.message || "An unexpected error occurred";
       }
-      
+
       setBusinesses([]);
-      Alert.alert('Error', errorMessage, [{ text: 'OK' }]);
+      Alert.alert("Error", errorMessage, [{ text: "OK" }]);
     } finally {
       setLoading(false);
     }
@@ -128,38 +143,52 @@ const CategoryBusinessListScreen = ({ route, navigation }) => {
 
   const getCategoryIcon = (categoryName) => {
     const iconMap = {
-      'Electronics': 'phone-portrait',
-      'Fashion': 'shirt',
-      'Home & Furniture': 'home',
-      'Beauty & Personal Care': 'sparkles',
-      'Grocery & Essentials': 'basket',
+      Electronics: "phone-portrait",
+      Fashion: "shirt",
+      "Home & Furniture": "home",
+      "Beauty & Personal Care": "sparkles",
+      "Grocery & Essentials": "basket",
     };
-    return iconMap[categoryName] || 'business';
+    return iconMap[categoryName] || "business";
   };
 
   const handleBusinessPress = (business) => {
     // Debug: Log the business data being passed
-    console.log('🏪 Navigating to VendorStore with business:', {
+    console.log("🏪 Navigating to VendorStore with business:", {
       id: business._id,
       name: business.shopName || business.storeName || business.name,
-      category: business.businessCategory
+      category: business.businessCategory,
     });
-    
+
     // Navigate to VendorStoreScreen with business data
-    navigation.navigate('VendorStore', {
+    navigation.navigate("VendorStore", {
       vendorId: business._id,
-      vendorName: business.shopName || business.storeName || business.name || 'Business',
-      vendor: business
+      vendorName:
+        business.shopName || business.storeName || business.name || "Business",
+      vendor: business,
     });
   };
 
   const renderBusinessCard = (business, index) => {
     const isTrending = index < 2; // First 2 businesses are trending
     const distance = `${(Math.random() * 3 + 0.5).toFixed(2)} km`; // Random distance for demo
-    
+    // Build a single-line address string (handles array, object or string)
+    const addressString = (() => {
+      const addr = business.businessAddress;
+      if (!addr) return "Address not specified";
+      if (Array.isArray(addr)) return addr.join(", ");
+      if (typeof addr === "object") {
+        const parts = [addr.street, addr.city, addr.state, addr.pincode].filter(
+          (p) => p && String(p).trim() !== ""
+        );
+        return parts.join(", ");
+      }
+      return String(addr);
+    })();
+
     return (
-      <TouchableOpacity 
-        key={business._id} 
+      <TouchableOpacity
+        key={business._id}
         style={styles.justdialCard}
         onPress={() => handleBusinessPress(business)}
         activeOpacity={0.7}
@@ -167,79 +196,108 @@ const CategoryBusinessListScreen = ({ route, navigation }) => {
         {/* Business Image */}
         <View style={styles.cardImageContainer}>
           {business.businessProfilePic ? (
-            <Image 
-              source={{ uri: business.businessProfilePic }} 
+            <Image
+              source={{ uri: business.businessProfilePic }}
               style={styles.cardImage}
               resizeMode="cover"
             />
           ) : (
-            <View style={styles.cardPlaceholderImage}>
-              <Ionicons name="business" size={32} color="#9CA3AF" />
-            </View>
+            <Image
+              source={{
+                uri: "https://cdn.jsdelivr.net/gh/prateek2111/business-icons-cdn@main/icons/001-gadgets.png",
+              }}
+              style={styles.cardImage}
+              resizeMode="cover"
+            />
           )}
         </View>
 
         {/* Business Info */}
         <View style={styles.cardInfo}>
-          {/* Trending Badge */}
-          {isTrending && (
-            <View style={styles.trendingBadge}>
-              <Ionicons name="flame" size={12} color="#F59E0B" />
-              <Text style={styles.trendingText}>Trending</Text>
+          <View style={styles.infoRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.cardBusinessName} numberOfLines={1}>
+                {business.shopName ||
+                  business.storeName ||
+                  business.name ||
+                  "Business Name"}
+              </Text>
+
+              <View style={styles.metaRow}>
+                <Ionicons name="location" size={12} color="#6B7280" />
+                <Text
+                  style={styles.metaText}
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
+                >
+                  {addressString}
+                </Text>
+              </View>
+
+              <View style={styles.ratingRow}>
+                <Ionicons name="star" size={14} color="#F59E0B" />
+                <Text style={styles.ratingText}>
+                  {business.averageRating > 0
+                    ? business.averageRating.toFixed(1)
+                    : "4.5"}
+                </Text>
+                <Text style={styles.ratingCount}>(75 reviews)</Text>
+              </View>
             </View>
-          )}
+          </View>
 
-          {/* Business Name */}
-          <Text style={styles.cardBusinessName}>
-            {business.shopName || business.storeName || business.name || 'Business Name'}
-          </Text>
+          {/* Action buttons */}
+          <View style={styles.actionsRow}>
+            <TouchableOpacity
+              style={styles.detailsButton}
+              onPress={(e) => {
+                e.stopPropagation();
+                handleBusinessPress(business);
+              }}
+            >
+              <Text style={styles.detailsButtonText}>More details</Text>
+            </TouchableOpacity>
 
-          {/* Rating */}
-          {business.averageRating > 0 && (
-            <View style={styles.cardRatingContainer}>
-              <Ionicons name="star" size={14} color="#F59E0B" />
-              <Text style={styles.cardRatingText}>{business.averageRating.toFixed(1)}</Text>
-              <Text style={styles.cardRatingCount}>({Math.floor(Math.random() * 50 + 10)} Ratings)</Text>
-            </View>
-          )}
+            <TouchableOpacity
+              style={styles.bookButton}
+              onPress={(e) => {
+                e.stopPropagation();
+                // Attempt to call vendor's phone number
+                const phone =
+                  business.businessContact ||
+                  business.contact ||
+                  business.phone ||
+                  (business.businessContacts && business.businessContacts[0]);
 
-          {/* Location/Distance */}
-          <View style={styles.cardLocationContainer}>
-            <Ionicons name="location" size={12} color="#6B7280" />
-            <Text style={styles.cardLocationText}>
-              {business.businessAddress?.street && `${business.businessAddress.street}, `}
-              {business.businessAddress?.city || 'City not specified'}
-              {business.businessAddress?.state && `, ${business.businessAddress.state}`}
-              {business.businessAddress?.pincode && ` - ${business.businessAddress.pincode}`}
-              {` - ${distance}`}
-            </Text>
+                if (phone) {
+                  const tel = `tel:${String(phone).replace(/\s+/g, "")}`;
+                  Linking.canOpenURL(tel)
+                    .then((supported) => {
+                      if (supported) {
+                        return Linking.openURL(tel);
+                      } else {
+                        Alert.alert(
+                          "Cannot make call",
+                          "This device doesn't support phone calls."
+                        );
+                      }
+                    })
+                    .catch((err) => {
+                      console.error("Linking error:", err);
+                      Alert.alert("Error", "Unable to place call.");
+                    });
+                } else {
+                  Alert.alert(
+                    "No Contact",
+                    "Contact information not available for this business."
+                  );
+                }
+              }}
+            >
+              <Text style={styles.bookButtonText}>Call Now</Text>
+            </TouchableOpacity>
           </View>
         </View>
-
-        {/* Call Now Button */}
-        <TouchableOpacity 
-          style={styles.callNowButton}
-          onPress={(e) => {
-            e.stopPropagation(); // Prevent card press event
-            if (business.businessContact) {
-              Alert.alert(
-                'Call Business',
-                `Call ${business.shopName || business.storeName || business.name} at ${business.businessContact}?`,
-                [
-                  { text: 'Cancel', style: 'cancel' },
-                  { text: 'Call', onPress: () => {
-                    Alert.alert('Call', `Would call ${business.businessContact}`);
-                  }}
-                ]
-              );
-            } else {
-              Alert.alert('No Contact', 'Contact information not available for this business.');
-            }
-          }}
-        >
-          <Ionicons name="call" size={16} color="white" />
-          <Text style={styles.callNowText}>Call Now</Text>
-        </TouchableOpacity>
       </TouchableOpacity>
     );
   };
@@ -254,7 +312,7 @@ const CategoryBusinessListScreen = ({ route, navigation }) => {
   }
 
   return (
-    <ScrollView 
+    <ScrollView
       style={styles.container}
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
@@ -264,21 +322,13 @@ const CategoryBusinessListScreen = ({ route, navigation }) => {
       <View style={styles.header}>
         {/* Top Bar */}
         <View style={styles.topBar}>
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.backButton}
             onPress={() => navigation.goBack()}
           >
             <Ionicons name="arrow-back" size={24} color="#000" />
           </TouchableOpacity>
           <Text style={styles.justdialLogo}>Winkget Business</Text>
-          <View style={styles.headerActions}>
-            <TouchableOpacity style={styles.headerActionButton}>
-              <Ionicons name="notifications-outline" size={20} color="#000" />
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.headerActionButton}>
-              <Ionicons name="share-outline" size={20} color="#000" />
-            </TouchableOpacity>
-          </View>
         </View>
 
         {/* Search Bar */}
@@ -297,7 +347,6 @@ const CategoryBusinessListScreen = ({ route, navigation }) => {
         </View>
 
         {/* Location Bar */}
-       
 
         {/* Filter Bar */}
         <View style={styles.filterBar}>
@@ -321,9 +370,7 @@ const CategoryBusinessListScreen = ({ route, navigation }) => {
 
         {/* Section Title */}
         <View style={styles.sectionTitleContainer}>
-          <Text style={styles.sectionTitle}>
-            Popular {category}
-          </Text>
+          <Text style={styles.sectionTitle}>Popular {category}</Text>
         </View>
       </View>
 
@@ -340,7 +387,9 @@ const CategoryBusinessListScreen = ({ route, navigation }) => {
             </TouchableOpacity>
           </View>
         ) : (
-          filteredBusinesses.map((business, index) => renderBusinessCard(business, index))
+          filteredBusinesses.map((business, index) =>
+            renderBusinessCard(business, index)
+          )
         )}
       </View>
     </ScrollView>
@@ -350,122 +399,123 @@ const CategoryBusinessListScreen = ({ route, navigation }) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: "#FFFFFF",
   },
   loadingContainer: {
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "#FFFFFF",
   },
   loadingText: {
     marginTop: 16,
     fontSize: 16,
-    color: '#6B7280',
+    color: "#6B7280",
   },
   header: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: "#FFFFFF",
     paddingTop: 50,
     paddingHorizontal: 16,
     paddingBottom: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
+    borderBottomColor: "#E5E7EB",
   },
   topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     marginBottom: 16,
   },
   backButton: {
     padding: 8,
   },
   justdialLogo: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#000',
+    fontSize: 22,
+    flex: 1,
+    fontWeight: "bold",
+    color: "#000",
   },
   headerActions: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: 16,
   },
   headerActionButton: {
     padding: 8,
   },
   searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F3F4F6',
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#F3F4F6",
     borderRadius: 8,
     paddingHorizontal: 12,
-    paddingVertical: 12,
+    paddingVertical: 6,
     marginBottom: 12,
   },
   searchInput: {
     flex: 1,
     fontSize: 16,
-    color: '#000',
+    color: "#000",
     marginLeft: 8,
   },
   micButton: {
     padding: 4,
   },
   locationBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     marginBottom: 12,
   },
   locationText: {
     fontSize: 14,
-    color: '#6B7280',
+    color: "#6B7280",
   },
   changeLocationText: {
     fontSize: 14,
-    color: '#007BFF',
-    fontWeight: '600',
+    color: "#007BFF",
+    fontWeight: "600",
   },
   filterBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     marginBottom: 16,
   },
   filterButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     paddingVertical: 8,
     paddingHorizontal: 12,
-    backgroundColor: '#F9FAFB',
+    backgroundColor: "#F9FAFB",
     borderRadius: 6,
     gap: 4,
   },
   filterText: {
     fontSize: 12,
-    color: '#6B7280',
-    fontWeight: '500',
+    color: "#6B7280",
+    fontWeight: "500",
   },
   sectionTitleContainer: {
     marginBottom: 8,
   },
   sectionTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#1F2937',
+    fontSize: 20,
+    fontWeight: "bold",
+    color: "#1F2937",
   },
   content: {
     flex: 1,
     paddingHorizontal: 16,
   },
   justdialCard: {
-    flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
+    flexDirection: "row",
+    backgroundColor: "#FFFFFF",
     borderRadius: 8,
     padding: 12,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
-    shadowColor: '#000',
+    borderColor: "#E5E7EB",
+    shadowColor: "#000",
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.05,
     shadowRadius: 2,
@@ -487,105 +537,183 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 6,
-    backgroundColor: '#F3F4F6',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: "#F3F4F6",
+    justifyContent: "center",
+    alignItems: "center",
   },
   cardInfo: {
     flex: 1,
-    justifyContent: 'space-between',
+    justifyContent: "space-between",
   },
   trendingBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FEF3C7',
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#FEF3C7",
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
-    alignSelf: 'flex-start',
+    alignSelf: "flex-start",
     marginBottom: 4,
   },
   trendingText: {
     fontSize: 10,
-    color: '#F59E0B',
-    fontWeight: '600',
+    color: "#F59E0B",
+    fontWeight: "600",
     marginLeft: 2,
   },
   cardBusinessName: {
     fontSize: 16,
-    fontWeight: 'bold',
-    color: '#1F2937',
+    fontWeight: "bold",
+    color: "#1F2937",
     marginBottom: 4,
   },
   cardRatingContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     marginBottom: 4,
   },
   cardRatingText: {
     fontSize: 12,
-    fontWeight: 'bold',
-    color: '#F59E0B',
+    fontWeight: "bold",
+    color: "#F59E0B",
     marginLeft: 2,
   },
   cardRatingCount: {
     fontSize: 10,
-    color: '#6B7280',
+    color: "#6B7280",
     marginLeft: 2,
   },
   cardLocationContainer: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
+    flexDirection: "row",
+    alignItems: "flex-start",
   },
   cardLocationText: {
     fontSize: 12,
-    color: '#6B7280',
+    color: "#6B7280",
     marginLeft: 4,
     flex: 1,
     lineHeight: 16,
   },
+  infoRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+  },
+  metaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 4,
+  },
+  metaText: {
+    fontSize: 12,
+    color: "#6B7280",
+    marginLeft: 6,
+  },
+  ratingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 6,
+  },
+  ratingText: {
+    fontSize: 12,
+    color: "#111827",
+    fontWeight: "700",
+    marginLeft: 6,
+  },
+  ratingCount: {
+    fontSize: 11,
+    color: "#6B7280",
+    marginLeft: 6,
+  },
+  openLabelContainer: {
+    alignItems: "flex-end",
+    justifyContent: "center",
+    marginLeft: 8,
+  },
+  openLabelText: {
+    color: "#10B981",
+    fontWeight: "700",
+    fontSize: 12,
+  },
+  openHoursText: {
+    color: "#6B7280",
+    fontSize: 11,
+    marginTop: 2,
+  },
+  actionsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 12,
+    gap: 12,
+  },
+  detailsButton: {
+    flex: 0.55,
+    borderWidth: 1,
+    borderColor: "#66B2FF",
+    paddingVertical: 10,
+    borderRadius: 24,
+    alignItems: "center",
+    backgroundColor: "#FFFFFF",
+  },
+  detailsButtonText: {
+    color: "#007BFF",
+    fontWeight: "700",
+    fontSize: 14,
+  },
+  bookButton: {
+    flex: 0.45,
+    backgroundColor: "#007BFF",
+    paddingVertical: 10,
+    borderRadius: 24,
+    alignItems: "center",
+  },
+  bookButtonText: {
+    color: "#FFFFFF",
+    fontWeight: "700",
+    fontSize: 14,
+  },
   callNowButton: {
-    backgroundColor: '#007BFF',
+    backgroundColor: "#007BFF",
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderRadius: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     minWidth: 80,
   },
   callNowText: {
     fontSize: 12,
-    fontWeight: 'bold',
-    color: '#FFFFFF',
+    fontWeight: "bold",
+    color: "#FFFFFF",
     marginTop: 2,
   },
   emptyContainer: {
-    alignItems: 'center',
+    alignItems: "center",
     paddingVertical: 60,
   },
   emptyTitle: {
     fontSize: 20,
-    fontWeight: 'bold',
-    color: '#1F2937',
+    fontWeight: "bold",
+    color: "#1F2937",
     marginTop: 16,
     marginBottom: 8,
   },
   emptyText: {
     fontSize: 16,
-    color: '#6B7280',
-    textAlign: 'center',
+    color: "#6B7280",
+    textAlign: "center",
     marginBottom: 20,
   },
   refreshButton: {
-    backgroundColor: '#007BFF',
+    backgroundColor: "#007BFF",
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 8,
   },
   refreshButtonText: {
     fontSize: 16,
-    fontWeight: '600',
-    color: '#FFFFFF',
+    fontWeight: "600",
+    color: "#FFFFFF",
   },
 });
 

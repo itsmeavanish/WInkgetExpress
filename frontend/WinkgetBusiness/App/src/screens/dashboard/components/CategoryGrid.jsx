@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import {
   View,
   Text,
@@ -6,6 +6,11 @@ import {
   TouchableOpacity,
   Dimensions,
   Image,
+  TextInput,
+  Modal,
+  Animated,
+  Pressable,
+  FlatList,
 } from "react-native";
 import Icon from "react-native-vector-icons/FontAwesome5";
 
@@ -14,6 +19,9 @@ const isTablet = width > 768;
 
 const CategoryGrid = ({ categories, onPressCategory }) => {
   const [showAll, setShowAll] = useState(false);
+  const slideAnim = useRef(new Animated.Value(0)).current; // 0 hidden, 1 visible
+  const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } =
+    Dimensions.get("window");
   const [imgError, setImgError] = useState({});
   const [imgLoaded, setImgLoaded] = useState({});
 
@@ -54,9 +62,8 @@ const CategoryGrid = ({ categories, onPressCategory }) => {
       : [...internalPrevious, ...internalAdditional];
 
   // Decide how many categories to show
-  const displayCategories = showAll
-    ? enhancedCategories
-    : enhancedCategories.slice(0, 11);
+  // Main screen should always show a limited set — the modal shows the full list.
+  const displayCategories = enhancedCategories.slice(0, 11);
 
   const ICON_CDN_BASE =
     "https://cdn.jsdelivr.net/gh/prateek2111/business-icons-cdn@main/icons/";
@@ -114,10 +121,66 @@ const CategoryGrid = ({ categories, onPressCategory }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [displayCategories]);
 
+  // When modal opens, prefetch icons for the full category list so modal can show CDN images
+  useEffect(() => {
+    if (!showAll) return;
+    enhancedCategories.forEach((cat) => {
+      const url = getIconUrl(cat);
+      if (imgLoaded[cat.name] || imgError[cat.name]) return;
+      Image.prefetch(url)
+        .then((success) => {
+          if (success) setImgLoaded((p) => ({ ...p, [cat.name]: true }));
+          else setImgError((p) => ({ ...p, [cat.name]: true }));
+        })
+        .catch(() => setImgError((p) => ({ ...p, [cat.name]: true })));
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showAll]);
+
   const toggleView = () => {
     setShowAll(!showAll);
   };
+  const openModal = () => {
+    setShowAll(true);
+  };
+  const closeModal = () => {
+    Animated.timing(slideAnim, {
+      toValue: 0,
+      duration: 220,
+      useNativeDriver: true,
+    }).start(({ finished }) => {
+      if (finished) setShowAll(false);
+    });
+  };
 
+  useEffect(() => {
+    if (showAll) {
+      slideAnim.setValue(0);
+      Animated.timing(slideAnim, {
+        toValue: 1,
+        duration: 260,
+        useNativeDriver: true,
+      }).start();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showAll]);
+
+  const [modalSearch, setModalSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+
+  // Debounce modal search to reduce rerenders while typing (200ms)
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      setDebouncedSearch((modalSearch || "").trim());
+    }, 200);
+    return () => clearTimeout(handler);
+  }, [modalSearch]);
+
+  const filteredCategories = useMemo(() => {
+    const q = (debouncedSearch || "").toLowerCase();
+    if (!q) return enhancedCategories;
+    return enhancedCategories.filter((c) => c.name.toLowerCase().includes(q));
+  }, [enhancedCategories, debouncedSearch]);
   const getCategoryColor = (categoryName) => {
     const colorMap = {
       Electronics: "#06B6D4",
@@ -179,7 +242,7 @@ const CategoryGrid = ({ categories, onPressCategory }) => {
               />
             )}
           </View>
-          <Text style={styles.categoryName} numberOfLines={2}>
+          <Text style={styles.categoryName} numberOfLines={1}>
             {category.name}
           </Text>
         </View>
@@ -194,34 +257,126 @@ const CategoryGrid = ({ categories, onPressCategory }) => {
           renderCategoryCard(category, index)
         )}
 
-        {/* View All / View Less Button */}
         <TouchableOpacity
           activeOpacity={0.7}
           style={styles.card}
-          onPress={toggleView}
+          onPress={openModal}
         >
           <View style={[styles.cardInner, styles.viewMoreCard]}>
             <View style={styles.cardContent}>
-              <View style={styles.iconContainer}>
-                <Icon
-                  name={showAll ? "chevron-up" : "grid"}
-                  size={16}
-                  color="#6B7280"
-                />
-              </View>
               <Text
                 style={[styles.categoryName, styles.viewMoreText]}
                 numberOfLines={2}
               >
-                {showAll ? "View Less" : "View All"}
-              </Text>
-              <Text style={styles.categoryCount}>
-                {showAll ? "Show fewer" : "See all categories"}
+                View All Categories
               </Text>
             </View>
           </View>
         </TouchableOpacity>
       </View>
+
+      {/* Modal bottom-sheet showing all categories */}
+      <Modal visible={showAll} transparent animationType="none">
+        <Pressable style={styles.modalBackdrop} onPress={closeModal} />
+        <Animated.View
+          style={[
+            styles.modalContainer,
+            {
+              opacity: slideAnim,
+              transform: [
+                {
+                  scale: slideAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [0.92, 1],
+                  }),
+                },
+              ],
+            },
+          ]}
+        >
+          <View style={styles.modalHeaderRow}>
+            <Text style={styles.modalTitle}>All Categories</Text>
+            <TouchableOpacity onPress={closeModal} style={styles.modalClose}>
+              <Icon name="times" size={18} color="#374151" />
+            </TouchableOpacity>
+          </View>
+
+          {/* Search bar inside modal only */}
+          <View style={styles.modalSearchContainer}>
+            <Icon
+              name="search"
+              size={14}
+              color="#9CA3AF"
+              style={styles.modalSearchIcon}
+            />
+            <TextInput
+              value={modalSearch}
+              onChangeText={setModalSearch}
+              placeholder="Search categories..."
+              placeholderTextColor="#9CA3AF"
+              style={styles.modalSearchInput}
+              returnKeyType="search"
+              clearButtonMode="while-editing"
+            />
+            {modalSearch.length > 0 && (
+              <TouchableOpacity
+                onPress={() => {
+                  setModalSearch("");
+                  setDebouncedSearch("");
+                }}
+                style={styles.modalClearButton}
+              >
+                <Icon name="times-circle" size={16} color="#9CA3AF" />
+              </TouchableOpacity>
+            )}
+          </View>
+
+          <FlatList
+            data={filteredCategories}
+            keyExtractor={(item) => item.name}
+            numColumns={3}
+            contentContainerStyle={styles.modalGrid}
+            renderItem={({ item }) => (
+              <TouchableOpacity
+                style={styles.modalCard}
+                onPress={() => {
+                  onPressCategory(item);
+                  closeModal();
+                }}
+              >
+                <View style={styles.modalCardInner}>
+                  <View
+                    style={[
+                      styles.modalIconContainer,
+                      { backgroundColor: `${getCategoryColor(item.name)}15` },
+                    ]}
+                  >
+                    {/* Always attempt to render the CDN image in modal; fallback to vector icon on error */}
+                    <Image
+                      source={{ uri: getIconUrl(item) }}
+                      style={styles.modalIconImage}
+                      onError={() =>
+                        setImgError((p) => ({ ...p, [item.name]: true }))
+                      }
+                    />
+                    {imgError[item.name] && (
+                      <Icon
+                        name={item.icon}
+                        size={18}
+                        color={getCategoryColor(item.name)}
+                        style={{ position: "absolute" }}
+                      />
+                    )}
+                  </View>
+                  <Text style={styles.modalName} numberOfLines={1}>
+                    {item.name}
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            )}
+          />
+        </Animated.View>
+      </Modal>
     </View>
   );
 };
@@ -252,8 +407,8 @@ const styles = StyleSheet.create({
   },
   cardInner: {
     flex: 1,
-    paddingVertical: 12,
-    paddingHorizontal: 8,
+    paddingVertical: 20,
+    paddingHorizontal: 7,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -275,13 +430,13 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   iconImage: {
-    width: 20,
-    height: 20,
+    width: 25,
+    height: 25,
     resizeMode: "contain",
   },
   categoryName: {
     fontSize: 10,
-    fontWeight: "600",
+    fontWeight: "800",
     color: "#1F2937",
     textAlign: "center",
     fontFamily: "Inter",
@@ -296,6 +451,105 @@ const styles = StyleSheet.create({
     color: "#6B7280",
     fontWeight: "500",
     textAlign: "center",
+  },
+  modalBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(0,0,0,0.45)",
+  },
+  modalContainer: {
+    position: "absolute",
+    left: 20,
+    right: 20,
+    top: "14%",
+    // center popup modal
+    backgroundColor: "#FFFFFF",
+    borderRadius: 14,
+    paddingTop: 12,
+    paddingHorizontal: 16,
+    maxHeight: "72%",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.12,
+    shadowRadius: 16,
+    elevation: 18,
+  },
+  modalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 8,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: "#111827",
+  },
+  modalClose: {
+    padding: 8,
+    borderRadius: 16,
+  },
+  modalGrid: {
+    paddingBottom: 20,
+  },
+  modalHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 8,
+  },
+  modalSearchContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#FFFFFF",
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+  },
+  modalSearchIcon: {
+    marginRight: 8,
+  },
+  modalSearchInput: {
+    flex: 1,
+    height: 40,
+    color: "#111827",
+    paddingVertical: 6,
+    fontSize: 14,
+  },
+  modalClearButton: {
+    paddingLeft: 8,
+  },
+  modalCard: {
+    flex: 1 / 3,
+    padding: 10,
+    alignItems: "center",
+  },
+  modalCardInner: {
+    width: "100%",
+    backgroundColor: "#F8FAFF",
+    borderRadius: 12,
+    paddingVertical: 14,
+    alignItems: "center",
+  },
+  modalIconContainer: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 8,
+  },
+  modalIconImage: {
+    width: 28,
+    height: 28,
+    resizeMode: "contain",
+  },
+  modalName: {
+    fontSize: 12,
+    color: "#1F2937",
+    textAlign: "center",
+    paddingHorizontal: 6,
   },
 });
 

@@ -357,8 +357,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   logoContainer: {
-    width: 80,
-    height: 80,
+    width: 60,
+    height: 60,
     borderRadius: 50,
     backgroundColor: "rgba(255, 255, 255, 0.2)",
     justifyContent: "center",
@@ -373,13 +373,13 @@ const styles = StyleSheet.create({
     // elevation: 6,
   },
   headerIcon: {
-    width: 64,
-    height: 64,
+    width: 54,
+    height: 54,
     resizeMode: "contain",
     // tintColor: '#FFFFFF',
   },
   headerTitle: {
-    fontSize: 36,
+    fontSize: 26,
     fontWeight: "700",
     color: "#FFFFFF",
     marginBottom: 8,
@@ -391,7 +391,7 @@ const styles = StyleSheet.create({
     letterSpacing: 1, // improves readability
   },
   headerSubtitle: {
-    fontSize: 20,
+    fontSize: 16,
     color: "#FFFFFF", // light gray for subtitle
     textAlign: "center",
     fontFamily: "Inter",

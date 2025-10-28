@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { View, Text, StyleSheet, TouchableOpacity, Image } from "react-native";
+import React from "react";
+import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import SearchBar from "./SearchBar";
@@ -11,9 +11,6 @@ const HeaderSection = ({
   onFilterPress,
   onNotificationPress,
 }) => {
-  const [headerImgError, setHeaderImgError] = useState(false);
-  const HEADER_ICON_URL =
-    "https://cdn.jsdelivr.net/gh/prateek2111/business-icons-cdn@main/icons/my-business.png";
   return (
     <LinearGradient
       colors={["#0056B3", "#66B2FF"]} // darker blue to lighter blue
@@ -22,46 +19,15 @@ const HeaderSection = ({
       style={styles.headerGradient}
     >
       <View style={styles.headerContent}>
-        {/* Top Row with Brand and Icons */}
-        <View style={styles.topRow}>
-          <View style={styles.brandContainer}>
-            <View style={styles.logoContainer}>
-              {!headerImgError ? (
-                <Image
-                  source={{ uri: HEADER_ICON_URL }}
-                  style={styles.headerIcon}
-                  onError={() => setHeaderImgError(true)}
-                />
-              ) : (
-                <Ionicons name="business" size={40} color="#FFFFFF" />
-              )}
-            </View>
-            <Text style={styles.brandTitle}>Winkget</Text>
-          </View>
+        {/* Top Row: Brand (left), Location selector (center), Icons (right) */}
+        <View style={styles.topRowNew}>
+          <Text style={styles.brandTitleSmall}>Winkget</Text>
 
-          <View style={styles.rightIcons}>
-            <TouchableOpacity
-              style={styles.iconButton}
-              onPress={onFilterPress}
-              activeOpacity={0.7}
-            >
-              <Ionicons name="filter" size={20} color="#007BFF" />
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.iconButton}
-              onPress={onNotificationPress}
-              activeOpacity={0.7}
-            >
-              <Ionicons
-                name="notifications-outline"
-                size={20}
-                color="#007BFF"
-              />
-            </TouchableOpacity>
-          </View>
+          <TouchableOpacity style={styles.locationBox} activeOpacity={0.85}>
+            <Ionicons name="location-outline" size={18} color="#065F46" />
+            <Text style={styles.locationText}>Select your location</Text>
+          </TouchableOpacity>
         </View>
-
-        <Text style={styles.subtitle}>Search across 10 Lakh+ Business</Text>
 
         <SearchBar
           value={searchValue}
@@ -85,38 +51,35 @@ const styles = StyleSheet.create({
   headerContent: {
     alignItems: "center",
   },
-  topRow: {
+  topRowNew: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     width: "100%",
-    marginBottom: 16,
+    marginBottom: 12,
   },
-  brandContainer: {
+  brandTitleSmall: {
+    fontSize: 25,
+    fontWeight: "800",
+    color: "#fff",
+    letterSpacing: 0.8,
+  },
+  locationBox: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    backgroundColor: "#fff",
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
+    minWidth: 200,
+    justifyContent: "space-between",
+    gap: 8,
   },
-  logoContainer: {
-    width: 50,
-    height: 50,
-    borderRadius: 50,
-    backgroundColor: "rgba(255, 255, 255, 0.2)",
-    justifyContent: "center",
-    alignItems: "center",
-    shadowColor: "#000",
-    backgroundColor: "#FFFFFF", // color: "#",
-    // shadowColor: "#000",
-    // shadowOffset: { width: 0, height: 4 },
-    // shadowOpacity: 0.1,
-    // shadowRadius: 8,
-    // elevation: 6,
-  },
-  headerIcon: {
-    width: 34,
-    height: 34,
-    resizeMode: "contain",
-    // tintColor: '#FFFFFF',
+  locationText: {
+    color: "#065F46",
+    fontWeight: "600",
+    flex: 1,
+    textAlign: "center",
   },
   iconCircle: {
     width: 40,
@@ -132,7 +95,7 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   brandTitle: {
-    fontSize: 30,
+    fontSize: 25,
     fontWeight: "800",
     color: "#fff",
     fontFamily: "Inter",
@@ -158,21 +121,15 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 4,
   },
-  subtitle: {
-    fontSize: 14,
+  subtitleNew: {
+    fontSize: 16,
     color: "#FFFFFF",
-    opacity: 0.9,
-    marginTop: 18, // add some spacing between subtitle and search area
-    marginBottom: 18,
-    fontSize: 20,
-    color: "#FFFFFF", // light gray for subtitle
+    opacity: 0.95,
+    marginTop: 10,
+    marginBottom: 12,
     textAlign: "center",
-    fontFamily: "Inter",
-    fontWeight: "500", // slightly lighter than title
-    textShadowColor: "rgba(0, 0, 0, 0.2)", // subtle shadow
-    textShadowOffset: { width: 2, height: 3 },
-    textShadowRadius: 4,
-    letterSpacing: 0.5, // improves readability
+    fontWeight: "500",
+    letterSpacing: 0.4,
   },
 });
 

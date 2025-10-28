@@ -42,7 +42,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
-    height: 46,
+    height: 40,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.08,
@@ -53,8 +53,8 @@ const styles = StyleSheet.create({
   searchButton: { 
     marginLeft: 8, 
     padding: 8,
-    borderRadius: 8,
-    backgroundColor: '#EAF3FF',
+    borderRadius: 100,
+
     minWidth: 36,
     minHeight: 36,
     justifyContent: 'center',

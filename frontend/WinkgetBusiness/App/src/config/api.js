@@ -8,7 +8,9 @@ const getBaseUrl = () => {
   const envUrl = process.env.EXPO_PUBLIC_API_BASE;
   
   if (envUrl) {
-    return envUrl.endsWith("/api") ? envUrl : `${envUrl.replace(/\/$/, "")}/api`;
+    return envUrl.endsWith("/api")
+      ? envUrl
+      : `${envUrl.replace(/\/$/, "")}/api`;
   }
 
   // For Android, we'll try multiple IPs and use the first working one
