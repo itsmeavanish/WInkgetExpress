@@ -71,12 +71,14 @@ const ProductDetailScreen = ({ route, navigation }) => {
       // If already in cart, update quantity
       const currentCartQuantity = cartItem?.quantity || 0;
       const quantityDifference = quantity - currentCartQuantity;
-      
+
       if (quantityDifference > 0) {
         addToCart(product, quantityDifference);
         Alert.alert(
           "Cart Updated",
-          `Added ${quantityDifference} more ${product.title || product.name} to your cart`,
+          `Added ${quantityDifference} more ${
+            product.title || product.name
+          } to your cart`,
           [{ text: "OK" }]
         );
       } else if (quantityDifference < 0) {
@@ -86,7 +88,9 @@ const ProductDetailScreen = ({ route, navigation }) => {
         }
         Alert.alert(
           "Cart Updated",
-          `Removed ${removeQuantity} ${product.title || product.name} from your cart`,
+          `Removed ${removeQuantity} ${
+            product.title || product.name
+          } from your cart`,
           [{ text: "OK" }]
         );
       } else {
@@ -101,7 +105,9 @@ const ProductDetailScreen = ({ route, navigation }) => {
       addToCart(product, quantity);
       Alert.alert(
         "Added to Cart",
-        `${quantity}x ${product.title || product.name} has been added to your cart`,
+        `${quantity}x ${
+          product.title || product.name
+        } has been added to your cart`,
         [{ text: "OK" }]
       );
     }
@@ -130,15 +136,15 @@ const ProductDetailScreen = ({ route, navigation }) => {
   const handleQuantityChange = (change) => {
     const newQuantity = Math.max(1, quantity + change);
     const maxStock = product.stock || product.units || 0;
-    
+
     if (newQuantity <= maxStock) {
       setQuantity(newQuantity);
-      
+
       // If item is already in cart, update cart quantity
       if (isInCartItem) {
         const currentCartQuantity = cartItem?.quantity || 0;
         const quantityDifference = newQuantity - currentCartQuantity;
-        
+
         if (quantityDifference > 0) {
           // Add more items to cart
           addToCart(product, quantityDifference);
@@ -212,35 +218,6 @@ const ProductDetailScreen = ({ route, navigation }) => {
             ))}
           </View>
         )}
-
-        {/* Modern Image Counter */}
-        {images.length > 1 && (
-          <View style={styles.modernImageCounter}>
-            <Text style={styles.modernImageCounterText}>
-              {selectedImageIndex + 1}/{images.length}
-            </Text>
-          </View>
-        )}
-
-        {/* Modern Action Buttons */}
-        <View style={styles.modernImageActions}>
-          <TouchableOpacity
-            style={styles.modernActionButton}
-            onPress={() => setIsFavorited(!isFavorited)}
-          >
-            <Ionicons
-              name={isFavorited ? "heart" : "heart-outline"}
-              size={22}
-              color={isFavorited ? "#EF4444" : "white"}
-            />
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.modernActionButton}
-            onPress={handleShare}
-          >
-            <Ionicons name="share-outline" size={22} color="white" />
-          </TouchableOpacity>
-        </View>
       </View>
     );
   };
@@ -297,23 +274,6 @@ const ProductDetailScreen = ({ route, navigation }) => {
         )}
       </View>
 
-      <View style={styles.modernStockContainer}>
-        <View style={styles.modernStockItem}>
-          <View style={styles.stockIconContainer}>
-            <Ionicons name="cube-outline" size={18} color="#2563EB" />
-          </View>
-          <Text style={styles.modernStockText}>
-            {product.stock || product.units || 0} in stock
-          </Text>
-        </View>
-        <View style={styles.modernStockItem}>
-          <View style={styles.soldIconContainer}>
-            <Ionicons name="checkmark-circle" size={18} color="#10B981" />
-          </View>
-          <Text style={styles.modernSoldText}>{product.sold || 0} sold</Text>
-        </View>
-      </View>
-
       <View style={styles.modernCategoryContainer}>
         <Chip
           mode="outlined"
@@ -351,9 +311,9 @@ const ProductDetailScreen = ({ route, navigation }) => {
         <Text style={styles.descriptionText}>
           {showFullDescription
             ? product.description
-            : product.description?.substring(0, 150) + "..."}
+            : product.description?.substring(0, 250) + "..."}
         </Text>
-        {product.description && product.description.length > 150 && (
+        {product.description && product.description.length > 250 && (
           <TouchableOpacity
             onPress={() => setShowFullDescription(!showFullDescription)}
             style={styles.readMoreButton}
@@ -402,19 +362,13 @@ const ProductDetailScreen = ({ route, navigation }) => {
       <Card.Content>
         <View style={styles.quantityHeader}>
           <Text style={styles.modernSectionTitle}>Quantity</Text>
-          <View style={styles.stockInfo}>
-            <Ionicons name="cube-outline" size={16} color="#2563EB" />
-            <Text style={styles.stockInfoText}>
-              {product.stock || product.units || 0} available
-            </Text>
-          </View>
         </View>
-        
+
         <View style={styles.modernQuantityContainer}>
           <TouchableOpacity
             style={[
               styles.modernQuantityButton,
-              quantity <= 1 && styles.disabledButton
+              quantity <= 1 && styles.disabledButton,
             ]}
             onPress={() => handleQuantityChange(-1)}
             disabled={quantity <= 1}
@@ -425,7 +379,7 @@ const ProductDetailScreen = ({ route, navigation }) => {
               color={quantity <= 1 ? "#9CA3AF" : "#2563EB"}
             />
           </TouchableOpacity>
-          
+
           <View style={styles.quantityDisplay}>
             <Text style={styles.modernQuantityText}>{quantity}</Text>
             {isInCartItem && cartItem && (
@@ -434,23 +388,28 @@ const ProductDetailScreen = ({ route, navigation }) => {
               </Text>
             )}
           </View>
-          
+
           <TouchableOpacity
             style={[
               styles.modernQuantityButton,
-              quantity >= (product.stock || product.units || 0) && styles.disabledButton
+              quantity >= (product.stock || product.units || 0) &&
+                styles.disabledButton,
             ]}
             onPress={() => handleQuantityChange(1)}
             disabled={quantity >= (product.stock || product.units || 0)}
           >
-            <Ionicons 
-              name="add" 
-              size={20} 
-              color={quantity >= (product.stock || product.units || 0) ? "#9CA3AF" : "#2563EB"} 
+            <Ionicons
+              name="add"
+              size={20}
+              color={
+                quantity >= (product.stock || product.units || 0)
+                  ? "#9CA3AF"
+                  : "#2563EB"
+              }
             />
           </TouchableOpacity>
         </View>
-        
+
         {quantity > 1 && (
           <View style={styles.totalPriceContainer}>
             <Text style={styles.totalPriceLabel}>Total:</Text>
@@ -465,41 +424,35 @@ const ProductDetailScreen = ({ route, navigation }) => {
 
   const renderActionButtons = () => (
     <View style={styles.modernActionButtonsContainer}>
-      <TouchableOpacity
-        style={[
-          styles.modernAddToCartButton,
-          isInCartItem && styles.modernAddToCartButtonActive,
-        ]}
-        onPress={handleAddToCart}
-      >
-        <Ionicons
-          name={isInCartItem ? "checkmark-circle" : "cart-outline"}
-          size={22}
-          color="white"
-        />
-        <Text style={styles.modernAddToCartText}>
-          {isInCartItem ? "Update Cart" : "Add to Cart"}
-        </Text>
-        {isInCartItem && cartItem && (
-          <View style={styles.modernCartBadge}>
-            <Text style={styles.modernCartBadgeText}>{cartItem.quantity}</Text>
-          </View>
-        )}
-      </TouchableOpacity>
-
-      <TouchableOpacity
-        style={styles.modernBuyNowButton}
-        onPress={handleBuyNow}
-      >
+      {/* Add to cart uses a bold green gradient */}
+      <TouchableOpacity onPress={handleAddToCart} style={{ flex: 1 }}>
         <LinearGradient
-          colors={['#10B981', '#059669']}
+          colors={["#16A34A", "#059669"]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
-          style={styles.buyNowGradient}
+          style={[
+            styles.modernAddToCartButton,
+            isInCartItem && styles.modernAddToCartButtonActive,
+          ]}
         >
-          <Ionicons name="flash" size={22} color="white" />
-          <Text style={styles.modernBuyNowText}>Buy Now</Text>
+          <Ionicons
+            name={isInCartItem ? "checkmark-circle" : "cart-outline"}
+            size={22}
+            color="white"
+          />
+          <Text style={styles.modernAddToCartText}>
+            {isInCartItem ? "Update Cart" : "Add to Cart"}
+          </Text>
         </LinearGradient>
+      </TouchableOpacity>
+
+      {/* Buy now is a lighter lime button */}
+      <TouchableOpacity
+        style={[styles.modernBuyNowButton, { justifyContent: "center" }]}
+        onPress={handleBuyNow}
+      >
+        <Ionicons name="flash" size={20} color="#0F172A" />
+        <Text style={styles.modernBuyNowText}>Buy Now</Text>
       </TouchableOpacity>
     </View>
   );
@@ -511,7 +464,7 @@ const ProductDetailScreen = ({ route, navigation }) => {
       {/* Modern Header */}
       <View style={styles.modernHeader}>
         <LinearGradient
-          colors={["#2563EB", "#3B82F6", "#F1F5F9"]}
+          colors={["#0056B3", "#66B2FF"]} // darker blue to lighter blue
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.headerGradient}
@@ -589,11 +542,6 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255, 255, 255, 0.15)",
     justifyContent: "center",
     alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
   },
   headerTitleContainer: {
     flex: 1,
@@ -601,8 +549,8 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
   },
   headerTitle: {
-    fontSize: 18,
-    fontWeight: "600",
+    fontSize: 23,
+    fontWeight: "800",
     color: "#FFFFFF",
     textAlign: "center",
     marginBottom: 2,
@@ -622,11 +570,6 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255, 255, 255, 0.15)",
     justifyContent: "center",
     alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
   },
   scrollView: {
     flex: 1,
@@ -666,6 +609,7 @@ const styles = StyleSheet.create({
   modernProductImage: {
     width: width - 32,
     height: height * 0.4,
+    borderRadius: 16,
   },
   noImagePlaceholder: {
     alignItems: "center",
@@ -721,22 +665,22 @@ const styles = StyleSheet.create({
   modernImageActions: {
     position: "absolute",
     top: 16,
-    left: 16,
+    right: 16,
     flexDirection: "row",
   },
   modernActionButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "rgba(0, 0, 0, 0.5)",
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "white",
     justifyContent: "center",
     alignItems: "center",
-    marginRight: 8,
+    marginLeft: 8,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 1,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.12,
+    shadowRadius: 4,
+    elevation: 3,
   },
   // Modern Product Info
   modernProductInfo: {
@@ -759,7 +703,7 @@ const styles = StyleSheet.create({
   },
   modernProductTitle: {
     fontSize: 22,
-    fontWeight: "600",
+    fontWeight: "800",
     color: "#111827",
     lineHeight: 28,
     marginBottom: 8,
@@ -1251,18 +1195,18 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#2563EB",
     paddingVertical: 14,
-    borderRadius: 10,
+    borderRadius: 12,
     position: "relative",
-    shadowColor: "#2563EB",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-    elevation: 3,
+    overflow: "hidden",
+    shadowColor: "#059669",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.12,
+    shadowRadius: 6,
+    elevation: 4,
   },
   modernAddToCartButtonActive: {
-    backgroundColor: "#1D4ED8",
+    backgroundColor: "#0F766E",
   },
   modernAddToCartText: {
     fontSize: 14,
@@ -1289,24 +1233,25 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   modernBuyNowButton: {
-    flex: 1,
+    width: 120,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#059669",
+    backgroundColor: "#D9F99D",
     paddingVertical: 14,
-    borderRadius: 10,
-    shadowColor: "#059669",
+    borderRadius: 12,
+    marginLeft: 12,
+    shadowColor: "#84CC16",
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
+    shadowOpacity: 0.12,
     shadowRadius: 4,
     elevation: 3,
   },
   modernBuyNowText: {
     fontSize: 14,
-    fontWeight: "600",
-    color: "white",
-    marginLeft: 6,
+    fontWeight: "700",
+    color: "#0F172A",
+    marginLeft: 8,
   },
   buyNowGradient: {
     flexDirection: "row",

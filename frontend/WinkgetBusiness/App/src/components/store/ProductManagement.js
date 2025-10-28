@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -9,217 +9,144 @@ import {
   FlatList,
   Alert,
   ActivityIndicator,
-} from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { Card, Chip, Button } from 'react-native-paper';
-import { LinearGradient } from 'expo-linear-gradient';
-import { useNavigation } from '@react-navigation/native';
-import { useCart } from '../../context/CartContext';
-import { productService } from '../../services/productService';
+} from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { Card, Chip, Button } from "react-native-paper";
+import { LinearGradient } from "expo-linear-gradient";
+import { useNavigation } from "@react-navigation/native";
+import { useCart } from "../../context/CartContext";
+import rawCategories from "../../utils/categories";
+import { Modal } from "react-native";
 
-const { width } = Dimensions.get('window');
+const { width } = Dimensions.get("window");
 const cardWidth = (width - 60) / 2; // 2 cards per row with padding
 
-const ProductManagement = ({ 
+const ProductManagement = ({
   vendorId,
   products = [],
   onEditProduct,
   onToggleProduct,
-  onViewProduct
+  onViewProduct,
 }) => {
   const navigation = useNavigation();
   const { addToCart, removeFromCart, isInCart, getCartItem } = useCart();
-  const [viewMode, setViewMode] = useState('grid'); // 'grid' or 'list'
-  const [sortBy, setSortBy] = useState('name'); // 'name', 'price', 'stock', 'rating'
+  // user-facing view: grid only
+  const [sortBy, setSortBy] = useState("name"); // 'name', 'price', 'stock', 'rating'
   const [refreshing, setRefreshing] = useState(false);
   const [realProducts, setRealProducts] = useState(products);
+  const [filteredProducts, setFilteredProducts] = useState([]);
+  const [filterModalVisible, setFilterModalVisible] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState("All");
+  const [selectedSubcategory, setSelectedSubcategory] = useState("All");
+  const [selectedSecondary, setSelectedSecondary] = useState("All");
 
   // Update realProducts when products prop changes
   useEffect(() => {
     setRealProducts(products);
+    setFilteredProducts([]);
   }, [products]);
 
   // Sample products data if none provided
   const sampleProducts = [
     {
-      id: '1',
-      name: 'iPhone 15 Pro',
+      id: "1",
+      name: "iPhone 15 Pro",
       price: 99999,
       stock: 15,
       rating: 4.8,
-      image: 'https://images.unsplash.com/photo-1593640408182-31c70c8268f5?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&q=80',
-      category: 'Electronics',
+      image:
+        "https://images.unsplash.com/photo-1593640408182-31c70c8268f5?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&q=80",
+      category: "Electronics",
       isActive: true,
       sold: 45,
     },
     {
-      id: '2',
-      name: 'Samsung Galaxy S24',
+      id: "2",
+      name: "Samsung Galaxy S24",
       price: 79999,
       stock: 8,
       rating: 4.6,
-      image: 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&q=80',
-      category: 'Electronics',
+      image:
+        "https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&q=80",
+      category: "Electronics",
       isActive: true,
       sold: 32,
     },
     {
-      id: '3',
-      name: 'MacBook Pro M3',
+      id: "3",
+      name: "MacBook Pro M3",
       price: 149999,
       stock: 3,
       rating: 4.9,
-      image: 'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&q=80',
-      category: 'Electronics',
+      image:
+        "https://images.unsplash.com/photo-1517336714731-489689fd1ca8?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&q=80",
+      category: "Electronics",
       isActive: false,
       sold: 12,
     },
     {
-      id: '4',
-      name: 'AirPods Pro',
+      id: "4",
+      name: "AirPods Pro",
       price: 24999,
       stock: 25,
       rating: 4.7,
-      image: 'https://images.unsplash.com/photo-1606220945770-b5b6c2c55bf1?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&q=80',
-      category: 'Electronics',
+      image:
+        "https://images.unsplash.com/photo-1606220945770-b5b6c2c55bf1?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&q=80",
+      category: "Electronics",
       isActive: true,
       sold: 78,
     },
   ];
 
-  const displayProducts = realProducts.length > 0 ? realProducts : sampleProducts;
+  const displayProducts =
+    filteredProducts.length > 0
+      ? filteredProducts
+      : realProducts.length > 0
+      ? realProducts
+      : sampleProducts;
 
   const formatPrice = (price) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
+    return new Intl.NumberFormat("en-IN", {
+      style: "currency",
+      currency: "INR",
       maximumFractionDigits: 0,
     }).format(price);
   };
 
-
   const handleEditProduct = async (product) => {
-    try {
-      if (onEditProduct) {
-        onEditProduct(product);
-      } else {
-        Alert.alert('Edit Product', `Edit ${product.name} functionality will be implemented here`);
-      }
-    } catch (error) {
-      console.error('Error editing product:', error);
-      Alert.alert('Error', 'Failed to edit product. Please try again.');
-    }
+    // User view: editing products is not available. Navigate to product detail instead.
+    if (onViewProduct) onViewProduct(product);
   };
 
-  const handleToggleProduct = async (product) => {
-    try {
-      const newVisibility = !product.isActive;
-      
-      // Update local state immediately for better UX
-      setRealProducts(prev => 
-        prev.map(p => 
-          (p._id || p.id) === (product._id || product.id)
-            ? { ...p, isActive: newVisibility }
-            : p
-        )
-      );
-      
-      // Show success message immediately
-      Alert.alert(
-        'Success', 
-        `Product ${newVisibility ? 'activated' : 'hidden'} successfully`
-      );
-      
-      // Try to sync with backend (optional)
-      try {
-        await productService.toggleProductVisibility(product._id || product.id, newVisibility);
-        console.log('✅ Product visibility synced with backend');
-      } catch (apiError) {
-        console.log('⚠️ Backend sync failed, but local update succeeded:', apiError.message);
-        // Don't show error to user since local update worked
-      }
-      
-      if (onToggleProduct) {
-        onToggleProduct({ ...product, isActive: newVisibility });
-      }
-    } catch (error) {
-      console.error('Error toggling product visibility:', error);
-      Alert.alert('Error', 'Failed to toggle product visibility. Please try again.');
-    }
-  };
+  // Admin actions removed for user-facing view
 
   const handleViewProduct = (product) => {
     // Navigate to ProductDetailScreen
-    navigation.navigate('ProductDetail', { product });
+    navigation.navigate("ProductDetail", { product });
   };
 
   const handleAddToCart = (product) => {
     addToCart(product, 1);
-    Alert.alert('Added to Cart', `${product.name || product.title} has been added to your cart`);
+    Alert.alert(
+      "Added to Cart",
+      `${product.name || product.title} has been added to your cart`
+    );
   };
 
   const handleRemoveFromCart = (product) => {
     removeFromCart(product._id || product.id);
-    Alert.alert('Removed from Cart', `${product.name || product.title} has been removed from your cart`);
-  };
-
-  const handleManageInventory = (product) => {
     Alert.alert(
-      'Manage Inventory',
-      `Current stock: ${product.stock || product.units || 0}\n\nWould you like to update inventory?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Update Stock', onPress: () => handleUpdateStock(product) }
-      ]
+      "Removed from Cart",
+      `${product.name || product.title} has been removed from your cart`
     );
   };
 
-  const handleUpdateStock = (product) => {
-    Alert.prompt(
-      'Update Stock',
-      `Enter new stock quantity for ${product.name || product.title}`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { 
-          text: 'Update', 
-          onPress: (newStock) => {
-            const stock = parseInt(newStock);
-            if (!isNaN(stock) && stock >= 0) {
-              // Update local state immediately
-              setRealProducts(prev => 
-                prev.map(p => 
-                  (p._id || p.id) === (product._id || product.id)
-                    ? { ...p, stock: stock, units: stock }
-                    : p
-                )
-              );
-              
-              // Show success message immediately
-              Alert.alert('Success', `Stock updated to ${stock} units`);
-              
-              // Try to sync with backend (optional)
-              try {
-                productService.updateProductStock(product._id || product.id, stock);
-                console.log('✅ Stock synced with backend');
-              } catch (apiError) {
-                console.log('⚠️ Backend stock sync failed, but local update succeeded:', apiError.message);
-                // Don't show error to user since local update worked
-              }
-            } else {
-              Alert.alert('Error', 'Please enter a valid number');
-            }
-          }
-        }
-      ],
-      'plain-text',
-      product.stock || product.units || '0'
-    );
-  };
+  // Inventory and admin functions removed in user view
 
   const renderProductCard = ({ item: product }) => {
     const isInCartItem = isInCart(product._id || product.id);
     const cartItem = getCartItem(product._id || product.id);
-    
+
     return (
       <TouchableOpacity
         style={[styles.productCard, { width: cardWidth }]}
@@ -234,21 +161,8 @@ const ProductManagement = ({
               style={styles.productImage}
               resizeMode="cover"
             />
-            
-            
-            {/* Stock Badge */}
-            <View style={styles.stockBadge}>
-              <Ionicons name="cube-outline" size={12} color="white" />
-              <Text style={styles.stockText}>{product.stock || product.units || 0}</Text>
-            </View>
-            
-            {/* Cart Badge */}
-            {isInCartItem && (
-              <View style={styles.cartBadge}>
-                <Ionicons name="checkmark" size={12} color="white" />
-                <Text style={styles.cartBadgeText}>{cartItem?.quantity || 1}</Text>
-              </View>
-            )}
+
+            {/* Badges removed for user-facing view (stock / cart count hidden) */}
           </View>
 
           {/* Enhanced Product Info */}
@@ -256,52 +170,42 @@ const ProductManagement = ({
             <Text style={styles.productName} numberOfLines={2}>
               {product.name || product.title}
             </Text>
-            
+
             <View style={styles.priceContainer}>
               <Text style={styles.price}>{formatPrice(product.price)}</Text>
               <View style={styles.ratingContainer}>
                 <Ionicons name="star" size={12} color="#F59E0B" />
-                <Text style={styles.rating}>{product.rating || product.averageRating || 0}</Text>
+                <Text style={styles.rating}>
+                  {product.rating || product.averageRating || 0}
+                </Text>
               </View>
             </View>
 
-            <View style={styles.statsContainer}>
-              <Text style={styles.soldText}>{product.sold || 0} sold</Text>
-            </View>
-
-            {/* Enhanced Action Buttons */}
-            <View style={styles.actionButtons}>
-              {/* Cart Actions */}
-              {isInCartItem ? (
-                <TouchableOpacity
-                  style={styles.cartActionButton}
-                  onPress={() => handleRemoveFromCart(product)}
-                >
-                  <Ionicons name="remove-circle" size={16} color="#EF4444" />
-                </TouchableOpacity>
-              ) : (
-                <TouchableOpacity
-                  style={styles.cartActionButton}
-                  onPress={() => handleAddToCart(product)}
-                >
-                  <Ionicons name="add-circle" size={16} color="#10B981" />
-                </TouchableOpacity>
-              )}
-              
-              {/* Inventory Management */}
+            {/* Action buttons: Add to Cart and Buy Now (larger touch targets) */}
+            <View style={styles.actionButtonsRow}>
               <TouchableOpacity
-                style={styles.actionButton}
-                onPress={() => handleManageInventory(product)}
+                style={styles.addToCartButton}
+                onPress={() => handleAddToCart(product)}
+                activeOpacity={0.85}
               >
-                <Ionicons name="cube-outline" size={16} color="#007BFF" />
+                <Text style={styles.addToCartButtonText}>Add to Cart</Text>
               </TouchableOpacity>
-              
-              {/* Edit Product */}
+
               <TouchableOpacity
-                style={styles.actionButton}
-                onPress={() => handleEditProduct(product)}
+                style={styles.buyNowButton}
+                onPress={() => {
+                  handleAddToCart(product);
+                  // navigate to checkout with the product (best-effort)
+                  navigation.navigate("Checkout", { product });
+                }}
+                activeOpacity={0.9}
               >
-                <Ionicons name="create-outline" size={16} color="#007BFF" />
+                <LinearGradient
+                  colors={["#3B82F6", "#0B63D6"]}
+                  style={styles.buyNowGradient}
+                >
+                  <Text style={styles.buyNowText}>Buy Now</Text>
+                </LinearGradient>
               </TouchableOpacity>
             </View>
           </View>
@@ -310,45 +214,60 @@ const ProductManagement = ({
     );
   };
 
-  const renderListView = () => (
-    <View style={styles.listContainer}>
-      {displayProducts.map((product) => (
-        <TouchableOpacity
-          key={product.id}
-          style={styles.listItem}
-          onPress={() => handleViewProduct(product)}
-        >
-          <Image source={{ uri: product.image }} style={styles.listImage} />
-          <View style={styles.listInfo}>
-            <Text style={styles.listName}>{product.name}</Text>
-            <Text style={styles.listPrice}>{formatPrice(product.price)}</Text>
-            <View style={styles.listStats}>
-              <Text style={styles.listStock}>{product.stock} in stock</Text>
-              <Text style={styles.listSold}>{product.sold} sold</Text>
-            </View>
-          </View>
-          <View style={styles.listActions}>
-            <TouchableOpacity
-              style={styles.listActionButton}
-              onPress={() => handleEditProduct(product)}
-            >
-              <Ionicons name="create-outline" size={20} color="#007BFF" />
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.listActionButton}
-              onPress={() => handleToggleProduct(product)}
-            >
-              <Ionicons 
-                name={product.isActive ? "eye-off-outline" : "eye-outline"} 
-                size={20} 
-                color="#6B7280" 
-              />
-            </TouchableOpacity>
-          </View>
-        </TouchableOpacity>
-      ))}
-    </View>
+  // Filter helpers
+  const vendorCategoryNames = Array.from(
+    new Set((products || []).map((p) => p.category).filter(Boolean))
   );
+
+  const allowedCategories = rawCategories.filter((c) =>
+    vendorCategoryNames.includes(c.category)
+  );
+
+  const getSubcategoriesForSelected = () => {
+    if (selectedCategory === "All") return [];
+    const cat = rawCategories.find((c) => c.category === selectedCategory);
+    return cat ? cat.subcategories.map((s) => s.name) : [];
+  };
+
+  const getSecondaryForSelected = () => {
+    if (selectedCategory === "All" || selectedSubcategory === "All") return [];
+    const cat = rawCategories.find((c) => c.category === selectedCategory);
+    if (!cat) return [];
+    const sub = cat.subcategories.find((s) => s.name === selectedSubcategory);
+    return sub ? sub.secondarySubcategories : [];
+  };
+
+  const applyFilters = () => {
+    let filtered = [...realProducts];
+    if (selectedCategory && selectedCategory !== "All") {
+      filtered = filtered.filter((p) => p.category === selectedCategory);
+    }
+    if (selectedSubcategory && selectedSubcategory !== "All") {
+      filtered = filtered.filter(
+        (p) =>
+          p.subcategory === selectedSubcategory ||
+          p.subCategory === selectedSubcategory
+      );
+    }
+    if (selectedSecondary && selectedSecondary !== "All") {
+      filtered = filtered.filter(
+        (p) =>
+          p.secondarySubcategory === selectedSecondary ||
+          p.secondary === selectedSecondary ||
+          p.secondarySubCategory === selectedSecondary
+      );
+    }
+    setFilteredProducts(filtered);
+    setFilterModalVisible(false);
+  };
+
+  const resetFilters = () => {
+    setSelectedCategory("All");
+    setSelectedSubcategory("All");
+    setSelectedSecondary("All");
+    setFilteredProducts([]);
+    setFilterModalVisible(false);
+  };
 
   return (
     <View style={styles.container}>
@@ -357,123 +276,269 @@ const ProductManagement = ({
         <Text style={styles.sectionTitle}>Store Products</Text>
         <View style={styles.headerActions}>
           <TouchableOpacity
-            style={[styles.viewModeButton, viewMode === 'grid' && styles.activeViewMode]}
-            onPress={() => setViewMode('grid')}
+            style={styles.filterButton}
+            onPress={() => setFilterModalVisible(true)}
           >
-            <Ionicons name="grid-outline" size={18} color={viewMode === 'grid' ? '#007BFF' : '#6B7280'} />
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.viewModeButton, viewMode === 'list' && styles.activeViewMode]}
-            onPress={() => setViewMode('list')}
-          >
-            <Ionicons name="list-outline" size={18} color={viewMode === 'list' ? '#007BFF' : '#6B7280'} />
+            <LinearGradient
+              colors={["#3B82F6", "#0B63D6"]}
+              style={styles.filterGradient}
+            >
+              <Ionicons name="filter" size={18} color="#fff" />
+            </LinearGradient>
           </TouchableOpacity>
         </View>
-      </View>
-
-      {/* Sort Options */}
-      <View style={styles.sortContainer}>
-        <Text style={styles.sortLabel}>Sort by:</Text>
-        {['name', 'price', 'stock', 'rating'].map((option) => (
-          <TouchableOpacity
-            key={option}
-            style={[
-              styles.sortButton,
-              sortBy === option && styles.activeSortButton
-            ]}
-            onPress={() => setSortBy(option)}
-          >
-            <Text style={[
-              styles.sortButtonText,
-              sortBy === option && styles.activeSortButtonText
-            ]}>
-              {option.charAt(0).toUpperCase() + option.slice(1)}
-            </Text>
-          </TouchableOpacity>
-        ))}
       </View>
 
       {/* Products */}
-      {viewMode === 'grid' ? (
-        <View style={styles.gridContainer}>
-          {displayProducts.map((product, index) => (
-            <View key={`grid-${product.id}-${index}`} style={styles.gridItem}>
-              {renderProductCard({ item: product, index })}
+      <View style={styles.gridContainer}>
+        {displayProducts.map((product, index) => (
+          <View
+            key={`grid-${product.id || product._id || index}`}
+            style={styles.gridItem}
+          >
+            {renderProductCard({ item: product, index })}
+          </View>
+        ))}
+      </View>
+
+      {/* Filter Modal */}
+      <Modal
+        visible={filterModalVisible}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setFilterModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeaderRow}>
+              <Text style={styles.modalTitle}>Filter Products</Text>
+              <View style={styles.modalHeaderActions}>
+                <TouchableOpacity
+                  style={styles.resetButton}
+                  onPress={resetFilters}
+                >
+                  <Text style={styles.resetButtonText}>Reset</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.applyButton}
+                  onPress={applyFilters}
+                >
+                  <Text style={styles.applyButtonText}>Apply</Text>
+                </TouchableOpacity>
+              </View>
             </View>
-          ))}
+
+            <Text style={styles.modalLabel}>Category</Text>
+            <View style={styles.chipsRow}>
+              <TouchableOpacity
+                onPress={() => setSelectedCategory("All")}
+                style={[
+                  styles.chip,
+                  selectedCategory === "All" && styles.chipSelected,
+                ]}
+              >
+                <Text
+                  style={
+                    selectedCategory === "All"
+                      ? styles.chipTextSelected
+                      : styles.chipText
+                  }
+                >
+                  All
+                </Text>
+              </TouchableOpacity>
+              {allowedCategories.map((c) => (
+                <TouchableOpacity
+                  key={c.category}
+                  onPress={() => {
+                    setSelectedCategory(c.category);
+                    setSelectedSubcategory("All");
+                    setSelectedSecondary("All");
+                  }}
+                  style={[
+                    styles.chip,
+                    selectedCategory === c.category && styles.chipSelected,
+                  ]}
+                >
+                  <Text
+                    style={
+                      selectedCategory === c.category
+                        ? styles.chipTextSelected
+                        : styles.chipText
+                    }
+                  >
+                    {c.category}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            {selectedCategory !== "All" && (
+              <>
+                <Text style={styles.modalLabel}>Subcategory</Text>
+                <View style={styles.chipsRow}>
+                  <TouchableOpacity
+                    onPress={() => setSelectedSubcategory("All")}
+                    style={[
+                      styles.chip,
+                      selectedSubcategory === "All" && styles.chipSelected,
+                    ]}
+                  >
+                    <Text
+                      style={
+                        selectedSubcategory === "All"
+                          ? styles.chipTextSelected
+                          : styles.chipText
+                      }
+                    >
+                      All
+                    </Text>
+                  </TouchableOpacity>
+                  {getSubcategoriesForSelected().map((s) => (
+                    <TouchableOpacity
+                      key={s}
+                      onPress={() => {
+                        setSelectedSubcategory(s);
+                        setSelectedSecondary("All");
+                      }}
+                      style={[
+                        styles.chip,
+                        selectedSubcategory === s && styles.chipSelected,
+                      ]}
+                    >
+                      <Text
+                        style={
+                          selectedSubcategory === s
+                            ? styles.chipTextSelected
+                            : styles.chipText
+                        }
+                      >
+                        {s}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </>
+            )}
+
+            {selectedSubcategory !== "All" && (
+              <>
+                <Text style={styles.modalLabel}>Secondary</Text>
+                <View style={styles.chipsRow}>
+                  <TouchableOpacity
+                    onPress={() => setSelectedSecondary("All")}
+                    style={[
+                      styles.chip,
+                      selectedSecondary === "All" && styles.chipSelected,
+                    ]}
+                  >
+                    <Text
+                      style={
+                        selectedSecondary === "All"
+                          ? styles.chipTextSelected
+                          : styles.chipText
+                      }
+                    >
+                      All
+                    </Text>
+                  </TouchableOpacity>
+                  {getSecondaryForSelected().map((sec) => (
+                    <TouchableOpacity
+                      key={sec}
+                      onPress={() => setSelectedSecondary(sec)}
+                      style={[
+                        styles.chip,
+                        selectedSecondary === sec && styles.chipSelected,
+                      ]}
+                    >
+                      <Text
+                        style={
+                          selectedSecondary === sec
+                            ? styles.chipTextSelected
+                            : styles.chipText
+                        }
+                      >
+                        {sec}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </>
+            )}
+
+            {/* actions moved to header for compactness */}
+          </View>
         </View>
-      ) : (
-        renderListView()
-      )}
+      </Modal>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: "#FFFFFF",
     paddingVertical: 16,
     marginBottom: 8,
   },
   header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     paddingHorizontal: 20,
     marginBottom: 16,
   },
   sectionTitle: {
     fontSize: 18,
-    fontWeight: 'bold',
-    color: '#1F2937',
+    fontWeight: "bold",
+    color: "#1F2937",
   },
   headerActions: {
-    flexDirection: 'row',
+    flexDirection: "row",
   },
   viewModeButton: {
     padding: 8,
     marginLeft: 8,
     borderRadius: 8,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: "#F3F4F6",
   },
   activeViewMode: {
-    backgroundColor: '#EAF3FF',
+    backgroundColor: "#EAF3FF",
   },
   sortContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     paddingHorizontal: 20,
     marginBottom: 16,
   },
   sortLabel: {
     fontSize: 14,
-    color: '#6B7280',
+    color: "#6B7280",
     marginRight: 12,
-    fontWeight: '500',
+    fontWeight: "500",
   },
   sortButton: {
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 16,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: "#F3F4F6",
     marginRight: 8,
   },
   activeSortButton: {
-    backgroundColor: '#007BFF',
+    backgroundColor: "#007BFF",
   },
   sortButtonText: {
     fontSize: 12,
-    color: '#6B7280',
-    fontWeight: '500',
+    color: "#6B7280",
+    fontWeight: "500",
   },
   activeSortButtonText: {
-    color: '#FFFFFF',
+    color: "#FFFFFF",
   },
   gridContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: "row",
+    flexWrap: "wrap",
     paddingHorizontal: 20,
-    justifyContent: 'space-between',
+    justifyContent: "space-between",
   },
   gridItem: {
     width: cardWidth,
@@ -485,164 +550,210 @@ const styles = StyleSheet.create({
   },
   card: {
     borderRadius: 16,
-    overflow: 'hidden',
+    overflow: "hidden",
   },
   imageContainer: {
-    position: 'relative',
+    position: "relative",
     height: 120,
   },
   productImage: {
-    width: '100%',
-    height: '100%',
+    width: "100%",
+    height: "100%",
   },
   inactiveOverlay: {
-    position: 'absolute',
+    position: "absolute",
     top: 0,
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: "rgba(0, 0, 0, 0.6)",
+    justifyContent: "center",
+    alignItems: "center",
   },
   inactiveText: {
-    color: '#FFFFFF',
+    color: "#FFFFFF",
     fontSize: 12,
-    fontWeight: 'bold',
+    fontWeight: "bold",
   },
   stockBadge: {
-    position: 'absolute',
+    position: "absolute",
     top: 8,
     right: 8,
-    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    backgroundColor: "rgba(0, 0, 0, 0.7)",
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 8,
   },
   stockText: {
-    color: '#FFFFFF',
+    color: "#FFFFFF",
     fontSize: 10,
-    fontWeight: '600',
+    fontWeight: "600",
   },
   productInfo: {
     padding: 12,
   },
   productName: {
     fontSize: 14,
-    fontWeight: '600',
-    color: '#1F2937',
+    fontWeight: "600",
+    color: "#1F2937",
     marginBottom: 8,
   },
   priceContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: 8,
   },
   price: {
     fontSize: 16,
-    fontWeight: 'bold',
-    color: '#007BFF',
+    fontWeight: "bold",
+    color: "#007BFF",
   },
   ratingContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
   },
   rating: {
     fontSize: 12,
-    color: '#6B7280',
+    color: "#6B7280",
     marginLeft: 2,
   },
   statsContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: 12,
   },
   soldText: {
     fontSize: 12,
-    color: '#6B7280',
+    color: "#6B7280",
   },
   statusChip: {
     height: 24,
   },
   activeChip: {
-    backgroundColor: '#D1FAE5',
+    backgroundColor: "#D1FAE5",
   },
   inactiveChip: {
-    backgroundColor: '#FEE2E2',
+    backgroundColor: "#FEE2E2",
   },
   statusChipText: {
     fontSize: 10,
   },
   activeChipText: {
-    color: '#065F46',
+    color: "#065F46",
   },
   inactiveChipText: {
-    color: '#991B1B',
+    color: "#991B1B",
   },
   actionButtons: {
-    flexDirection: 'row',
+    flexDirection: "row",
     paddingHorizontal: 12,
     paddingBottom: 12,
     gap: 8,
   },
+  actionButtonsRow: {
+    flexDirection: "column",
+    gap: 8,
+    paddingHorizontal: 8,
+    marginTop: 8,
+  },
+  addToCartButton: {
+    width: "100%",
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+    paddingVertical: 12,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 6,
+  },
+  addToCartButtonText: {
+    color: "#0B63D6",
+    fontWeight: "700",
+  },
+  buyNowButton: {
+    width: "100%",
+    borderRadius: 10,
+    overflow: "hidden",
+  },
+  buyNowGradient: {
+    paddingVertical: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  buyNowText: {
+    color: "#fff",
+    fontWeight: "700",
+  },
   actionButton: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
     paddingVertical: 8,
     borderRadius: 8,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: "#F3F4F6",
   },
   actionButtonText: {
     fontSize: 12,
-    color: '#6B7280',
+    color: "#6B7280",
     marginLeft: 4,
-    fontWeight: '500',
+    fontWeight: "500",
   },
   // Enhanced styles for cart functionality
   cartBadge: {
-    position: 'absolute',
+    position: "absolute",
     top: 8,
     right: 8,
-    backgroundColor: '#10B981',
+    backgroundColor: "#10B981",
     borderRadius: 12,
     paddingHorizontal: 6,
     paddingVertical: 2,
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     minWidth: 24,
     height: 20,
   },
   cartBadgeText: {
-    color: 'white',
+    color: "white",
     fontSize: 10,
-    fontWeight: '600',
+    fontWeight: "600",
     marginLeft: 2,
   },
   cartActionButton: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#F3F4F6',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: "#F3F4F6",
+    justifyContent: "center",
+    alignItems: "center",
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: "#E5E7EB",
+  },
+  filterButton: {
+    marginLeft: 8,
+  },
+  filterGradient: {
+    padding: 8,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    width: 40,
+    height: 40,
   },
   // List View Styles
   listContainer: {
     paddingHorizontal: 20,
   },
   listItem: {
-    flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
+    flexDirection: "row",
+    backgroundColor: "#FFFFFF",
     borderRadius: 12,
     padding: 12,
     marginBottom: 12,
-    shadowColor: '#000',
+    shadowColor: "#000",
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.05,
     shadowRadius: 2,
@@ -656,47 +767,137 @@ const styles = StyleSheet.create({
   },
   listInfo: {
     flex: 1,
-    justifyContent: 'center',
+    justifyContent: "center",
   },
   listName: {
     fontSize: 16,
-    fontWeight: '600',
-    color: '#1F2937',
+    fontWeight: "600",
+    color: "#1F2937",
     marginBottom: 4,
   },
   listPrice: {
     fontSize: 14,
-    fontWeight: 'bold',
-    color: '#007BFF',
+    fontWeight: "bold",
+    color: "#007BFF",
     marginBottom: 4,
   },
   listStats: {
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: 12,
   },
   listStock: {
     fontSize: 12,
-    color: '#6B7280',
+    color: "#6B7280",
   },
   listSold: {
     fontSize: 12,
-    color: '#6B7280',
+    color: "#6B7280",
   },
   listActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 8,
   },
   listActionButton: {
     padding: 8,
     borderRadius: 8,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: "#F3F4F6",
   },
   fab: {
-    position: 'absolute',
+    position: "absolute",
     bottom: 20,
     right: 20,
-    backgroundColor: '#007BFF',
+    backgroundColor: "#007BFF",
+  },
+  /* Modal / chips */
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "flex-end",
+  },
+  modalContent: {
+    backgroundColor: "#fff",
+    padding: 16,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    maxHeight: "90%",
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: "#1F2937",
+    marginBottom: 8,
+  },
+  modalHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 8,
+  },
+  modalHeaderActions: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  modalLabel: {
+    fontSize: 14,
+    color: "#6B7280",
+    marginTop: 8,
+    marginBottom: 6,
+    fontWeight: "600",
+  },
+  chipsRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginBottom: 8,
+  },
+  chip: {
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: "#F3F4F6",
+    marginRight: 8,
+  },
+  chipSelected: {
+    backgroundColor: "#3B82F6",
+  },
+  chipText: {
+    color: "#374151",
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  chipTextSelected: {
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  modalActions: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 12,
+  },
+  resetButton: {
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 10,
+    backgroundColor: "#F3F4F6",
+  },
+  resetButtonText: {
+    color: "#374151",
+    fontWeight: "700",
+  },
+  applyButton: {
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    borderRadius: 10,
+    backgroundColor: "#0B63D6",
+  },
+  applyButtonText: {
+    color: "#fff",
+    fontWeight: "700",
+  },
+  viewButton: {
+    backgroundColor: "#EAF2FF",
   },
 });
 

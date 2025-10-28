@@ -151,7 +151,10 @@ const DashboardScreen = ({ navigation }) => {
     navigation.navigate("BusinessRegistration");
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 20 }}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={{ paddingBottom: 20 }}
+    >
       <FadeInView>
         <HeaderSection
           searchValue={searchValue}
@@ -193,11 +196,6 @@ const DashboardScreen = ({ navigation }) => {
         </FadeInUpView>
 
         {/* Justdial Banner */}
-        <FadeInUpView delay={160}>
-          <JustdialBanner
-            onPress={() => console.log("Justdial banner pressed")}
-          />
-        </FadeInUpView>
 
         {/* Featured Businesses */}
         <FadeInUpView delay={180}>
@@ -206,8 +204,7 @@ const DashboardScreen = ({ navigation }) => {
             onPressItem={(vendor) =>
               navigation.navigate("VendorStore", {
                 vendorId: vendor.id,
-                vendorName:
-                  vendor.shopName || vendor.storeName || vendor.name,
+                vendorName: vendor.shopName || vendor.storeName || vendor.name,
                 vendor,
               })
             }
@@ -215,13 +212,13 @@ const DashboardScreen = ({ navigation }) => {
         </FadeInUpView>
 
         {/* Service Icons */}
-        <FadeInUpView delay={200}>
+        {/* <FadeInUpView delay={200}>
           <ServiceIcons
             onServicePress={(service) =>
               console.log("Service pressed:", service)
             }
           />
-        </FadeInUpView>
+        </FadeInUpView> */}
 
         {/* Festival Banner */}
         <FadeInUpView delay={220}>
@@ -240,25 +237,25 @@ const DashboardScreen = ({ navigation }) => {
         </FadeInUpView>
 
         {/* Trending Services */}
-        <FadeInUpView delay={260}>
+        {/* <FadeInUpView delay={260}>
           <TrendingServicesSection
             onPressService={handleTrendingServicePress}
             onPressViewAll={handleTrendingViewAllPress}
           />
-        </FadeInUpView>
+        </FadeInUpView> */}
 
         {/* Deals Section */}
-        <FadeInUpView delay={280}>
+        {/* <FadeInUpView delay={280}>
           <DealsSection
             onPressDeal={handleDealPress}
             onPressViewAll={handleDealsViewAllPress}
           />
-        </FadeInUpView>
+        </FadeInUpView> */}
 
         {/* Advertise Section */}
-        <FadeInUpView delay={300}>
+        {/* <FadeInUpView delay={300}>
           <AdvertiseSection onPressAdvertise={handleAdvertisePress} />
-        </FadeInUpView>
+        </FadeInUpView> */}
       </View>
     </ScrollView>
   );

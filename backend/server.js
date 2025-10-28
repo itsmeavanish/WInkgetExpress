@@ -10,24 +10,31 @@ const http = require("http").createServer(app);
 const { Server } = require("socket.io");
 const { setIO } = require("./WinkgetExpress/utils/socket");
 const PORT = process.env.PORT || 5000;
-const SERVER_IP = '0.0.0.0'; // Bind to all interfaces for emulator access
+const SERVER_IP = "0.0.0.0"; // Bind to all interfaces for emulator access
 
 // Configure CORS to allow credentials
-const corsOrigins = process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',') : [
-  'http://localhost:5173', 
-  'http://localhost:3000', 
-  'http://localhost:3001',
-  'http://10.0.2.2:5000', // Android emulator
-  'http://10.0.2.2:3000', // Android emulator dev server
-  '*'
-];
-app.use(cors({
-  origin: corsOrigins,
-  credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
-  exposedHeaders: ['Set-Cookie']
-}));
+const corsOrigins = process.env.CORS_ORIGIN
+  ? process.env.CORS_ORIGIN.split(",")
+  : [
+      "http://localhost:5173",
+      "http://localhost:3000",
+      "http://localhost:3001",
+
+      // 'http://10.0.2.2:5000', // Android emulator
+      "http://172.20.33.200:5000", // Android emulator
+
+      "http://10.0.2.2:3000", // Android emulator dev server
+      "*",
+    ];
+app.use(
+  cors({
+    origin: corsOrigins,
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
+    exposedHeaders: ["Set-Cookie"],
+  })
+);
 app.use(express.json());
 
 connectDB();
@@ -91,7 +98,9 @@ app.use("/api/auth/admin", adminAuthRoutes);
 
 // express admin routing
 
-const io = new Server(http, { cors: { origin: process.env.SOCKET_CORS_ORIGIN || "*" } });
+const io = new Server(http, {
+  cors: { origin: process.env.SOCKET_CORS_ORIGIN || "*" },
+});
 setIO(io);
 
 io.on("connection", (socket) => {
@@ -126,4 +135,6 @@ io.on("connection", (socket) => {
   });
 });
 
-http.listen(PORT, SERVER_IP, () => console.log(`Server running on ${SERVER_IP}:${PORT}`));
+http.listen(PORT, SERVER_IP, () =>
+  console.log(`Server running on ${SERVER_IP}:${PORT}`)
+);

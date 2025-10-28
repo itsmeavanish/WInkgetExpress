@@ -8,13 +8,16 @@ const getBaseUrl = () => {
   const envUrl = process.env.EXPO_PUBLIC_API_BASE;
 
   if (envUrl) {
-    return envUrl.endsWith("/api") ? envUrl : `${envUrl.replace(/\/$/, "")}/api`;
+    return envUrl.endsWith("/api")
+      ? envUrl
+      : `${envUrl.replace(/\/$/, "")}/api`;
   }
 
   // Android: use 10.0.2.2 for emulator to access host machine
   if (Platform.OS === "android") {
     console.log("🤖 Android detected - using emulator IP");
-    return "http://10.0.2.2:5000/api";
+    return "http://172.20.33.200:5000/api";
+    // return "http://10.0.2.2:5000/api";
   }
 
   // iOS simulator / web - use localhost
@@ -30,7 +33,8 @@ console.log("🔧 Environment URL:", process.env.EXPO_PUBLIC_API_BASE);
 // Test connectivity with fallback
 // Alternative IP addresses for Android emulator
 const ANDROID_IP_ALTERNATIVES = [
-  "http://10.0.2.2:5000/api", // Android emulator IP
+  //"http://10.0.2.2:5000/api", // Android emulator IP
+  "http://172.20.33.200:5000/api",
   "http://10.134.88.162:5000/api", // Machine IP fallback
   "http://localhost:5000/api", // Localhost fallback
 ];
@@ -70,7 +74,11 @@ const testConnectivity = async () => {
         /* eslint-disable no-new */
         new URL(sanitized);
       } catch (urlErr) {
-        console.warn("⚠️ Skipping invalid candidate URL:", sanitized, urlErr.message);
+        console.warn(
+          "⚠️ Skipping invalid candidate URL:",
+          sanitized,
+          urlErr.message
+        );
         return false;
       }
 
@@ -82,7 +90,11 @@ const testConnectivity = async () => {
       updateBaseURL(`${sanitized.replace(/\/$/, "")}/api`);
       return true;
     } catch (err) {
-      console.warn("⚠️ Connectivity test failed for:", sanitized, err.message || err);
+      console.warn(
+        "⚠️ Connectivity test failed for:",
+        sanitized,
+        err.message || err
+      );
       return false;
     }
   };
@@ -99,14 +111,20 @@ const testConnectivity = async () => {
       const succeeded = await tryCandidate(candidate);
       if (succeeded) return;
     }
-    console.error("❌ All connectivity attempts failed for Android alternatives.");
+    console.error(
+      "❌ All connectivity attempts failed for Android alternatives."
+    );
   } else {
-    console.error("❌ Connectivity failed for current base and platform is not android.");
+    console.error(
+      "❌ Connectivity failed for current base and platform is not android."
+    );
   }
 };
 
 // Run connectivity test (fire-and-forget; errors handled inside)
-testConnectivity().catch((e) => console.warn("Connectivity test error:", e.message));
+testConnectivity().catch((e) =>
+  console.warn("Connectivity test error:", e.message)
+);
 
 // 🚀 Create Axios instance with dynamic base URL
 let currentBaseURL = BASE_URL;
@@ -176,7 +194,7 @@ export const API_ENDPOINTS = {
     TIMELINE: "/business/orders",
     STATISTICS: "/business/orders/admin/statistics",
     SEARCH: "/business/orders/search/orders",
-    EXPORT: "/business/orders/export/orders"
+    EXPORT: "/business/orders/export/orders",
   },
 };
 
