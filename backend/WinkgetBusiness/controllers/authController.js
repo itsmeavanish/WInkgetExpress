@@ -2,6 +2,7 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const Admin = require("../models/Admin");
 const Vendor = require("../models/Vendor");
+const User = require("../models/User");
 const { uploadBuffer } = require("../utils/cloudinary");
 
 function signToken(user) {
@@ -73,19 +74,62 @@ const signup = async (req, res) => {
         },
       });
     }
+    
+    // User registration (regular users)
+    if (role === "user") {
+      const { phone } = req.body;
+      const exists = await User.findOne({ email });
+      if (exists)
+        return res.status(409).json({ message: "Email already in use" });
+      
+      const newUser = await User.create({
+        name,
+        email,
+        phone: phone || undefined,
+        passwordHash,
+        role: "user",
+      });
+      const token = signToken(newUser);
+      return res.json({
+        token,
+        user: {
+          id: newUser._id,
+          role: "user",
+          name: newUser.name,
+          email: newUser.email,
+          phone: newUser.phone,
+        },
+      });
+    }
+    
     if (role === "vendor") {
       if (!storeName)
         return res.status(400).json({ message: "storeName required" });
-      const exists = await Vendor.findOne({ $or: [{ email }, { storeName }] });
+      const exists = await Vendor.findOne({ 
+        $or: [
+          { email },
+          { ownerEmail: email },
+          { storeName },
+          { shopName: storeName }
+        ] 
+      });
       if (exists)
-        return res.status(409).json({ message: "Email already in use" });
+        return res.status(409).json({ message: "Email or store name already in use" });
+      
+      // Create vendor with proper field names
       const vendor = await Vendor.create({
-        name,
-        email,
+        ownerName: name,
+        name: name, // backward compatibility
+        ownerEmail: email,
+        email: email, // backward compatibility
         passwordHash,
         role: "vendor",
-        storeName,
-        websiteUrl,
+        shopName: storeName,
+        storeName: storeName, // backward compatibility
+        websiteUrl: websiteUrl,
+        websiteLink: websiteUrl, // backward compatibility
+        isApproved: false,
+        approved: false, // backward compatibility
       });
       const token = signToken(vendor);
       return res.json({
@@ -93,15 +137,29 @@ const signup = async (req, res) => {
         user: {
           id: vendor._id,
           role: "vendor",
-          name: vendor.name,
-          email: vendor.email,
-          approved: vendor.approved,
+          name: vendor.ownerName || vendor.name,
+          email: vendor.ownerEmail || vendor.email,
+          ownerName: vendor.ownerName,
+          ownerEmail: vendor.ownerEmail,
+          shopName: vendor.shopName,
+          storeName: vendor.storeName,
+          approved: vendor.isApproved || vendor.approved,
         },
       });
     }
     return res.status(400).json({ message: "Invalid role" });
   } catch (err) {
-    res.status(500).json({ message: "Server error" });
+    console.error("❌ Signup error:", err);
+    console.error("❌ Error details:", {
+      message: err.message,
+      stack: err.stack,
+      code: err.code,
+      name: err.name
+    });
+    res.status(500).json({ 
+      message: "Server error",
+      error: process.env.NODE_ENV === 'development' ? err.message : undefined
+    });
   }
 };
 
@@ -362,13 +420,23 @@ const login = async (req, res) => {
     console.log("🔐 Login attempt:", { email, role });
 
     // Find user based on role and email
-    const Model = role === "admin" ? Admin : Vendor;
-    const user = await Model.findOne({
+    let Model;
+    if (role === "admin") {
+      Model = Admin;
+    } else if (role === "user") {
+      Model = User;
+    } else {
+      Model = Vendor;
+    }
+    
+    const findQuery = role === "vendor" ? {
       $or: [
         { email },
         { ownerEmail: email }, // Support new schema field
-      ],
-    }).select("+passwordHash"); // Explicitly select passwordHash
+      ]
+    } : { email };
+    
+    const user = await Model.findOne(findQuery).select("+passwordHash"); // Explicitly select passwordHash
 
     if (!user) {
       console.log("❌ User not found:", email);
@@ -396,6 +464,14 @@ const login = async (req, res) => {
         role: user.role,
         name: user.name,
         email: user.email,
+      };
+    } else if (role === "user") {
+      userData = {
+        id: user._id,
+        role: user.role,
+        name: user.name,
+        email: user.email,
+        phone: user.phone,
       };
     } else {
       userData = {
@@ -452,6 +528,15 @@ const getCurrentUser = async (req, res) => {
         role: admin.role,
         name: admin.name,
         email: admin.email,
+      };
+    } else if (user.role === "user") {
+      const regularUser = await User.findById(user.id).select("-passwordHash");
+      userData = {
+        id: regularUser._id,
+        role: regularUser.role,
+        name: regularUser.name,
+        email: regularUser.email,
+        phone: regularUser.phone,
       };
     } else {
       const vendor = await Vendor.findById(user.id).select("-passwordHash");

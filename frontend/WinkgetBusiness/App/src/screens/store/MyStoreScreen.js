@@ -18,7 +18,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Chip } from "react-native-paper";
 import { useRoute, useNavigation } from "@react-navigation/native";
 import { useCart } from "../../context/CartContext";
-import api from "../../config/api";
+import api, { findWorkingIP } from "../../config/api";
 
 // Import new modular components
 import StoreHeader from "../../components/store/StoreHeader";
@@ -75,7 +75,7 @@ const MyStoreScreen = () => {
   const [products, setProducts] = useState([]);
   const [featuredProducts, setFeaturedProducts] = useState([]);
 
-  // Fetch store data
+  // Fetch store data with retry mechanism
   const fetchStoreData = async () => {
     try {
       setLoading(true);
@@ -156,7 +156,26 @@ const MyStoreScreen = () => {
       }
     } catch (err) {
       console.error("Error fetching store data:", err);
-      setError("Failed to load store data. Please try again.");
+      
+      // If it's a network error, try to find a working IP
+      if (err.code === 'ERR_NETWORK') {
+        console.log("🔄 Network error detected, trying to find working IP...");
+        try {
+          const workingIP = await findWorkingIP();
+          if (workingIP) {
+            console.log("✅ Found working IP, retrying fetch...");
+            // Retry the fetch with the new IP
+            setTimeout(() => {
+              fetchStoreData();
+            }, 1000);
+            return;
+          }
+        } catch (retryError) {
+          console.error("❌ Retry failed:", retryError);
+        }
+      }
+      
+      setError("Failed to load store data. Please check your internet connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -236,12 +255,33 @@ const MyStoreScreen = () => {
     return (
       <View style={styles.errorContainer}>
         <Ionicons name="alert-circle" size={48} color="#EF4444" />
-        <Text style={styles.errorTitle}>Error</Text>
+        <Text style={styles.errorTitle}>Connection Error</Text>
         <Text style={styles.errorText}>{error}</Text>
         <Text style={styles.debugText}>Vendor ID: {currentVendorId}</Text>
-        <TouchableOpacity style={styles.retryButton} onPress={fetchStoreData}>
-          <Text style={styles.retryButtonText}>Retry</Text>
-        </TouchableOpacity>
+        <Text style={styles.debugText}>Current API: {api.defaults.baseURL}</Text>
+        <View style={styles.errorButtons}>
+          <TouchableOpacity style={styles.retryButton} onPress={fetchStoreData}>
+            <Text style={styles.retryButtonText}>Retry</Text>
+          </TouchableOpacity>
+          <TouchableOpacity 
+            style={[styles.retryButton, styles.findIPButton]} 
+            onPress={async () => {
+              try {
+                const workingIP = await findWorkingIP();
+                if (workingIP) {
+                  Alert.alert('Success', `Found working IP: ${workingIP}`);
+                  fetchStoreData();
+                } else {
+                  Alert.alert('Error', 'No working IP found. Please check if backend server is running.');
+                }
+              } catch (err) {
+                Alert.alert('Error', 'Failed to find working IP');
+              }
+            }}
+          >
+            <Text style={styles.retryButtonText}>Find Working IP</Text>
+          </TouchableOpacity>
+        </View>
       </View>
     );
   }
@@ -375,16 +415,26 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginBottom: 20,
   },
+  errorButtons: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 16,
+  },
   retryButton: {
     backgroundColor: "#007BFF",
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 8,
+    flex: 1,
+  },
+  findIPButton: {
+    backgroundColor: "#10B981",
   },
   retryButtonText: {
     color: "#FFFFFF",
     fontSize: 16,
     fontWeight: "600",
+    textAlign: 'center',
   },
   debugText: {
     fontSize: 12,
