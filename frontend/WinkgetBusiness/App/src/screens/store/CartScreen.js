@@ -89,7 +89,7 @@ const CartScreen = ({ navigation }) => {
   };
 
   const renderCartItem = (item, index) => (
-    <Card key={item._id} style={styles.cartItem}>
+    <Card key={item._id || `cart-${index}`} style={styles.cartItem}>
       <Card.Content>
         <View style={styles.itemContainer}>
           <View style={styles.itemImageContainer}>
@@ -110,7 +110,7 @@ const CartScreen = ({ navigation }) => {
               {item.title || item.name}
             </Text>
             <Text style={styles.itemCategory}>{item.category}</Text>
-            
+
             <View style={styles.priceContainer}>
               <Text style={styles.itemPrice}>{formatPrice(item.price)}</Text>
               {item.maxSellingPrice && item.maxSellingPrice > item.price && (
@@ -136,9 +136,9 @@ const CartScreen = ({ navigation }) => {
                     color={item.quantity <= 1 ? '#9CA3AF' : '#10B981'}
                   />
                 </TouchableOpacity>
-                
+
                 <Text style={styles.quantityText}>{item.quantity}</Text>
-                
+
                 <TouchableOpacity
                   style={styles.quantityButton}
                   onPress={() => handleQuantityChange(item, 1)}
@@ -216,7 +216,7 @@ const CartScreen = ({ navigation }) => {
     return (
       <SafeAreaView style={styles.container}>
         <StatusBar barStyle="dark-content" backgroundColor="white" />
-        
+
         {/* Header */}
         <View style={styles.header}>
           <TouchableOpacity
@@ -237,7 +237,7 @@ const CartScreen = ({ navigation }) => {
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="white" />
-      
+
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity

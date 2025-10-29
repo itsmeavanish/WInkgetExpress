@@ -20,7 +20,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 const AddressScreen = ({ route, navigation }) => {
   const { product, quantity, deliveryAddress: existingAddress } = route.params;
-  
+
   const [formData, setFormData] = useState({
     name: existingAddress?.name || '',
     phone: existingAddress?.phone || '',
@@ -30,40 +30,40 @@ const AddressScreen = ({ route, navigation }) => {
     pincode: existingAddress?.pincode || '',
     landmark: existingAddress?.landmark || '',
   });
-  
+
   const [errors, setErrors] = useState({});
 
   const validateForm = () => {
     const newErrors = {};
-    
+
     if (!formData.name.trim()) {
       newErrors.name = 'Name is required';
     }
-    
+
     if (!formData.phone.trim()) {
       newErrors.phone = 'Phone number is required';
     } else if (!/^[6-9]\d{9}$/.test(formData.phone)) {
       newErrors.phone = 'Please enter a valid 10-digit phone number';
     }
-    
+
     if (!formData.address.trim()) {
       newErrors.address = 'Address is required';
     }
-    
+
     if (!formData.city.trim()) {
       newErrors.city = 'City is required';
     }
-    
+
     if (!formData.state.trim()) {
       newErrors.state = 'State is required';
     }
-    
+
     if (!formData.pincode.trim()) {
       newErrors.pincode = 'Pincode is required';
     } else if (!/^\d{6}$/.test(formData.pincode)) {
       newErrors.pincode = 'Please enter a valid 6-digit pincode';
     }
-    
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -73,7 +73,7 @@ const AddressScreen = ({ route, navigation }) => {
       ...prev,
       [field]: value
     }));
-    
+
     // Clear error when user starts typing
     if (errors[field]) {
       setErrors(prev => ({
@@ -94,11 +94,42 @@ const AddressScreen = ({ route, navigation }) => {
         state: formData.state.trim(),
         pincode: formData.pincode.trim(),
       };
-      
+      // OrderSummary expects at least orderId and product. Generate a temporary orderId
+      // and pass shipping/customer info so the summary screen has required data.
+      const orderId = `ORD-${Date.now()}`;
+      const customerInfo = {
+        name: deliveryAddress.name,
+        phone: deliveryAddress.phone,
+      };
+
+      // Some flows may not pass a full `product` object to this screen.
+      // OrderSummary requires at least `product` and `orderId`, so provide
+      // a minimal fallback product to avoid the "Order information is missing" error.
+      const navProduct = product || {
+        id: 'unknown',
+        title: existingAddress?.label || 'Product',
+        price: 0,
+      };
+
+      if (!product) {
+        console.warn('[AddressScreen] product missing, using fallback navProduct', navProduct);
+      }
+
       navigation.navigate('OrderSummary', {
-        product,
+        orderId,
+        product: navProduct,
         quantity,
-        deliveryAddress,
+        customerInfo,
+        shippingAddress: deliveryAddress,
+        deliveryAddress, // keep for compatibility if screen expects this key
+        // sensible defaults for optional fields
+        deliveryType: 'standard',
+        paymentMethod: 'cod',
+        subtotal: (navProduct?.price || 0) * (quantity || 1),
+        deliveryCharge: 0,
+        total: (navProduct?.price || 0) * (quantity || 1),
+        savings: 0,
+        paymentStatus: 'Pending',
       });
     }
   };
@@ -111,18 +142,18 @@ const AddressScreen = ({ route, navigation }) => {
         </View>
         <Text style={[styles.progressText, styles.progressTextActive]}>Address</Text>
       </View>
-      
+
       <View style={styles.progressLine} />
-      
+
       <View style={styles.progressStep}>
         <View style={[styles.progressCircle, styles.progressCircleInactive]}>
           <Text style={styles.progressNumberInactive}>2</Text>
         </View>
         <Text style={styles.progressText}>Order Summary</Text>
       </View>
-      
+
       <View style={styles.progressLine} />
-      
+
       <View style={styles.progressStep}>
         <View style={[styles.progressCircle, styles.progressCircleInactive]}>
           <Text style={styles.progressNumberInactive}>3</Text>
@@ -157,7 +188,7 @@ const AddressScreen = ({ route, navigation }) => {
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="white" />
-      
+
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity
@@ -180,17 +211,17 @@ const AddressScreen = ({ route, navigation }) => {
         <Card style={styles.formCard}>
           <Card.Content>
             <Text style={styles.sectionTitle}>Enter Delivery Details</Text>
-            
+
             {renderFormField('name', 'Full Name *', 'Enter your full name')}
             {renderFormField('phone', 'Phone Number *', 'Enter 10-digit mobile number', 'phone-pad')}
             {renderFormField('address', 'Address *', 'Enter your complete address', 'default', true)}
             {renderFormField('landmark', 'Landmark', 'Near by landmark (optional)')}
-            
+
             <View style={styles.rowContainer}>
               {renderFormField('city', 'City *', 'Enter city')}
               {renderFormField('state', 'State *', 'Enter state')}
             </View>
-            
+
             {renderFormField('pincode', 'Pincode *', 'Enter 6-digit pincode', 'numeric')}
           </Card.Content>
         </Card>

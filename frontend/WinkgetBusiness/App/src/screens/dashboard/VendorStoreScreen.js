@@ -34,7 +34,7 @@ const VendorStoreScreen = ({ route, navigation }) => {
     try {
       setLoading(true);
       console.log('🏪 Loading vendor details for:', vendorId);
-      
+
       const response = await api.get(`${API_ENDPOINTS.VENDORS.DETAILS}/${vendorId}`);
       if (response.data.success) {
         console.log('✅ Vendor data:', response.data.vendor);
@@ -104,9 +104,11 @@ const VendorStoreScreen = ({ route, navigation }) => {
         `Call ${vendor.shopName || vendorName} at ${vendor.businessContact}?`,
         [
           { text: 'Cancel', style: 'cancel' },
-          { text: 'Call', onPress: () => {
-            Linking.openURL(`tel:${vendor.businessContact}`);
-          }}
+          {
+            text: 'Call', onPress: () => {
+              Linking.openURL(`tel:${vendor.businessContact}`);
+            }
+          }
         ]
       );
     } else {
@@ -124,10 +126,10 @@ const VendorStoreScreen = ({ route, navigation }) => {
 
   const handleOpenLocation = () => {
     if (vendor?.businessAddress) {
-      const address = vendor.businessAddress.street && vendor.businessAddress.city 
+      const address = vendor.businessAddress.street && vendor.businessAddress.city
         ? `${vendor.businessAddress.street}, ${vendor.businessAddress.city}`
         : vendor.businessAddress.city || 'Deoria';
-      
+
       const mapsUrl = `https://maps.google.com/?q=${encodeURIComponent(address)}`;
       Linking.openURL(mapsUrl).catch(() => {
         Alert.alert('Error', 'Could not open maps application');
@@ -166,7 +168,7 @@ const VendorStoreScreen = ({ route, navigation }) => {
       console.log('🏪 Navigating to MyStore with vendorId:', vendorId);
       console.log('🏪 Vendor name:', getVendorDisplayName());
       console.log('🏪 Vendor data:', vendor);
-      
+
       navigation.navigate('MyStore', {
         vendorId: vendorId,
         vendorName: getVendorDisplayName(),
@@ -188,7 +190,7 @@ const VendorStoreScreen = ({ route, navigation }) => {
       instagram: `https://instagram.com/${vendor?.socialMedia?.instagram || ''}`,
       linkedin: `https://linkedin.com/in/${vendor?.socialMedia?.linkedin || ''}`,
     };
-    
+
     if (socialUrls[platform]) {
       Linking.openURL(socialUrls[platform]).catch(() => {
         Alert.alert('Error', `Could not open ${platform}`);
@@ -273,7 +275,7 @@ const VendorStoreScreen = ({ route, navigation }) => {
 
     const { street, city, state, pincode } = vendor.businessAddress;
     const addressParts = [];
-    
+
     if (street) addressParts.push(street);
     if (city) addressParts.push(city);
     if (state) addressParts.push(state);
@@ -286,7 +288,7 @@ const VendorStoreScreen = ({ route, navigation }) => {
     // Demo posts based on business category - easily editable for real posts
     const category = getVendorCategory();
     const vendorName = getVendorDisplayName();
-    
+
     const demoPostsByCategory = {
       'Electronics': [
         {
@@ -424,7 +426,7 @@ const VendorStoreScreen = ({ route, navigation }) => {
 
   const renderAboutSection = () => {
     const aboutText = vendor?.aboutBusiness || getDemoAboutText();
-    
+
     return (
       <View style={styles.aboutContainer}>
         <View style={styles.aboutHeader}>
@@ -456,7 +458,7 @@ const VendorStoreScreen = ({ route, navigation }) => {
 
   const renderServicesSection = () => {
     const services = getDemoServices();
-    
+
     return (
       <View style={styles.servicesContainer}>
         <View style={styles.servicesHeader}>
@@ -491,7 +493,7 @@ const VendorStoreScreen = ({ route, navigation }) => {
   const getDemoAboutText = () => {
     const category = getVendorCategory();
     const vendorName = getVendorDisplayName();
-    
+
     const aboutTextsByCategory = {
       'Electronics': `Welcome to ${vendorName}, your trusted electronics partner! We specialize in providing high-quality electronic devices, gadgets, and accessories. With years of experience in the industry, we offer the latest technology products at competitive prices. Our team is dedicated to helping you find the perfect electronic solutions for your needs.`,
       'Fashion': `At ${vendorName}, we believe fashion is a form of self-expression. We offer trendy, stylish clothing and accessories for every occasion. Our carefully curated collection features the latest fashion trends while maintaining quality and affordability. We're committed to helping you look and feel your best.`,
@@ -500,13 +502,13 @@ const VendorStoreScreen = ({ route, navigation }) => {
       'Home & Furniture': `Transform your living space with ${vendorName}'s exquisite furniture collection. We offer modern, stylish furniture for every room in your home. Our pieces combine functionality with aesthetic appeal, creating comfortable and beautiful living environments. Quality craftsmanship and customer satisfaction are our top priorities.`,
       'Grocery & Essentials': `${vendorName} is your neighborhood grocery store, providing fresh produce, daily essentials, and household items. We source the finest products to ensure quality and freshness. Our friendly staff and convenient location make shopping a pleasant experience. We're committed to serving our community with excellence.`,
     };
-    
+
     return aboutTextsByCategory[category] || `Welcome to ${vendorName}! We are a dedicated business committed to providing excellent products and services to our valued customers. With a focus on quality, customer satisfaction, and innovation, we strive to exceed expectations in everything we do. Thank you for choosing us!`;
   };
 
   const getDemoServices = () => {
     const category = getVendorCategory();
-    
+
     const servicesByCategory = {
       'Electronics': [
         { name: 'Device Repair', description: 'Professional repair services for smartphones, laptops, and tablets', price: 'Starting from ₹500', icon: 'build' },
@@ -545,7 +547,7 @@ const VendorStoreScreen = ({ route, navigation }) => {
         { name: 'Special Orders', description: 'Custom orders for specific items', price: 'As per availability', icon: 'list' },
       ],
     };
-    
+
     return servicesByCategory[category] || [
       { name: 'Consultation', description: 'Professional consultation and advice', price: '₹500/session', icon: 'chatbubble' },
       { name: 'Custom Service', description: 'Tailored solutions for your specific needs', price: 'Contact for pricing', icon: 'construct' },
@@ -560,7 +562,7 @@ const VendorStoreScreen = ({ route, navigation }) => {
     const demoPosts = getDemoPosts();
     const postsToShow = realPosts.length > 0 ? realPosts : demoPosts;
     const isDemoMode = realPosts.length === 0;
-    
+
     return (
       <View style={styles.postsContainer}>
         <View style={styles.postsHeader}>
@@ -575,11 +577,11 @@ const VendorStoreScreen = ({ route, navigation }) => {
             </View>
           )}
         </View>
-        
+
         <ScrollView showsVerticalScrollIndicator={false}>
           {postsToShow.map((post, index) => (
-            <TouchableOpacity 
-              key={post.id || index} 
+            <TouchableOpacity
+              key={post.id || index}
               style={styles.postCard}
               activeOpacity={0.8}
               onPress={() => {
@@ -590,8 +592,8 @@ const VendorStoreScreen = ({ route, navigation }) => {
                 );
               }}
             >
-              <Image 
-                source={{ uri: typeof post === 'string' ? post : post.image }} 
+              <Image
+                source={{ uri: typeof post === 'string' ? post : post.image }}
                 style={styles.postCardImage}
                 resizeMode="cover"
                 onError={() => {
@@ -708,7 +710,7 @@ const VendorStoreScreen = ({ route, navigation }) => {
 
   const renderWebsiteContent = () => {
     const websiteUrl = vendor?.website;
-    
+
     return (
       <View style={styles.websiteContainer}>
         <View style={styles.websiteHeader}>
@@ -717,7 +719,7 @@ const VendorStoreScreen = ({ route, navigation }) => {
           </View>
           <Text style={styles.websiteTitle}>Visit Our Website</Text>
         </View>
-        
+
         {websiteUrl ? (
           <View style={styles.websiteContent}>
             <View style={styles.websiteCard}>
@@ -729,7 +731,7 @@ const VendorStoreScreen = ({ route, navigation }) => {
               <Text style={styles.websiteDescription}>
                 Visit our official website to explore more products, services, and information about our business.
               </Text>
-              <TouchableOpacity 
+              <TouchableOpacity
                 style={styles.websiteButton}
                 onPress={handleOpenWebsite}
                 activeOpacity={0.8}
@@ -775,33 +777,33 @@ const VendorStoreScreen = ({ route, navigation }) => {
   }
 
   console.log('🎯 VendorStoreScreen rendering with vendor:', vendor);
-  
+
   return (
     <View style={styles.container}>
       {/* Premium Header Design */}
       <View style={styles.headerContainer}>
         {/* Status Bar Spacer */}
         <View style={styles.statusBarSpacer} />
-        
+
         {/* Top Navigation Bar */}
         <View style={styles.topNavigationBar}>
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.backButton}
             onPress={() => navigation.goBack()}
             activeOpacity={0.7}
           >
             <Ionicons name="arrow-back" size={24} color="#8B5CF6" />
           </TouchableOpacity>
-          
+
           <View style={styles.headerActions}>
-            <TouchableOpacity 
+            <TouchableOpacity
               style={styles.headerActionButton}
               onPress={handleShareVendor}
               activeOpacity={0.7}
             >
               <Ionicons name="share-outline" size={20} color="#8B5CF6" />
             </TouchableOpacity>
-            <TouchableOpacity 
+            <TouchableOpacity
               style={styles.headerActionButton}
               onPress={() => Alert.alert('More', 'More options coming soon')}
               activeOpacity={0.7}
@@ -810,41 +812,41 @@ const VendorStoreScreen = ({ route, navigation }) => {
             </TouchableOpacity>
           </View>
         </View>
-        
+
         {/* Vendor Banner */}
         <View style={styles.vendorBannerContainer}>
-          <Image 
-            source={{ uri: getVendorBannerImage() }} 
+          <Image
+            source={{ uri: getVendorBannerImage() }}
             style={styles.vendorBanner}
             resizeMode="cover"
           />
           <View style={styles.bannerOverlay} />
         </View>
-        
+
         {/* Main Header Content */}
         <View style={styles.mainHeaderContent}>
           <View style={styles.vendorProfileSection}>
             <View style={styles.vendorLogoContainer}>
               {vendor?.businessProfilePic ? (
-                <Image 
-                  source={{ uri: vendor.businessProfilePic }} 
+                <Image
+                  source={{ uri: vendor.businessProfilePic }}
                   style={styles.vendorLogo}
                 />
               ) : (
                 // Demo profile image per vendor (varies by category for now)
-                <Image 
-                  source={{ uri: getVendorProfileImage() }} 
+                <Image
+                  source={{ uri: getVendorProfileImage() }}
                   style={styles.vendorLogo}
                 />
               )}
               <View style={styles.onlineIndicator} />
             </View>
-            
+
             <View style={styles.vendorDetails}>
               <Text style={styles.vendorTitle} numberOfLines={3}>
                 {getVendorDisplayName()}
               </Text>
-              
+
               <View style={styles.ratingAndStatusContainer}>
                 <View style={styles.ratingContainer}>
                   <Ionicons name="star" size={14} color="#F59E0B" />
@@ -857,7 +859,7 @@ const VendorStoreScreen = ({ route, navigation }) => {
             </View>
           </View>
         </View>
-        
+
         {/* Location and Quick Info */}
         <View style={styles.locationAndInfoContainer}>
           <View style={styles.locationContainer}>
@@ -866,7 +868,7 @@ const VendorStoreScreen = ({ route, navigation }) => {
               {formatAddress()}
             </Text>
           </View>
-          
+
           <View style={styles.quickInfoContainer}>
             <View style={styles.quickInfoItem}>
               <Ionicons name="time" size={14} color="#6B7280" />
@@ -887,8 +889,8 @@ const VendorStoreScreen = ({ route, navigation }) => {
 
         {/* Enhanced Contact Action Bar */}
         <View style={styles.contactActionsContainer}>
-          <TouchableOpacity 
-            style={styles.contactActionButton} 
+          <TouchableOpacity
+            style={styles.contactActionButton}
             onPress={handleCallVendor}
             activeOpacity={0.7}
           >
@@ -897,8 +899,8 @@ const VendorStoreScreen = ({ route, navigation }) => {
             </View>
             <Text style={styles.contactActionLabel}>Call</Text>
           </TouchableOpacity>
-          <TouchableOpacity 
-            style={styles.contactActionButton} 
+          <TouchableOpacity
+            style={styles.contactActionButton}
             onPress={() => handleSocialMedia('whatsapp')}
             activeOpacity={0.7}
           >
@@ -907,8 +909,8 @@ const VendorStoreScreen = ({ route, navigation }) => {
             </View>
             <Text style={styles.contactActionLabel}>Whatsapp</Text>
           </TouchableOpacity>
-          <TouchableOpacity 
-            style={styles.contactActionButton} 
+          <TouchableOpacity
+            style={styles.contactActionButton}
             onPress={handleOpenLocation}
             activeOpacity={0.7}
           >
@@ -917,8 +919,8 @@ const VendorStoreScreen = ({ route, navigation }) => {
             </View>
             <Text style={styles.contactActionLabel}>Location</Text>
           </TouchableOpacity>
-          <TouchableOpacity 
-            style={styles.contactActionButton} 
+          <TouchableOpacity
+            style={styles.contactActionButton}
             onPress={handleShareVendor}
             activeOpacity={0.7}
           >
@@ -934,21 +936,21 @@ const VendorStoreScreen = ({ route, navigation }) => {
 
         {/* Enhanced Navigation Tabs */}
         <View style={styles.navigationTabs}>
-          <TouchableOpacity 
+          <TouchableOpacity
             style={[styles.navTab, activeTab === 'Posts' && styles.activeNavTab]}
             activeOpacity={0.7}
             onPress={() => handleTabPress('Posts')}
           >
             <Text style={[styles.navTabText, activeTab === 'Posts' && styles.activeNavTabText]}>Posts</Text>
           </TouchableOpacity>
-          <TouchableOpacity 
+          <TouchableOpacity
             style={[styles.navTab, activeTab === 'Marketplace' && styles.activeNavTab]}
             activeOpacity={0.7}
             onPress={() => handleTabPress('Marketplace')}
           >
             <Text style={[styles.navTabText, activeTab === 'Marketplace' && styles.activeNavTabText]}>Marketplace</Text>
           </TouchableOpacity>
-          <TouchableOpacity 
+          <TouchableOpacity
             style={[styles.navTab, activeTab === 'Website' && styles.activeNavTab]}
             activeOpacity={0.7}
             onPress={() => handleTabPress('Website')}
@@ -977,14 +979,14 @@ const VendorStoreScreen = ({ route, navigation }) => {
 
         {/* About/Services Section */}
         <View style={styles.aboutServicesContainer}>
-          <TouchableOpacity 
+          <TouchableOpacity
             style={[styles.aboutServiceTab, activeSubTab === 'About' && styles.activeAboutServiceTab]}
             activeOpacity={0.7}
             onPress={() => setActiveSubTab('About')}
           >
             <Text style={[styles.aboutServiceTabText, activeSubTab === 'About' && styles.activeAboutServiceTabText]}>About</Text>
           </TouchableOpacity>
-          <TouchableOpacity 
+          <TouchableOpacity
             style={[styles.aboutServiceTab, activeSubTab === 'Services' && styles.activeAboutServiceTab]}
             activeOpacity={0.7}
             onPress={() => setActiveSubTab('Services')}
@@ -1010,13 +1012,13 @@ const VendorStoreScreen = ({ route, navigation }) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F9FC',
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F7F9FC',
   },
   loadingText: {
     marginTop: 16,
@@ -1062,11 +1064,11 @@ const styles = StyleSheet.create({
     marginTop: 8,
     borderRadius: 12,
     overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    shadowColor: '#0f1724',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.12,
+    shadowRadius: 10,
+    elevation: 6,
   },
   vendorBanner: {
     width: '100%',
@@ -1078,7 +1080,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.1)',
+    backgroundColor: 'rgba(15, 23, 42, 0.08)',
   },
   statusBarSpacer: {
     height: 44, // Status bar height
@@ -1094,11 +1096,11 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F1F5F9',
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: '#EEF2FF',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
@@ -1113,12 +1115,12 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
     marginLeft: 8,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: '#EEF2FF',
   },
   mainHeaderContent: {
     flexDirection: 'row',
@@ -1141,7 +1143,7 @@ const styles = StyleSheet.create({
     height: 70,
     borderRadius: 35,
     borderWidth: 3,
-    borderColor: '#E5E7EB',
+    borderColor: '#FFFFFF',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.1,
@@ -1292,7 +1294,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-around',
     paddingHorizontal: 20,
     paddingVertical: 20,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#FBFBFF',
     borderBottomWidth: 1,
     borderBottomColor: '#F3F4F6',
   },
@@ -1307,16 +1309,16 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#EEF2FF',
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 4,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: '#E8EDF8',
   },
   contactActionLabel: {
     fontSize: 12,
-    color: '#8B5CF6',
+    color: '#4F46E5',
     fontWeight: '500',
     textAlign: 'center',
   },
@@ -1509,12 +1511,12 @@ const styles = StyleSheet.create({
     color: '#1F2937',
   },
   reviewItem: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FBFBFF',
     padding: 16,
     borderRadius: 12,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: '#EEF2FF',
   },
   reviewHeader: {
     flexDirection: 'row',
@@ -1803,7 +1805,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#8B5CF6',
+    backgroundColor: '#7C3AED',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 16,
@@ -1832,7 +1834,7 @@ const styles = StyleSheet.create({
   servicePrice: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#8B5CF6',
+    color: '#6D28D9',
   },
   // Website Styles
   websiteContainer: {
@@ -1904,15 +1906,15 @@ const styles = StyleSheet.create({
   websiteButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#8B5CF6',
+    backgroundColor: '#6D28D9',
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
+    shadowColor: '#7C3AED',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.18,
+    shadowRadius: 12,
+    elevation: 6,
   },
   websiteButtonText: {
     color: '#FFFFFF',

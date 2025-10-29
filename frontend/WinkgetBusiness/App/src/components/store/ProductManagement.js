@@ -9,12 +9,14 @@ import {
   FlatList,
   Alert,
   ActivityIndicator,
+  Pressable,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Card, Chip, Button } from "react-native-paper";
 import { LinearGradient } from "expo-linear-gradient";
 import { useNavigation } from "@react-navigation/native";
 import { useCart } from "../../context/CartContext";
+import { useWishlist } from '../../context/WishlistContext';
 import rawCategories from "../../utils/categories";
 import { Modal } from "react-native";
 
@@ -30,6 +32,7 @@ const ProductManagement = ({
 }) => {
   const navigation = useNavigation();
   const { addToCart, removeFromCart, isInCart, getCartItem } = useCart();
+  const { isInWishlist, addToWishlist, removeFromWishlist } = useWishlist();
   // user-facing view: grid only
   const [sortBy, setSortBy] = useState("name"); // 'name', 'price', 'stock', 'rating'
   const [refreshing, setRefreshing] = useState(false);
@@ -102,8 +105,8 @@ const ProductManagement = ({
     filteredProducts.length > 0
       ? filteredProducts
       : realProducts.length > 0
-      ? realProducts
-      : sampleProducts;
+        ? realProducts
+        : sampleProducts;
 
   const formatPrice = (price) => {
     return new Intl.NumberFormat("en-IN", {
@@ -146,12 +149,14 @@ const ProductManagement = ({
   const renderProductCard = ({ item: product }) => {
     const isInCartItem = isInCart(product._id || product.id);
     const cartItem = getCartItem(product._id || product.id);
+    const productKey = product._id || product.id || product.sku || `${vendorId || product.vendorId || ''}::${product.name || product.title}`;
+    const favorited = isInWishlist(productKey);
 
     return (
-      <TouchableOpacity
+      <Pressable
         style={[styles.productCard, { width: cardWidth }]}
         onPress={() => handleViewProduct(product)}
-        activeOpacity={0.8}
+        android_ripple={{ color: 'rgba(0,0,0,0.05)' }}
       >
         <Card style={styles.card} elevation={3}>
           {/* Enhanced Product Image */}
@@ -161,6 +166,17 @@ const ProductManagement = ({
               style={styles.productImage}
               resizeMode="cover"
             />
+            {/* Wishlist Heart */}
+            <TouchableOpacity
+              style={[styles.wishlistButton, favorited ? styles.wishlistButtonActive : null]}
+              onPress={() => {
+                if (favorited) removeFromWishlist(productKey);
+                else addToWishlist({ ...product, wishId: productKey });
+              }}
+              activeOpacity={0.9}
+            >
+              <Ionicons name={favorited ? 'heart' : 'heart-outline'} size={18} color={favorited ? '#EF4444' : '#111827'} />
+            </TouchableOpacity>
 
             {/* Badges removed for user-facing view (stock / cart count hidden) */}
           </View>
@@ -210,7 +226,7 @@ const ProductManagement = ({
             </View>
           </View>
         </Card>
-      </TouchableOpacity>
+      </Pressable>
     );
   };
 
@@ -554,7 +570,7 @@ const styles = StyleSheet.create({
   },
   imageContainer: {
     position: "relative",
-    height: 120,
+    height: 140,
   },
   productImage: {
     width: "100%",
@@ -562,6 +578,22 @@ const styles = StyleSheet.create({
   },
   inactiveOverlay: {
     position: "absolute",
+
+    wishlistButton: {
+      position: 'absolute',
+      top: 8,
+      right: 8,
+      backgroundColor: 'rgba(0,0,0,0.35)',
+      padding: 8,
+      borderRadius: 20,
+      justifyContent: 'center',
+      alignItems: 'center',
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.15,
+      shadowRadius: 4,
+      elevation: 3,
+    },
     top: 0,
     left: 0,
     right: 0,
@@ -574,6 +606,27 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 12,
     fontWeight: "bold",
+  },
+  wishlistButton: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    backgroundColor: 'rgba(255,255,255,0.95)',
+    padding: 8,
+    borderRadius: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.06)',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  wishlistButtonActive: {
+    backgroundColor: '#FFFFFF',
+    borderColor: 'rgba(239,68,68,0.12)'
   },
   stockBadge: {
     position: "absolute",
@@ -644,19 +697,15 @@ const styles = StyleSheet.create({
     color: "#065F46",
   },
   inactiveChipText: {
-    color: "#991B1B",
-  },
-  actionButtons: {
-    flexDirection: "row",
-    paddingHorizontal: 12,
-    paddingBottom: 12,
-    gap: 8,
-  },
-  actionButtonsRow: {
-    flexDirection: "column",
-    gap: 8,
-    paddingHorizontal: 8,
-    marginTop: 8,
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "rgba(0, 0, 0, 0.6)",
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 6,
   },
   addToCartButton: {
     width: "100%",
