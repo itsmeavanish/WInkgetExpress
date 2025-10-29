@@ -12,19 +12,15 @@ const HeaderSection = ({
   onNotificationPress,
 }) => {
   return (
-    <LinearGradient
-      colors={["#0056B3", "#66B2FF"]} // darker blue to lighter blue
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-      style={styles.headerGradient}
-    >
+    // Use a neutral (white) background instead of the blue gradient
+    <View style={[styles.headerGradient, styles.headerPlain]}>
       <View style={styles.headerContent}>
         {/* Top Row: Brand (left), Location selector (center), Icons (right) */}
         <View style={styles.topRowNew}>
           <Text style={styles.brandTitleSmall}>Winkget</Text>
 
           <TouchableOpacity style={styles.locationBox} activeOpacity={0.85}>
-            <Ionicons name="location-outline" size={18} color="#065F46" />
+            <Ionicons name="location-outline" size={18} color="#0056B3" />
             <Text style={styles.locationText}>Select your location</Text>
           </TouchableOpacity>
         </View>
@@ -35,18 +31,18 @@ const HeaderSection = ({
           onSearchPress={onSearchPress}
         />
       </View>
-    </LinearGradient>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
   headerGradient: {
-    paddingTop: 60,
-    paddingBottom: 28,
+    paddingTop: 40,
+    paddingBottom: 18,
     paddingHorizontal: 20,
-    borderBottomLeftRadius: 30,
-    borderBottomRightRadius: 30,
-    elevation: 8,
+  },
+  headerPlain: {
+    backgroundColor: "#FFFFFF",
   },
   headerContent: {
     alignItems: "center",
@@ -61,13 +57,13 @@ const styles = StyleSheet.create({
   brandTitleSmall: {
     fontSize: 25,
     fontWeight: "800",
-    color: "#fff",
+    color: "#0056B3",
     letterSpacing: 0.8,
   },
   locationBox: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#fff",
+    backgroundColor: "#EAF3FF",
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 999,
@@ -76,7 +72,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   locationText: {
-    color: "#065F46",
+    color: "#0056B3",
     fontWeight: "600",
     flex: 1,
     textAlign: "center",

@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
+import { useNavigation } from "@react-navigation/native";
 import { FadeInUpView } from "./animations";
 import api, { API_ENDPOINTS } from "../../../config/api";
 
@@ -178,6 +179,8 @@ const FeaturedBusinesses = ({ onPressItem, onPressViewAll }) => {
     return colorMap[category] || "#007BFF";
   };
 
+  const navigation = useNavigation();
+
   const renderVendorCard = (vendor, index) => (
     <FadeInUpView delay={index * 100} key={vendor.id}>
       <TouchableOpacity
@@ -190,34 +193,43 @@ const FeaturedBusinesses = ({ onPressItem, onPressViewAll }) => {
           }
         }}
       >
-        <LinearGradient colors={["#FFFFFF", "#F8FAFF"]} style={styles.cardGradient}>
+        <LinearGradient
+          colors={["#FFFFFF", "#F8FAFF"]}
+          style={styles.cardGradient}
+        >
           {/* Collage header */}
           <View style={styles.collageContainer}>
-            <View style={styles.collageLarge}>
-              {vendor.businessProfilePic ? (
-                <Image source={{ uri: vendor.businessProfilePic }} style={styles.collageImage} />
-              ) : (
-                <View style={[styles.collagePlaceholder, { backgroundColor: `${getCategoryColor(vendor.category)}20` }]}>
-                  <Ionicons name={getCategoryIcon(vendor.category)} size={36} color={getCategoryColor(vendor.category)} />
-                </View>
-              )}
-            </View>
-            <View style={styles.collageRight}>
-              <View style={styles.collageSmallTop}>
-                <Image source={{ uri: vendor.businessProfilePic || undefined }} style={styles.collageSmallImage} />
-              </View>
-              <View style={styles.collageSmallBottom}>
-                <Image source={{ uri: vendor.businessProfilePic || undefined }} style={styles.collageSmallImage} />
-              </View>
+            <View style={styles.collageLargeFull}>
+              {/* Full-width featured banner for the vendor */}
+              <Image
+                source={{
+                  uri: "https://res.cloudinary.com/dlgpdww4x/image/upload/v1761755123/flat-lay-office-desk-with-phone-mock-up_ql4chq.jpg",
+                }}
+                style={styles.collageImage}
+              />
             </View>
 
             {/* circular avatar overlapping */}
             <View style={styles.avatarWrapper}>
               {vendor.businessProfilePic ? (
-                <Image source={{ uri: vendor.businessProfilePic }} style={styles.avatar} />
+                <Image
+                  source={{ uri: vendor.businessProfilePic }}
+                  style={styles.avatar}
+                />
               ) : (
-                <View style={[styles.avatarPlaceholder, { backgroundColor: `${getCategoryColor(vendor.category)}20` }]}>
-                  <Ionicons name={getCategoryIcon(vendor.category)} size={28} color={getCategoryColor(vendor.category)} />
+                <View
+                  style={[
+                    styles.avatarPlaceholder,
+                    {
+                      backgroundColor: `${getCategoryColor(vendor.category)}20`,
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name={getCategoryIcon(vendor.category)}
+                    size={28}
+                    color={getCategoryColor(vendor.category)}
+                  />
                 </View>
               )}
             </View>
@@ -227,44 +239,75 @@ const FeaturedBusinesses = ({ onPressItem, onPressViewAll }) => {
           <View style={styles.cardContentNew}>
             <View style={styles.headerRowNew}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.vendorNameNew} numberOfLines={2}>{vendor.shopName || vendor.storeName || vendor.name || 'Business Name'}</Text>
+                <Text style={styles.vendorNameNew} numberOfLines={2}>
+                  {vendor.shopName ||
+                    vendor.storeName ||
+                    vendor.name ||
+                    "Business Name"}
+                </Text>
                 <View style={styles.tagRow}>
-                  <View style={[styles.tag, { backgroundColor: '#E6F5FF' }]}>
+                  <View style={[styles.tag, { backgroundColor: "#E6F5FF" }]}>
                     <Text style={styles.tagText}>{vendor.category}</Text>
                   </View>
                 </View>
               </View>
-              <View style={styles.socialsRow}>
-                <Ionicons name="logo-facebook" size={18} color="#1877F2" style={{ marginRight: 6 }} />
-                <Ionicons name="logo-twitter" size={18} color="#1DA1F2" style={{ marginRight: 6 }} />
-                <Ionicons name="logo-instagram" size={18} color="#C13584" />
-              </View>
             </View>
 
             <Text style={styles.shortDesc} numberOfLines={2}>
-              Our approach is simple, train hard, respect your colleagues and gain confidence together.
+              Our approach is simple, train hard, respect your colleagues and
+              gain confidence together.
             </Text>
 
             <View style={styles.metaRow}>
               <View style={styles.ratingGroup}>
                 <Ionicons name="star" size={14} color="#F59E0B" />
-                <Text style={styles.ratingText}>{vendor.averageRating ? vendor.averageRating.toFixed(2) : '4.91'}</Text>
-                <Text style={styles.reviewCount}>({vendor.totalReviews || 0})</Text>
+                <Text style={styles.ratingText}>
+                  {vendor.averageRating
+                    ? vendor.averageRating.toFixed(2)
+                    : "4.91"}
+                </Text>
+                <Text style={styles.reviewCount}>
+                  ({vendor.totalReviews || 0})
+                </Text>
               </View>
               <View style={styles.locationGroup}>
                 <Ionicons name="location" size={12} color="#6B7280" />
-                <Text style={styles.locationTextNew} numberOfLines={1}>{vendor.businessAddress?.city || 'Norwalk'}, {vendor.businessAddress?.state || 'Connecticut'}</Text>
+                <Text style={styles.locationTextNew} numberOfLines={1}>
+                  {vendor.businessAddress?.city || "Norwalk"},{" "}
+                  {vendor.businessAddress?.state || "Connecticut"}
+                </Text>
               </View>
             </View>
 
             <View style={styles.actionsRow}>
-              <TouchableOpacity style={styles.actionButton} onPress={() => { /* call */ }}>
-                <Ionicons name="call" size={16} color="#0B5FFF" />
-                <Text style={styles.actionText}>Call Us</Text>
+              <TouchableOpacity
+                style={styles.actionButton}
+                onPress={() => {
+                  // Redirect to VendorStore and open Marketplace tab
+                  // Open the ecommerce/marketplace-style MyStore screen for this vendor
+                  navigation.navigate("MyStore", {
+                    vendorId: vendor.id,
+                    vendorName:
+                      vendor.shopName || vendor.storeName || vendor.name,
+                    businessName:
+                      vendor.shopName || vendor.storeName || vendor.name,
+                    vendor,
+                  });
+                }}
+              >
+                <Ionicons name="storefront" size={16} color="#0B5FFF" />
+                <Text style={styles.actionText}>My Store</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.actionButton, styles.actionOutline]} onPress={() => { /* visit */ }}>
+              <TouchableOpacity
+                style={[styles.actionButton, styles.actionOutline]}
+                onPress={() => {
+                  /* visit */
+                }}
+              >
                 <Ionicons name="globe" size={16} color="#0B5FFF" />
-                <Text style={[styles.actionText, { color: '#0B5FFF' }]}>Visit Site</Text>
+                <Text style={[styles.actionText, { color: "#0B5FFF" }]}>
+                  Visit Site
+                </Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -463,70 +506,77 @@ const styles = StyleSheet.create({
   },
   collageContainer: {
     height: 140,
-    flexDirection: 'row',
+    flexDirection: "row",
     padding: 12,
-    alignItems: 'center',
+    alignItems: "center",
   },
   collageLarge: {
-    flex: 1.5,
-    height: '100%',
+    flex: 1,
+    height: "100%",
     borderRadius: 12,
-    overflow: 'hidden',
-    marginRight: 8,
+    overflow: "hidden",
+    marginRight: 0,
+  },
+  collageLargeFull: {
+    flex: 1,
+    width: "100%",
+    height: "100%",
+    borderRadius: 12,
+    overflow: "hidden",
   },
   collageRight: {
     flex: 1,
-    height: '100%',
-    justifyContent: 'space-between',
+    height: "100%",
+    justifyContent: "space-between",
   },
   collageSmallTop: {
     flex: 1,
     borderRadius: 8,
-    overflow: 'hidden',
+    overflow: "hidden",
     marginBottom: 6,
   },
   collageSmallBottom: {
     flex: 1,
     borderRadius: 8,
-    overflow: 'hidden',
+    overflow: "hidden",
     marginTop: 6,
   },
   collageImage: {
-    width: '100%',
-    height: '100%',
-    resizeMode: 'cover',
+    width: "100%",
+    height: "100%",
+    resizeMode: "cover",
   },
   collageSmallImage: {
-    width: '100%',
-    height: '100%',
-    resizeMode: 'cover',
+    width: "100%",
+    height: "100%",
+    resizeMode: "cover",
   },
   collagePlaceholder: {
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
   },
   avatarWrapper: {
-    position: 'absolute',
+    position: "absolute",
     left: 18,
     bottom: -28,
     width: 72,
     height: 72,
     borderRadius: 36,
-    overflow: 'hidden',
+    overflow: "hidden",
     borderWidth: 3,
-    borderColor: '#FFFFFF',
-    backgroundColor: '#FFFFFF',
+    borderColor: "#FFFFFF",
+    backgroundColor: "#FFFFFF",
   },
   avatar: {
-    width: '100%',
-    height: '100%',
-    resizeMode: 'cover',
+    width: "100%",
+    height: "100%",
+    resizeMode: "cover",
   },
   avatarPlaceholder: {
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
   },
   cardContentNew: {
     paddingHorizontal: 16,
@@ -534,17 +584,17 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
   },
   headerRowNew: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
+    flexDirection: "row",
+    alignItems: "flex-start",
     marginBottom: 8,
   },
   vendorNameNew: {
     fontSize: 18,
-    fontWeight: '800',
-    color: '#0F172A',
+    fontWeight: "800",
+    color: "#0F172A",
   },
   tagRow: {
-    flexDirection: 'row',
+    flexDirection: "row",
     marginTop: 6,
   },
   tag: {
@@ -555,71 +605,71 @@ const styles = StyleSheet.create({
   },
   tagText: {
     fontSize: 10,
-    fontWeight: '700',
-    color: '#0B5FFF',
+    fontWeight: "700",
+    color: "#0B5FFF",
   },
   socialsRow: {
     marginLeft: 8,
-    alignItems: 'flex-end',
+    alignItems: "flex-end",
   },
   shortDesc: {
     fontSize: 13,
-    color: '#374151',
+    color: "#374151",
     marginBottom: 10,
   },
   metaRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: 12,
   },
   ratingGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
   },
   ratingText: {
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: "700",
     marginLeft: 6,
-    color: '#111827',
+    color: "#111827",
   },
   reviewCount: {
     fontSize: 12,
-    color: '#6B7280',
+    color: "#6B7280",
     marginLeft: 6,
   },
   locationGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
   },
   locationTextNew: {
     fontSize: 12,
-    color: '#6B7280',
+    color: "#6B7280",
     marginLeft: 6,
   },
   actionsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    justifyContent: "space-between",
     marginTop: 6,
   },
   actionButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     paddingHorizontal: 12,
     paddingVertical: 10,
-    backgroundColor: '#EAF3FF',
+    backgroundColor: "#EAF3FF",
     borderRadius: 12,
     flex: 0.48,
-    justifyContent: 'center',
+    justifyContent: "center",
   },
   actionOutline: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: "#FFFFFF",
     borderWidth: 1,
-    borderColor: '#E6F0FF',
+    borderColor: "#E6F0FF",
   },
   actionText: {
-    color: '#0B5FFF',
-    fontWeight: '700',
+    color: "#0B5FFF",
+    fontWeight: "700",
     marginLeft: 8,
   },
   imageContainer: {
