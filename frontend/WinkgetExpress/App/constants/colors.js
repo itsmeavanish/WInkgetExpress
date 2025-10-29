@@ -2,14 +2,14 @@
 export const Colors = {
     // Modern palette: light green primary, mint accent, emerald warning
     background: '#F0FDF4', // very light green background
-    primary: '#4ADE80', // lighter green
-    accent: '#86EFAC',  // even lighter mint green
+    primary: '#16A34A', // bolder emerald
+    accent: '#22C55E',  // lighter supporting green
     warning: '#EF4444', // red for warnings (keeping red for warnings)
     text: '#0F172A',
     mutedText: '#64748B',
     card: '#FFFFFF',
     border: '#BBF7D0', // light green border
-    shadow: 'rgba(74, 222, 128, 0.08)' // lighter green shadow
+    shadow: 'rgba(22, 163, 74, 0.12)' // bolder green shadow
 };
 
 export const Spacing = {

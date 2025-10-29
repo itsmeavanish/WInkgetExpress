@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, StatusBar, TextInput, TouchableOpacity, Alert, ScrollView, RefreshControl, ImageBackground } from 'react-native';
+import { View, Text, StyleSheet, SafeAreaView, StatusBar, TextInput, TouchableOpacity, Alert, ScrollView, RefreshControl, ImageBackground, Image } from 'react-native';
 import MapView, { Marker, Polyline, UrlTile } from 'react-native-maps';
 import * as Location from 'expo-location';
 import { useRouter } from 'expo-router';
@@ -166,6 +166,7 @@ export default function ExploreScreen() {
                         onSubmitEditing={(e) => handleAddressSubmit(e.nativeEvent.text, 'pickup')}
                         onFocus={() => setShowResults((s) => ({ ...s, pickup: true }))}
                         onBlur={() => setTimeout(() => setShowResults((s) => ({ ...s, pickup: false })), 200)}
+                        placeholderTextColor="#94A3B8"
                     />
                     {showResults.pickup && searchResults.pickup?.length > 0 ? (
                         <View style={styles.searchResults}>
@@ -185,6 +186,7 @@ export default function ExploreScreen() {
                         onSubmitEditing={(e) => handleAddressSubmit(e.nativeEvent.text, 'delivery')}
                         onFocus={() => setShowResults((s) => ({ ...s, delivery: true }))}
                         onBlur={() => setTimeout(() => setShowResults((s) => ({ ...s, delivery: false })), 200)}
+                        placeholderTextColor="#94A3B8"
                     />
                     {showResults.delivery && searchResults.delivery?.length > 0 ? (
                         <View style={styles.searchResults}>
@@ -195,6 +197,15 @@ export default function ExploreScreen() {
                             ))}
                         </View>
                     ) : null}
+                </View>
+
+                {/* Winkget Express Banner */}
+                <View style={styles.bannerWrap}>
+                    <Image
+                        source={require('../../assets/images/winkget express banner.jpg')}
+                        style={styles.banner}
+                        resizeMode="cover"
+                    />
                 </View>
 
                 <TouchableOpacity style={styles.cta} onPress={openDrawerIfReady} activeOpacity={0.9}>
@@ -208,37 +219,37 @@ export default function ExploreScreen() {
                     <View style={styles.servicesGrid}>
                         <View style={styles.serviceCard}>
                             <View style={styles.serviceIcon}>
-                                <Ionicons name="cube" size={20} color="#4ADE80" />
+                                <Ionicons name="cube" size={20} color={Colors.primary} />
                             </View>
                             <Text style={styles.serviceName}>Local Parcel</Text>
                         </View>
                         <View style={styles.serviceCard}>
                             <View style={styles.serviceIcon}>
-                                <Ionicons name="bus-outline" size={20} color="#4ADE80" />
+                                <Ionicons name="bus-outline" size={20} color={Colors.primary} />
                             </View>
                             <Text style={styles.serviceName}>Truck Booking</Text>
                         </View>
                         <View style={styles.serviceCard}>
                             <View style={styles.serviceIcon}>
-                                <Ionicons name="bicycle" size={20} color="#4ADE80" />
+                                <Ionicons name="bicycle" size={20} color={Colors.primary} />
                             </View>
                             <Text style={styles.serviceName}>Bike Booking</Text>
                         </View>
                         <View style={styles.serviceCard}>
                             <View style={styles.serviceIcon}>
-                                <Ionicons name="car" size={20} color="#4ADE80" />
+                                <Ionicons name="car" size={20} color={Colors.primary} />
                             </View>
                             <Text style={styles.serviceName}>Cab Booking</Text>
                         </View>
                         <View style={styles.serviceCard}>
                             <View style={styles.serviceIcon}>
-                                <Ionicons name="airplane" size={20} color="#4ADE80" />
+                                <Ionicons name="airplane" size={20} color={Colors.primary} />
                             </View>
                             <Text style={styles.serviceName}>All India Parcel</Text>
                         </View>
                         <View style={styles.serviceCard}>
                             <View style={styles.serviceIcon}>
-                                <Ionicons name="home" size={20} color="#4ADE80" />
+                                <Ionicons name="home" size={20} color={Colors.primary} />
                             </View>
                             <Text style={styles.serviceName}>Packers & Movers</Text>
                         </View>
@@ -250,19 +261,19 @@ export default function ExploreScreen() {
                     <Text style={styles.featuresTitle}>Why Choose Winkget Express?</Text>
                     <View style={styles.featuresList}>
                         <View style={styles.featureItem}>
-                            <Ionicons name="shield-checkmark" size={20} color="#4ADE80" />
+                            <Ionicons name="shield-checkmark" size={20} color={Colors.primary} />
                             <Text style={styles.featureText}>Secure & Insured</Text>
                         </View>
                         <View style={styles.featureItem}>
-                            <Ionicons name="time" size={20} color="#4ADE80" />
+                            <Ionicons name="time" size={20} color={Colors.primary} />
                             <Text style={styles.featureText}>24/7 Support</Text>
                         </View>
                         <View style={styles.featureItem}>
-                            <Ionicons name="star" size={20} color="#4ADE80" />
+                            <Ionicons name="star" size={20} color={Colors.primary} />
                             <Text style={styles.featureText}>Rated 4.8+ Stars</Text>
                         </View>
                         <View style={styles.featureItem}>
-                            <Ionicons name="flash" size={20} color="#4ADE80" />
+                            <Ionicons name="flash" size={20} color={Colors.primary} />
                             <Text style={styles.featureText}>Fast Delivery</Text>
                         </View>
                     </View>
@@ -308,18 +319,21 @@ const styles = StyleSheet.create({
         color: Colors.text, 
         marginBottom: 8,
         textAlign: 'center',
+        fontFamily: 'Poppins',
     },
     subHeading: { 
         color: Colors.mutedText, 
         marginBottom: Spacing.md,
         textAlign: 'center',
         fontSize: 16,
+        fontFamily: 'Poppins',
     },
     label: { 
         fontWeight: '700', 
         color: Colors.text, 
         marginBottom: 6, 
-        marginTop: Spacing.md 
+        marginTop: Spacing.md,
+        fontFamily: 'Poppins'
     },
     input: { 
         backgroundColor: '#fff', 
@@ -336,7 +350,8 @@ const styles = StyleSheet.create({
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.08,
         shadowRadius: 4,
-        elevation: 2
+        elevation: 2,
+        fontFamily: 'Poppins'
     },
     searchContainer: { 
         position: 'relative', 
@@ -373,7 +388,8 @@ const styles = StyleSheet.create({
     },
     ctaTxt: { 
         color: '#fff', 
-        fontWeight: '700' 
+        fontWeight: '700',
+        fontFamily: 'Poppins'
     },
     // Service Offerings Styles
     servicesSection: {
@@ -469,6 +485,18 @@ const styles = StyleSheet.create({
         color: Colors.text,
         marginLeft: Spacing.sm,
         flex: 1
+    },
+    bannerWrap: {
+        width: '100%',
+        marginTop: Spacing.sm,
+        marginBottom: Spacing.md
+    },
+    banner: {
+        width: '100%',
+        height: 110,
+        alignSelf: 'stretch',
+        borderRadius: Radius.md,
+        overflow: 'hidden'
     },
 });
 

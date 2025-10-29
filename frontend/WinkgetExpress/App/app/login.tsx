@@ -10,9 +10,11 @@ import {
   Platform,
   ScrollView,
   ImageBackground,
+  Image,
 } from "react-native";
 import { useRouter, Link } from "expo-router";
 import { useAuth } from "../context/AuthContext";
+import { Colors } from "../constants/colors";
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -51,6 +53,14 @@ export default function LoginScreen() {
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
         >
+          {/* Winkget Express Banner */}
+          <View style={styles.bannerWrap}>
+            <Image
+              source={require('../assets/images/winkget express banner.jpg')}
+              style={styles.banner}
+              resizeMode="cover"
+            />
+          </View>
           <Text style={styles.title}>Welcome back</Text>
           <Text style={styles.subtitle}>Sign in to continue to Winkget Express</Text>
 
@@ -61,6 +71,7 @@ export default function LoginScreen() {
             autoCapitalize="none"
             value={email}
             onChangeText={setEmail}
+            placeholderTextColor="#94A3B8"
           />
           <TextInput
             style={styles.input}
@@ -68,6 +79,7 @@ export default function LoginScreen() {
             secureTextEntry
             value={password}
             onChangeText={setPassword}
+            placeholderTextColor="#94A3B8"
           />
 
           <TouchableOpacity
@@ -111,12 +123,14 @@ const styles = StyleSheet.create({
     color: "#1F2937",
     marginBottom: 8,
     textAlign: "center",
+    fontFamily: 'Poppins',
   },
   subtitle: {
     fontSize: 16,
     color: "#6B7280",
     marginBottom: 32,
     textAlign: "center",
+    fontFamily: 'Poppins',
   },
   input: { 
     backgroundColor: "rgba(255, 255, 255, 0.95)", 
@@ -131,14 +145,15 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.05, 
     shadowRadius: 2, 
     elevation: 1, 
+    fontFamily: 'Poppins',
   },
   btn: { 
-    backgroundColor: "#4ADE80", 
+    backgroundColor: Colors.primary, 
     padding: 16, 
     borderRadius: 16, 
     alignItems: "center", 
     marginTop: 12, 
-    shadowColor: "#4ADE80", 
+    shadowColor: Colors.primary, 
     shadowOffset: { width: 0, height: 6 }, 
     shadowOpacity: 0.3, 
     shadowRadius: 12, 
@@ -149,15 +164,29 @@ const styles = StyleSheet.create({
     color: "#fff", 
     fontWeight: "700",
     fontSize: 18,
+    fontFamily: 'Poppins',
   },
   switchTxt: { 
     marginTop: 24, 
     color: "#6B7280",
     textAlign: "center",
     fontSize: 16,
+    fontFamily: 'Poppins',
   },
   link: { 
-    color: "#4ADE80", 
+    color: Colors.primary, 
     fontWeight: "700",
+    fontFamily: 'Poppins',
+  },
+  bannerWrap: {
+    width: '100%',
+    marginBottom: 12,
+  },
+  banner: {
+    width: '100%',
+    height: 120,
+    alignSelf: 'stretch',
+    borderRadius: 12,
+    overflow: 'hidden',
   },
 });

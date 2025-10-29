@@ -181,12 +181,12 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   btn: { 
-    backgroundColor: "#4ADE80",
+    backgroundColor: Colors.primary,
     padding: 16,
     borderRadius: 16,
     alignItems: "center",
     marginTop: 20,
-    shadowColor: "#4ADE80",
+    shadowColor: Colors.primary,
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.3,
     shadowRadius: 12,
@@ -205,7 +205,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   link: { 
-    color: "#4ADE80", 
+    color: Colors.primary, 
     fontWeight: "700",
   },
 });

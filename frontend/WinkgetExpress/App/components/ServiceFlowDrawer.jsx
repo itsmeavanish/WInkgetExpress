@@ -124,8 +124,8 @@ const TRUCK_VEHICLES = [
         icon: "🚛",
         examples: ["Tata 407", "Eicher Pro 1049", "Mahindra Bolero Pickup"],
         useCases: ["Construction material", "Industrial supply", "Bulk retail movement"],
-        color: "#86EFAC", // Even Lighter Green
-        gradient: ["#86EFAC", "#4ADE80"]
+        color: Colors.accent, // Even Lighter Green
+        gradient: [Colors.accent, Colors.primary]
     },
     {
         id: "medium_truck",
@@ -1604,7 +1604,7 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
                                         label: 'Express Delivery', 
                                         description: '1-2 days (+50%)', 
                                         icon: 'flash-outline',
-                                        color: '#4ADE80'
+                                        color: Colors.primary
                                     }
                                 ].map((option) => (
                                     <TouchableOpacity 
@@ -1998,7 +1998,7 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
                     {contextRef.current?.pickup && (
                         <Marker 
                             coordinate={{ latitude: contextRef.current.pickup.lat, longitude: contextRef.current.pickup.lng }} 
-                            pinColor="#4ADE80" 
+                            pinColor={Colors.primary} 
                             title="Pickup Location"
                             description={contextRef.current.pickup.address}
                         />
@@ -2635,11 +2635,11 @@ const styles = StyleSheet.create({
     grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     serviceBtn: { paddingVertical: 10, paddingHorizontal: 12, borderRadius: 18, borderWidth: 1, borderColor: Colors.border, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', gap: 8,
         shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 8 },
-    serviceBtnActive: { backgroundColor: '#4ADE80', borderColor: '#4ADE80' },
+    serviceBtnActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
     serviceTxt: { color: Colors.text },
     serviceIconWrap: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(74,222,128,0.08)' },
     serviceTxtActive: { color: '#fff', fontWeight: '700' },
-    primaryBtn: { backgroundColor: '#4ADE80', paddingVertical: 12, paddingHorizontal: 18, borderRadius: Radius.lg, alignItems: 'center', marginTop: Spacing.md },
+    primaryBtn: { backgroundColor: Colors.primary, paddingVertical: 12, paddingHorizontal: 18, borderRadius: Radius.lg, alignItems: 'center', marginTop: Spacing.md },
     primaryBtnDisabled: { opacity: 0.5 },
     primaryBtnTxt: { color: '#fff', fontWeight: '700' },
     secondaryBtn: { backgroundColor: Colors.background, borderWidth: 1, borderColor: Colors.border, paddingVertical: 12, paddingHorizontal: 18, borderRadius: Radius.lg },
@@ -2675,12 +2675,12 @@ const styles = StyleSheet.create({
     labelItem: { flex: 1, alignItems: 'center' },
     timelineItem: { flexDirection: 'row', alignItems: 'center' },
     bullet: { width: 12, height: 12, borderRadius: 6, backgroundColor: Colors.border },
-    bulletActive: { backgroundColor: '#4ADE80' },
+    bulletActive: { backgroundColor: Colors.primary },
     connector: { width: 24, height: 2, backgroundColor: Colors.border, marginHorizontal: 8 },
     connectorFlex: { flex: 1, height: 2, backgroundColor: Colors.border, marginHorizontal: 8 },
     connectorHalf: { flex: 1, height: 2, backgroundColor: Colors.border },
     connectorHalfEmpty: { flex: 1, height: 2, backgroundColor: 'transparent' },
-    connectorActive: { backgroundColor: '#4ADE80' },
+    connectorActive: { backgroundColor: Colors.primary },
     bulletLabel: { color: Colors.mutedText, textAlign: 'center' },
     bulletLabelActive: { color: Colors.text, fontWeight: '700' },
     reviewBox: { backgroundColor: '#fff', borderWidth: 1, borderColor: Colors.border, borderRadius: Radius.md, padding: Spacing.md, marginBottom: Spacing.md,
@@ -2692,12 +2692,12 @@ const styles = StyleSheet.create({
     // Estimate Fare Styles
     estimateFareContainer: { marginTop: Spacing.md, marginBottom: Spacing.sm },
     estimateFareBtn: { 
-        backgroundColor: '#4ADE80', 
+        backgroundColor: Colors.primary, 
         borderRadius: Radius.lg, 
         paddingVertical: 14, 
         paddingHorizontal: 20,
         marginBottom: Spacing.md,
-        shadowColor: '#4ADE80', 
+        shadowColor: Colors.primary, 
         shadowOffset: { width: 0, height: 4 }, 
         shadowOpacity: 0.15, 
         shadowRadius: 8,
@@ -2721,7 +2721,7 @@ const styles = StyleSheet.create({
     fareDisplay: { 
         backgroundColor: '#F0FDF4', 
         borderWidth: 1, 
-        borderColor: '#4ADE80', 
+        borderColor: Colors.primary, 
         borderRadius: Radius.md, 
         padding: Spacing.md,
         marginTop: Spacing.sm 
@@ -2733,7 +2733,7 @@ const styles = StyleSheet.create({
         marginBottom: 8 
     },
     fareLabel: { 
-        color: '#4ADE80', 
+        color: Colors.primary, 
         fontWeight: '700', 
         fontSize: 14 
     },
@@ -3839,7 +3839,7 @@ const styles = StyleSheet.create({
         marginBottom: Spacing.md
     },
     serviceCardActive: {
-        borderColor: '#4ADE80',
+        borderColor: Colors.primary,
         backgroundColor: '#F0FDF4',
         shadowOpacity: 0.15,
         elevation: 6
@@ -3852,14 +3852,14 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         marginBottom: Spacing.md,
-        shadowColor: '#4ADE80',
+        shadowColor: Colors.primary,
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.1,
         shadowRadius: 4,
         elevation: 2
     },
     serviceCardIconContainerActive: {
-        backgroundColor: '#4ADE80',
+        backgroundColor: Colors.primary,
         shadowOpacity: 0.2,
         elevation: 4
     },
@@ -3871,7 +3871,7 @@ const styles = StyleSheet.create({
         lineHeight: 18
     },
     serviceCardTextActive: {
-        color: '#4ADE80',
+        color: Colors.primary,
         fontWeight: '700'
     },
     // Compact Truck Vehicle Styles
@@ -3883,7 +3883,7 @@ const styles = StyleSheet.create({
     compactTitle: {
         fontSize: 18,
         fontWeight: '800',
-        color: '#4ADE80',
+        color: Colors.primary,
         marginBottom: Spacing.sm,
         textAlign: 'center'
     },
@@ -4003,14 +4003,14 @@ const styles = StyleSheet.create({
     },
     // Full Width Button Styles
     fullWidthBtn: {
-        backgroundColor: '#4ADE80',
+        backgroundColor: Colors.primary,
         paddingVertical: 16,
         paddingHorizontal: 24,
         borderRadius: 12,
         alignItems: 'center',
         marginTop: Spacing.md,
         width: '100%',
-        shadowColor: '#4ADE80',
+        shadowColor: Colors.primary,
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.3,
         shadowRadius: 8,
