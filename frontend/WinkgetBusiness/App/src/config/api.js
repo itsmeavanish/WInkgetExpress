@@ -16,7 +16,7 @@ const getBaseUrl = () => {
   // For Android, we'll try multiple IPs and use the first working one
   if (Platform.OS === "android") {
     console.log("🤖 Android detected - will test multiple IPs");
-    return "http://192.168.29.201:5000/api"; // Start with current machine IP
+    return "http://172.20.33.200:5000/api"; // Start with current machine IP
   }
 
   // iOS simulator / web - use localhost
@@ -52,7 +52,7 @@ const testConnectivity = async () => {
   console.log("🔍 Current BASE_URL:", BASE_URL);
   
   const testUrls = [
-    "http://192.168.29.201:5000", // Current machine IP (most likely to work)
+    "http://172.20.33.200:5000", // Current machine IP (most likely to work)
     "http://10.0.2.2:5000", // Android emulator IP
     "http://10.134.88.162:5000", // Previous machine IP
     "http://localhost:5000", // Localhost fallback
@@ -126,7 +126,7 @@ const findWorkingIP = async () => {
   console.log("🔍 Manually testing all IPs to find working connection...");
   
   const testUrls = [
-    "http://192.168.29.201:5000",
+    "http://172.20.33.200:5000",
     "http://10.0.2.2:5000",
     "http://10.134.88.162:5000", 
     "http://localhost:5000",
@@ -155,7 +155,7 @@ const findWorkingIP = async () => {
 
 // Alternative IP addresses for Android emulator
 const ANDROID_IP_ALTERNATIVES = [
-  "http://192.168.29.201:5000/api", // Current machine IP (most likely to work)
+  "http://172.20.33.200:5000/api", // Current machine IP (most likely to work)
   "http://10.0.2.2:5000/api", // Android emulator IP
   "http://10.134.88.162:5000/api", // Previous machine IP
   "http://localhost:5000/api", // Localhost fallback
@@ -188,7 +188,7 @@ api.interceptors.response.use(
       
       // Try to find a working IP and retry the request
       const testUrls = [
-        "http://192.168.29.201:5000",
+        "http://172.20.33.200:5000",
         "http://10.0.2.2:5000",
         "http://10.134.88.162:5000", 
         "http://localhost:5000",
@@ -230,8 +230,8 @@ api.interceptors.response.use(
 // 📁 API Endpoints
 export const API_ENDPOINTS = {
   AUTH: {
-    REGISTER: "/business/auth/signup",
-    LOGIN: "/business/auth/login",
+    REGISTER: "/auth/signup",
+    LOGIN: "/auth/login",
     PROFILE: "/business/auth/me",
     UPDATE_PROFILE: "/business/auth/me",
   },

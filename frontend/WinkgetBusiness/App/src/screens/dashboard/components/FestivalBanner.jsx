@@ -71,7 +71,7 @@ const FestivalBanner = ({ onPress }) => {
 
 const styles = StyleSheet.create({
   container: {
-    marginHorizontal: 20,
+    marginHorizontal: 5,
     marginVertical: 16,
     borderRadius: 16,
     overflow: 'hidden',
