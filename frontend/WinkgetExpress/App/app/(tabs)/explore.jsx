@@ -160,7 +160,7 @@ export default function ExploreScreen() {
                 <Text style={styles.label}>Where are you going?</Text>
 
                 <Text style={styles.label}>Pickup</Text>
-                <View style={styles.searchContainer}>
+                <View style={[styles.searchContainer, styles.searchContainerTight]}>
                     <TextInput style={[styles.input, { flex: 1 }]} placeholder="Search pickup address" value={pickupSearch}
                         onChangeText={(t) => handleSearchChange(t, 'pickup')}
                         onSubmitEditing={(e) => handleAddressSubmit(e.nativeEvent.text, 'pickup')}
@@ -179,7 +179,7 @@ export default function ExploreScreen() {
                     ) : null}
                 </View>
 
-                <Text style={styles.label}>Delivery / Destination</Text>
+                <Text style={[styles.label, styles.labelTight]}>Delivery / Destination</Text>
                 <View style={styles.searchContainer}>
                     <TextInput style={[styles.input, { flex: 1 }]} placeholder="Search delivery address" value={deliverySearch}
                         onChangeText={(t) => handleSearchChange(t, 'delivery')}
@@ -335,6 +335,10 @@ const styles = StyleSheet.create({
         marginTop: Spacing.md,
         fontFamily: 'Poppins'
     },
+    labelTight: {
+        marginTop: 4,
+        marginBottom: 4
+    },
     input: { 
         backgroundColor: '#fff', 
         borderWidth: 1, 
@@ -355,7 +359,10 @@ const styles = StyleSheet.create({
     },
     searchContainer: { 
         position: 'relative', 
-        marginBottom: Spacing.md 
+        marginBottom: Spacing.sm 
+    },
+    searchContainerTight: {
+        marginBottom: 4
     },
     searchResults: { 
         position: 'absolute', 
