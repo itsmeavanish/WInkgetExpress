@@ -1,5 +1,5 @@
 import React, { forwardRef, useImperativeHandle, useRef, useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Modal, Animated, Easing, ScrollView, TextInput, Alert, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Modal, Animated, Easing, ScrollView, TextInput, Alert, Dimensions, Image } from 'react-native';
 import MapView, { Marker, Polyline, UrlTile } from 'react-native-maps';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { Colors, Spacing, Radius } from '../constants/colors';
@@ -2243,11 +2243,15 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
                                             styles.serviceCardIconContainer,
                                             service === s.key ? styles.serviceCardIconContainerActive : null
                                         ]}>
-                                            <Ionicons 
-                                                name={s.icon} 
-                                                size={24} 
-                                                color={service === s.key ? '#fff' : Colors.primary} 
-                                            />
+                                            <Image source={
+                                              s.key === 'local_parcel' ? require('../assets/icons/localParcel.png') :
+                                              s.key === 'truck' ? require('../assets/icons/truckBooking.png') :
+                                              s.key === 'bike' ? require('../assets/icons/bikeBooking.png') :
+                                              s.key === 'cab' ? require('../assets/icons/cabBooking.png') :
+                                              s.key === 'all_india_parcel' ? require('../assets/icons/allIndiaParcel.png') :
+                                              s.key === 'packers' ? require('../assets/icons/packersAndMovers.png') :
+                                              null
+                                            } style={{width:32,height:32,resizeMode: 'contain', opacity: service === s.key ? 1 : 0.67}} />
                                         </View>
                                         <Text style={[
                                             styles.serviceCardText, 
@@ -2645,9 +2649,9 @@ const styles = StyleSheet.create({
     secondaryBtn: { backgroundColor: Colors.background, borderWidth: 1, borderColor: Colors.border, paddingVertical: 12, paddingHorizontal: 18, borderRadius: Radius.lg },
     secondaryBtnTxt: { color: Colors.text, fontWeight: '700' },
     input: { 
-        backgroundColor: '#fff', 
-        borderWidth: 1, 
-        borderColor: Colors.border, 
+        backgroundColor: '#F3F4F6', // light grey
+        borderWidth: 0,             // no border
+        borderColor: 'transparent',
         borderRadius: Radius.md, 
         paddingHorizontal: Spacing.md, 
         paddingVertical: Spacing.sm, 
@@ -2655,10 +2659,8 @@ const styles = StyleSheet.create({
         fontSize: 16,
         color: Colors.text,
         minHeight: 48,
-        shadowColor: Colors.shadow, 
-        shadowOffset: { width: 0, height: 1 }, 
-        shadowOpacity: 0.06, 
-        shadowRadius: 6 
+        shadowColor: 'transparent', // remove shadow
+        fontFamily: 'Poppins',
     },
     multiline: { height: 80, textAlignVertical: 'top' },
     meta: { color: Colors.mutedText },
@@ -3824,13 +3826,13 @@ const styles = StyleSheet.create({
     serviceCard: {
         width: '48%',
         height: 120,
-        backgroundColor: '#fff',
+        backgroundColor: '#F5F5F7', // grey instead of green
         borderRadius: 16,
         padding: Spacing.lg,
         alignItems: 'center',
         justifyContent: 'center',
         borderWidth: 2,
-        borderColor: '#E5E7EB',
+        borderColor: '#E5E7EB', // neutral border
         shadowColor: '#333333',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.08,

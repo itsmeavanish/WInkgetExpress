@@ -167,18 +167,14 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   input: {
-    backgroundColor: "rgba(255, 255, 255, 0.95)",
-    borderWidth: 2,
-    borderColor: "#E5E7EB",
+    backgroundColor: '#F3F4F6', // Grey inputs
+    borderWidth: 0,              // No border
+    borderColor: 'transparent',
     borderRadius: 16,
     padding: 16,
     marginBottom: 16,
     fontSize: 16,
-    shadowColor: "#333333",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
+    shadowColor: 'transparent', // Remove any shadow
   },
   btn: { 
     backgroundColor: Colors.primary,
