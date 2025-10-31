@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, SafeAreaView, StatusBar, TextInput, TouchableOpacity, Alert, ScrollView, RefreshControl, ImageBackground, Image } from 'react-native';
-import MapView, { Marker, Polyline, UrlTile } from 'react-native-maps';
 import * as Location from 'expo-location';
 import { useRouter } from 'expo-router';
 import { Colors, Spacing, Radius } from '../../constants/colors';
@@ -132,78 +131,95 @@ export default function ExploreScreen() {
     };
 
 	return (
-        <ImageBackground 
-            source={require('../../assets/images/homebg.png')} 
-            style={styles.backgroundImage}
-            resizeMode="cover"
-        >
-            <SafeAreaView style={styles.safe}>
-                <StatusBar barStyle="dark-content" />
-                
-                <ScrollView 
-                    style={styles.container}
-                    contentContainerStyle={styles.contentContainer}
-                    refreshControl={
-                        <RefreshControl
-                            refreshing={refreshing}
-                            onRefresh={onRefresh}
-                            tintColor={Colors.primary}
-                            colors={[Colors.primary]}
-                        />
-                    }
-                    showsVerticalScrollIndicator={false}
-                    keyboardShouldPersistTaps="handled"
-                >
-                <Text style={styles.heading}>Winkget Express</Text>
-                <Text style={styles.subHeading}>Your trusted logistics partner</Text>
+        <SafeAreaView style={[styles.safe, { backgroundColor: '#fff' }]}>
+            <StatusBar barStyle="dark-content" />
+            <View style={styles.headerWrap}>
+                <Image source={require('../../assets/images/winkget express banner.jpg')} style={styles.headerLogo} />
+                <Text style={styles.headerTitle}>Winkget express</Text>
+                <View style={styles.headerRight}>
+                  <Ionicons name="notifications-outline" size={24} color="#1E293B" />
+                  <View style={styles.badgeDot} />
+                </View>
+            </View>
+            
+            <ScrollView 
+                style={styles.container}
+                contentContainerStyle={styles.contentContainer}
+                refreshControl={
+                    <RefreshControl
+                        refreshing={refreshing}
+                        onRefresh={onRefresh}
+                        tintColor={Colors.primary}
+                        colors={[Colors.primary]}
+                    />
+                }
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+            >
+                {/* <Text style={styles.heading}>Winkget Express</Text> */}
+                {/* <Text style={styles.subHeading}>Your trusted logistics partner</Text> */}
 
-                <Text style={styles.label}>Where are you going?</Text>
+                {/* <Text style={styles.label}>Where are you going?</Text> */}
 
-                <Text style={styles.label}>Pickup</Text>
-                <View style={[styles.searchContainer, styles.searchContainerTight]}>
-                    <TextInput style={[styles.input, { flex: 1 }]} placeholder="Search pickup address" value={pickupSearch}
+                {/* Address Fields Combined in One Card */}
+                <View style={styles.vertAddressCard}>
+                  <View style={{alignItems: 'center', marginRight: 18}}>
+                    <View style={styles.circlePick} />
+                    <View style={styles.vertDash} />
+                    <View style={styles.circleDrop} />
+                  </View>
+                  <View style={{flex: 1}}>
+                    <View style={{position:'relative'}}>
+                      <TextInput
+                        style={styles.pickInput}
+                        placeholder="Pickup location"
+                        value={pickupSearch}
                         onChangeText={(t) => handleSearchChange(t, 'pickup')}
                         onSubmitEditing={(e) => handleAddressSubmit(e.nativeEvent.text, 'pickup')}
                         onFocus={() => setShowResults((s) => ({ ...s, pickup: true }))}
                         onBlur={() => setTimeout(() => setShowResults((s) => ({ ...s, pickup: false })), 200)}
-                        placeholderTextColor="#94A3B8"
-                    />
-                    {showResults.pickup && searchResults.pickup?.length > 0 ? (
-                        <View style={styles.searchResults}>
-                            {searchResults.pickup.map((r, i) => (
-                                <TouchableOpacity key={`p-${i}`} style={styles.searchResultItem} onPress={() => handleAddressSelect(r, 'pickup')}>
-                                    <Text style={styles.searchResultText}>{r.address}</Text>
-                                </TouchableOpacity>
-                            ))}
+                        placeholderTextColor="#16A34A"
+                      />
+                      {showResults.pickup && searchResults.pickup?.length > 0 ? (
+                        <View style={styles.suggestionDropdown}>
+                          {searchResults.pickup.map((r, i) => (
+                            <TouchableOpacity key={`p-${i}`} style={styles.searchResultItem} onPress={() => handleAddressSelect(r, 'pickup')}>
+                              <Text style={styles.searchResultText}>{r.address}</Text>
+                            </TouchableOpacity>
+                          ))}
                         </View>
-                    ) : null}
-                </View>
-
-                <Text style={[styles.label, styles.labelTight]}>Delivery / Destination</Text>
-                <View style={styles.searchContainer}>
-                    <TextInput style={[styles.input, { flex: 1 }]} placeholder="Search delivery address" value={deliverySearch}
+                      ) : null}
+                    </View>
+                    <View style={styles.hr} />
+                    <View style={{position:'relative'}}>
+                      <TextInput
+                        style={styles.dropInput}
+                        placeholder="Drop location"
+                        value={deliverySearch}
                         onChangeText={(t) => handleSearchChange(t, 'delivery')}
                         onSubmitEditing={(e) => handleAddressSubmit(e.nativeEvent.text, 'delivery')}
                         onFocus={() => setShowResults((s) => ({ ...s, delivery: true }))}
                         onBlur={() => setTimeout(() => setShowResults((s) => ({ ...s, delivery: false })), 200)}
-                        placeholderTextColor="#94A3B8"
-                    />
-                    {showResults.delivery && searchResults.delivery?.length > 0 ? (
-                        <View style={styles.searchResults}>
-                            {searchResults.delivery.map((r, i) => (
-                                <TouchableOpacity key={`d-${i}`} style={styles.searchResultItem} onPress={() => handleAddressSelect(r, 'delivery')}>
-                                    <Text style={styles.searchResultText}>{r.address}</Text>
-                                </TouchableOpacity>
-                            ))}
+                        placeholderTextColor="#F8713B"
+                      />
+                      {showResults.delivery && searchResults.delivery?.length > 0 ? (
+                        <View style={styles.suggestionDropdown}>
+                          {searchResults.delivery.map((r, i) => (
+                            <TouchableOpacity key={`d-${i}`} style={styles.searchResultItem} onPress={() => handleAddressSelect(r, 'delivery')}>
+                                <Text style={styles.searchResultText}>{r.address}</Text>
+                            </TouchableOpacity>
+                          ))}
                         </View>
-                    ) : null}
+                      ) : null}
+                    </View>
+                  </View>
                 </View>
 
                 {/* Winkget Express Banner */}
                 <View style={styles.bannerWrap}>
                     <Image
                         source={require('../../assets/images/winkget express banner.jpg')}
-                        style={styles.banner}
+                        style={[styles.banner, { height: 170 }]}
                         resizeMode="cover"
                     />
                 </View>
@@ -219,37 +235,37 @@ export default function ExploreScreen() {
                     <View style={styles.servicesGrid}>
                         <View style={styles.serviceCard}>
                             <View style={styles.serviceIcon}>
-                                <Ionicons name="cube" size={20} color={Colors.primary} />
+                                <Image source={require('../../assets/icons/localParcel.png')} style={{ width: 32, height: 32, resizeMode: 'contain' }} />
                             </View>
                             <Text style={styles.serviceName}>Local Parcel</Text>
                         </View>
                         <View style={styles.serviceCard}>
                             <View style={styles.serviceIcon}>
-                                <Ionicons name="bus-outline" size={20} color={Colors.primary} />
+                                <Image source={require('../../assets/icons/truckBooking.png')} style={{ width: 32, height: 32, resizeMode: 'contain' }} />
                             </View>
                             <Text style={styles.serviceName}>Truck Booking</Text>
                         </View>
                         <View style={styles.serviceCard}>
                             <View style={styles.serviceIcon}>
-                                <Ionicons name="bicycle" size={20} color={Colors.primary} />
+                                <Image source={require('../../assets/icons/bikeBooking.png')} style={{ width: 32, height: 32, resizeMode: 'contain' }} />
                             </View>
                             <Text style={styles.serviceName}>Bike Booking</Text>
                         </View>
                         <View style={styles.serviceCard}>
                             <View style={styles.serviceIcon}>
-                                <Ionicons name="car" size={20} color={Colors.primary} />
+                                <Image source={require('../../assets/icons/cabBooking.png')} style={{ width: 32, height: 32, resizeMode: 'contain' }} />
                             </View>
                             <Text style={styles.serviceName}>Cab Booking</Text>
                         </View>
                         <View style={styles.serviceCard}>
                             <View style={styles.serviceIcon}>
-                                <Ionicons name="airplane" size={20} color={Colors.primary} />
+                                <Image source={require('../../assets/icons/allIndiaParcel.png')} style={{ width: 32, height: 32, resizeMode: 'contain' }} />
                             </View>
                             <Text style={styles.serviceName}>All India Parcel</Text>
                         </View>
                         <View style={styles.serviceCard}>
                             <View style={styles.serviceIcon}>
-                                <Ionicons name="home" size={20} color={Colors.primary} />
+                                <Image source={require('../../assets/icons/packersAndMovers.png')} style={{ width: 32, height: 32, resizeMode: 'contain' }} />
                             </View>
                             <Text style={styles.serviceName}>Packers & Movers</Text>
                         </View>
@@ -304,15 +320,14 @@ export default function ExploreScreen() {
             />
             <LoadingOverlay visible={loading} />
             </SafeAreaView>
-        </ImageBackground>
 	);
 }
 
 const styles = StyleSheet.create({
-    backgroundImage: { flex: 1 },
-    safe: { flex: 1, backgroundColor: 'transparent' },
+    // backgroundImage: { flex: 1 },
+    safe: { flex: 1, backgroundColor: '#fff', paddingTop: 24 }, // add extra padding for notch
     container: { flex: 1 },
-    contentContainer: { paddingHorizontal: Spacing.md, paddingVertical: Spacing.xl, paddingTop: 60, paddingBottom: Spacing.xxl },
+    contentContainer: { paddingHorizontal: Spacing.md, paddingVertical: Spacing.xl, paddingTop: 32, paddingBottom: Spacing.xxl },
     heading: { 
         fontSize: 28, 
         fontWeight: '800', 
@@ -340,21 +355,17 @@ const styles = StyleSheet.create({
         marginBottom: 4
     },
     input: { 
-        backgroundColor: '#fff', 
-        borderWidth: 1, 
-        borderColor: Colors.border, 
-        borderRadius: Radius.md, 
-        paddingHorizontal: Spacing.md, 
-        paddingVertical: Spacing.sm, 
-        minHeight: 48, 
-        fontSize: 16, 
+        backgroundColor: '#F3F4F6',  // Slightly grey
+        borderWidth: 0,              // Remove border
+        borderColor: 'transparent',
+        borderRadius: 12, 
+        paddingHorizontal: 14, 
+        paddingVertical: 7, // reduced for slim look
+        minHeight: 30, // thinner
+        fontSize: 15, // modern look
         color: Colors.text,
         textAlignVertical: 'center',
-        shadowColor: Colors.shadow,
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.08,
-        shadowRadius: 4,
-        elevation: 2,
+        shadowColor: 'transparent', // remove box shadow
         fontFamily: 'Poppins'
     },
     searchContainer: { 
@@ -425,12 +436,12 @@ const styles = StyleSheet.create({
     },
     serviceCard: {
         width: '31%',
-        backgroundColor: '#F0FDF4',
+        backgroundColor: '#F5F5F7', // grey card instead of green
         borderRadius: Radius.md,
         padding: Spacing.sm,
         alignItems: 'center',
         borderWidth: 1,
-        borderColor: '#BBF7D0',
+        borderColor: '#E5E7EB', // subtle border
         marginBottom: Spacing.sm,
         minHeight: 80
     },
@@ -479,11 +490,11 @@ const styles = StyleSheet.create({
         width: '48%',
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#F0FDF4',
+        backgroundColor: '#F5F5F7', // grey for feature cards
         padding: Spacing.sm,
         borderRadius: Radius.md,
         borderWidth: 1,
-        borderColor: '#BBF7D0',
+        borderColor: '#E5E7EB',
         marginBottom: Spacing.sm
     },
     featureText: {
@@ -503,8 +514,34 @@ const styles = StyleSheet.create({
         height: 110,
         alignSelf: 'stretch',
         borderRadius: Radius.md,
-        overflow: 'hidden'
+        overflow: 'hidden',
+        position: 'relative',
+        zIndex: -1
     },
+    addressCard: {
+        flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff', borderRadius: 15, paddingHorizontal: 16, marginBottom: Spacing.md, shadowColor: '#111', shadowOffset: {width: 0, height: 2}, shadowOpacity: 0.06, shadowRadius: 6, elevation: 2, minHeight: 48, borderWidth: 1, borderColor: '#F1F5F9'
+    },
+    addressIcon: {marginRight: 10},
+    addressInput: {flex: 1, fontSize: 15, color: Colors.text, paddingVertical: 10, backgroundColor: 'transparent', borderWidth: 0, fontFamily: 'Poppins'},
+    ctaNew: {backgroundColor: Colors.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderRadius: 12, paddingVertical: 12, paddingHorizontal: 22, alignSelf: 'center', shadowColor: Colors.primary, shadowOffset: {width: 0, height: 3}, shadowOpacity: 0.14, shadowRadius: 6, elevation: 2, marginTop: Spacing.md, marginBottom: Spacing.lg},
+    vertAddressCard: {flexDirection: 'row', backgroundColor: '#F7F9FB', borderRadius: 10, padding: 6, marginBottom: Spacing.md, alignItems: 'flex-start', borderColor: '#E0E7EF', borderWidth: 1, shadowColor: '#111', shadowOpacity: 0.03, shadowRadius: 2, shadowOffset: {width:0, height:1}, elevation: 1, minHeight: 70, marginTop: 2},
+    circlePick: {
+        width: 11, height: 11, borderRadius: 5.5, backgroundColor: '#16A34A', borderWidth: 1.5, borderColor: '#fff', marginBottom: 0.5, marginTop: 2
+    },
+    circleDrop: {
+        width: 11, height: 11, borderRadius: 5.5, backgroundColor: '#F8713B', borderWidth: 1.5, borderColor: '#fff', marginTop: 0.5, marginBottom: 2
+    },
+    vertDash: {width:1, flex:1, borderRightWidth:1, borderRightColor:'#CBD5E1', borderStyle:'dashed', marginVertical:1, minHeight:7, alignSelf:'center'},
+    currAddrLabel: {fontSize:20, fontWeight:'600', color:'#222B3A', marginBottom:6, fontFamily:'Poppins'},
+    dropInput: {fontSize:15, fontWeight:'500', color:'#64748B', marginTop:5, fontFamily:'Poppins', backgroundColor:'transparent', paddingLeft:0, borderWidth:0, paddingVertical:2, marginBottom:0},
+    hr: {height:1, backgroundColor:'#E5EAF0', marginVertical:2, width:'98%'},
+    pickInput: {fontSize:15, fontWeight:'600', color:'#222B3A', fontFamily:'Poppins', backgroundColor:'transparent', paddingLeft:0, borderWidth:0, paddingVertical:2, marginBottom:1},
+    suggestionDropdown: { position:'absolute', left:0, right:0, top:38, backgroundColor:'#fff', borderRadius:Radius.md, borderColor:Colors.border, borderWidth:1, shadowColor:'#000', shadowOpacity:0.13, shadowRadius:16, zIndex:999, elevation:32, maxHeight:140 },
+    headerWrap: {flexDirection:'row', alignItems:'center', justifyContent:'space-between', paddingHorizontal:13, paddingTop: 6, paddingBottom: 4, height: 56, borderBottomWidth:1, borderBottomColor:'#F1F5F9', backgroundColor:'#fff', shadowColor:'#000', shadowOpacity:0.03, shadowRadius:2, shadowOffset:{width:0, height:1}, elevation:2, marginBottom:4, zIndex:200},
+    headerLogo: {width:34, height:34, borderRadius:8, resizeMode:'cover', backgroundColor:'#fff'},
+    headerTitle: {flex:1, textAlign:'center', fontWeight:'800', fontSize:19, color:'#1A2332', fontFamily:'Poppins'},
+    headerRight: {width:34, height:34, borderRadius:17, alignItems:'center', justifyContent:'center', position:'relative'},
+    badgeDot: {width:10, height:10, borderRadius:5, backgroundColor:'#F8713B', position:'absolute', top:5, right:4, borderColor:'#fff', borderWidth:1.5},
 });
 
 async function getAddressFromCoords(lat, lng) {
