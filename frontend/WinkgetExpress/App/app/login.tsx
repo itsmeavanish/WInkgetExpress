@@ -12,7 +12,7 @@ import {
   ImageBackground,
   Image,
 } from "react-native";
-import { useRouter, Link } from "expo-router";
+import { useRouter } from "expo-router";
 import { useAuth } from "../context/AuthContext";
 import { Colors } from "../constants/colors";
 
@@ -94,9 +94,9 @@ export default function LoginScreen() {
 
           <Text style={styles.switchTxt}>
             {"Don't have an account? "}
-            <Link href="/signup" style={styles.link}>
+            <Text onPress={() => router.push('/signup')} style={styles.link}>
               Sign up
-            </Link>
+            </Text>
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>
