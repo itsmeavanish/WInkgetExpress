@@ -19,7 +19,8 @@ const corsOrigins = process.env.CORS_ORIGIN
       "http://localhost:5173",
       "http://localhost:3000",
       "http://localhost:3001",
-
+      "https://winkget-express-interns-work-56nb-5u6rf604r.vercel.app/",
+      "https://winkget-express-interns-work.vercel.app/",
       // 'http://10.0.2.2:5000', // Android emulator
       "http://172.20.33.200:5000", // Android emulator
 
