@@ -18,7 +18,12 @@
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF"
-      }
+      },
+      "permissions": [
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
+      ],
+      "package": "com.akash_gupta05.winkgetbusiness"
     },
     "web": {},
     "sdkVersion": "54.0.0",
@@ -26,6 +31,12 @@
       "expo-asset",
       "expo-font",
       "expo-location"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "6a0e44cd-fdf2-444d-b323-cc0edc0f051a"
+      }
+    },
+    "owner": "akash_gupta05"
   }
 }

@@ -15,8 +15,9 @@ import {
   ActivityIndicator,
   ImageBackground,
 } from "react-native"
-import { useRouter, Link } from "expo-router"
+import { useRouter } from "expo-router"
 import { useAuth } from "../context/AuthContext"
+import { Colors } from "../constants/colors"
 
 export default function SignupScreen(): JSX.Element {
   const router = useRouter()
@@ -128,9 +129,9 @@ export default function SignupScreen(): JSX.Element {
 
             <Text style={styles.switchTxt}>
               Already have an account?{" "}
-              <Link href="/login" style={styles.link}>
+              <Text onPress={() => router.push('/login')} style={styles.link}>
                 Login
-              </Link>
+              </Text>
             </Text>
           </View>
         </ScrollView>
@@ -167,18 +168,14 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   input: {
-    backgroundColor: "rgba(255, 255, 255, 0.95)",
-    borderWidth: 2,
-    borderColor: "#E5E7EB",
+    backgroundColor: '#F3F4F6', // Grey inputs
+    borderWidth: 0,              // No border
+    borderColor: 'transparent',
     borderRadius: 16,
     padding: 16,
     marginBottom: 16,
     fontSize: 16,
-    shadowColor: "#333333",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
+    shadowColor: 'transparent', // Remove any shadow
   },
   btn: { 
     backgroundColor: Colors.primary,

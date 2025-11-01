@@ -114,7 +114,8 @@ const ProductDetailScreen = ({ route, navigation }) => {
   };
 
   const handleBuyNow = () => {
-    navigation.navigate("Address", {
+    // Navigate to the Order screen (OrderPage is registered as "Order" in the stack)
+    navigation.navigate("Order", {
       product,
       quantity,
     });

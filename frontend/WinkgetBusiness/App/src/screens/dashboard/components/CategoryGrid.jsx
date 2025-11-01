@@ -334,7 +334,7 @@ const CategoryGrid = ({ categories, onPressCategory }) => {
           <FlatList
             data={filteredCategories}
             keyExtractor={(item) => item.name}
-            numColumns={3}
+            numColumns={4}
             contentContainerStyle={styles.modalGrid}
             renderItem={({ item }) => (
               <TouchableOpacity
@@ -392,11 +392,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   card: {
+    // show 3 columns on the main page (approx 32% each)
     width: isTablet ? "23%" : "23%",
     aspectRatio: 1,
     marginBottom: 12,
     borderRadius: 10,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: "#E7F6F9",
     borderWidth: 1,
     borderColor: "#E5E7EB",
     shadowColor: "#000",
@@ -458,14 +459,14 @@ const styles = StyleSheet.create({
   },
   modalContainer: {
     position: "absolute",
-    left: 20,
-    right: 20,
+    left: 10,
+    right: 10,
     top: "14%",
     // center popup modal
     backgroundColor: "#FFFFFF",
     borderRadius: 14,
     paddingTop: 12,
-    paddingHorizontal: 16,
+    paddingHorizontal: 8,
     maxHeight: "72%",
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 6 },
@@ -521,14 +522,14 @@ const styles = StyleSheet.create({
     paddingLeft: 8,
   },
   modalCard: {
-    flex: 1 / 3,
-    padding: 10,
+    flex: 1 / 4,
+    padding: 3,
     alignItems: "center",
   },
   modalCardInner: {
     width: "100%",
-    backgroundColor: "#F8FAFF",
-    borderRadius: 12,
+    backgroundColor: "#E7F6F9",
+    borderRadius: 20,
     paddingVertical: 14,
     alignItems: "center",
   },
@@ -546,8 +547,9 @@ const styles = StyleSheet.create({
     resizeMode: "contain",
   },
   modalName: {
-    fontSize: 12,
+    fontSize: 10,
     color: "#1F2937",
+    fontWeight: "700",
     textAlign: "center",
     paddingHorizontal: 6,
   },

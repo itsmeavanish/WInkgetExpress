@@ -1,15 +1,15 @@
+import Constants from "expo-constants";
 import React, { forwardRef, useImperativeHandle, useRef, useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Modal, Animated, Easing, ScrollView, TextInput, Alert, Dimensions } from 'react-native';
-import MapView, { Marker, Polyline, UrlTile } from 'react-native-maps';
+import { View, Text, StyleSheet, TouchableOpacity, Modal, Animated, Easing, ScrollView, TextInput, Alert, Dimensions, Image, ActivityIndicator } from 'react-native';
+
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { Colors, Spacing, Radius } from '../constants/colors';
 import LoadingOverlay from './LoadingOverlay';
 import { estimateFare as estimateParcelFare, createParcel } from '../services/parcelService';
 import { estimatePackers, createPackersBooking } from '../services/packersService';
 import { estimateFareKm, haversineKm } from '../utils/fareCalculator';
-import { estimateTransport, createTransport } from '../services/transportService';
+import { estimateTransport, createTransport, getTransportById, cancelTransport } from '../services/transportService';
 import { requestPackersMovers } from '../services/api';
-import { getRoutePolyline } from '../app/captain/services/api';
 import { Ionicons } from '@expo/vector-icons';
 import Slider from '@react-native-community/slider';
 
@@ -184,7 +184,10 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
     const maxHeight = screenHeight * 0.9; // 90% maximum for freestyle
 
     // Map configuration
-    const mapTilerKey = process.env.EXPO_PUBLIC_MAPTILER_KEY;
+    // const mapTilerKey = process.env.EXPO_PUBLIC_MAPTILER_KEY;
+
+const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
+
     const tileUrl = mapTilerKey
         ? `https://api.maptiler.com/maps/streets/512/{z}/{x}/{y}.png?key=${mapTilerKey}`
         : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
@@ -247,25 +250,13 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
         setShowEditResults(false);
     };
 
-    // Function to fetch route between pickup and delivery
+    // Function to set a simple straight-line route between pickup and delivery (no network call)
     const fetchRoute = async (pickup, delivery) => {
         if (!pickup || !delivery) return;
-        
-        try {
-            const routeData = await getRoutePolyline(pickup, delivery, 'driving');
-            const coordinates = routeData.coordinates.map(coord => ({
-                latitude: coord[1],
-                longitude: coord[0]
-            }));
-            setRouteCoordinates(coordinates);
-        } catch (error) {
-            console.warn('Failed to fetch route:', error);
-            // Fallback to direct line if routing fails
-            setRouteCoordinates([
-                { latitude: pickup.lat, longitude: pickup.lng },
-                { latitude: delivery.lat, longitude: delivery.lng }
-            ]);
-        }
+        setRouteCoordinates([
+            { latitude: pickup.lat, longitude: pickup.lng },
+            { latitude: delivery.lat, longitude: delivery.lng }
+        ]);
     };
 
     const [step, setStep] = useState(0); // 0: select, 1: details, 2: review
@@ -273,6 +264,30 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
     const [estimatedFare, setEstimatedFare] = useState(null);
     const [fareLoading, setFareLoading] = useState(false);
     const [autoCalculateFare, setAutoCalculateFare] = useState(false);
+    // Transport booking waiting state
+    const [waitingForCaptain, setWaitingForCaptain] = useState(false);
+    const [pendingTransportId, setPendingTransportId] = useState(null);
+    const pollingRef = useRef(null);
+
+    const cancelPendingRide = async () => {
+        if (!pendingTransportId) return;
+        try {
+            setLoading(true);
+            if (pollingRef.current) {
+                clearInterval(pollingRef.current);
+                pollingRef.current = null;
+            }
+            await cancelTransport(pendingTransportId);
+            setWaitingForCaptain(false);
+            setPendingTransportId(null);
+            Alert.alert('Cancelled', 'Your ride request has been cancelled.');
+            close();
+        } catch (e) {
+            Alert.alert('Failed', e?.message || 'Could not cancel the ride.');
+        } finally {
+            setLoading(false);
+        }
+    };
     
     // Packers & Movers specific state
     const [packersStep, setPackersStep] = useState(0); // 0: receiver info, 1: item selection, 2: review
@@ -1187,9 +1202,30 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
                     fareEstimate: fare || 0,
                     distanceKm: distanceKm || 0,
                 });
-                onSuccess && onSuccess({ type: 'transport', id: created?._id });
-                Alert.alert('Request created', 'Your request has been placed.');
-                close();
+                // Start waiting screen instead of navigating immediately
+                if (created?._id) {
+                    setPendingTransportId(created._id);
+                    setWaitingForCaptain(true);
+                    // begin polling for acceptance
+                    if (pollingRef.current) clearInterval(pollingRef.current);
+                    pollingRef.current = setInterval(async () => {
+                        try {
+                            const ride = await getTransportById(created._id);
+                            const status = ride?.status || ride?.data?.status;
+                            if (status && (status === 'accepted' || status === 'assigned' || status === 'ongoing' || status === 'started')) {
+                                clearInterval(pollingRef.current);
+                                pollingRef.current = null;
+                                setWaitingForCaptain(false);
+                                onSuccess && onSuccess({ type: 'transport', id: created._id });
+                                close();
+                            }
+                        } catch (e) {
+                            // keep waiting; network hiccups are ignored
+                        }
+                    }, 3000);
+                } else {
+                    Alert.alert('Request created', 'Your request has been placed.');
+                }
             } else if (service === 'truck') {
                 if (!selectedTruckVehicle) {
                     Alert.alert('Missing Vehicle', 'Please select a truck vehicle'); setLoading(false); return;
@@ -1981,44 +2017,13 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
         <Modal visible={visible} transparent animationType="fade" onRequestClose={close}>
             <LoadingOverlay visible={loading} />
             
-            {/* Map Background */}
+            {/* Map Background (replaced with static image) */}
             <View style={styles.mapBackground}>
-                <MapView 
-                    ref={mapRef} 
+                <Image 
+                    source={require('../assets/images/mapdummy.jpg')} 
                     style={styles.map} 
-                    initialRegion={region}
-                    showsUserLocation={true}
-                    showsMyLocationButton={false}
-                    scrollEnabled={true}
-                    zoomEnabled={true}
-                    pitchEnabled={true}
-                    rotateEnabled={true}
-                >
-                    <UrlTile urlTemplate={tileUrl} maximumZ={19} flipY={false} />
-                    {contextRef.current?.pickup && (
-                        <Marker 
-                            coordinate={{ latitude: contextRef.current.pickup.lat, longitude: contextRef.current.pickup.lng }} 
-                            pinColor={Colors.primary} 
-                            title="Pickup Location"
-                            description={contextRef.current.pickup.address}
-                        />
-                    )}
-                    {contextRef.current?.delivery && (
-                        <Marker 
-                            coordinate={{ latitude: contextRef.current.delivery.lat, longitude: contextRef.current.delivery.lng }} 
-                            pinColor="#FF6B6B" 
-                            title="Delivery Location"
-                            description={contextRef.current.delivery.address}
-                        />
-                    )}
-                    {routeCoordinates.length > 0 && (
-                        <Polyline 
-                            coordinates={routeCoordinates} 
-                            strokeColor="#666666" 
-                            strokeWidth={3} 
-                        />
-                    )}
-                </MapView>
+                    resizeMode="cover" 
+                />
             </View>
 
 
@@ -2243,11 +2248,15 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
                                             styles.serviceCardIconContainer,
                                             service === s.key ? styles.serviceCardIconContainerActive : null
                                         ]}>
-                                            <Ionicons 
-                                                name={s.icon} 
-                                                size={24} 
-                                                color={service === s.key ? '#fff' : Colors.primary} 
-                                            />
+                                            <Image source={
+                                              s.key === 'local_parcel' ? require('../assets/icons/localParcel.png') :
+                                              s.key === 'truck' ? require('../assets/icons/truckBooking.png') :
+                                              s.key === 'bike' ? require('../assets/icons/bikeBooking.png') :
+                                              s.key === 'cab' ? require('../assets/icons/cabBooking.png') :
+                                              s.key === 'all_india_parcel' ? require('../assets/icons/allIndiaParcel.png') :
+                                              s.key === 'packers' ? require('../assets/icons/packersAndMovers.png') :
+                                              null
+                                            } style={{width:32,height:32,resizeMode: 'contain', opacity: service === s.key ? 1 : 0.67}} />
                                         </View>
                                         <Text style={[
                                             styles.serviceCardText, 
@@ -2353,6 +2362,18 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
                         </View>
                     )}
                 </ScrollView>
+                {waitingForCaptain && (
+                    <View style={styles.waitingOverlay}>
+                        <View style={styles.waitingCard}>
+                            <ActivityIndicator size="large" color={Colors.primary} />
+                            <Text style={styles.waitingTitle}>Waiting for a captain to accept…</Text>
+                            <Text style={styles.waitingSubtitle}>Your ride request has been sent. This may take a moment.</Text>
+                            <TouchableOpacity style={styles.cancelRideBtn} onPress={cancelPendingRide}>
+                                <Text style={styles.cancelRideBtnText}>Cancel Ride</Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                )}
             </Animated.View>
         </Modal>
     );
@@ -2606,6 +2627,49 @@ const styles = StyleSheet.create({
         elevation: 4,
         shadowColor: Colors.primary
     },
+    // Waiting overlay for transport booking
+    waitingOverlay: {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        backgroundColor: 'rgba(0,0,0,0.35)',
+        alignItems: 'center',
+        justifyContent: 'center',
+        zIndex: 50
+    },
+    waitingCard: {
+        backgroundColor: '#fff',
+        borderRadius: Radius.lg,
+        padding: Spacing.lg,
+        marginHorizontal: Spacing.lg,
+        alignItems: 'center',
+        gap: Spacing.md,
+        borderWidth: 1,
+        borderColor: Colors.border
+    },
+    waitingTitle: {
+        fontSize: 16,
+        fontWeight: '700',
+        color: Colors.text,
+        textAlign: 'center'
+    },
+    waitingSubtitle: {
+        fontSize: 12,
+        color: Colors.mutedText,
+        textAlign: 'center'
+    },
+    cancelRideBtn: {
+        backgroundColor: '#EF4444',
+        borderRadius: Radius.md,
+        paddingVertical: Spacing.sm,
+        paddingHorizontal: Spacing.lg
+    },
+    cancelRideBtnText: {
+        color: '#fff',
+        fontWeight: '700'
+    },
     // Resize indicator styles
     resizeIndicator: {
         position: 'absolute',
@@ -2645,9 +2709,9 @@ const styles = StyleSheet.create({
     secondaryBtn: { backgroundColor: Colors.background, borderWidth: 1, borderColor: Colors.border, paddingVertical: 12, paddingHorizontal: 18, borderRadius: Radius.lg },
     secondaryBtnTxt: { color: Colors.text, fontWeight: '700' },
     input: { 
-        backgroundColor: '#fff', 
-        borderWidth: 1, 
-        borderColor: Colors.border, 
+        backgroundColor: '#F3F4F6', // light grey
+        borderWidth: 0,             // no border
+        borderColor: 'transparent',
         borderRadius: Radius.md, 
         paddingHorizontal: Spacing.md, 
         paddingVertical: Spacing.sm, 
@@ -2655,10 +2719,8 @@ const styles = StyleSheet.create({
         fontSize: 16,
         color: Colors.text,
         minHeight: 48,
-        shadowColor: Colors.shadow, 
-        shadowOffset: { width: 0, height: 1 }, 
-        shadowOpacity: 0.06, 
-        shadowRadius: 6 
+        shadowColor: 'transparent', // remove shadow
+        fontFamily: 'Poppins',
     },
     multiline: { height: 80, textAlignVertical: 'top' },
     meta: { color: Colors.mutedText },
@@ -3824,13 +3886,13 @@ const styles = StyleSheet.create({
     serviceCard: {
         width: '48%',
         height: 120,
-        backgroundColor: '#fff',
+        backgroundColor: '#F5F5F7', // grey instead of green
         borderRadius: 16,
         padding: Spacing.lg,
         alignItems: 'center',
         justifyContent: 'center',
         borderWidth: 2,
-        borderColor: '#E5E7EB',
+        borderColor: '#E5E7EB', // neutral border
         shadowColor: '#333333',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.08,

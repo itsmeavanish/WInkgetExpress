@@ -1,7 +1,9 @@
 import axios from 'axios'
 
+const API_BASE_URL = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_BASE_URL) || 'http://172.20.33.200:5000'
+
 const api = axios.create({
-  baseURL: 'http://172.20.33.200:5000',
+  baseURL: API_BASE_URL,
 })
 
 api.interceptors.request.use((config) => {
