@@ -19,7 +19,7 @@ const PromotionalBanner = ({ onBannerPress }) => {
   const scrollViewRef = useRef(null);
   const fadeAnim = useRef(new Animated.Value(1)).current;
 
-  const CARD_WIDTH = SCREEN_WIDTH - 55; // 20px margin on each side
+  const CARD_WIDTH = SCREEN_WIDTH - 43; // 20px margin on each side
   const CARD_HEIGHT = Math.min(160, SCREEN_HEIGHT * 0.22); // Responsive height
   const GAP = 13;
 
