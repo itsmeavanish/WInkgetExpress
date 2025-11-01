@@ -10,7 +10,7 @@ const http = require("http").createServer(app);
 const { Server } = require("socket.io");
 const { setIO } = require("./WinkgetExpress/utils/socket");
 const PORT = process.env.PORT || 5000;
-const SERVER_IP = "0.0.0.0"; // Bind to all interfaces for emulator access
+const SERVER_IP = process.env.SERVER_IP || "localhost"; // Bind to all interfaces for emulator access
 
 // Configure CORS to allow credentials
 const corsOrigins = process.env.CORS_ORIGIN
@@ -77,7 +77,10 @@ app.use("/api/auth", require("./WinkgetExpress/routes/auth"));
 app.use("/api/parcels", require("./WinkgetExpress/routes/parcelRoutes"));
 app.use("/api/transport", require("./WinkgetExpress/routes/transportRoutes"));
 app.use("/api/packers", require("./WinkgetExpress/routes/packersMoveRoutes"));
-
+app.use(
+  "/api/captain-matching",
+  require("./WinkgetExpress/routes/captainMatching")
+);
 // Winkget Business APIs
 app.use("/api/business/auth", require("./WinkgetBusiness/routes/auth"));
 app.use("/api/business/vendors", require("./WinkgetBusiness/routes/vendors"));
@@ -90,7 +93,29 @@ app.use(
   require("./WinkgetBusiness/routes/categories")
 );
 
+app.use("/api/auth", require("./WinkgetExpress/routes/auth"));
+app.use("/api/parcels", require("./WinkgetExpress/routes/parcelRoutes"));
+app.use("/api/transport", require("./WinkgetExpress/routes/transportRoutes"));
+app.use("/api/packers", require("./WinkgetExpress/routes/packersMoveRoutes"));
+app.use(
+  "/api/captain-matching",
+  require("./WinkgetExpress/routes/captainMatching")
+);
+
 //captain routing
+
+app.use(
+  "/api/v1/captain/auth",
+  require("./WinkgetExpress/routes/captain.auth.routes")
+);
+app.use(
+  "/api/v1/captain/trips",
+  require("./WinkgetExpress/routes/captain.trip.routes")
+);
+app.use(
+  "/api/v1/captain",
+  require("./WinkgetExpress/routes/captain.misc.routes")
+);
 
 app.use("/api/auth/agent", agentRoutes);
 app.use("/api/agents", require("./WinkgetExpress/routes/agents"));

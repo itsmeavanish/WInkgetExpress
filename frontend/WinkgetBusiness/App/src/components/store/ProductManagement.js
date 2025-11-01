@@ -212,7 +212,7 @@ const ProductManagement = ({
                 onPress={() => {
                   handleAddToCart(product);
                   // navigate to checkout with the product (best-effort)
-                  navigation.navigate("Checkout", { product });
+                  navigation.navigate("Order", { product });
                 }}
                 activeOpacity={0.9}
               >
