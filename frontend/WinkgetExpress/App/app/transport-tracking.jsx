@@ -258,8 +258,7 @@ export default function TransportTrackingScreen() {
                     </Text>
                     {(trip.captainRef.vehicleType || trip.captainRef.vehicleSubType) && (
                       <Text style={styles.captainMeta}>
-                        {trip.captainRef.vehicleType}
-                        {trip.captainRef.vehicleSubType ? ` • ${trip.captainRef.vehicleSubType}` : ''}
+                        {[trip.captainRef.vehicleType, trip.captainRef.vehicleSubType].filter(Boolean).join(' • ')}
                       </Text>
                     )}
                   </View>
@@ -293,7 +292,6 @@ export default function TransportTrackingScreen() {
                   <Text style={styles.routeAddress}>{trip.pickup?.address}</Text>
                 </View>
               </View>
-              <View style={styles.routeLine} />
               <View style={styles.routePoint}>
                 <View style={[styles.routeDot, { backgroundColor: '#FF3B30' }]} />
                 <View style={styles.routeInfo}>
@@ -312,17 +310,29 @@ export default function TransportTrackingScreen() {
             </View>
             <View style={styles.infoGrid}>
               <View style={styles.infoItem}>
+                <Text style={styles.infoLabel}>Vehicle Type</Text>
+                <Text style={styles.infoValue}>{trip.vehicleType === 'bike' ? 'Bike' : trip.vehicleType === 'cab' ? 'Cab' : 'Truck'}</Text>
+              </View>
+              {trip.vehicleSubType && (
+                <View style={styles.infoItem}>
+                  <Text style={styles.infoLabel}>Vehicle Sub Type</Text>
+                  <Text style={styles.infoValue}>{trip.vehicleSubType}</Text>
+                </View>
+              )}
+              <View style={styles.infoItem}>
+                <Text style={styles.infoLabel}>Distance</Text>
+                <Text style={styles.infoValue}>{trip.distanceKm || 0} km</Text>
+              </View>
+              <View style={styles.infoItem}>
                 <Text style={styles.infoLabel}>Fare</Text>
                 <Text style={styles.infoValue}>₹{trip.fareEstimate}</Text>
               </View>
-              <View style={styles.infoItem}>
-                <Text style={styles.infoLabel}>Vehicle</Text>
-                <Text style={styles.infoValue}>{trip.vehicleType}</Text>
-              </View>
-              <View style={styles.infoItem}>
-                <Text style={styles.infoLabel}>Distance</Text>
-                <Text style={styles.infoValue}>{trip.distanceKm} km</Text>
-              </View>
+              {trip.paymentStatus && (
+                <View style={styles.infoItem}>
+                  <Text style={styles.infoLabel}>Payment Status</Text>
+                  <Text style={styles.infoValue}>{trip.paymentStatus}</Text>
+                </View>
+              )}
             </View>
           </View>
 
@@ -488,15 +498,8 @@ const styles = StyleSheet.create({
     width: 12,
     height: 12,
     borderRadius: 6,
-    marginTop: 6,
+    marginTop: 4,
     marginRight: Spacing.md
-  },
-  routeLine: {
-    width: 2,
-    height: 20,
-    backgroundColor: Colors.border,
-    marginLeft: 11,
-    marginBottom: Spacing.sm
   },
   routeInfo: {
     flex: 1
@@ -513,7 +516,7 @@ const styles = StyleSheet.create({
     color: Colors.text,
     fontWeight: '600',
     marginTop: 2,
-    lineHeight: 20
+    lineHeight: 18
   },
   // Info Grid
   infoGrid: {

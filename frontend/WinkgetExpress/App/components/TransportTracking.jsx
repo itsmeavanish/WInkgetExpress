@@ -152,7 +152,7 @@ const styles = StyleSheet.create({
 	detailRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: Spacing.sm },
 	detailLabel: { color: Colors.mutedText },
 	detailValue: { color: Colors.text, fontWeight: '600' },
-	locationRow: { marginBottom: Spacing.sm },
+	locationRow: { marginBottom: 6 },
 	locationLabel: { color: Colors.mutedText, fontSize: 12, marginBottom: 2 },
 	locationValue: { color: Colors.text, fontWeight: '500' },
 	captainRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, marginBottom: Spacing.sm },

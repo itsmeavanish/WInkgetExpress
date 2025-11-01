@@ -6,6 +6,26 @@ import { getPackersById } from '../services/packersService';
 import { Colors, Spacing, Radius } from '../constants/colors';
 import { Ionicons } from '@expo/vector-icons';
 
+// Household items mapping for better display
+const HOUSEHOLD_ITEMS_MAP = {
+  'bed': 'Bed',
+  'sofa': 'Sofa',
+  'chair': 'Chair',
+  'table': 'Table',
+  'dining_set': 'Dining Set',
+  'wardrobe': 'Wardrobe',
+  'fridge': 'Refrigerator',
+  'tv': 'TV',
+  'washing_machine': 'Washing Machine',
+  'ac': 'Air Conditioner',
+  'microwave': 'Microwave',
+  'cartons': 'Cartons',
+  'packets': 'Packets',
+  'pouches': 'Pouches',
+  'bags': 'Bags',
+  'boxes': 'Boxes',
+};
+
 const STATUS_CONFIG = {
   pending: { 
     label: 'Pending', 
@@ -196,7 +216,6 @@ export default function PackersTrackingScreen() {
                   <Text style={styles.routeAddress}>{booking.pickup?.address}</Text>
                 </View>
               </View>
-              <View style={styles.routeLine} />
               <View style={styles.routePoint}>
                 <View style={[styles.routeDot, { backgroundColor: '#FF3B30' }]} />
                 <View style={styles.routeInfo}>
@@ -238,18 +257,24 @@ export default function PackersTrackingScreen() {
               <Text style={styles.cardTitle}>Items to Move ({totalItems})</Text>
             </View>
             <View style={styles.itemsContainer}>
-              {Object.entries(booking.selectedItems || {}).map(([itemId, qty]) => (
-                <View key={itemId} style={styles.itemRow}>
-                  <View style={styles.itemInfo}>
-                    <Text style={styles.itemName}>{itemId}</Text>
-                    <Text style={styles.itemQuantity}>×{qty}</Text>
+              {Object.entries(booking.selectedItems || {}).map(([itemId, qty]) => {
+                const itemDisplayName = HOUSEHOLD_ITEMS_MAP[itemId] || itemId.charAt(0).toUpperCase() + itemId.slice(1).replace(/_/g, ' ');
+                return (
+                  <View key={itemId} style={styles.itemRow}>
+                    <View style={styles.itemInfo}>
+                      <Text style={styles.itemName}>{itemDisplayName}</Text>
+                      <Text style={styles.itemQuantity}>×{qty}</Text>
+                    </View>
+                    <View style={styles.itemBadge}>
+                      <Text style={styles.itemBadgeText}>{qty}</Text>
+                    </View>
                   </View>
-                  <View style={styles.itemBadge}>
-                    <Text style={styles.itemBadgeText}>{qty}</Text>
-                  </View>
-                </View>
-              ))}
+                );
+              })}
             </View>
+            {totalItems === 0 && (
+              <Text style={styles.emptyItemsText}>No items selected</Text>
+            )}
           </View>
 
           {/* Fare Card */}
@@ -447,15 +472,8 @@ const styles = StyleSheet.create({
     width: 12,
     height: 12,
     borderRadius: 6,
-    marginTop: 6,
+    marginTop: 4,
     marginRight: Spacing.md
-  },
-  routeLine: {
-    width: 2,
-    height: 20,
-    backgroundColor: Colors.border,
-    marginLeft: 11,
-    marginBottom: Spacing.sm
   },
   routeInfo: {
     flex: 1
@@ -472,7 +490,7 @@ const styles = StyleSheet.create({
     color: Colors.text,
     fontWeight: '600',
     marginTop: 2,
-    lineHeight: 20
+    lineHeight: 18
   },
   // Info Grid
   infoGrid: {
@@ -539,6 +557,13 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 12,
     fontWeight: '700'
+  },
+  emptyItemsText: {
+    fontSize: 14,
+    color: Colors.mutedText,
+    textAlign: 'center',
+    paddingVertical: Spacing.md,
+    fontStyle: 'italic'
   },
   // Fare
   fareContainer: {
