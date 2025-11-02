@@ -129,7 +129,7 @@ const captainSchema = new Schema({
 // Create 2dsphere index for geospatial queries
 captainSchema.index({ location: '2dsphere' });
 
-const Captain = mongoose.model('Captain', captainSchema);
+const Captain = mongoose.model('Agents', captainSchema);
 
 module.exports = { Captain };
 
