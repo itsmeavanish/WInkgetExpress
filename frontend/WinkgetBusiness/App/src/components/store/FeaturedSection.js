@@ -20,6 +20,8 @@ const FeaturedSection = ({
   promotions = [],
   onPromoteProduct,
   onViewPromotions,
+  onProductPress,
+  navigation,
 }) => {
   const [activeTab, setActiveTab] = useState("featured"); // 'featured' or 'promotions'
 
@@ -110,8 +112,18 @@ const FeaturedSection = ({
   };
 
   const renderFeaturedProduct = ({ item: product }) => (
-    <TouchableOpacity style={styles.featuredProductCard}>
-      <Card style={styles.productCard} elevation={2}>
+    <TouchableOpacity 
+      style={styles.featuredProductCard}
+      onPress={() => {
+        if (onProductPress) {
+          onProductPress(product);
+        } else if (navigation) {
+          navigation.navigate("ProductDetail", { product });
+        }
+      }}
+      activeOpacity={0.8}
+    >
+      <Card style={styles.productCard} elevation={0}>
         <View style={styles.productImageContainer}>
           <Image source={{ uri: product.image }} style={styles.productImage} />
           {product.isPromoted && (
@@ -349,6 +361,7 @@ const styles = StyleSheet.create({
   productCard: {
     borderRadius: 12,
     overflow: "hidden",
+    backgroundColor: "#F8F8F3",
   },
   productImageContainer: {
     position: "relative",
@@ -439,6 +452,7 @@ const styles = StyleSheet.create({
   promotionCardContent: {
     borderRadius: 12,
     overflow: "hidden",
+    backgroundColor: "#F8F8F3",
   },
   promotionImage: {
     width: "100%",

@@ -9,11 +9,13 @@ import {
   ActivityIndicator,
   Alert,
   Linking,
+  FlatList,
+  Dimensions,
 } from "react-native";
-import { Card, Title, Paragraph, Button } from "react-native-paper";
-import { LinearGradient } from "expo-linear-gradient";
-import { Ionicons } from "@expo/vector-icons";
-import api, { API_ENDPOINTS } from "../../config/api";
+import { Card, Title, Paragraph, Button } from 'react-native-paper';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
+import api, { API_ENDPOINTS } from '../../config/api';
 
 const VendorStoreScreen = ({ route, navigation }) => {
   const {
@@ -836,6 +838,75 @@ const VendorStoreScreen = ({ route, navigation }) => {
     const postsToShow = realPosts.length > 0 ? realPosts : demoPosts;
     const isDemoMode = realPosts.length === 0;
 
+    // Calculate square card size based on screen width
+    const screenWidth = Dimensions.get("window").width;
+    const containerPadding = 16;
+    const gap = 12;
+    const cardSize = Math.floor((screenWidth - containerPadding * 2 - gap) / 2);
+
+    const renderPostCard = ({ item: post, index }) => {
+      const postTitle =
+        typeof post === "string"
+          ? `Post ${index + 1}`
+          : post.title || `Post ${index + 1}`;
+      const postImage =
+        typeof post === "string" ? post : post.image || "";
+      const postDescription =
+        typeof post === "string" ? "Business post" : post.description || "";
+      const postDate =
+        typeof post === "string" ? "Recent" : post.date || "Recent";
+      const postLikes = typeof post === "string" ? 0 : post.likes || 0;
+      const postComments = typeof post === "string" ? 0 : post.comments || 0;
+
+      return (
+        <TouchableOpacity
+          style={[styles.postCard, { width: cardSize, height: cardSize }]}
+          activeOpacity={0.8}
+          onPress={() => {
+            Alert.alert(postTitle, postDescription, [{ text: "OK" }]);
+          }}
+        >
+          <Image
+            source={{ uri: postImage }}
+            style={styles.postCardImage}
+            resizeMode="cover"
+            onError={() => {
+              console.log("Error loading post image:", post);
+            }}
+          />
+          <LinearGradient
+            colors={["transparent", "rgba(0,0,0,0.7)"]}
+            style={styles.postCardGradient}
+          >
+            <View style={styles.postCardOverlay}>
+              <Text style={styles.postCardTitle} numberOfLines={2}>
+                {postTitle}
+              </Text>
+              <View style={styles.postCardFooter}>
+                <View style={styles.postCardStats}>
+                  <View style={styles.postStat}>
+                    <Ionicons name="heart" size={12} color="#FFFFFF" />
+                    <Text style={styles.postStatTextWhite}>
+                      {postLikes}
+                    </Text>
+                  </View>
+                  <View style={styles.postStat}>
+                    <Ionicons name="chatbubble" size={12} color="#FFFFFF" />
+                    <Text style={styles.postStatTextWhite}>
+                      {postComments}
+                    </Text>
+                  </View>
+                </View>
+                <Text style={styles.postCardDate} numberOfLines={1}>
+                  {postDate}
+                </Text>
+              </View>
+            </View>
+          </LinearGradient>
+        </TouchableOpacity>
+      );
+    };
+
     return (
       <View style={styles.postsContainer}>
         <View style={styles.postsHeader}>
@@ -851,60 +922,16 @@ const VendorStoreScreen = ({ route, navigation }) => {
           )}
         </View>
 
-        <ScrollView showsVerticalScrollIndicator={false}>
-          {postsToShow.map((post, index) => (
-            <TouchableOpacity
-              key={post.id || index}
-              style={styles.postCard}
-              activeOpacity={0.8}
-              onPress={() => {
-                Alert.alert(
-                  post.title || `Post ${index + 1}`,
-                  post.description || "Viewing post details",
-                  [{ text: "OK" }]
-                );
-              }}
-            >
-              <Image
-                source={{ uri: typeof post === "string" ? post : post.image }}
-                style={styles.postCardImage}
-                resizeMode="cover"
-                onError={() => {
-                  console.log("Error loading post image:", post);
-                }}
-              />
-              <View style={styles.postCardContent}>
-                <Text style={styles.postCardTitle}>
-                  {typeof post === "string" ? `Post ${index + 1}` : post.title}
-                </Text>
-                <Text style={styles.postCardDescription}>
-                  {typeof post === "string"
-                    ? "Business post"
-                    : post.description}
-                </Text>
-                <View style={styles.postCardFooter}>
-                  <Text style={styles.postCardDate}>
-                    {typeof post === "string" ? "Recent" : post.date}
-                  </Text>
-                  <View style={styles.postCardStats}>
-                    <View style={styles.postStat}>
-                      <Ionicons name="heart" size={14} color="#EF4444" />
-                      <Text style={styles.postStatText}>
-                        {typeof post === "string" ? "0" : post.likes}
-                      </Text>
-                    </View>
-                    <View style={styles.postStat}>
-                      <Ionicons name="chatbubble" size={14} color="#6B7280" />
-                      <Text style={styles.postStatText}>
-                        {typeof post === "string" ? "0" : post.comments}
-                      </Text>
-                    </View>
-                  </View>
-                </View>
-              </View>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
+        <FlatList
+          data={postsToShow}
+          renderItem={renderPostCard}
+          keyExtractor={(item, index) => `post-${item.id || index}`}
+          numColumns={2}
+          scrollEnabled={false}
+          contentContainerStyle={styles.postsGrid}
+          columnWrapperStyle={styles.postsRow}
+          showsVerticalScrollIndicator={false}
+        />
       </View>
     );
   };
@@ -1635,13 +1662,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-around",
     paddingHorizontal: 20,
-    paddingVertical: 20,
-    backgroundColor: "#FBFBFF",
+    paddingVertical: 5,
+    backgroundColor: '#FBFBFF',
     borderBottomWidth: 1,
-    borderBottomColor: "#F3F4F6",
+    borderBottomColor: '#F3F4F6',
   },
   contactActionButton: {
-    alignItems: "center",
+    alignItems: 'center',
     paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: 8,
@@ -1651,9 +1678,9 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: "#EEF2FF",
-    justifyContent: "center",
-    alignItems: "center",
+    backgroundColor: '#EEF2FF',
+    justifyContent: 'center',
+    alignItems: 'center',
     marginBottom: 4,
     borderWidth: 1,
     borderColor: "#E8EDF8",
@@ -1958,38 +1985,54 @@ const styles = StyleSheet.create({
     color: "#F59E0B",
     fontWeight: "600",
   },
+  postsGrid: {
+    paddingBottom: 8,
+  },
+  postsRow: {
+    justifyContent: "space-between",
+    marginBottom: 12,
+  },
   postCard: {
     backgroundColor: "#FFFFFF",
-    borderRadius: 12,
-    marginBottom: 16,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: "#E5E7EB",
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    elevation: 4,
     overflow: "hidden",
+    position: "relative",
   },
   postCardImage: {
     width: "100%",
-    height: 200,
+    height: "100%",
+    position: "absolute",
+    top: 0,
+    left: 0,
   },
-  postCardContent: {
-    padding: 16,
+  postCardGradient: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: "50%",
+  },
+  postCardOverlay: {
+    flex: 1,
+    justifyContent: "flex-end",
+    padding: 12,
   },
   postCardTitle: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#1F2937",
-    marginBottom: 8,
-    lineHeight: 22,
-  },
-  postCardDescription: {
     fontSize: 14,
-    color: "#6B7280",
-    marginBottom: 12,
-    lineHeight: 20,
+    fontWeight: "700",
+    color: "#FFFFFF",
+    marginBottom: 8,
+    lineHeight: 18,
+    textShadowColor: "rgba(0, 0, 0, 0.5)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
   },
   postCardFooter: {
     flexDirection: "row",
@@ -1997,14 +2040,17 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   postCardDate: {
-    fontSize: 12,
-    color: "#9CA3AF",
+    fontSize: 10,
+    color: "rgba(255, 255, 255, 0.9)",
     fontWeight: "500",
+    textShadowColor: "rgba(0, 0, 0, 0.5)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 2,
   },
   postCardStats: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 16,
+    gap: 10,
   },
   postStat: {
     flexDirection: "row",
@@ -2015,6 +2061,14 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: "#6B7280",
     fontWeight: "500",
+  },
+  postStatTextWhite: {
+    fontSize: 11,
+    color: "#FFFFFF",
+    fontWeight: "600",
+    textShadowColor: "rgba(0, 0, 0, 0.5)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 2,
   },
   // About/Services Section Styles
   aboutServicesContainer: {

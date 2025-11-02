@@ -236,6 +236,15 @@ const DashboardScreen = ({ navigation }) => {
           <QuickLinksSection onPressLink={handleQuickLinkPress} />
         </FadeInUpView>
 
+        {/* Justdial Banner - Business Listing */}
+        <FadeInUpView delay={260}>
+          <JustdialBanner
+            onPress={() => {
+              handleAdvertisePress();
+            }}
+          />
+        </FadeInUpView>
+
         {/* Trending Services */}
         {/* <FadeInUpView delay={260}>
           <TrendingServicesSection
@@ -263,13 +272,13 @@ const DashboardScreen = ({ navigation }) => {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#F8FAFC" },
-  content: { padding: 20 },
+  content: { padding: 15 },
   categoriesSection: { marginBottom: 8 },
-  sectionHeader: { marginBottom: 16, paddingHorizontal: 4 },
+  sectionHeader: { marginBottom:4, paddingHorizontal: 4 },
   sectionTitleContainer: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 4,
+    marginBottom: 2,
   },
   logoContainer: {
     width: 35,

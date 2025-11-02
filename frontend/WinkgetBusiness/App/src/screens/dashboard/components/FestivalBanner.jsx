@@ -1,54 +1,77 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Dimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const isTablet = SCREEN_WIDTH > 768;
 
 const FestivalBanner = ({ onPress }) => {
   return (
     <TouchableOpacity 
       style={styles.container} 
-      activeOpacity={0.8}
+      activeOpacity={0.9}
       onPress={onPress}
     >
       <LinearGradient
-        colors={['#3B82F6', '#E0F2FE']}
+        colors={['#4F46E5', '#7C3AED', '#EC4899']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
         style={styles.gradient}
       >
+        {/* Decorative background elements */}
+        <View style={styles.decorativeCircle1} />
+        <View style={styles.decorativeCircle2} />
+        <View style={styles.decorativeCircle3} />
+        
         <View style={styles.content}>
           <View style={styles.textSection}>
-            <Text style={styles.mainTitle}>Make Every Festival</Text>
-            <Text style={styles.mainTitle}>Grand & Glorious!</Text>
-            <Text style={styles.subtitle}>Book the Best Mandap Decorators</Text>
-            <Text style={styles.subtitle}>near you</Text>
+            <View style={styles.iconBadge}>
+              <Ionicons name="sparkles" size={18} color="#FCD34D" />
+            </View>
             
-            <TouchableOpacity style={styles.exploreButton}>
+            <Text style={styles.mainTitle}>Make Every Festival</Text>
+            <Text style={styles.mainTitleBold}>Grand & Glorious!</Text>
+            
+            <View style={styles.subtitleContainer}>
+              <Text style={styles.subtitle}>Book the Best Mandap Decorators</Text>
+              <Text style={styles.subtitle}>near you</Text>
+            </View>
+            
+            <TouchableOpacity 
+              style={styles.exploreButton}
+              activeOpacity={0.8}
+              onPress={onPress}
+            >
               <Text style={styles.exploreText}>Explore Now</Text>
+              <Ionicons name="arrow-forward" size={16} color="#7C3AED" style={styles.arrowIcon} />
             </TouchableOpacity>
           </View>
           
           <View style={styles.visualSection}>
             <View style={styles.mandapContainer}>
-              {/* Mandap structure */}
+              {/* Enhanced Mandap structure */}
               <View style={styles.mandapFrame}>
                 <View style={styles.mandapTop} />
                 <View style={styles.mandapLeft} />
                 <View style={styles.mandapRight} />
                 <View style={styles.mandapBack} />
+                <View style={styles.mandapFabric} />
               </View>
               
-              {/* Decorative elements */}
+              {/* Enhanced decorative lanterns */}
               <View style={styles.lantern1}>
-                <Ionicons name="bulb" size={12} color="#F59E0B" />
+                <View style={styles.lanternGlow} />
+                <Ionicons name="bulb" size={14} color="#FCD34D" />
               </View>
               <View style={styles.lantern2}>
-                <Ionicons name="bulb" size={10} color="#F59E0B" />
-              </View>
-              <View style={styles.lantern3}>
-                <Ionicons name="bulb" size={8} color="#F59E0B" />
+                <View style={styles.lanternGlow} />
+                <Ionicons name="bulb" size={12} color="#FCD34D" />
               </View>
               
-              {/* Flower garlands */}
+              {/* Enhanced flower garlands */}
               <View style={styles.garland1}>
+                <View style={styles.flower} />
                 <View style={styles.flower} />
                 <View style={styles.flower} />
                 <View style={styles.flower} />
@@ -57,10 +80,24 @@ const FestivalBanner = ({ onPress }) => {
                 <View style={styles.flower} />
                 <View style={styles.flower} />
                 <View style={styles.flower} />
+                <View style={styles.flower} />
               </View>
               
-              {/* Platform */}
-              <View style={styles.platform} />
+              {/* Enhanced platform */}
+              <View style={styles.platform}>
+                <View style={styles.platformPattern} />
+              </View>
+              
+              {/* Sparkle effects */}
+              <View style={styles.sparkle1}>
+                <Ionicons name="star" size={8} color="#FCD34D" />
+              </View>
+              <View style={styles.sparkle2}>
+                <Ionicons name="star" size={6} color="#FCD34D" />
+              </View>
+              <View style={styles.sparkle3}>
+                <Ionicons name="star" size={7} color="#FCD34D" />
+              </View>
             </View>
           </View>
         </View>
@@ -71,163 +108,291 @@ const FestivalBanner = ({ onPress }) => {
 
 const styles = StyleSheet.create({
   container: {
-    marginHorizontal: 5,
+    marginHorizontal: isTablet ? 20 : 5,
     marginVertical: 16,
-    borderRadius: 16,
+    borderRadius: 20,
     overflow: 'hidden',
-    elevation: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
+    elevation: 8,
+    shadowColor: '#7C3AED',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
   },
   gradient: {
-    padding: 20,
-    minHeight: 140,
+    padding: isTablet ? 28 : 24,
+    minHeight: isTablet ? 180 : 160,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  decorativeCircle1: {
+    position: 'absolute',
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    top: -40,
+    right: -40,
+  },
+  decorativeCircle2: {
+    position: 'absolute',
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    bottom: -20,
+    left: -20,
+  },
+  decorativeCircle3: {
+    position: 'absolute',
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    top: '50%',
+    right: 50,
   },
   content: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    position: 'relative',
+    zIndex: 1,
   },
   textSection: {
     flex: 1,
-    paddingRight: 16,
+    paddingRight: isTablet ? 24 : 16,
+  },
+  iconBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(252, 211, 77, 0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(252, 211, 77, 0.3)',
   },
   mainTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: 'white',
+    fontSize: isTablet ? 24 : 20,
+    fontWeight: '600',
+    color: 'rgba(255, 255, 255, 0.95)',
     marginBottom: 2,
+    letterSpacing: 0.5,
+  },
+  mainTitleBold: {
+    fontSize: isTablet ? 24 : 20,
+    fontWeight: 'bold',
+    color: '#FFFFFF',
+    marginBottom: 12,
+    letterSpacing: 0.5,
+    textShadowColor: 'rgba(0, 0, 0, 0.2)',
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 4,
+  },
+  subtitleContainer: {
+    marginBottom: 16,
   },
   subtitle: {
-    fontSize: 12,
-    color: 'rgba(255, 255, 255, 0.9)',
+    fontSize: isTablet ? 14 : 12,
+    color: 'rgba(255, 255, 255, 0.92)',
     marginBottom: 2,
+    fontWeight: '500',
+    lineHeight: 18,
   },
   exploreButton: {
-    backgroundColor: '#1F2937',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: isTablet ? 20 : 18,
+    paddingVertical: isTablet ? 14 : 12,
+    borderRadius: 12,
     alignSelf: 'flex-start',
-    marginTop: 12,
+    marginTop: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 5,
   },
   exploreText: {
-    color: 'white',
-    fontSize: 14,
-    fontWeight: '600',
+    color: '#7C3AED',
+    fontSize: isTablet ? 15 : 14,
+    fontWeight: '700',
+    marginRight: 6,
+  },
+  arrowIcon: {
+    marginLeft: 2,
   },
   visualSection: {
     alignItems: 'center',
     justifyContent: 'center',
+    minWidth: isTablet ? 140 : 100,
   },
   mandapContainer: {
     position: 'relative',
-    width: 80,
-    height: 80,
+    width: isTablet ? 100 : 85,
+    height: isTablet ? 100 : 85,
     alignItems: 'center',
     justifyContent: 'center',
   },
   mandapFrame: {
     position: 'absolute',
-    width: 60,
-    height: 50,
+    width: isTablet ? 70 : 65,
+    height: isTablet ? 55 : 50,
   },
   mandapTop: {
     position: 'absolute',
     top: 0,
-    left: 10,
-    right: 10,
-    height: 4,
-    backgroundColor: '#F59E0B',
-    borderRadius: 2,
+    left: 12,
+    right: 12,
+    height: 5,
+    backgroundColor: '#FCD34D',
+    borderRadius: 3,
+    shadowColor: '#FCD34D',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.5,
+    shadowRadius: 4,
+    elevation: 3,
   },
   mandapLeft: {
     position: 'absolute',
     left: 0,
-    top: 4,
-    width: 4,
-    height: 40,
-    backgroundColor: '#F59E0B',
+    top: 5,
+    width: 5,
+    height: isTablet ? 45 : 40,
+    backgroundColor: '#FCD34D',
+    borderRadius: 2,
   },
   mandapRight: {
     position: 'absolute',
     right: 0,
-    top: 4,
-    width: 4,
-    height: 40,
-    backgroundColor: '#F59E0B',
+    top: 5,
+    width: 5,
+    height: isTablet ? 45 : 40,
+    backgroundColor: '#FCD34D',
+    borderRadius: 2,
   },
   mandapBack: {
     position: 'absolute',
     bottom: 0,
-    left: 4,
-    right: 4,
-    height: 4,
-    backgroundColor: '#F59E0B',
+    left: 5,
+    right: 5,
+    height: 5,
+    backgroundColor: '#FCD34D',
+    borderRadius: 3,
+  },
+  mandapFabric: {
+    position: 'absolute',
+    top: 10,
+    left: 8,
+    right: 8,
+    bottom: 8,
+    backgroundColor: 'rgba(252, 211, 77, 0.2)',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(252, 211, 77, 0.4)',
   },
   lantern1: {
     position: 'absolute',
-    top: 8,
-    left: 15,
-    width: 16,
-    height: 16,
+    top: 10,
+    left: 18,
+    width: isTablet ? 20 : 18,
+    height: isTablet ? 20 : 18,
     backgroundColor: '#F59E0B',
-    borderRadius: 8,
+    borderRadius: isTablet ? 10 : 9,
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: '#F59E0B',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.6,
+    shadowRadius: 4,
+    elevation: 4,
   },
   lantern2: {
     position: 'absolute',
-    top: 12,
-    right: 10,
-    width: 12,
-    height: 12,
+    top: 14,
+    right: 12,
+    width: isTablet ? 16 : 14,
+    height: isTablet ? 16 : 14,
     backgroundColor: '#F59E0B',
-    borderRadius: 6,
+    borderRadius: isTablet ? 8 : 7,
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: '#F59E0B',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.6,
+    shadowRadius: 4,
+    elevation: 4,
   },
-  lantern3: {
+  lanternGlow: {
     position: 'absolute',
-    top: 16,
-    left: 5,
-    width: 10,
-    height: 10,
-    backgroundColor: '#F59E0B',
-    borderRadius: 5,
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: '100%',
+    height: '100%',
+    borderRadius: 999,
+    backgroundColor: 'rgba(252, 211, 77, 0.3)',
   },
   garland1: {
     position: 'absolute',
-    top: 20,
-    left: 8,
+    top: 24,
+    left: 10,
     flexDirection: 'row',
-    gap: 4,
+    gap: 3,
   },
   garland2: {
     position: 'absolute',
-    top: 25,
-    right: 8,
+    top: 28,
+    right: 10,
     flexDirection: 'row',
-    gap: 4,
+    gap: 3,
   },
   flower: {
-    width: 6,
-    height: 6,
+    width: isTablet ? 7 : 6,
+    height: isTablet ? 7 : 6,
     backgroundColor: '#F59E0B',
-    borderRadius: 3,
+    borderRadius: isTablet ? 3.5 : 3,
+    shadowColor: '#F59E0B',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.5,
+    shadowRadius: 2,
   },
   platform: {
     position: 'absolute',
     bottom: 0,
-    left: 8,
-    right: 8,
-    height: 8,
+    left: 10,
+    right: 10,
+    height: isTablet ? 10 : 8,
     backgroundColor: '#F59E0B',
     borderRadius: 4,
+    shadowColor: '#F59E0B',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.4,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  platformPattern: {
+    position: 'absolute',
+    top: 2,
+    left: 4,
+    right: 4,
+    height: 2,
+    backgroundColor: 'rgba(252, 211, 77, 0.6)',
+    borderRadius: 1,
+  },
+  sparkle1: {
+    position: 'absolute',
+    top: 5,
+    right: 20,
+  },
+  sparkle2: {
+    position: 'absolute',
+    top: 40,
+    left: 5,
+  },
+  sparkle3: {
+    position: 'absolute',
+    bottom: 15,
+    right: 5,
   },
 });
 
