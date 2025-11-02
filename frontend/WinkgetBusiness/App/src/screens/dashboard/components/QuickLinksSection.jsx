@@ -62,7 +62,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   header: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 1,
     marginBottom: 16,
   },
   titleContainer: {
@@ -74,15 +74,15 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: 'bold',
     color: '#1F2937',
-    marginLeft: 8,
+    marginLeft: 4,
   },
   subtitle: {
     fontSize: 14,
     color: '#6B7280',
-    marginLeft: 28,
+    marginLeft: 24,
   },
   scrollView: {
-    paddingLeft: 20,
+    paddingLeft: 6,
   },
   scrollContent: {
     paddingRight: 20,
@@ -91,18 +91,13 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 12,
     paddingVertical: 12,
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     marginRight: 12,
     borderWidth: 1,
     borderColor: '#E5E7EB',
     alignItems: 'center',
     justifyContent: 'center',
     minWidth: 80,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
   },
   iconContainer: {
     width: 32,
