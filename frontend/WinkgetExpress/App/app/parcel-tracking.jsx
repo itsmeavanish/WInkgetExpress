@@ -7,37 +7,37 @@ import { Ionicons } from '@expo/vector-icons';
 import { getParcelTracking, verifyOtp, confirmPayment, getCaptainById } from '../services/parcelService';
 
 const STATUS_CONFIG = {
-  pending: { 
-    label: 'Pending', 
-    color: '#FFA500', 
+  pending: {
+    label: 'Pending',
+    color: '#FFA500',
     icon: '⏳',
     bgColor: '#FFF4E6',
     description: 'Waiting for captain assignment'
   },
-  accepted: { 
-    label: 'Accepted', 
-    color: '#007AFF', 
+  accepted: {
+    label: 'Accepted',
+    color: '#007AFF',
     icon: '✅',
     bgColor: '#E6F3FF',
     description: 'Captain assigned and ready'
   },
-  in_transit: { 
-    label: 'In Transit', 
-    color: '#2A5EE4', 
+  in_transit: {
+    label: 'In Transit',
+    color: '#2A5EE4',
     icon: '🚚',
     bgColor: '#E6F0FF',
     description: 'Your parcel is on the way'
   },
-  delivered: { 
-    label: 'Delivered', 
-    color: '#34C759', 
+  delivered: {
+    label: 'Delivered',
+    color: '#34C759',
     icon: '📦',
     bgColor: '#E6F7E6',
     description: 'Successfully delivered'
   },
-  cancelled: { 
-    label: 'Cancelled', 
-    color: '#FF3B30', 
+  cancelled: {
+    label: 'Cancelled',
+    color: '#FF3B30',
     icon: '❌',
     bgColor: '#FFE6E6',
     description: 'Order was cancelled'
@@ -45,7 +45,7 @@ const STATUS_CONFIG = {
 };
 
 export default function ParcelTrackingScreen() {
-    const { id } = useLocalSearchParams();
+  const { id } = useLocalSearchParams();
   const router = useRouter();
   const [parcel, setParcel] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -58,12 +58,12 @@ export default function ParcelTrackingScreen() {
       setLoading(true);
       const data = await getParcelTracking(id);
       const normalized = { ...data };
-      
+
       // Normalize status
       if (normalized.accepted && normalized.status !== "accepted") {
         normalized.status = "accepted";
       }
-      
+
       // Hydrate captain details if only an id is present
       if (normalized.captainRef && typeof normalized.captainRef === "string") {
         try {
@@ -74,7 +74,7 @@ export default function ParcelTrackingScreen() {
           // ignore hydrate failure, keep id
         }
       }
-      
+
       setParcel(normalized);
       Animated.timing(fadeAnim, {
         toValue: 1,
@@ -192,9 +192,9 @@ export default function ParcelTrackingScreen() {
             <Text style={styles.primaryBtnTxt}>Go Back</Text>
           </TouchableOpacity>
         </View>
-        </View>
+      </View>
     );
-}
+  }
 
   const statusConfig = getStatusConfig(parcel.status);
 
@@ -214,8 +214,8 @@ export default function ParcelTrackingScreen() {
         </View>
       </View>
 
-      <ScrollView 
-        contentContainerStyle={styles.scrollContent} 
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         showsVerticalScrollIndicator={false}
       >
@@ -265,13 +265,13 @@ export default function ParcelTrackingScreen() {
                     </Text>
                     {(parcel.captainRef.vehicle || parcel.captainRef.vehicleType || parcel.captainRef.vehicleNumber || parcel.captainRef.vehicleSubType) && (
                       <Text style={styles.captainMeta}>
-                        {parcel.captainRef.vehicleType ||
+                        {[
+                          parcel.captainRef.vehicleType ||
                           parcel.captainRef.vehicle?.type ||
                           parcel.captainRef.vehicleSubType ||
-                          "Vehicle"}{" "}
-                        {parcel.captainRef.vehicleNumber
-                          ? `• ${parcel.captainRef.vehicleNumber}`
-                          : ""}
+                          "Vehicle",
+                          parcel.captainRef.vehicleNumber ? `• ${parcel.captainRef.vehicleNumber}` : null
+                        ].filter(Boolean).join(' ')}
                       </Text>
                     )}
                   </View>
@@ -309,7 +309,6 @@ export default function ParcelTrackingScreen() {
                   <Text style={styles.routeAddress}>{parcel.pickup?.address}</Text>
                 </View>
               </View>
-              <View style={styles.routeLine} />
               <View style={styles.routePoint}>
                 <View style={[styles.routeDot, { backgroundColor: '#FF3B30' }]} />
                 <View style={styles.routeInfo}>
@@ -346,17 +345,60 @@ export default function ParcelTrackingScreen() {
             </View>
             <View style={styles.infoGrid}>
               <View style={styles.infoItem}>
-                <Text style={styles.infoLabel}>Package</Text>
-                <Text style={styles.infoValue}>{parcel.package?.name} ({parcel.package?.size})</Text>
+                <Text style={styles.infoLabel}>Package Category</Text>
+                <Text style={styles.infoValue}>{parcel.package?.name || '-'}</Text>
               </View>
+              <View style={styles.infoItem}>
+                <Text style={styles.infoLabel}>Package Size</Text>
+                <Text style={styles.infoValue}>{parcel.package?.size || '-'}</Text>
+              </View>
+              {parcel.package?.weight && (
+                <View style={styles.infoItem}>
+                  <Text style={styles.infoLabel}>Weight (kg)</Text>
+                  <Text style={styles.infoValue}>{parcel.package.weight}</Text>
+                </View>
+              )}
+              {parcel.package?.value && (
+                <View style={styles.infoItem}>
+                  <Text style={styles.infoLabel}>Declared Value (₹)</Text>
+                  <Text style={styles.infoValue}>₹{parcel.package.value}</Text>
+                </View>
+              )}
+              {(parcel.package?.length || parcel.package?.width || parcel.package?.height) && (
+                <View style={styles.infoItem}>
+                  <Text style={styles.infoLabel}>Dimensions</Text>
+                  <Text style={styles.infoValue}>
+                    {(() => {
+                      const dims = [
+                        parcel.package.length ? `${parcel.package.length}cm` : null,
+                        parcel.package.width ? `${parcel.package.width}cm` : null,
+                        parcel.package.height ? `${parcel.package.height}cm` : null
+                      ].filter(Boolean);
+                      return dims.length > 0 ? dims.join(' × ') : '-';
+                    })()}
+                  </Text>
+                </View>
+              )}
+              {parcel.package?.description && (
+                <View style={styles.infoItem}>
+                  <Text style={styles.infoLabel}>Description</Text>
+                  <Text style={styles.infoValue}>{parcel.package.description}</Text>
+                </View>
+              )}
               <View style={styles.infoItem}>
                 <Text style={styles.infoLabel}>Vehicle</Text>
                 <Text style={styles.infoValue}>
-                  {parcel.vehicleType === 'truck' && parcel.vehicleSubType 
-                    ? parcel.vehicleSubType 
+                  {parcel.vehicleType === 'truck' && parcel.vehicleSubType
+                    ? parcel.vehicleSubType
                     : parcel.vehicleType}
                 </Text>
               </View>
+              {parcel.typeOfDelivery && (
+                <View style={styles.infoItem}>
+                  <Text style={styles.infoLabel}>Delivery Type</Text>
+                  <Text style={styles.infoValue}>{parcel.typeOfDelivery === 'express' ? 'Express' : 'Standard'}</Text>
+                </View>
+              )}
               <View style={styles.infoItem}>
                 <Text style={styles.infoLabel}>Fare</Text>
                 <Text style={styles.infoValue}>₹{parcel.fareEstimate}</Text>
@@ -384,8 +426,10 @@ export default function ParcelTrackingScreen() {
                 maxLength={6}
               />
               <TouchableOpacity style={styles.primaryBtn} onPress={onVerifyOtp}>
-                <Ionicons name="checkmark" size={16} color="#fff" />
-                <Text style={styles.primaryBtnTxt}>Verify OTP</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Ionicons name="checkmark" size={16} color="#fff" />
+                  <Text style={styles.primaryBtnTxt}>Verify OTP</Text>
+                </View>
               </TouchableOpacity>
             </View>
           )}
@@ -425,9 +469,9 @@ export default function ParcelTrackingScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { 
-    flex: 1, 
-    backgroundColor: Colors.background 
+  container: {
+    flex: 1,
+    backgroundColor: Colors.background
   },
   header: {
     flexDirection: 'row',
@@ -568,15 +612,8 @@ const styles = StyleSheet.create({
     width: 12,
     height: 12,
     borderRadius: 6,
-    marginTop: 6,
+    marginTop: 4,
     marginRight: Spacing.md
-  },
-  routeLine: {
-    width: 2,
-    height: 20,
-    backgroundColor: Colors.border,
-    marginLeft: 11,
-    marginBottom: Spacing.sm
   },
   routeInfo: {
     flex: 1
@@ -593,7 +630,7 @@ const styles = StyleSheet.create({
     color: Colors.text,
     fontWeight: '600',
     marginTop: 2,
-    lineHeight: 20
+    lineHeight: 18
   },
   // Info Grid
   infoGrid: {

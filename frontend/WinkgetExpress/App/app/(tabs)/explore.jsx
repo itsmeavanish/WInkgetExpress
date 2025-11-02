@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, StatusBar, TextInput, TouchableOpacity, Alert, ScrollView, RefreshControl, ImageBackground, Image } from 'react-native';
+import { View, Text, StyleSheet, SafeAreaView, StatusBar, TextInput, TouchableOpacity, ScrollView, RefreshControl, ImageBackground, Image } from 'react-native';
 import * as Location from 'expo-location';
 import { useRouter } from 'expo-router';
 import { Colors, Spacing, Radius } from '../../constants/colors';
 import LoadingOverlay from '../../components/LoadingOverlay';
 import ServiceFlowDrawer from '../../components/ServiceFlowDrawer';
+import { Alert } from '../../utils/alert';
 import { Ionicons } from '@expo/vector-icons';
 
 export default function ExploreScreen() {
@@ -130,6 +131,17 @@ export default function ExploreScreen() {
         drawerRef.current?.open({ pickup, delivery });
     };
 
+    const handleServiceCardClick = (serviceKey) => {
+        // Check both state and search text to ensure addresses are actually filled
+        // This prevents opening drawer with stale data when input fields are cleared
+        if (!pickup || !delivery || !pickupSearch?.trim() || !deliverySearch?.trim()) {
+            Alert.alert('Select addresses', 'Please set both pickup and delivery addresses first');
+            return;
+        }
+        setDrawerOpen(true);
+        drawerRef.current?.open({ pickup, delivery }, serviceKey);
+    };
+
 	return (
         <SafeAreaView style={[styles.safe, { backgroundColor: '#fff' }]}>
             <StatusBar barStyle="dark-content" />
@@ -224,51 +236,71 @@ export default function ExploreScreen() {
                     />
                 </View>
 
-                <TouchableOpacity style={styles.cta} onPress={openDrawerIfReady} activeOpacity={0.9}>
-                    <Ionicons name="arrow-forward-circle" size={18} color="#fff" />
-                    <Text style={[styles.ctaTxt, { marginLeft: 8 }]}>Continue</Text>
-                </TouchableOpacity>
                 
                 {/* Service Offerings Section */}
                 <View style={styles.servicesSection}>
                     <Text style={styles.servicesTitle}>Our Services</Text>
                     <View style={styles.servicesGrid}>
-                        <View style={styles.serviceCard}>
+                        <TouchableOpacity 
+                            style={styles.serviceCard} 
+                            onPress={() => handleServiceCardClick('local_parcel')}
+                            activeOpacity={0.7}
+                        >
                             <View style={styles.serviceIcon}>
                                 <Image source={require('../../assets/icons/localParcel.png')} style={{ width: 32, height: 32, resizeMode: 'contain' }} />
                             </View>
                             <Text style={styles.serviceName}>Local Parcel</Text>
-                        </View>
-                        <View style={styles.serviceCard}>
+                        </TouchableOpacity>
+                        <TouchableOpacity 
+                            style={styles.serviceCard} 
+                            onPress={() => handleServiceCardClick('truck')}
+                            activeOpacity={0.7}
+                        >
                             <View style={styles.serviceIcon}>
                                 <Image source={require('../../assets/icons/truckBooking.png')} style={{ width: 32, height: 32, resizeMode: 'contain' }} />
                             </View>
                             <Text style={styles.serviceName}>Truck Booking</Text>
-                        </View>
-                        <View style={styles.serviceCard}>
+                        </TouchableOpacity>
+                        <TouchableOpacity 
+                            style={styles.serviceCard} 
+                            onPress={() => handleServiceCardClick('bike')}
+                            activeOpacity={0.7}
+                        >
                             <View style={styles.serviceIcon}>
                                 <Image source={require('../../assets/icons/bikeBooking.png')} style={{ width: 32, height: 32, resizeMode: 'contain' }} />
                             </View>
                             <Text style={styles.serviceName}>Bike Booking</Text>
-                        </View>
-                        <View style={styles.serviceCard}>
+                        </TouchableOpacity>
+                        <TouchableOpacity 
+                            style={styles.serviceCard} 
+                            onPress={() => handleServiceCardClick('cab')}
+                            activeOpacity={0.7}
+                        >
                             <View style={styles.serviceIcon}>
                                 <Image source={require('../../assets/icons/cabBooking.png')} style={{ width: 32, height: 32, resizeMode: 'contain' }} />
                             </View>
                             <Text style={styles.serviceName}>Cab Booking</Text>
-                        </View>
-                        <View style={styles.serviceCard}>
+                        </TouchableOpacity>
+                        <TouchableOpacity 
+                            style={styles.serviceCard} 
+                            onPress={() => handleServiceCardClick('all_india_parcel')}
+                            activeOpacity={0.7}
+                        >
                             <View style={styles.serviceIcon}>
                                 <Image source={require('../../assets/icons/allIndiaParcel.png')} style={{ width: 32, height: 32, resizeMode: 'contain' }} />
                             </View>
                             <Text style={styles.serviceName}>All India Parcel</Text>
-                        </View>
-                        <View style={styles.serviceCard}>
+                        </TouchableOpacity>
+                        <TouchableOpacity 
+                            style={styles.serviceCard} 
+                            onPress={() => handleServiceCardClick('packers')}
+                            activeOpacity={0.7}
+                        >
                             <View style={styles.serviceIcon}>
                                 <Image source={require('../../assets/icons/packersAndMovers.png')} style={{ width: 32, height: 32, resizeMode: 'contain' }} />
                             </View>
                             <Text style={styles.serviceName}>Packers & Movers</Text>
-                        </View>
+                        </TouchableOpacity>
                     </View>
                 </View>
 
