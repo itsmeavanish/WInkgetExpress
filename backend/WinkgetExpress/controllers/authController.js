@@ -15,16 +15,15 @@ async function register(req, res) {
     if (existing)
       return res.status(409).json({ message: "Email already registered" });
 
-    const hashed = await bcrypt.hash(password, 12);
+    const passwordHash = await bcrypt.hash(password, 12);
     const user = await User.create({
       name,
       email,
-      password: hashed,
+      passwordHash,
       phone,
       address,
       role: "user",
       lastLogin: new Date(),
-      loginCount: 1,
     });
 
     // Generate JWT token
@@ -65,11 +64,11 @@ async function login(req, res) {
     if (!email || !password)
       return res.status(400).json({ message: "Missing credentials" });
 
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email }).select("+passwordHash");
     console.log(user);
 
     if (!user) return res.status(401).json({ message: "Invalid credentials" });
-    const ok = await bcrypt.compare(password, user.password);
+    const ok = await bcrypt.compare(password, user.passwordHash);
     if (!ok) return res.status(401).json({ message: "Invalid credentials" });
 
     // Update login tracking
@@ -112,7 +111,7 @@ async function login(req, res) {
 async function profile(req, res) {
   try {
     const user = await User.findById(req.user.id)
-      .select("-password")
+      .select("-passwordHash")
       .populate(
         "businessAccess.businessId",
         "name slug category logo primaryColor"
@@ -145,7 +144,7 @@ async function updateProfile(req, res) {
 
     const user = await User.findByIdAndUpdate(userId, updateData, {
       new: true,
-      select: "-password",
+      select: "-passwordHash",
     });
 
     if (!user) return res.status(404).json({ message: "User not found" });

@@ -143,22 +143,6 @@ const SidebarModal = ({ visible, onClose }) => {
               </View>
               <Ionicons name="chevron-forward" size={20} color="#9CA3AF" />
             </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.menuCard}
-              onPress={() => navigateAndClose("MyAccount")}
-            >
-              <View style={styles.cardIconContainer}>
-                <Ionicons name="settings" size={24} color="#3B82F6" />
-              </View>
-              <View style={styles.cardContent}>
-                <Text style={styles.cardTitle}>My Account</Text>
-                <Text style={styles.cardSubtitle}>
-                  Account settings and preferences
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={20} color="#9CA3AF" />
-            </TouchableOpacity>
           </View>
 
           {/* Logout Section */}

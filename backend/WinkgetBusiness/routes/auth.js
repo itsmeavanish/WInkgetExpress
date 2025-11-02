@@ -5,7 +5,8 @@ const {
   signupVendor,
   login,
   logout,
-  getCurrentUser
+  getCurrentUser,
+  updateCurrentUser
 } = require('../controllers/authController');
 const upload = require('../middleware/upload');
 const { verifyToken } = require('../middleware/auth');
@@ -44,6 +45,7 @@ router.post('/debug/vendor', async (req, res) => {
 router.post('/login', login);
 router.post('/logout', logout);
 router.get('/me', verifyToken, getCurrentUser);
+router.put('/me', verifyToken, updateCurrentUser);
 
 module.exports = router;
 

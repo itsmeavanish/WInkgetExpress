@@ -16,7 +16,8 @@ import PaymentPage from '../screens/store/PaymentPage';
 import ProfileScreen from '../screens/profile/ProfileScreen';
 import MyOrdersScreen from '../screens/profile/MyOrdersScreen';
 import WishlistScreen from '../screens/profile/WishlistScreen';
-import MyAccountScreen from '../screens/profile/MyAccountScreen';
+import HelpScreen from '../screens/profile/HelpScreen';
+import SafetyScreen from '../screens/profile/SafetyScreen';
 
 const Stack = createStackNavigator();
 
@@ -41,7 +42,8 @@ const DashboardStack = () => {
       <Stack.Screen name="Profile" component={ProfileScreen} />
       <Stack.Screen name="MyOrders" component={MyOrdersScreen} />
       <Stack.Screen name="Wishlist" component={WishlistScreen} />
-      <Stack.Screen name="MyAccount" component={MyAccountScreen} />
+      <Stack.Screen name="Help" component={HelpScreen} />
+      <Stack.Screen name="Safety" component={SafetyScreen} />
     </Stack.Navigator>
   );
 };

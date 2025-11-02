@@ -11,6 +11,8 @@ import {
   Linking,
   FlatList,
   Dimensions,
+  Modal,
+  Pressable,
 } from "react-native";
 import { Card, Title, Paragraph, Button } from 'react-native-paper';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -29,6 +31,7 @@ const VendorStoreScreen = ({ route, navigation }) => {
   const [products, setProducts] = useState([]);
   const [activeTab, setActiveTab] = useState(initialActiveTab || "Posts");
   const [activeSubTab, setActiveSubTab] = useState("About");
+  const [selectedPost, setSelectedPost] = useState(null);
 
   useEffect(() => {
     if (!initialVendor) {
@@ -833,7 +836,7 @@ const VendorStoreScreen = ({ route, navigation }) => {
           style={[styles.postCard, { width: cardSize, height: cardSize }]}
           activeOpacity={0.8}
           onPress={() => {
-            Alert.alert(postTitle, postDescription, [{ text: "OK" }]);
+            setSelectedPost({ ...post, title: postTitle, image: postImage, description: postDescription, date: postDate, likes: postLikes, comments: postComments });
           }}
         >
           <Image
@@ -903,6 +906,75 @@ const VendorStoreScreen = ({ route, navigation }) => {
           showsVerticalScrollIndicator={false}
         />
       </View>
+    );
+  };
+
+  const renderPostModal = () => {
+    if (!selectedPost) return null;
+
+    return (
+      <Modal
+        visible={selectedPost !== null}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setSelectedPost(null)}
+      >
+        <View style={styles.modalOverlay}>
+          <Pressable
+            style={styles.modalOverlayPressable}
+            onPress={() => setSelectedPost(null)}
+          />
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle} numberOfLines={2}>
+                {selectedPost.title}
+              </Text>
+              <TouchableOpacity
+                style={styles.modalCloseButton}
+                onPress={() => setSelectedPost(null)}
+                activeOpacity={0.7}
+              >
+                <Ionicons name="close" size={24} color="#1F2937" />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.modalImageContainer}>
+              <Image
+                source={{ uri: selectedPost.image }}
+                style={styles.modalImage}
+                resizeMode="contain"
+                onError={() => {
+                  console.log("Error loading enlarged post image");
+                }}
+              />
+            </View>
+
+            <View style={styles.modalDetails}>
+              <Text style={styles.modalDescription}>
+                {selectedPost.description}
+              </Text>
+              
+              <View style={styles.modalFooter}>
+                <View style={styles.modalStats}>
+                  <View style={styles.modalStatItem}>
+                    <Ionicons name="heart" size={18} color="#EF4444" />
+                    <Text style={styles.modalStatText}>
+                      {selectedPost.likes}
+                    </Text>
+                  </View>
+                  <View style={styles.modalStatItem}>
+                    <Ionicons name="chatbubble" size={18} color="#8B5CF6" />
+                    <Text style={styles.modalStatText}>
+                      {selectedPost.comments}
+                    </Text>
+                  </View>
+                </View>
+                <Text style={styles.modalDate}>{selectedPost.date}</Text>
+              </View>
+            </View>
+          </View>
+        </View>
+      </Modal>
     );
   };
 
@@ -1344,6 +1416,9 @@ const VendorStoreScreen = ({ route, navigation }) => {
         {/* Reviews Section - Always visible after About/Services */}
         {renderReviewsSection()}
       </ScrollView>
+
+      {/* Post Modal - Enlarged View */}
+      {renderPostModal()}
     </View>
   );
 };
@@ -1578,6 +1653,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingHorizontal: 20,
     paddingBottom: 20,
+    marginLeft: 20,
   },
   locationContainer: {
     flex: 1,
@@ -2306,6 +2382,115 @@ const styles = StyleSheet.create({
     color: "#6B7280",
     textAlign: "center",
     lineHeight: 24,
+  },
+  // Post Modal Styles
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.85)",
+    justifyContent: "center",
+    alignItems: "center",
+    position: "relative",
+  },
+  modalOverlayPressable: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  modalContent: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 20,
+    width: "100%",
+    maxWidth: 600,
+    maxHeight: "85%",
+    padding: 20,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.3,
+    shadowRadius: 20,
+    elevation: 10,
+    zIndex: 1,
+  },
+  modalHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    marginBottom: 16,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: "#E5E7EB",
+  },
+  modalTitle: {
+    flex: 1,
+    fontSize: 20,
+    fontWeight: "700",
+    color: "#1F2937",
+    marginRight: 12,
+    lineHeight: 26,
+  },
+  modalCloseButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: "#F3F4F6",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  modalImageContainer: {
+    marginBottom: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#F9FAFB",
+    borderRadius: 12,
+    overflow: "hidden",
+    width: 436,
+    height: 541,
+    marginLeft: -10,
+  },
+  modalImage: {
+    width: 436,
+    height: 541,
+    borderRadius: 12,
+    backgroundColor: "#F9FAFB",
+    marginLeft: -30,
+  },
+  modalDetails: {
+    paddingTop: 12,
+  },
+  modalDescription: {
+    fontSize: 15,
+    color: "#374151",
+    lineHeight: 22,
+    marginBottom: 16,
+  },
+  modalFooter: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: "#E5E7EB",
+  },
+  modalStats: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 20,
+  },
+  modalStatItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  modalStatText: {
+    fontSize: 14,
+    color: "#6B7280",
+    fontWeight: "600",
+  },
+  modalDate: {
+    fontSize: 13,
+    color: "#9CA3AF",
+    fontWeight: "500",
   },
 });
 

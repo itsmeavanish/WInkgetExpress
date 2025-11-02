@@ -2,7 +2,7 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const Admin = require("../models/Admin");
 const Vendor = require("../models/Vendor");
-const User = require("../models/User");
+const User = require("../../WinkgetExpress/models/User");
 const { uploadBuffer } = require("../utils/cloudinary");
 
 function signToken(user) {
@@ -537,6 +537,9 @@ const getCurrentUser = async (req, res) => {
         name: regularUser.name,
         email: regularUser.email,
         phone: regularUser.phone,
+        profileImage: regularUser.profileImage,
+        address: regularUser.address,
+        createdAt: regularUser.createdAt,
       };
     } else {
       const vendor = await Vendor.findById(user.id).select("-passwordHash");
@@ -558,6 +561,74 @@ const getCurrentUser = async (req, res) => {
   }
 };
 
+// Update current user profile
+const updateCurrentUser = async (req, res) => {
+  try {
+    const user = req.user;
+
+    if (!user) {
+      return res.status(401).json({ message: "Not authenticated" });
+    }
+
+    // Only allow regular users to update their profile
+    if (user.role !== "user") {
+      return res.status(403).json({ message: "Profile update only available for regular users" });
+    }
+
+    const { name, profileImage, address } = req.body;
+    const updateData = {};
+
+    // Only allow updating name, profileImage, and address
+    if (name !== undefined) updateData.name = name.trim();
+    if (profileImage !== undefined) updateData.profileImage = profileImage?.trim() || undefined;
+    if (address !== undefined) {
+      updateData.address = {
+        street: address.street?.trim() || undefined,
+        city: address.city?.trim() || undefined,
+        state: address.state?.trim() || undefined,
+        zipCode: address.zipCode?.trim() || undefined,
+        country: address.country?.trim() || 'India',
+      };
+    }
+
+    // Remove sensitive fields that shouldn't be updated
+    delete updateData.email;
+    delete updateData.phone;
+    delete updateData.password;
+    delete updateData.passwordHash;
+    delete updateData.role;
+
+    const updatedUser = await User.findByIdAndUpdate(
+      user.id,
+      updateData,
+      { new: true, runValidators: true }
+    ).select("-passwordHash");
+
+    if (!updatedUser) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    const userData = {
+      id: updatedUser._id,
+      role: updatedUser.role,
+      name: updatedUser.name,
+      email: updatedUser.email,
+      phone: updatedUser.phone,
+      profileImage: updatedUser.profileImage,
+      address: updatedUser.address,
+      createdAt: updatedUser.createdAt,
+    };
+
+    res.json({ user: userData });
+  } catch (err) {
+    console.error("Update user profile error:", err);
+    if (err.name === "ValidationError") {
+      return res.status(400).json({ message: "Validation error", errors: err.errors });
+    }
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
 module.exports = {
   signup,
   signupAdmin,
@@ -565,4 +636,5 @@ module.exports = {
   login,
   logout,
   getCurrentUser,
+  updateCurrentUser,
 };

@@ -7,6 +7,10 @@ import {
   TouchableOpacity,
   RefreshControl,
   Animated,
+  Modal,
+  TextInput,
+  Alert,
+  Share,
 } from 'react-native';
 import { Card, Title, Paragraph, Button, Avatar } from 'react-native-paper';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -16,11 +20,22 @@ import { useNavigation } from '@react-navigation/native';
 import LoadingSpinner from '../../components/LoadingSpinner';
 
 const ProfileScreen = () => {
-  const { user, logout } = useAuth();
+  const { user, logout, updateProfile } = useAuth();
   const navigation = useNavigation();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [fadeAnim] = useState(new Animated.Value(0));
+  const [editModalVisible, setEditModalVisible] = useState(false);
+  const [editName, setEditName] = useState('');
+  const [editProfileImage, setEditProfileImage] = useState('');
+  const [editAddress, setEditAddress] = useState({
+    street: '',
+    city: '',
+    state: '',
+    zipCode: '',
+    country: 'India',
+  });
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -35,15 +50,35 @@ const ProfileScreen = () => {
     return () => clearTimeout(timer);
   }, [user]);
 
+  useEffect(() => {
+    if (user) {
+      setEditName(user.name || '');
+      setEditProfileImage(user.profileImage || '');
+      setEditAddress({
+        street: user.address?.street || '',
+        city: user.address?.city || '',
+        state: user.address?.state || '',
+        zipCode: user.address?.zipCode || '',
+        country: user.address?.country || 'India',
+      });
+    }
+  }, [user]);
+
   const handleLogout = async () => {
     await logout();
   };
 
   const onRefresh = async () => {
     setRefreshing(true);
-    setTimeout(() => {
+    try {
+      // The AuthContext should handle refreshing user data automatically
+      // Just wait a bit for any updates
+      await new Promise(resolve => setTimeout(resolve, 800));
+    } catch (error) {
+      console.error('Error refreshing profile:', error);
+    } finally {
       setRefreshing(false);
-    }, 1200);
+    }
   };
 
   if (loading) {
@@ -79,10 +114,112 @@ const ProfileScreen = () => {
       .toUpperCase();
   };
 
+  // Calculate profile progress percentage
+  const calculateProgress = () => {
+    if (!user) return 0;
+    let completed = 0;
+    const total = 5; // name, email, phone, profileImage, address
+
+    if (user.name) completed++;
+    if (user.email) completed++;
+    if (user.phone) completed++;
+    if (user.profileImage) completed++;
+    if (user.address && (user.address.street || user.address.city)) completed++;
+
+    return Math.round((completed / total) * 100);
+  };
+
+  // Format address for display
+  const formatAddress = () => {
+    if (!user?.address) return 'No address provided';
+    const addr = user.address;
+    const parts = [];
+    if (addr.street) parts.push(addr.street);
+    if (addr.city) parts.push(addr.city);
+    if (addr.state) parts.push(addr.state);
+    if (addr.zipCode) parts.push(addr.zipCode);
+    if (addr.country) parts.push(addr.country);
+    return parts.length > 0 ? parts.join(', ') : 'No address provided';
+  };
+
   // Calculate member since date
   const getMemberSince = () => {
-    // You can add createdAt field to user model if you want actual date
-    return 'January 2023';
+    if (user?.createdAt) {
+      const date = new Date(user.createdAt);
+      return date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    }
+    return 'Recently';
+  };
+
+  const handleEdit = () => {
+    setEditName(user?.name || '');
+    setEditProfileImage(user?.profileImage || '');
+    setEditAddress({
+      street: user?.address?.street || '',
+      city: user?.address?.city || '',
+      state: user?.address?.state || '',
+      zipCode: user?.address?.zipCode || '',
+      country: user?.address?.country || 'India',
+    });
+    setEditModalVisible(true);
+  };
+
+  const handleSaveProfile = async () => {
+    if (!editName.trim()) {
+      Alert.alert('Error', 'Name is required');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const updateData = {
+        name: editName.trim(),
+        profileImage: editProfileImage.trim() || undefined,
+        address: {
+          street: editAddress.street.trim() || undefined,
+          city: editAddress.city.trim() || undefined,
+          state: editAddress.state.trim() || undefined,
+          zipCode: editAddress.zipCode.trim() || undefined,
+          country: editAddress.country.trim() || 'India',
+        },
+      };
+
+      const result = await updateProfile(updateData);
+
+      if (result.success) {
+        Alert.alert('Success', 'Profile updated successfully');
+        setEditModalVisible(false);
+      } else {
+        Alert.alert('Error', result.error || 'Failed to update profile');
+      }
+    } catch (error) {
+      console.error('Profile update error:', error);
+      Alert.alert('Error', 'Failed to update profile. Please try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleShare = async () => {
+    try {
+      const message = `Check out my profile on Winkget!\nName: ${user?.name || 'User'}\nEmail: ${user?.email || ''}`;
+      const result = await Share.share({
+        message: message,
+        title: 'My Winkget Profile',
+      });
+
+      if (result.action === Share.sharedAction) {
+        if (result.activityType) {
+          // Shared with activity type of result.activityType
+        } else {
+          // Shared
+        }
+      } else if (result.action === Share.dismissedAction) {
+        // Dismissed
+      }
+    } catch (error) {
+      Alert.alert('Error', 'Failed to share profile');
+    }
   };
 
   return (
@@ -95,11 +232,19 @@ const ProfileScreen = () => {
       <View style={styles.headerContainer}>
         <View style={styles.header}>
           <Animated.View style={[styles.profileContainer, { opacity: fadeAnim }]}>
-            <Avatar.Text
-              size={100}
-              label={getInitials(user?.name)}
-              style={styles.avatar}
-            />
+            {user?.profileImage ? (
+              <Avatar.Image
+                size={100}
+                source={{ uri: user.profileImage }}
+                style={styles.avatar}
+              />
+            ) : (
+              <Avatar.Text
+                size={100}
+                label={getInitials(user?.name)}
+                style={styles.avatar}
+              />
+            )}
             <Title style={styles.name}>{user?.name || 'User'}</Title>
           </Animated.View>
         </View>
@@ -111,21 +256,17 @@ const ProfileScreen = () => {
           <Card.Content style={styles.cardContent}>
             <View style={styles.profileHeader}>
               <View style={styles.progressSection}>
-                <Text style={styles.progressLabel}>Profile Progress: 75%</Text>
+                <Text style={styles.progressLabel}>Profile Progress: {calculateProgress()}%</Text>
                 <View style={styles.progressBarContainer}>
-                  <View style={[styles.progressBar, { width: '75%' }]} />
+                  <View style={[styles.progressBar, { width: `${calculateProgress()}%` }]} />
                 </View>
               </View>
               <View style={styles.actionButtons}>
-                <TouchableOpacity style={styles.actionButton}>
+                <TouchableOpacity style={styles.actionButton} onPress={handleEdit}>
                   <Ionicons name="create-outline" size={20} color="#667eea" />
                   <Text style={styles.actionButtonText}>Edit</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.actionButton}>
-                  <Ionicons name="settings-outline" size={20} color="#667eea" />
-                  <Text style={styles.actionButtonText}>Settings</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.actionButton}>
+                <TouchableOpacity style={styles.actionButton} onPress={handleShare}>
                   <Ionicons name="share-outline" size={20} color="#667eea" />
                   <Text style={styles.actionButtonText}>Share</Text>
                 </TouchableOpacity>
@@ -144,13 +285,22 @@ const ProfileScreen = () => {
             </View>
 
             {/* Phone */}
+            {user?.phone && (
+              <View style={styles.infoRow}>
+                <Ionicons name="call-outline" size={20} color="#6B7280" style={styles.infoIcon} />
+                <View style={styles.infoContent}>
+                  <Text style={styles.infoLabel}>Phone</Text>
+                  <Text style={styles.infoValue}>{user.phone}</Text>
+                </View>
+              </View>
+            )}
+
+            {/* Address */}
             <View style={styles.infoRow}>
-              <Ionicons name="call-outline" size={20} color="#6B7280" style={styles.infoIcon} />
+              <Ionicons name="location-outline" size={20} color="#6B7280" style={styles.infoIcon} />
               <View style={styles.infoContent}>
-                <Text style={styles.infoLabel}>Phone</Text>
-                <Text style={styles.infoValue}>
-                  {user?.phone || 'No phone provided'}
-                </Text>
+                <Text style={styles.infoLabel}>Address</Text>
+                <Text style={styles.infoValue}>{formatAddress()}</Text>
               </View>
             </View>
 
@@ -162,23 +312,6 @@ const ProfileScreen = () => {
                 <Text style={styles.infoValue}>{getMemberSince()}</Text>
               </View>
             </View>
-
-            {/* Subscription Tier */}
-            <View style={styles.subscriptionSection}>
-              <Text style={styles.subscriptionLabel}>Subscription Tier: </Text>
-              <Text style={styles.subscriptionTier}>Premium</Text>
-            </View>
-
-            <Button
-              mode="contained"
-              onPress={() => {
-                // TODO: Implement upgrade/manage plan
-                alert('Upgrade/Manage Plan feature coming soon!');
-              }}
-              style={styles.upgradeButton}
-            >
-              Upgrade/Manage Plan
-            </Button>
           </Card.Content>
         </Card>
 
@@ -193,6 +326,24 @@ const ProfileScreen = () => {
               <Text style={styles.quickActionText}>My Orders</Text>
               <Ionicons name="chevron-forward" size={20} color="#9CA3AF" />
             </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.quickAction}
+              onPress={() => navigation.navigate('Help')}
+            >
+              <Ionicons name="help-circle-outline" size={24} color="#667eea" />
+              <Text style={styles.quickActionText}>Help</Text>
+              <Ionicons name="chevron-forward" size={20} color="#9CA3AF" />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.quickAction}
+              onPress={() => navigation.navigate('Safety')}
+            >
+              <Ionicons name="shield-checkmark-outline" size={24} color="#667eea" />
+              <Text style={styles.quickActionText}>Safety</Text>
+              <Ionicons name="chevron-forward" size={20} color="#9CA3AF" />
+            </TouchableOpacity>
           </Card.Content>
         </Card>
 
@@ -204,6 +355,117 @@ const ProfileScreen = () => {
           </LinearGradient>
         </TouchableOpacity>
       </Animated.View>
+
+      {/* Edit Profile Modal */}
+      <Modal
+        visible={editModalVisible}
+        transparent={true}
+        animationType="slide"
+        onRequestClose={() => setEditModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Title style={styles.modalTitle}>Edit Profile</Title>
+              <TouchableOpacity
+                onPress={() => setEditModalVisible(false)}
+                style={styles.modalCloseButton}
+              >
+                <Ionicons name="close" size={24} color="#6B7280" />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false}>
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Name *</Text>
+                <TextInput
+                  style={styles.input}
+                  value={editName}
+                  onChangeText={setEditName}
+                  placeholder="Enter your name"
+                  placeholderTextColor="#9CA3AF"
+                />
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Profile Image URL</Text>
+                <TextInput
+                  style={styles.input}
+                  value={editProfileImage}
+                  onChangeText={setEditProfileImage}
+                  placeholder="Enter image URL"
+                  placeholderTextColor="#9CA3AF"
+                  autoCapitalize="none"
+                />
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Address</Text>
+                <TextInput
+                  style={styles.input}
+                  value={editAddress.street}
+                  onChangeText={(text) => setEditAddress({ ...editAddress, street: text })}
+                  placeholder="Street Address"
+                  placeholderTextColor="#9CA3AF"
+                />
+                <View style={styles.addressRow}>
+                  <TextInput
+                    style={[styles.input, styles.addressInputHalf]}
+                    value={editAddress.city}
+                    onChangeText={(text) => setEditAddress({ ...editAddress, city: text })}
+                    placeholder="City"
+                    placeholderTextColor="#9CA3AF"
+                  />
+                  <TextInput
+                    style={[styles.input, styles.addressInputHalf]}
+                    value={editAddress.state}
+                    onChangeText={(text) => setEditAddress({ ...editAddress, state: text })}
+                    placeholder="State"
+                    placeholderTextColor="#9CA3AF"
+                  />
+                </View>
+                <View style={styles.addressRow}>
+                  <TextInput
+                    style={[styles.input, styles.addressInputHalf]}
+                    value={editAddress.zipCode}
+                    onChangeText={(text) => setEditAddress({ ...editAddress, zipCode: text })}
+                    placeholder="Zip Code"
+                    placeholderTextColor="#9CA3AF"
+                    keyboardType="numeric"
+                  />
+                  <TextInput
+                    style={[styles.input, styles.addressInputHalf]}
+                    value={editAddress.country}
+                    onChangeText={(text) => setEditAddress({ ...editAddress, country: text })}
+                    placeholder="Country"
+                    placeholderTextColor="#9CA3AF"
+                  />
+                </View>
+              </View>
+            </ScrollView>
+
+            <View style={styles.modalFooter}>
+              <Button
+                mode="outlined"
+                onPress={() => setEditModalVisible(false)}
+                style={[styles.modalButton, styles.cancelButton]}
+                disabled={saving}
+              >
+                Cancel
+              </Button>
+              <Button
+                mode="contained"
+                onPress={handleSaveProfile}
+                style={[styles.modalButton, styles.saveButton]}
+                loading={saving}
+                disabled={saving}
+              >
+                Save
+              </Button>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 };
@@ -330,24 +592,6 @@ const styles = StyleSheet.create({
     color: '#1F2937',
     fontWeight: '500',
   },
-  subscriptionSection: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 8,
-    marginBottom: 20,
-  },
-  subscriptionLabel: {
-    fontSize: 14,
-    color: '#374151',
-  },
-  subscriptionTier: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#667eea',
-  },
-  upgradeButton: {
-    marginTop: 8,
-  },
   quickActionsCard: {
     marginBottom: 16,
     elevation: 2,
@@ -386,6 +630,85 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: 'bold',
     marginLeft: 8,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'flex-end',
+  },
+  modalContent: {
+    backgroundColor: 'white',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingTop: 20,
+    paddingBottom: 40,
+    maxHeight: '80%',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingBottom: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#1F2937',
+  },
+  modalCloseButton: {
+    padding: 4,
+  },
+  modalBody: {
+    padding: 20,
+    maxHeight: 400,
+  },
+  inputGroup: {
+    marginBottom: 20,
+  },
+  inputLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#374151',
+    marginBottom: 8,
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    borderRadius: 8,
+    padding: 12,
+    fontSize: 16,
+    color: '#1F2937',
+    backgroundColor: '#FFFFFF',
+  },
+  modalFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    borderTopWidth: 1,
+    borderTopColor: '#E5E7EB',
+  },
+  modalButton: {
+    flex: 1,
+    marginHorizontal: 8,
+  },
+  cancelButton: {
+    borderColor: '#D1D5DB',
+  },
+  saveButton: {
+    backgroundColor: '#667eea',
+  },
+  addressRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 12,
+    gap: 12,
+  },
+  addressInputHalf: {
+    flex: 1,
   },
 });
 
