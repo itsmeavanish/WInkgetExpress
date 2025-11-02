@@ -36,7 +36,7 @@ async function estimate(req, res) {
 
 async function create(req, res) {
   try {
-    const { pickup, delivery, receiverName, receiverContact, receiverAddress, additionalNotes, selectedItems, fareEstimate } = req.body;
+    const { pickup, delivery, receiverName, receiverContact, receiverAddress, additionalNotes, selectedItems, fareEstimate, serviceName } = req.body;
     if (!pickup || !delivery || !receiverName || !receiverContact || fareEstimate == null) {
       return res.status(400).json({ message: 'Missing fields' });
     }
@@ -52,6 +52,7 @@ async function create(req, res) {
       selectedItems: selectedItems || {},
       fareEstimate,
       distanceKm,
+      serviceName,
       status: 'pending',
       accepted: false,
     });

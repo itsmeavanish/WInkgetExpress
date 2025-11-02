@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Colors, Spacing, Radius } from '../constants/colors';
 
@@ -8,18 +9,21 @@ export default function SuccessScreen() {
 	const router = useRouter();
 	const message = params?.message || 'Request submitted successfully!';
 	return (
-		<View style={styles.container}>
-			<Text style={styles.title}>Success</Text>
-			<Text style={styles.msg}>{message}</Text>
-			<TouchableOpacity style={styles.btn} onPress={() => router.replace('/')}> 
-				<Text style={styles.btnTxt}>Go to Home</Text>
-			</TouchableOpacity>
-		</View>
+		<SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+			<View style={styles.content}>
+				<Text style={styles.title}>Success</Text>
+				<Text style={styles.msg}>{message}</Text>
+				<TouchableOpacity style={styles.btn} onPress={() => router.replace('/')}> 
+					<Text style={styles.btnTxt}>Go to Home</Text>
+				</TouchableOpacity>
+			</View>
+		</SafeAreaView>
 	);
 }
 
 const styles = StyleSheet.create({
-	container: { flex: 1, backgroundColor: Colors.background, padding: Spacing.xl, justifyContent: 'center' },
+	container: { flex: 1, backgroundColor: Colors.background },
+	content: { flex: 1, padding: Spacing.xl, justifyContent: 'center' },
 	title: { fontSize: 28, fontWeight: '800', color: Colors.primary, marginBottom: Spacing.md },
 	msg: { fontSize: 16, color: Colors.text, marginBottom: Spacing.xl },
 	btn: { backgroundColor: Colors.primary, padding: Spacing.lg, borderRadius: Radius.lg, alignItems: 'center' },

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, StatusBar, TextInput, TouchableOpacity, ScrollView, RefreshControl, ImageBackground, Image } from 'react-native';
+import { View, Text, StyleSheet, StatusBar, TextInput, TouchableOpacity, ScrollView, RefreshControl, ImageBackground, Image, KeyboardAvoidingView, Platform } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 import { useRouter } from 'expo-router';
 import { Colors, Spacing, Radius } from '../../constants/colors';
@@ -143,10 +144,10 @@ export default function ExploreScreen() {
     };
 
 	return (
-        <SafeAreaView style={[styles.safe, { backgroundColor: '#fff' }]}>
+        <SafeAreaView style={[styles.safe, { backgroundColor: '#fff' }]} edges={['top']}>
             <StatusBar barStyle="dark-content" />
             <View style={styles.headerWrap}>
-                <Image source={require('../../assets/images/winkget express banner.jpg')} style={styles.headerLogo} />
+                <Image source={require('../../assets/images/winkget_express_banner.jpg')} style={styles.headerLogo} />
                 <Text style={styles.headerTitle}>Winkget express</Text>
                 <View style={styles.headerRight}>
                   <Ionicons name="notifications-outline" size={24} color="#1E293B" />
@@ -154,6 +155,11 @@ export default function ExploreScreen() {
                 </View>
             </View>
             
+            <KeyboardAvoidingView
+                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                style={styles.container}
+                keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+            >
             <ScrollView 
                 style={styles.container}
                 contentContainerStyle={styles.contentContainer}
@@ -227,10 +233,10 @@ export default function ExploreScreen() {
                   </View>
                 </View>
 
-                {/* Winkget Express Banner */}
+                {/* winkget_express_banner */}
                 <View style={styles.bannerWrap}>
                     <Image
-                        source={require('../../assets/images/winkget express banner.jpg')}
+                        source={require('../../assets/images/winkget_express_banner.jpg')}
                         style={[styles.banner, { height: 170 }]}
                         resizeMode="cover"
                     />
@@ -327,6 +333,7 @@ export default function ExploreScreen() {
                     </View>
                 </View>
             </ScrollView>
+            </KeyboardAvoidingView>
 
             <ServiceFlowDrawer 
                 ref={drawerRef} 
@@ -357,7 +364,7 @@ export default function ExploreScreen() {
 
 const styles = StyleSheet.create({
     // backgroundImage: { flex: 1 },
-    safe: { flex: 1, backgroundColor: '#fff', paddingTop: 24 }, // add extra padding for notch
+    safe: { flex: 1, backgroundColor: '#fff' },
     container: { flex: 1 },
     contentContainer: { paddingHorizontal: Spacing.md, paddingVertical: Spacing.xl, paddingTop: 32, paddingBottom: Spacing.xxl },
     heading: { 
@@ -390,11 +397,11 @@ const styles = StyleSheet.create({
         backgroundColor: '#F3F4F6',  // Slightly grey
         borderWidth: 0,              // Remove border
         borderColor: 'transparent',
-        borderRadius: 12, 
+        borderRadius: 14, // Increased from 12 to 14
         paddingHorizontal: 14, 
         paddingVertical: 7, // reduced for slim look
         minHeight: 30, // thinner
-        fontSize: 15, // modern look
+        fontSize: 16, // Increased from 15 to 16
         color: Colors.text,
         textAlignVertical: 'center',
         shadowColor: 'transparent', // remove box shadow
@@ -454,7 +461,7 @@ const styles = StyleSheet.create({
         elevation: 3
     },
     servicesTitle: {
-        fontSize: 20,
+        fontSize: 22, // Increased from 20 to 22
         fontWeight: '800',
         color: Colors.text,
         marginBottom: Spacing.md,
@@ -468,14 +475,15 @@ const styles = StyleSheet.create({
     },
     serviceCard: {
         width: '31%',
+        aspectRatio: 1,
         backgroundColor: '#F5F5F7', // grey card instead of green
         borderRadius: Radius.md,
         padding: Spacing.sm,
         alignItems: 'center',
+        justifyContent: 'center',
         borderWidth: 1,
         borderColor: '#E5E7EB', // subtle border
         marginBottom: Spacing.sm,
-        minHeight: 80
     },
     serviceIcon: {
         width: 36,
@@ -487,11 +495,11 @@ const styles = StyleSheet.create({
         marginBottom: Spacing.xs
     },
     serviceName: {
-        fontSize: 11,
+        fontSize: 12, // Increased from 11 to 12
         fontWeight: '700',
         color: Colors.text,
         textAlign: 'center',
-        lineHeight: 14
+        lineHeight: 15 // Increased from 14 to 15
     },
     // Features Section Styles
     featuresSection: {
@@ -506,7 +514,7 @@ const styles = StyleSheet.create({
         elevation: 3
     },
     featuresTitle: {
-        fontSize: 18,
+        fontSize: 20, // Increased from 18 to 20
         fontWeight: '800',
         color: Colors.text,
         marginBottom: Spacing.md,
@@ -530,7 +538,7 @@ const styles = StyleSheet.create({
         marginBottom: Spacing.sm
     },
     featureText: {
-        fontSize: 12,
+        fontSize: 13, // Increased from 12 to 13
         fontWeight: '600',
         color: Colors.text,
         marginLeft: Spacing.sm,
@@ -565,13 +573,13 @@ const styles = StyleSheet.create({
     },
     vertDash: {width:1, flex:1, borderRightWidth:1, borderRightColor:'#CBD5E1', borderStyle:'dashed', marginVertical:1, minHeight:7, alignSelf:'center'},
     currAddrLabel: {fontSize:20, fontWeight:'600', color:'#222B3A', marginBottom:6, fontFamily:'Poppins'},
-    dropInput: {fontSize:15, fontWeight:'500', color:'#64748B', marginTop:5, fontFamily:'Poppins', backgroundColor:'transparent', paddingLeft:0, borderWidth:0, paddingVertical:2, marginBottom:0},
+    dropInput: {fontSize:16, fontWeight:'500', color:'#64748B', marginTop:5, fontFamily:'Poppins', backgroundColor:'transparent', paddingLeft:0, borderWidth:0, paddingVertical:2, marginBottom:0}, // Increased from 15 to 16
     hr: {height:1, backgroundColor:'#E5EAF0', marginVertical:2, width:'98%'},
-    pickInput: {fontSize:15, fontWeight:'600', color:'#222B3A', fontFamily:'Poppins', backgroundColor:'transparent', paddingLeft:0, borderWidth:0, paddingVertical:2, marginBottom:1},
+    pickInput: {fontSize:16, fontWeight:'600', color:'#222B3A', fontFamily:'Poppins', backgroundColor:'transparent', paddingLeft:0, borderWidth:0, paddingVertical:2, marginBottom:1}, // Increased from 15 to 16
     suggestionDropdown: { position:'absolute', left:0, right:0, top:38, backgroundColor:'#fff', borderRadius:Radius.md, borderColor:Colors.border, borderWidth:1, shadowColor:'#000', shadowOpacity:0.13, shadowRadius:16, zIndex:999, elevation:32, maxHeight:140 },
     headerWrap: {flexDirection:'row', alignItems:'center', justifyContent:'space-between', paddingHorizontal:13, paddingTop: 6, paddingBottom: 4, height: 56, borderBottomWidth:1, borderBottomColor:'#F1F5F9', backgroundColor:'#fff', shadowColor:'#000', shadowOpacity:0.03, shadowRadius:2, shadowOffset:{width:0, height:1}, elevation:2, marginBottom:4, zIndex:200},
     headerLogo: {width:34, height:34, borderRadius:8, resizeMode:'cover', backgroundColor:'#fff'},
-    headerTitle: {flex:1, textAlign:'center', fontWeight:'800', fontSize:19, color:'#1A2332', fontFamily:'Poppins'},
+    headerTitle: {flex:1, textAlign:'center', fontWeight:'800', fontSize:20, color:'#1A2332', fontFamily:'Poppins'}, // Increased from 19 to 20
     headerRight: {width:34, height:34, borderRadius:17, alignItems:'center', justifyContent:'center', position:'relative'},
     badgeDot: {width:10, height:10, borderRadius:5, backgroundColor:'#F8713B', position:'absolute', top:5, right:4, borderColor:'#fff', borderWidth:1.5},
 });

@@ -101,7 +101,7 @@ export default function TransportTracking({ transportId }) {
 
 				<View style={styles.detailsCard}>
 					<Text style={styles.cardTitle}>Ride Details</Text>
-					<View style={styles.detailRow}><Text style={styles.detailLabel}>Fare:</Text><Text style={styles.detailValue}>₹{trip.fareEstimate}</Text></View>
+					<View style={styles.detailRow}><Text style={styles.detailLabel}>Fare:</Text><Text style={styles.detailValue}>₹{typeof trip.fareEstimate === 'number' ? trip.fareEstimate.toFixed(2) : trip.fareEstimate}</Text></View>
 					<View style={styles.detailRow}><Text style={styles.detailLabel}>Vehicle:</Text><Text style={styles.detailValue}>{trip.vehicleType}</Text></View>
 					<View style={styles.detailRow}><Text style={styles.detailLabel}>Distance:</Text><Text style={styles.detailValue}>{trip.distanceKm} km</Text></View>
 				</View>

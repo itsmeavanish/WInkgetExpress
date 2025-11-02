@@ -12,6 +12,7 @@ import {
   ImageBackground,
   Image,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useAuth } from "../context/AuthContext";
 import { Colors } from "../constants/colors";
@@ -45,18 +46,19 @@ export default function LoginScreen() {
       style={styles.backgroundImage}
       resizeMode="cover"
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        style={styles.container}
-      >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
+      <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={styles.container}
         >
-          {/* Winkget Express Banner */}
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+          >
+          {/* winkget_express_banner */}
           <View style={styles.bannerWrap}>
             <Image
-              source={require('../assets/images/winkget express banner.jpg')}
+              source={require('../assets/images/winkget_express_banner.jpg')}
               style={styles.banner}
               resizeMode="cover"
             />
@@ -100,16 +102,17 @@ export default function LoginScreen() {
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>
+      </SafeAreaView>
     </ImageBackground>
   );
 }
 
 const styles = StyleSheet.create({
   backgroundImage: { flex: 1 },
+  safeArea: { flex: 1, backgroundColor: "transparent" },
   container: { 
     flex: 1, 
     backgroundColor: "transparent",
-    paddingTop: Platform.OS === 'ios' ? 80 : 60,
   },
   scrollContent: { 
     flexGrow: 1, 
