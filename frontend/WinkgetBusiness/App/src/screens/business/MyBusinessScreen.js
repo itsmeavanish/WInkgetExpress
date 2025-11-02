@@ -544,7 +544,7 @@ const MyBusinessScreen = () => {
                 ))
               ) : (
                 <View style={styles.noPostsContainer}>
-                  <Ionicons name="chatbubble-outline" size={32} color="#9CA3AF" />
+                  <Ionicons name="chatbubble-outline" size={32}  />
                   <Text style={styles.noPostsText}>No reviews yet</Text>
                 </View>
               )}

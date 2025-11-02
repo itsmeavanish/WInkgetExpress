@@ -149,8 +149,8 @@ const ProductManagement = ({
   const renderProductCard = ({ item: product }) => {
     const isInCartItem = isInCart(product._id || product.id);
     const cartItem = getCartItem(product._id || product.id);
-    const productKey = product._id || product.id || product.sku || `${vendorId || product.vendorId || ''}::${product.name || product.title}`;
-    const favorited = isInWishlist(productKey);
+    const productId = product._id || product.id;
+    const favorited = isInWishlist(productId);
 
     return (
       <Pressable
@@ -158,7 +158,7 @@ const ProductManagement = ({
         onPress={() => handleViewProduct(product)}
         android_ripple={{ color: 'rgba(0,0,0,0.05)' }}
       >
-        <Card style={styles.card} elevation={3}>
+        <Card style={styles.card} elevation={0}>
           {/* Enhanced Product Image */}
           <View style={styles.imageContainer}>
             <Image
@@ -170,8 +170,11 @@ const ProductManagement = ({
             <TouchableOpacity
               style={[styles.wishlistButton, favorited ? styles.wishlistButtonActive : null]}
               onPress={() => {
-                if (favorited) removeFromWishlist(productKey);
-                else addToWishlist({ ...product, wishId: productKey });
+                if (favorited) {
+                  removeFromWishlist(productId);
+                } else {
+                  addToWishlist(product);
+                }
               }}
               activeOpacity={0.9}
             >
@@ -205,23 +208,6 @@ const ProductManagement = ({
                 activeOpacity={0.85}
               >
                 <Text style={styles.addToCartButtonText}>Add to Cart</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.buyNowButton}
-                onPress={() => {
-                  handleAddToCart(product);
-                  // navigate to checkout with the product (best-effort)
-                  navigation.navigate("Order", { product });
-                }}
-                activeOpacity={0.9}
-              >
-                <LinearGradient
-                  colors={["#3B82F6", "#0B63D6"]}
-                  style={styles.buyNowGradient}
-                >
-                  <Text style={styles.buyNowText}>Buy Now</Text>
-                </LinearGradient>
               </TouchableOpacity>
             </View>
           </View>
@@ -567,6 +553,7 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: 16,
     overflow: "hidden",
+    backgroundColor: "#F8F8F3",
   },
   imageContainer: {
     position: "relative",
@@ -588,10 +575,6 @@ const styles = StyleSheet.create({
       borderRadius: 20,
       justifyContent: 'center',
       alignItems: 'center',
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.15,
-      shadowRadius: 4,
       elevation: 3,
     },
     top: 0,
@@ -618,10 +601,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderWidth: 1,
     borderColor: 'rgba(0,0,0,0.06)',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
     elevation: 3,
   },
   wishlistButtonActive: {
