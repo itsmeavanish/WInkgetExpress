@@ -11,6 +11,7 @@ import {
   StatusBar,
   Alert,
   FlatList,
+  Image,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
@@ -18,7 +19,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Chip } from "react-native-paper";
 import { useRoute, useNavigation } from "@react-navigation/native";
 import { useCart } from "../../context/CartContext";
-import api, { findWorkingIP } from "../../config/api";
+import api from "../../config/api";
 
 // Import new modular components
 import StoreHeader from "../../components/store/StoreHeader";
@@ -38,7 +39,7 @@ const cardWidth = isTablet ? (width - 80) / 3 : (width - 60) / 2;
 const MyStoreScreen = () => {
   const route = useRoute();
   const navigation = useNavigation();
-  const { vendorId, businessName, vendorName } = route.params || {};
+  const { vendorId, businessName, vendorName, vendor } = route.params || {};
   const { addToCart, isInCart } = useCart();
 
   // Debug: Log the route params
@@ -69,6 +70,7 @@ const MyStoreScreen = () => {
     rating: 4.8,
     totalReviews: 156,
     isOnline: true,
+    profileImage: null,
   });
 
   // Products data
@@ -110,10 +112,14 @@ const MyStoreScreen = () => {
               "Unknown Store",
             category:
               vendorData.businessCategory || vendorData.category || "General",
-            rating: vendorData.rating || 4.8,
+            rating: vendorData.rating || vendorData.averageRating || 4.8,
             totalReviews: vendorData.totalReviews || 156,
             isOnline:
               vendorData.isOnline !== undefined ? vendorData.isOnline : true,
+            profileImage:
+              vendorData.businessProfilePic ||
+              vendorData.profileImage ||
+              null,
           }));
 
           console.log("🏪 Updated store data with vendor info");
@@ -157,25 +163,16 @@ const MyStoreScreen = () => {
     } catch (err) {
       console.error("Error fetching store data:", err);
       
-      // If it's a network error, try to find a working IP
-      if (err.code === 'ERR_NETWORK') {
-        console.log("🔄 Network error detected, trying to find working IP...");
-        try {
-          const workingIP = await findWorkingIP();
-          if (workingIP) {
-            console.log("✅ Found working IP, retrying fetch...");
-            // Retry the fetch with the new IP
-            setTimeout(() => {
-              fetchStoreData();
-            }, 1000);
-            return;
-          }
-        } catch (retryError) {
-          console.error("❌ Retry failed:", retryError);
-        }
+      // If it's a network error, provide helpful message
+      if (err.code === 'ERR_NETWORK' || err.message === 'Network Error') {
+        console.log("🔄 Network error detected. Please check:");
+        console.log("1. Backend server is running on port 5000");
+        console.log("2. API URL is correct in environment variables");
+        console.log("3. Device/emulator can reach the backend server");
+        setError(`Network error: Cannot connect to backend server.\n\nPlease ensure:\n- Backend is running on port 5000\n- API URL is configured correctly\n- You're using the correct IP address (not localhost) for React Native`);
+      } else {
+        setError("Failed to load store data. Please try again.");
       }
-      
-      setError("Failed to load store data. Please check your internet connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -228,15 +225,83 @@ const MyStoreScreen = () => {
     setRefreshing(false);
   };
 
+  // Get banner image based on category
+  const getBannerImage = () => {
+    const category = storeData.category || "General";
+    const bannerImages = {
+      Electronics:
+        "https://images.unsplash.com/photo-1557804506-669a67965ba0?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80",
+      Fashion:
+        "https://images.unsplash.com/photo-1441986300917-64674bd600d8?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80",
+      Restaurants:
+        "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80",
+      "Beauty & Personal Care":
+        "https://images.unsplash.com/photo-1560066984-138dadb4c035?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80",
+      "Home & Furniture":
+        "https://images.unsplash.com/photo-1586023492125-27b2c045efd7?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80",
+      "Grocery & Essentials":
+        "https://images.unsplash.com/photo-1556909114-f6e7ad7d3136?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80",
+    };
+    return (
+      bannerImages[category] ||
+      "https://images.unsplash.com/photo-1557804506-669a67965ba0?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80"
+    );
+  };
+
+  // Get profile image or default placeholder
+  const getProfileImage = () => {
+    if (storeData.profileImage) {
+      return { uri: storeData.profileImage };
+    }
+    // Default placeholder based on category
+    const category = storeData.category || "General";
+    const defaultImages = {
+      Electronics:
+        "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&auto=format&fit=crop&w=150&q=80",
+      Fashion:
+        "https://images.unsplash.com/photo-1494790108755-2616b612b786?ixlib=rb-4.0.3&auto=format&fit=crop&w=150&q=80",
+      Restaurants:
+        "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&auto=format&fit=crop&w=150&q=80",
+      "Beauty & Personal Care":
+        "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?ixlib=rb-4.0.3&auto=format&fit=crop&w=150&q=80",
+      "Home & Furniture":
+        "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?ixlib=rb-4.0.3&auto=format&fit=crop&w=150&q=80",
+      "Grocery & Essentials":
+        "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&auto=format&fit=crop&w=150&q=80",
+    };
+    return {
+      uri:
+        defaultImages[category] ||
+        "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&auto=format&fit=crop&w=150&q=80",
+    };
+  };
+
   // Update store data immediately when route params change
   useEffect(() => {
-    if (businessName || vendorName) {
+    if (vendor) {
+      // If vendor object is passed, use its data
+      setStoreData((prev) => ({
+        ...prev,
+        name:
+          vendor.shopName ||
+          vendor.name ||
+          vendor.storeName ||
+          businessName ||
+          vendorName ||
+          prev.name,
+        category: vendor.businessCategory || vendor.category || prev.category,
+        rating: vendor.rating || vendor.averageRating || prev.rating,
+        totalReviews: vendor.totalReviews || prev.totalReviews,
+        profileImage:
+          vendor.businessProfilePic || vendor.profileImage || prev.profileImage,
+      }));
+    } else if (businessName || vendorName) {
       setStoreData((prev) => ({
         ...prev,
         name: businessName || vendorName || prev.name,
       }));
     }
-  }, [businessName, vendorName]);
+  }, [businessName, vendorName, vendor]);
 
   useEffect(() => {
     fetchStoreData();
@@ -265,21 +330,14 @@ const MyStoreScreen = () => {
           </TouchableOpacity>
           <TouchableOpacity 
             style={[styles.retryButton, styles.findIPButton]} 
-            onPress={async () => {
-              try {
-                const workingIP = await findWorkingIP();
-                if (workingIP) {
-                  Alert.alert('Success', `Found working IP: ${workingIP}`);
-                  fetchStoreData();
-                } else {
-                  Alert.alert('Error', 'No working IP found. Please check if backend server is running.');
-                }
-              } catch (err) {
-                Alert.alert('Error', 'Failed to find working IP');
-              }
+            onPress={() => {
+              Alert.alert(
+                'API Configuration',
+                `Current API URL: ${api.defaults.baseURL}\n\nMake sure:\n- Backend is running on port 5000\n- API URL uses your machine's IP (not localhost)\n- Set EXPO_PUBLIC_API_BASE_URL in .env file`
+              );
             }}
           >
-            <Text style={styles.retryButtonText}>Find Working IP</Text>
+            <Text style={styles.retryButtonText}>Check Config</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -298,57 +356,51 @@ const MyStoreScreen = () => {
         data={[{ id: "main" }]}
         renderItem={() => (
           <>
-            {/* Enhanced Store Header */}
-            <View style={styles.enhancedHeader}>
-              <LinearGradient
-                colors={["#0056B3", "#66B2FF"]} // darker blue to lighter blue
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.headerGradient}
-              >
-                <View style={styles.headerContent}>
-                  {/* Store Status & Actions */}
+            <View style={styles.categoryContainer}>
+                <Chip
+                  mode="outlined"
+                  style={styles.categoryChip}
+                  textStyle={styles.categoryChipText}
+                  icon="store"
+                >
+                  {storeData.category}
+                </Chip>
+              </View>
+            {/* Store Banner Image */}
+            <View style={[styles.bannerContainer, { height: isTablet ? 220 : 180 }]}>
+              <Image
+                source={{ uri: getBannerImage() }}
+                style={styles.bannerImage}
+                resizeMode="cover"
+              />
+              <View style={styles.bannerOverlay} />
+            </View>
 
-                  {/* Store Info */}
-                  <View style={styles.storeInfo}>
-                    <View style={styles.storeDetails}>
-                      <Text style={styles.storeName}>{storeData.name.toUpperCase()}</Text>
-                      <View style={styles.categoryContainer}>
-                        <Chip
-                          mode="outlined"
-                          style={styles.categoryChip}
-                          textStyle={styles.categoryChipText}
-                          icon="store"
-                        >
-                          {storeData.category}
-                        </Chip>
-                      </View>
+            {/* Store Info Container */}
+            <View style={styles.storeInfoContainer}>
+              {/* Profile Image */}
+              <View style={styles.profileImageContainer}>
+                <Image
+                  source={getProfileImage()}
+                  style={styles.profileImage}
+                  resizeMode="cover"
+                />
+              </View>
 
-                      {/* Rating and Reviews */}
-                      <View style={styles.ratingContainer}>
-                        <View style={styles.ratingStars}>
-                          {[1, 2, 3, 4, 5].map((star) => (
-                            <Ionicons
-                              key={star}
-                              name={
-                                star <= Math.floor(storeData.rating)
-                                  ? "star"
-                                  : "star-outline"
-                              }
-                              size={18}
-                              color="#F59E0B"
-                            />
-                          ))}
-                        </View>
-                        <Text style={styles.ratingText}>
-                          {storeData.rating.toFixed(1)} (
-                          {storeData.totalReviews} reviews)
-                        </Text>
-                      </View>
-                    </View>
+              {/* Store Name and Rating Badge */}
+              <View style={styles.storeNameContainer}>
+                <View style={styles.storeNameRow}>
+                  <Text style={styles.storeName} numberOfLines={2}>
+                    {storeData.name}
+                  </Text>
+                  <View style={styles.ratingBadge}>
+                    <Ionicons name="star" size={14} color="#F59E0B" />
+                    <Text style={styles.ratingBadgeText}>
+                      {storeData.rating.toFixed(1)}
+                    </Text>
                   </View>
                 </View>
-              </LinearGradient>
+              </View>
             </View>
 
             {/* Product Management */}
@@ -456,122 +508,101 @@ const styles = StyleSheet.create({
     fontFamily: "monospace",
     marginBottom: 2,
   },
-  // Enhanced Header Styles
-  enhancedHeader: {
-    marginBottom: 20,
+  // Banner Styles
+  bannerContainer: {
+    width: "100%",
+    position: "relative",
+    overflow: "hidden",
+    borderRadius: 10,
+    marginTop: -10,
   },
-  headerGradient: {
-    paddingTop: 60,
-    paddingBottom: 30,
-    paddingHorizontal: 20,
-    borderBottomLeftRadius: 30,
-    borderBottomRightRadius: 30,
-    elevation: 8,
+  bannerImage: {
+    width: "100%",
+    height: "100%",
+  },
+  bannerOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "rgba(0, 0, 0, 0.1)",
+  },
+  // Store Info Container Styles
+  storeInfoContainer: {
+    flexDirection: "row",
+    backgroundColor: "#FFFFFF",
+    borderRadius: 16,
+    padding: 16,
+    marginHorizontal: 16,
+    marginTop: 10,
+    marginBottom: 20,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 8,
+    elevation: 4,
+    alignItems: "center",
   },
-  headerContent: {
+  // Profile Image Styles
+  profileImageContainer: {
+    marginRight: 16,
+  },
+  profileImage: {
+    width: 70,
+    height: 70,
+    borderRadius: 35,
+    borderWidth: 2,
+    borderColor: "#E5E7EB",
+  },
+  // Store Name Container Styles
+  storeNameContainer: {
     flex: 1,
+    justifyContent: "center",
   },
-  headerTop: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 20,
-  },
-  statusToggle: {
+  storeNameRow: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 20,
-    backgroundColor: "rgba(255, 255, 255, 0.2)",
-  },
-  statusOnline: {
-    backgroundColor: "rgba(16, 185, 129, 0.2)",
-  },
-  statusOffline: {
-    backgroundColor: "rgba(239, 68, 68, 0.2)",
-  },
-  statusDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginRight: 8,
-  },
-  statusDotOnline: {
-    backgroundColor: "#10B981",
-  },
-  statusDotOffline: {
-    backgroundColor: "#EF4444",
-  },
-  statusText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "white",
-  },
-  statusTextOnline: {
-    color: "#10B981",
-  },
-  statusTextOffline: {
-    color: "#EF4444",
-  },
-  editButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 20,
-    backgroundColor: "rgba(255, 255, 255, 0.2)",
-  },
-  editButtonText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "white",
-    marginLeft: 6,
-  },
-  storeInfo: {
-    marginBottom: 20,
-  },
-  storeDetails: {
-    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 12,
   },
   storeName: {
-    fontSize: 28,
+    fontSize: 22,
     fontWeight: "bold",
-    color: "white",
-    textAlign: "center",
-    marginBottom: 12,
-    textShadowColor: "rgba(0, 0, 0, 0.3)",
-    textShadowOffset: { width: 1, height: 1 },
-    textShadowRadius: 3,
+    color: "#1F2937",
+    flex: 1,
+    flexShrink: 1,
+  },
+  // Rating Badge Styles
+  ratingBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#FEF3C7",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 12,
+    gap: 4,
+  },
+  ratingBadgeText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#92400E",
   },
   categoryContainer: {
+    marginTop: 10,
+    marginLeft: 120,
     marginBottom: 12,
   },
   categoryChip: {
-    backgroundColor: "#ffffff",
-    borderColor: "rgba(255, 255, 255, 0.3)",
+    borderWidth: 0,
+    borderColor: "white",
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
   },
   categoryChipText: {
-    fontSize: 12,
-    color: "black",
-    fontWeight: "600",
-  },
-  ratingContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  ratingStars: {
-    flexDirection: "row",
-    marginRight: 8,
-  },
-  ratingText: {
-    fontSize: 16,
-    color: "rgba(255, 255, 255, 0.9)",
-    fontWeight: "500",
+    fontSize: 20,
+    fontWeight: "800",
   },
   quickStats: {
     flexDirection: "row",

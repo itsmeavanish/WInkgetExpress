@@ -25,18 +25,46 @@ import {
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { useCart } from "../../context/CartContext";
+import { useWishlist } from "../../context/WishlistContext";
+import { productService } from "../../services/productService";
+import FeaturedSection from "../../components/store/FeaturedSection";
 
 const { width, height } = Dimensions.get("window");
 
 const ProductDetailScreen = ({ route, navigation }) => {
   const { product } = route.params;
   const { addToCart, removeFromCart, isInCart, getCartItem } = useCart();
+  const { isInWishlist, addToWishlist, removeFromWishlist } = useWishlist();
 
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);
-  const [selectedVariant, setSelectedVariant] = useState(null);
+  const [selectedColor, setSelectedColor] = useState(null);
+  const [selectedSize, setSelectedSize] = useState(null);
   const [showFullDescription, setShowFullDescription] = useState(false);
-  const [isFavorited, setIsFavorited] = useState(false);
+  const [similarProducts, setSimilarProducts] = useState([]);
+  const [featuredProducts, setFeaturedProducts] = useState([]);
+  const [loadingProducts, setLoadingProducts] = useState(false);
+  
+  // Reviews state
+  const [reviews, setReviews] = useState([]);
+  const [reviewStats, setReviewStats] = useState({
+    average: 4.5,
+    total: 156,
+    distribution: {
+      5: 89,
+      4: 42,
+      3: 15,
+      2: 6,
+      1: 4
+    }
+  });
+  
+  const productId = product._id || product.id;
+  const isFavorited = isInWishlist(productId);
+  // Extract vendorId - handle both object (populated) and string cases
+  const vendorId = product.vendorRef 
+    ? (typeof product.vendorRef === 'object' ? product.vendorRef._id || product.vendorRef.id : product.vendorRef)
+    : (product.vendorId || null);
 
   const scrollX = useRef(new Animated.Value(0)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -134,6 +162,34 @@ const ProductDetailScreen = ({ route, navigation }) => {
     }
   };
 
+  const handleWishlistToggle = async () => {
+    try {
+      if (isFavorited) {
+        await removeFromWishlist(productId);
+        Alert.alert("Removed", "Product removed from wishlist");
+      } else {
+        await addToWishlist(product);
+        Alert.alert("Added", "Product added to wishlist");
+      }
+    } catch (error) {
+      console.error("Error toggling wishlist:", error);
+    }
+  };
+
+  const handlePromoteProduct = () => {
+    Alert.alert(
+      "Promote Product",
+      "Promote product functionality will be implemented here"
+    );
+  };
+
+  const handleViewPromotions = () => {
+    Alert.alert(
+      "View Promotions",
+      "View promotions functionality will be implemented here"
+    );
+  };
+
   const handleQuantityChange = (change) => {
     const newQuantity = Math.max(1, quantity + change);
     const maxStock = product.stock || product.units || 0;
@@ -160,149 +216,304 @@ const ProductDetailScreen = ({ route, navigation }) => {
     }
   };
 
+  // Get available colors and sizes from product variants or generate defaults
+  const availableColors = product.colors || product.variants?.map(v => v.color).filter(Boolean) || ['Black', 'White', 'Blue', 'Red'];
+  const availableSizes = product.sizes || product.variants?.map(v => v.size).filter(Boolean) || ['S', 'M', 'L', 'XL', 'XXL'];
+
+  // Set default selections
+  useEffect(() => {
+    if (!selectedColor && availableColors.length > 0) {
+      setSelectedColor(availableColors[0]);
+    }
+    if (!selectedSize && availableSizes.length > 0) {
+      setSelectedSize(availableSizes[0]);
+    }
+  }, [availableColors, availableSizes]);
+
+  // Fetch similar and featured products
+  useEffect(() => {
+    const fetchStoreProducts = async () => {
+      // Validate vendorId before making API call
+      if (!vendorId || vendorId === 'undefined' || vendorId === 'null') {
+        console.log('⚠️ No valid vendorId available, skipping product fetch');
+        setSimilarProducts([]);
+        setFeaturedProducts([]);
+        return;
+      }
+
+      // Convert vendorId to string if it's an object
+      const vendorIdString = String(vendorId).trim();
+      if (!vendorIdString || vendorIdString === 'undefined' || vendorIdString === 'null') {
+        console.log('⚠️ Invalid vendorId format, skipping product fetch. vendorId:', vendorId);
+        setSimilarProducts([]);
+        setFeaturedProducts([]);
+        return;
+      }
+      
+      // Validate ObjectId format (24 hex characters)
+      const objectIdPattern = /^[0-9a-fA-F]{24}$/;
+      if (!objectIdPattern.test(vendorIdString)) {
+        console.log('⚠️ vendorId is not a valid ObjectId format:', vendorIdString);
+        setSimilarProducts([]);
+        setFeaturedProducts([]);
+        return;
+      }
+      
+      console.log('📦 Fetching products for vendorId:', vendorIdString);
+      try {
+        setLoadingProducts(true);
+        const response = await productService.getVendorProducts(vendorIdString, {
+          limit: 20,
+          sortBy: 'createdAt',
+          sortOrder: 'desc'
+          // Note: Backend endpoint filters by isActive=true by default in getProductsByVendorRef
+        });
+
+        const allProducts = response.products || response.data?.products || [];
+        const currentProductId = String(productId);
+        
+        // Filter out current product and get similar products (same category) - limit to 6 for 2x3 grid
+        const similar = allProducts
+          .filter(p => {
+            const pId = String(p._id || p.id);
+            return pId !== currentProductId && 
+                   (p.category === product.category || p.subcategory === product.subcategory);
+          })
+          .slice(0, 6);
+
+        // Get featured products (isPromoted or isFeatured, or top rated)
+        const featured = allProducts
+          .filter(p => {
+            const pId = String(p._id || p.id);
+            return pId !== currentProductId && p.isActive !== false;
+          })
+          .sort((a, b) => {
+            // Sort by isPromoted first, then by rating
+            if (a.isPromoted && !b.isPromoted) return -1;
+            if (!a.isPromoted && b.isPromoted) return 1;
+            return (b.averageRating || 0) - (a.averageRating || 0);
+          })
+          .slice(0, 10);
+
+        setSimilarProducts(similar);
+        setFeaturedProducts(featured);
+      } catch (error) {
+        console.error('Error fetching store products:', error);
+        // Log more details for debugging
+        if (error.response) {
+          console.error('Response status:', error.response.status);
+          console.error('Response data:', error.response.data);
+        }
+        // Set empty arrays on error to prevent UI crashes
+        setSimilarProducts([]);
+        setFeaturedProducts([]);
+      } finally {
+        setLoadingProducts(false);
+      }
+    };
+
+    fetchStoreProducts();
+  }, [vendorId, productId, product.category, product.subcategory]);
+
   const renderImageGallery = () => {
     if (images.length === 0) {
       return (
-        <View style={styles.modernImageContainer}>
+        <View style={styles.imageContainer}>
           <View style={styles.noImagePlaceholder}>
-            <View style={styles.noImageIconContainer}>
-              <Ionicons name="image-outline" size={60} color="#2563EB" />
-            </View>
+            <Ionicons name="image-outline" size={60} color="#9CA3AF" />
             <Text style={styles.noImageText}>No Image Available</Text>
-            <Text style={styles.noImageSubtext}>Images will appear here</Text>
           </View>
         </View>
       );
     }
 
     return (
-      <View style={styles.modernImageGalleryContainer}>
-        <FlatList
-          data={images}
-          horizontal
-          pagingEnabled
-          showsHorizontalScrollIndicator={false}
-          onScroll={Animated.event(
-            [{ nativeEvent: { contentOffset: { x: scrollX } } }],
-            { useNativeDriver: false }
-          )}
-          onMomentumScrollEnd={(event) => {
-            const index = Math.round(event.nativeEvent.contentOffset.x / width);
-            setSelectedImageIndex(index);
-          }}
-          renderItem={({ item, index }) => (
-            <Image
-              source={{ uri: item }}
-              style={styles.modernProductImage}
-              resizeMode="cover"
-            />
-          )}
-          keyExtractor={(item, index) => `${product._id}-${index}`}
-        />
+      <View style={styles.imageSection}>
+        {/* Main Product Image */}
+        <View style={styles.mainImageContainer}>
+          <Image
+            source={{ uri: images[selectedImageIndex] || images[0] }}
+            style={styles.mainImage}
+            resizeMode="contain"
+          />
+        </View>
 
-        {/* Modern Image Indicators */}
+        {/* Image Thumbnails */}
         {images.length > 1 && (
-          <View style={styles.modernImageIndicators}>
-            {images.map((_, index) => (
-              <View
+          <ScrollView 
+            horizontal 
+            showsHorizontalScrollIndicator={false}
+            style={styles.thumbnailsContainer}
+            contentContainerStyle={styles.thumbnailsContent}
+          >
+            {images.map((image, index) => (
+              <TouchableOpacity
                 key={index}
+                onPress={() => setSelectedImageIndex(index)}
                 style={[
-                  styles.modernIndicator,
-                  {
-                    backgroundColor:
-                      selectedImageIndex === index
-                        ? "#2563EB"
-                        : "rgba(255, 255, 255, 0.6)",
-                  },
+                  styles.thumbnail,
+                  selectedImageIndex === index && styles.thumbnailSelected
                 ]}
-              />
+              >
+                <Image
+                  source={{ uri: image }}
+                  style={styles.thumbnailImage}
+                  resizeMode="cover"
+                />
+              </TouchableOpacity>
             ))}
-          </View>
+            {images.length > 4 && (
+              <View style={styles.moreImagesIndicator}>
+                <Ionicons name="chevron-forward" size={20} color="#6B7280" />
+              </View>
+            )}
+          </ScrollView>
         )}
       </View>
     );
   };
 
   const renderProductInfo = () => (
-    <Animated.View
-      style={[
-        styles.modernProductInfo,
-        {
-          opacity: fadeAnim,
-          transform: [{ translateY: slideAnim }],
-        },
-      ]}
-    >
-      <View style={styles.modernProductHeader}>
-        <View style={styles.modernTitleContainer}>
-          <Text style={styles.modernProductTitle}>
-            {product.title || product.name}
-          </Text>
-          <View style={styles.modernRatingContainer}>
-            <View style={styles.ratingStars}>
-              <Ionicons name="star" size={18} color="#F59E0B" />
-              <Text style={styles.modernRatingText}>
-                {product.averageRating?.toFixed(1) || "0.0"}
-              </Text>
-            </View>
-            <Text style={styles.modernRatingCount}>
-              ({product.totalRatings || 0} reviews)
-            </Text>
-          </View>
-        </View>
-      </View>
+    <View style={styles.productInfoSection}>
+      {/* Product Title */}
+      <Text style={styles.productTitle}>
+        {product.title || product.name}
+      </Text>
 
-      <View style={styles.modernPriceContainer}>
-        <Text style={styles.modernCurrentPrice}>
+      {/* Brand */}
+      {product.brand && (
+        <Text style={styles.brandText}>BRAND: {product.brand}</Text>
+      )}
+
+      {/* Rating */}
+      <TouchableOpacity 
+        style={styles.ratingSection}
+        onPress={() => Alert.alert("Reviews", `${product.totalRatings || 0} reviews`)}
+        activeOpacity={0.7}
+      >
+        <View style={styles.starsContainer}>
+          {[...Array(5)].map((_, i) => {
+            const rating = product.averageRating || 0;
+            const starType = i < Math.floor(rating) 
+              ? "star" 
+              : i < rating 
+                ? "star-half" 
+                : "star-outline";
+            return (
+              <Ionicons 
+                key={i} 
+                name={starType} 
+                size={16} 
+                color={starType === "star-outline" ? "#D1D5DB" : "#F59E0B"} 
+              />
+            );
+          })}
+        </View>
+        <Text style={styles.reviewsLink}>
+          {product.totalRatings || 0} Reviews
+        </Text>
+      </TouchableOpacity>
+
+      {/* Price and Delivery */}
+      <View style={styles.priceSection}>
+        <Text style={styles.currentPrice}>
           {formatPrice(product.price)}
         </Text>
         {product.maxSellingPrice && product.maxSellingPrice > product.price && (
-          <View style={styles.modernPriceDetails}>
-            <Text style={styles.modernOriginalPrice}>
+          <View style={styles.priceRow}>
+            <Text style={styles.originalPrice}>
               {formatPrice(product.maxSellingPrice)}
             </Text>
-            <View style={styles.modernDiscountBadge}>
-              <Text style={styles.modernDiscountText}>
+            <View style={styles.discountBadge}>
+              <Text style={styles.discountText}>
                 {Math.round(
                   ((product.maxSellingPrice - product.price) /
                     product.maxSellingPrice) *
                     100
-                )}
-                % OFF
+                )}% OFF
               </Text>
             </View>
           </View>
         )}
       </View>
 
-      <View style={styles.modernCategoryContainer}>
-        <Chip
-          mode="outlined"
-          style={styles.modernCategoryChip}
-          textStyle={styles.modernCategoryChipText}
-        >
-          {product.category}
-        </Chip>
-        {product.subcategory && (
-          <Chip
-            mode="outlined"
-            style={styles.modernSubcategoryChip}
-            textStyle={styles.modernSubcategoryChipText}
-          >
-            {product.subcategory}
-          </Chip>
-        )}
-        {product.brand && (
-          <Chip
-            mode="outlined"
-            style={styles.modernBrandChip}
-            textStyle={styles.modernBrandChipText}
-          >
-            {product.brand}
-          </Chip>
+      {/* Delivery Info */}
+      <View style={styles.deliverySection}>
+        <Ionicons name="information-circle-outline" size={14} color="#6B7280" />
+        <Text style={styles.deliveryText}>
+          Free standard delivery on orders over ₹500
+        </Text>
+      </View>
+    </View>
+  );
+
+  const renderColorSelection = () => (
+    <View style={styles.optionSection}>
+      <View style={styles.optionHeader}>
+        <Text style={styles.optionLabel}>COLOUR</Text>
+        {selectedColor && (
+          <Text style={styles.selectedOptionText}>{selectedColor}</Text>
         )}
       </View>
-    </Animated.View>
+      <ScrollView 
+        horizontal 
+        showsHorizontalScrollIndicator={false}
+        style={styles.colorsContainer}
+      >
+        {availableColors.map((color, index) => (
+          <TouchableOpacity
+            key={index}
+            onPress={() => setSelectedColor(color)}
+            style={[
+              styles.colorOption,
+              selectedColor === color && styles.colorOptionSelected
+            ]}
+          >
+            <Text style={[
+              styles.colorOptionText,
+              selectedColor === color && styles.colorOptionTextSelected
+            ]}>
+              {color}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+    </View>
+  );
+
+  const renderSizeSelection = () => (
+    <View style={styles.optionSection}>
+      <View style={styles.optionHeader}>
+        <Text style={styles.optionLabel}>SIZE</Text>
+        <TouchableOpacity 
+          onPress={() => Alert.alert("Size Guide", "Size guide coming soon")}
+        >
+          <Text style={styles.sizeGuideLink}>Size Guide</Text>
+        </TouchableOpacity>
+      </View>
+      <Text style={styles.sizeHint}>
+        Customers say: Fits true to size (see reviews)
+      </Text>
+      <View style={styles.sizesGrid}>
+        {availableSizes.map((size, index) => (
+          <TouchableOpacity
+            key={index}
+            onPress={() => setSelectedSize(size)}
+            style={[
+              styles.sizeButton,
+              selectedSize === size && styles.sizeButtonSelected
+            ]}
+          >
+            <Text style={[
+              styles.sizeButtonText,
+              selectedSize === size && styles.sizeButtonTextSelected
+            ]}>
+              {size}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+    </View>
   );
 
   const renderDescription = () => (
@@ -424,70 +635,518 @@ const ProductDetailScreen = ({ route, navigation }) => {
   );
 
   const renderActionButtons = () => (
-    <View style={styles.modernActionButtonsContainer}>
-      {/* Add to cart uses a bold green gradient */}
-      <TouchableOpacity onPress={handleAddToCart} style={{ flex: 1 }}>
-        <LinearGradient
-          colors={["#16A34A", "#059669"]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
-          style={[
-            styles.modernAddToCartButton,
-            isInCartItem && styles.modernAddToCartButtonActive,
-          ]}
-        >
-          <Ionicons
-            name={isInCartItem ? "checkmark-circle" : "cart-outline"}
-            size={22}
-            color="white"
-          />
-          <Text style={styles.modernAddToCartText}>
-            {isInCartItem ? "Update Cart" : "Add to Cart"}
-          </Text>
-        </LinearGradient>
+    <View style={styles.actionButtonsRow}>
+      <TouchableOpacity 
+        onPress={handleAddToCart} 
+        style={[styles.addToCartButton, isInCartItem && styles.addToCartButtonActive]}
+      >
+        <Ionicons
+          name={isInCartItem ? "checkmark-circle" : "cart-outline"}
+          size={20}
+          color="white"
+        />
+        <Text style={styles.addToCartButtonText}>
+          {isInCartItem ? "Update Cart" : "Add to Cart"}
+        </Text>
       </TouchableOpacity>
-
-      {/* Buy now is a lighter lime button */}
       <TouchableOpacity
-        style={[styles.modernBuyNowButton, { justifyContent: "center" }]}
+        style={styles.buyNowButton}
         onPress={handleBuyNow}
       >
-        <Ionicons name="flash" size={20} color="#0F172A" />
-        <Text style={styles.modernBuyNowText}>Buy Now</Text>
+        <Text style={styles.buyNowText}>Buy Now</Text>
       </TouchableOpacity>
     </View>
   );
 
-  return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#2563EB" />
+  const handleProductPress = (productItem) => {
+    navigation.push("ProductDetail", { product: productItem });
+  };
 
-      {/* Modern Header */}
-      <View style={styles.modernHeader}>
-        <LinearGradient
-          colors={["#0056B3", "#66B2FF"]} // darker blue to lighter blue
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.headerGradient}
-        >
-          <View style={styles.headerContent}>
+  const renderProductCard = ({ item: productItem }) => {
+    const itemProductId = productItem._id || productItem.id;
+    const isInWishlistItem = isInWishlist(itemProductId);
+
+    return (
+      <TouchableOpacity
+        style={styles.productCardContainer}
+        onPress={() => handleProductPress(productItem)}
+        activeOpacity={0.8}
+      >
+        <Card style={styles.productCard} elevation={0}>
+          <View style={styles.productImageWrapper}>
+            <Image
+              source={{ 
+                uri: productItem.image || productItem.images?.[0] || 'https://via.placeholder.com/200'
+              }}
+              style={styles.productCardImage}
+              resizeMode="cover"
+            />
+            {productItem.isPromoted && (
+              <View style={styles.promotedBadge}>
+                <Ionicons name="star" size={10} color="#FFFFFF" />
+                <Text style={styles.promotedBadgeText}>Featured</Text>
+              </View>
+            )}
             <TouchableOpacity
-              style={styles.backButton}
-              onPress={() => navigation.goBack()}
+              style={styles.productWishlistButton}
+              onPress={(e) => {
+                e.stopPropagation();
+                if (isInWishlistItem) {
+                  removeFromWishlist(itemProductId);
+                } else {
+                  addToWishlist(productItem);
+                }
+              }}
             >
-              <Ionicons name="arrow-back" size={24} color="white" />
-            </TouchableOpacity>
-            <View style={styles.headerTitleContainer}>
-              <Text style={styles.headerTitle}>Product Details</Text>
-              <Text style={styles.headerSubtitle}>
-                {product.title || product.name}
-              </Text>
-            </View>
-            <TouchableOpacity style={styles.shareButton} onPress={handleShare}>
-              <Ionicons name="share-outline" size={24} color="white" />
+              <Ionicons 
+                name={isInWishlistItem ? "heart" : "heart-outline"} 
+                size={16} 
+                color={isInWishlistItem ? "#EF4444" : "#FFFFFF"} 
+              />
             </TouchableOpacity>
           </View>
-        </LinearGradient>
+          <View style={styles.productCardInfo}>
+            <Text style={styles.productCardName} numberOfLines={2}>
+              {productItem.title || productItem.name}
+            </Text>
+            <Text style={styles.productCardPrice}>
+              {formatPrice(productItem.price)}
+            </Text>
+            <View style={styles.productCardRating}>
+              <Ionicons name="star" size={12} color="#F59E0B" />
+              <Text style={styles.productCardRatingText}>
+                {productItem.averageRating?.toFixed(1) || "0.0"}
+              </Text>
+            </View>
+          </View>
+        </Card>
+      </TouchableOpacity>
+    );
+  };
+
+  const renderSimilarProducts = () => {
+    if (similarProducts.length === 0 && !loadingProducts) return null;
+
+    return (
+      <View style={styles.similarProductsSection}>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionHeaderTitle}>Similar Products</Text>
+          <TouchableOpacity
+            onPress={() => {
+              if (vendorId) {
+                navigation.navigate("VendorStore", { vendorId });
+              }
+            }}
+          >
+            <Text style={styles.viewAllText}>View All</Text>
+          </TouchableOpacity>
+        </View>
+        {loadingProducts ? (
+          <View style={styles.loadingContainer}>
+            <Text style={styles.loadingText}>Loading...</Text>
+          </View>
+        ) : (
+          <View style={styles.similarProductsGrid}>
+            <FlatList
+              data={similarProducts}
+              numColumns={2}
+              scrollEnabled={false}
+              keyExtractor={(item, index) => `similar-${item._id || item.id || index}`}
+              renderItem={renderProductCard}
+              columnWrapperStyle={styles.gridRow}
+              contentContainerStyle={styles.gridContent}
+            />
+          </View>
+        )}
+      </View>
+    );
+  };
+
+  // Initialize dummy reviews on component mount
+  useEffect(() => {
+    // Dummy reviews data
+    const dummyReviews = [
+      {
+        id: '1',
+        userName: 'Rajesh Kumar',
+        userAvatar: null,
+        rating: 5,
+        title: 'Excellent Product!',
+        comment: 'This product exceeded my expectations. Quality is top-notch and delivery was fast. Highly recommended!',
+        date: '2024-01-15',
+        isVerified: true,
+        helpful: 24,
+        images: []
+      },
+      {
+        id: '2',
+        userName: 'Priya Sharma',
+        userAvatar: null,
+        rating: 4,
+        title: 'Good value for money',
+        comment: 'Good quality product. The only minor issue is the packaging could be better. Overall satisfied with the purchase.',
+        date: '2024-01-12',
+        isVerified: true,
+        helpful: 18,
+        images: []
+      },
+      {
+        id: '3',
+        userName: 'Amit Patel',
+        userAvatar: null,
+        rating: 5,
+        title: 'Perfect!',
+        comment: 'Exactly as described. Fast shipping and great customer service. Will definitely buy again.',
+        date: '2024-01-10',
+        isVerified: true,
+        helpful: 31,
+        images: []
+      },
+      {
+        id: '4',
+        userName: 'Sneha Reddy',
+        userAvatar: null,
+        rating: 3,
+        title: 'Average quality',
+        comment: 'The product is okay but not exceptional. It works but I expected better quality for the price.',
+        date: '2024-01-08',
+        isVerified: false,
+        helpful: 5,
+        images: []
+      },
+      {
+        id: '5',
+        userName: 'Vikram Singh',
+        userAvatar: null,
+        rating: 4,
+        title: 'Great purchase',
+        comment: 'Very happy with the product. Good build quality and looks premium. Delivery was on time.',
+        date: '2024-01-05',
+        isVerified: true,
+        helpful: 12,
+        images: []
+      },
+      {
+        id: '6',
+        userName: 'Anjali Mehta',
+        userAvatar: null,
+        rating: 5,
+        title: 'Love it!',
+        comment: 'Amazing product! I use it every day and it works perfectly. The best purchase I\'ve made this year.',
+        date: '2024-01-03',
+        isVerified: true,
+        helpful: 45,
+        images: []
+      },
+      {
+        id: '7',
+        userName: 'Rohit Verma',
+        userAvatar: null,
+        rating: 2,
+        title: 'Not satisfied',
+        comment: 'Product arrived damaged. Had to return it. Customer service was helpful though.',
+        date: '2024-01-01',
+        isVerified: true,
+        helpful: 3,
+        images: []
+      },
+      {
+        id: '8',
+        userName: 'Neha Joshi',
+        userAvatar: null,
+        rating: 4,
+        title: 'Good product',
+        comment: 'Satisfied with the purchase. Good quality and reasonable price. Would recommend to others.',
+        date: '2023-12-28',
+        isVerified: true,
+        helpful: 9,
+        images: []
+      }
+    ];
+    setReviews(dummyReviews);
+  }, []);
+
+  const renderReviewsSection = () => {
+    const totalReviews = reviewStats.total;
+    const averageRating = reviewStats.average;
+    const distribution = reviewStats.distribution;
+
+    // Calculate percentages for each star rating
+    const getPercentage = (count) => {
+      return totalReviews > 0 ? (count / totalReviews) * 100 : 0;
+    };
+
+    const formatDate = (dateString) => {
+      const date = new Date(dateString);
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      return `${months[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
+    };
+
+    const renderStars = (rating) => {
+      return (
+        <View style={styles.starsRow}>
+          {[...Array(5)].map((_, i) => {
+            const starType = i < Math.floor(rating) 
+              ? "star" 
+              : i < rating 
+                ? "star-half" 
+                : "star-outline";
+            return (
+              <Ionicons 
+                key={i} 
+                name={starType} 
+                size={14} 
+                color={starType === "star-outline" ? "#D1D5DB" : "#F59E0B"} 
+              />
+            );
+          })}
+        </View>
+      );
+    };
+
+    return (
+      <View style={styles.reviewsSection}>
+        <Card style={styles.reviewsCard} elevation={0}>
+          <Card.Content>
+            {/* Reviews Header */}
+            <View style={styles.reviewsHeader}>
+              <Text style={styles.reviewsSectionTitle}>Customer Reviews</Text>
+              <TouchableOpacity
+                onPress={() => Alert.alert("Write Review", "Review writing functionality coming soon")}
+              >
+                <Text style={styles.writeReviewButton}>Write Review</Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Overall Rating Summary */}
+            <View style={styles.ratingSummary}>
+              <View style={styles.ratingSummaryLeft}>
+                <Text style={styles.averageRatingText}>{averageRating.toFixed(1)}</Text>
+                {renderStars(averageRating)}
+                <Text style={styles.totalReviewsText}>{totalReviews} reviews</Text>
+              </View>
+              <View style={styles.ratingSummaryRight}>
+                <Text style={styles.recommendationText}>85% recommend this product</Text>
+              </View>
+            </View>
+
+            {/* Star Distribution Graph */}
+            <View style={styles.starDistribution}>
+              <Text style={styles.distributionTitle}>Rating Breakdown</Text>
+              {[5, 4, 3, 2, 1].map((star) => {
+                const count = distribution[star] || 0;
+                const percentage = getPercentage(count);
+                return (
+                  <View key={star} style={styles.starDistributionRow}>
+                    <TouchableOpacity style={styles.starLabel}>
+                      <Text style={styles.starLabelText}>{star} star</Text>
+                      <Ionicons name="star" size={12} color="#F59E0B" />
+                    </TouchableOpacity>
+                    <View style={styles.progressBarContainer}>
+                      <View style={styles.progressBarBackground}>
+                        <View 
+                          style={[
+                            styles.progressBarFill, 
+                            { width: `${percentage}%` }
+                          ]} 
+                        />
+                      </View>
+                    </View>
+                    <Text style={styles.starCountText}>{count}</Text>
+                  </View>
+                );
+              })}
+            </View>
+
+            {/* Filter and Sort Options */}
+            <View style={styles.reviewFilters}>
+              <TouchableOpacity 
+                style={styles.filterButton}
+                onPress={() => Alert.alert("Filter", "Filter reviews by rating")}
+              >
+                <Text style={styles.filterButtonText}>All Stars</Text>
+                <Ionicons name="chevron-down" size={16} color="#6B7280" />
+              </TouchableOpacity>
+              <TouchableOpacity 
+                style={styles.filterButton}
+                onPress={() => Alert.alert("Sort", "Sort reviews")}
+              >
+                <Text style={styles.filterButtonText}>Most Recent</Text>
+                <Ionicons name="chevron-down" size={16} color="#6B7280" />
+              </TouchableOpacity>
+            </View>
+          </Card.Content>
+        </Card>
+
+        {/* Individual Reviews List */}
+        <View style={styles.reviewsList}>
+          {reviews.map((review) => (
+            <Card key={review.id} style={styles.reviewCard} elevation={0}>
+              <Card.Content style={styles.reviewCardContent}>
+                {/* Review Header */}
+                <View style={styles.reviewHeader}>
+                  <View style={styles.reviewUserInfo}>
+                    <View style={styles.userAvatarContainer}>
+                      {review.userAvatar ? (
+                        <Image source={{ uri: review.userAvatar }} style={styles.userAvatar} />
+                      ) : (
+                        <View style={styles.userAvatarPlaceholder}>
+                          <Text style={styles.userAvatarText}>
+                            {review.userName.charAt(0).toUpperCase()}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                    <View style={styles.userInfoText}>
+                      <View style={styles.userNameRow}>
+                        <Text style={styles.reviewUserName}>{review.userName}</Text>
+                        {review.isVerified && (
+                          <View style={styles.verifiedBadge}>
+                            <Ionicons name="checkmark-circle" size={14} color="#10B981" />
+                            <Text style={styles.verifiedText}>Verified Purchase</Text>
+                          </View>
+                        )}
+                      </View>
+                      <Text style={styles.reviewDate}>{formatDate(review.date)}</Text>
+                    </View>
+                  </View>
+                  <View style={styles.reviewRatingContainer}>
+                    {renderStars(review.rating)}
+                  </View>
+                </View>
+
+                {/* Review Title */}
+                {review.title && (
+                  <Text style={styles.reviewTitle}>{review.title}</Text>
+                )}
+
+                {/* Review Comment */}
+                <Text style={styles.reviewComment}>{review.comment}</Text>
+
+                {/* Review Actions */}
+                <View style={styles.reviewActions}>
+                  <TouchableOpacity 
+                    style={styles.helpfulButton}
+                    onPress={() => Alert.alert("Helpful", `Marked as helpful (${review.helpful + 1})`)}
+                  >
+                    <Text style={styles.helpfulText}>
+                      Helpful ({review.helpful})
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity 
+                    style={styles.reportButton}
+                    onPress={() => Alert.alert("Report", "Report this review")}
+                  >
+                    <Text style={styles.reportText}>Report</Text>
+                  </TouchableOpacity>
+                </View>
+
+                {/* Vendor Response (if exists) */}
+                {review.response && (
+                  <View style={styles.vendorResponse}>
+                    <View style={styles.vendorResponseHeader}>
+                      <Ionicons name="storefront" size={16} color="#2563EB" />
+                      <Text style={styles.vendorResponseLabel}>Vendor Response</Text>
+                    </View>
+                    <Text style={styles.vendorResponseText}>{review.response}</Text>
+                  </View>
+                )}
+              </Card.Content>
+            </Card>
+          ))}
+        </View>
+      </View>
+    );
+  };
+
+  const renderFeaturedProducts = () => {
+    // Format featured products to match FeaturedSection component expectations
+    const formattedFeaturedProducts = featuredProducts.map((product) => {
+      // Preserve original product data
+      const originalProduct = { ...product };
+      return {
+        ...originalProduct,
+        // Ensure FeaturedSection component gets the properties it expects
+        id: product._id || product.id || originalProduct.id,
+        name: product.title || product.name || originalProduct.name,
+        price: product.price || originalProduct.price || 0,
+        image: product.image || product.images?.[0] || originalProduct.image || 'https://via.placeholder.com/200',
+        rating: product.averageRating || product.rating || originalProduct.rating || 0,
+        sold: product.sold || product.totalSold || originalProduct.sold || 0,
+        isPromoted: product.isPromoted || product.isFeatured || originalProduct.isPromoted || false,
+      };
+    });
+
+    return (
+      <View style={styles.featuredProductsSection}>
+        <FeaturedSection
+          featuredProducts={formattedFeaturedProducts}
+          onPromoteProduct={handlePromoteProduct}
+          onViewPromotions={handleViewPromotions}
+          onProductPress={(product) => {
+            navigation.push("ProductDetail", { product });
+          }}
+          navigation={navigation}
+        />
+      </View>
+    );
+  };
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+
+      {/* Header */}
+      <View style={styles.header}>
+        <TouchableOpacity
+          style={styles.headerButton}
+          onPress={() => navigation.goBack()}
+        >
+          <Ionicons name="arrow-back" size={24} color="#1F2937" />
+        </TouchableOpacity>
+        <View style={styles.headerTitleContainer}>
+          <Text style={styles.headerTitle}>Product Details</Text>
+        </View>
+        <View style={styles.headerActions}>
+          <TouchableOpacity 
+            style={styles.headerButton}
+            onPress={handleWishlistToggle}
+          >
+            <Ionicons 
+              name={isFavorited ? "heart" : "heart-outline"} 
+              size={24} 
+              color={isFavorited ? "#EF4444" : "#1F2937"} 
+            />
+          </TouchableOpacity>
+          <TouchableOpacity 
+            style={styles.headerButton}
+            onPress={() => navigation.navigate("Cart")}
+          >
+            <View style={styles.cartBadgeContainer}>
+              <Ionicons name="bag-outline" size={24} color="#1F2937" />
+              {isInCartItem && (
+                <View style={styles.cartBadge}>
+                  <Text style={styles.cartBadgeText}>{cartItem?.quantity || 0}</Text>
+                </View>
+              )}
+            </View>
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* Breadcrumbs */}
+      <View style={styles.breadcrumbs}>
+        <TouchableOpacity onPress={() => navigation.navigate("Home")}>
+          <Ionicons name="home-outline" size={14} color="#6B7280" />
+        </TouchableOpacity>
+        <Text style={styles.breadcrumbSeparator}> › </Text>
+        <Text style={styles.breadcrumbText}>{product.category || "Category"}</Text>
+        {product.subcategory && (
+          <>
+            <Text style={styles.breadcrumbSeparator}> › </Text>
+            <Text style={styles.breadcrumbText}>{product.subcategory}</Text>
+          </>
+        )}
       </View>
 
       <ScrollView
@@ -497,14 +1156,19 @@ const ProductDetailScreen = ({ route, navigation }) => {
       >
         {renderImageGallery()}
         {renderProductInfo()}
+        {renderColorSelection()}
+        {renderSizeSelection()}
         {renderDescription()}
         {renderSpecifications()}
         {renderQuantitySelector()}
+        {renderFeaturedProducts()}
+        {renderSimilarProducts()}
+        {renderReviewsSection()}
       </ScrollView>
 
       {/* Fixed Action Buttons */}
       <View style={styles.fixedActions}>
-        <View style={styles.actionContainer}>{renderActionButtons()}</View>
+        {renderActionButtons()}
       </View>
     </SafeAreaView>
   );
@@ -513,141 +1177,142 @@ const ProductDetailScreen = ({ route, navigation }) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F9FAFB",
+    backgroundColor: "#FFFFFF",
   },
-  // Modern Header
-  modernHeader: {
-    position: "relative",
-  },
-  headerGradient: {
-    paddingTop: 60,
-    paddingBottom: 20,
-    paddingHorizontal: 24,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
-    elevation: 2,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-  },
-  headerContent: {
+  // Header
+  header: {
+    marginTop:30,
     flexDirection: "row",
+    alignItems: "center",
     justifyContent: "space-between",
-    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: "#FFFFFF",
+    borderBottomWidth: 1,
+    borderBottomColor: "#E5E7EB",
   },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "rgba(255, 255, 255, 0.15)",
-    justifyContent: "center",
-    alignItems: "center",
+  headerButton: {
+    padding: 8,
   },
   headerTitleContainer: {
     flex: 1,
     alignItems: "center",
-    marginHorizontal: 16,
   },
   headerTitle: {
-    fontSize: 23,
-    fontWeight: "800",
-    color: "#FFFFFF",
-    textAlign: "center",
-    marginBottom: 2,
-    fontFamily: "Inter",
+    fontSize: 18,
+    fontWeight: "600",
+    color: "#1F2937",
   },
-  headerSubtitle: {
-    fontSize: 13,
-    color: "rgba(255, 255, 255, 0.8)",
-    textAlign: "center",
-    fontFamily: "Inter",
-    fontWeight: "400",
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
   },
-  shareButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "rgba(255, 255, 255, 0.15)",
+  cartBadgeContainer: {
+    position: "relative",
+  },
+  cartBadge: {
+    position: "absolute",
+    top: -4,
+    right: -4,
+    backgroundColor: "#EF4444",
+    borderRadius: 10,
+    minWidth: 20,
+    height: 20,
     justifyContent: "center",
     alignItems: "center",
+    paddingHorizontal: 4,
+  },
+  cartBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: "600",
+  },
+  // Breadcrumbs
+  breadcrumbs: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: "#F9FAFB",
+  },
+  breadcrumbSeparator: {
+    fontSize: 14,
+    color: "#6B7280",
+    marginHorizontal: 4,
+  },
+  breadcrumbText: {
+    fontSize: 14,
+    color: "#6B7280",
   },
   scrollView: {
     flex: 1,
   },
   scrollContent: {
-    paddingBottom: 120,
+    paddingBottom: 140,
   },
-  // Modern Image Gallery
-  modernImageGalleryContainer: {
-    position: "relative",
-    height: height * 0.4,
-    backgroundColor: "white",
-    marginHorizontal: 16,
-    marginTop: 16,
-    borderRadius: 16,
-    overflow: "hidden",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
+  // Image Section
+  imageSection: {
+    backgroundColor: "#FFFFFF",
+    paddingBottom: 16,
   },
-  modernImageContainer: {
-    height: height * 0.4,
-    backgroundColor: "#F8FAFC",
-    marginHorizontal: 16,
-    marginTop: 16,
-    borderRadius: 16,
+  imageContainer: {
+    width: width,
+    height: width * 1.2,
+    backgroundColor: "#F9FAFB",
     justifyContent: "center",
     alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
   },
-  modernProductImage: {
-    width: width - 32,
-    height: height * 0.4,
-    borderRadius: 16,
+  mainImageContainer: {
+    width: width,
+    height: width * 1.2,
+    backgroundColor: "#FFFFFF",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  mainImage: {
+    width: width,
+    height: width * 1.2,
   },
   noImagePlaceholder: {
     alignItems: "center",
-  },
-  noImageIconContainer: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: "#F1F5F9",
     justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 12,
   },
   noImageText: {
     fontSize: 16,
-    color: "#374151",
-    fontWeight: "500",
-    marginBottom: 4,
-  },
-  noImageSubtext: {
-    fontSize: 13,
     color: "#9CA3AF",
+    marginTop: 12,
   },
-  modernImageIndicators: {
-    position: "absolute",
-    bottom: 16,
-    left: 0,
-    right: 0,
+  thumbnailsContainer: {
+    paddingHorizontal: 16,
+    paddingTop: 16,
+  },
+  thumbnailsContent: {
     flexDirection: "row",
+    gap: 8,
+  },
+  thumbnail: {
+    width: 80,
+    height: 80,
+    borderRadius: 8,
+    borderWidth: 2,
+    borderColor: "transparent",
+    overflow: "hidden",
+  },
+  thumbnailSelected: {
+    borderColor: "#1F2937",
+  },
+  thumbnailImage: {
+    width: "100%",
+    height: "100%",
+  },
+  moreImagesIndicator: {
+    width: 80,
+    height: 80,
     justifyContent: "center",
     alignItems: "center",
-  },
-  modernIndicator: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginHorizontal: 3,
+    backgroundColor: "#F3F4F6",
+    borderRadius: 8,
   },
   modernImageCounter: {
     position: "absolute",
@@ -683,86 +1348,78 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 3,
   },
-  // Modern Product Info
-  modernProductInfo: {
-    backgroundColor: "white",
-    marginHorizontal: 16,
-    marginTop: 16,
-    padding: 20,
-    borderRadius: 16,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
+  // Product Info Section
+  productInfoSection: {
+    backgroundColor: "#FFFFFF",
+    paddingHorizontal: 16,
+    paddingVertical: 20,
   },
-  modernProductHeader: {
-    marginBottom: 16,
-  },
-  modernTitleContainer: {
-    flex: 1,
-  },
-  modernProductTitle: {
-    fontSize: 22,
-    fontWeight: "800",
-    color: "#111827",
-    lineHeight: 28,
+  productTitle: {
+    fontSize: 24,
+    fontWeight: "bold",
+    color: "#1F2937",
     marginBottom: 8,
-    fontFamily: "Inter",
+    lineHeight: 32,
   },
-  modernRatingContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  ratingStars: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  modernRatingText: {
+  brandText: {
     fontSize: 14,
+    color: "#6B7280",
+    marginBottom: 12,
     fontWeight: "500",
-    color: "#374151",
-    marginLeft: 4,
   },
-  modernRatingCount: {
-    fontSize: 13,
-    color: "#9CA3AF",
-    fontWeight: "400",
-  },
-  modernPriceContainer: {
+  ratingSection: {
     flexDirection: "row",
     alignItems: "center",
+    marginBottom: 20,
+  },
+  starsContainer: {
+    flexDirection: "row",
+    marginRight: 8,
+  },
+  reviewsLink: {
+    fontSize: 14,
+    color: "#2563EB",
+    textDecorationLine: "underline",
+  },
+  priceSection: {
     marginBottom: 16,
   },
-  modernCurrentPrice: {
+  currentPrice: {
     fontSize: 28,
-    fontWeight: "700",
-    color: "#2563EB",
-    fontFamily: "Inter",
+    fontWeight: "bold",
+    color: "#1F2937",
+    marginBottom: 8,
   },
-  modernPriceDetails: {
+  priceRow: {
     flexDirection: "row",
     alignItems: "center",
-    marginLeft: 16,
+    gap: 12,
   },
-  modernOriginalPrice: {
+  originalPrice: {
     fontSize: 18,
     color: "#9CA3AF",
     textDecorationLine: "line-through",
-    marginRight: 8,
-    fontWeight: "400",
   },
-  modernDiscountBadge: {
+  discountBadge: {
     backgroundColor: "#FEF2F2",
     paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
+    paddingVertical: 4,
+    borderRadius: 4,
   },
-  modernDiscountText: {
+  discountText: {
     fontSize: 12,
     fontWeight: "600",
     color: "#DC2626",
+  },
+  deliverySection: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 8,
+  },
+  deliveryText: {
+    fontSize: 14,
+    color: "#6B7280",
   },
   modernStockContainer: {
     flexDirection: "row",
@@ -1123,6 +1780,94 @@ const styles = StyleSheet.create({
     minWidth: 30,
     textAlign: "center",
   },
+  // Color and Size Selection
+  optionSection: {
+    backgroundColor: "#FFFFFF",
+    paddingHorizontal: 16,
+    paddingVertical: 20,
+    borderTopWidth: 1,
+    borderTopColor: "#F1F5F9",
+  },
+  optionHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 12,
+  },
+  optionLabel: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#1F2937",
+    letterSpacing: 0.5,
+  },
+  selectedOptionText: {
+    fontSize: 14,
+    color: "#1F2937",
+  },
+  colorsContainer: {
+    marginTop: 8,
+  },
+  colorOption: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+    marginRight: 8,
+    backgroundColor: "#FFFFFF",
+  },
+  colorOptionSelected: {
+    borderColor: "#1F2937",
+    backgroundColor: "#F9FAFB",
+  },
+  colorOptionText: {
+    fontSize: 14,
+    color: "#6B7280",
+  },
+  colorOptionTextSelected: {
+    color: "#1F2937",
+    fontWeight: "600",
+  },
+  sizeHint: {
+    fontSize: 13,
+    color: "#6B7280",
+    marginBottom: 12,
+    lineHeight: 18,
+  },
+  sizeGuideLink: {
+    fontSize: 14,
+    color: "#2563EB",
+    textDecorationLine: "underline",
+  },
+  sizesGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginTop: 8,
+  },
+  sizeButton: {
+    minWidth: 50,
+    height: 44,
+    paddingHorizontal: 16,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+    backgroundColor: "#FFFFFF",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  sizeButtonSelected: {
+    borderColor: "#1F2937",
+    backgroundColor: "#F9FAFB",
+  },
+  sizeButtonText: {
+    fontSize: 14,
+    color: "#1F2937",
+    fontWeight: "500",
+  },
+  sizeButtonTextSelected: {
+    fontWeight: "600",
+  },
   fixedActions: {
     position: "absolute",
     bottom: 0,
@@ -1132,17 +1877,37 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: "#F1F5F9",
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: -1 },
+    shadowOffset: { width: 0, height: -2 },
     shadowOpacity: 0.05,
     shadowRadius: 8,
     elevation: 4,
-  },
-  actionContainer: {
+    flexDirection: "row",
+    alignItems: "center",
     paddingHorizontal: 16,
     paddingVertical: 12,
-    paddingBottom: 16,
+    gap: 12,
   },
-  actionButtonsContainer: {
+  findInStoreButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 8,
+  },
+  findInStoreText: {
+    fontSize: 14,
+    color: "#1F2937",
+    fontWeight: "500",
+  },
+  wishlistButtonFixed: {
+    padding: 8,
+  },
+  actionContainer: {
+    flex: 1,
+    flexDirection: "row",
+    gap: 12,
+  },
+  actionButtonsRow: {
+    flex: 1,
     flexDirection: "row",
     gap: 12,
   },
@@ -1151,40 +1916,161 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#10B981",
-    paddingVertical: 16,
-    borderRadius: 12,
-    position: "relative",
+    backgroundColor: "#1F2937",
+    paddingVertical: 14,
+    borderRadius: 8,
+    gap: 8,
   },
   addToCartButtonActive: {
     backgroundColor: "#059669",
   },
-  addToCartText: {
+  addToCartButtonText: {
     fontSize: 16,
     fontWeight: "600",
     color: "white",
-    marginLeft: 8,
-  },
-  cartBadge: {
-    position: "absolute",
-    top: -8,
-    right: -8,
-    backgroundColor: "#EF4444",
   },
   buyNowButton: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#1F2937",
-    paddingVertical: 16,
-    borderRadius: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 24,
+    borderRadius: 8,
+    backgroundColor: "#F9FAFB",
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
   },
   buyNowText: {
     fontSize: 16,
     fontWeight: "600",
-    color: "white",
-    marginLeft: 8,
+    color: "#1F2937",
+  },
+  // Similar & Featured Products Sections
+  similarProductsSection: {
+    backgroundColor: "#FFFFFF",
+    paddingVertical: 24,
+    marginTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: "#F1F5F9",
+  },
+  featuredProductsSection: {
+    backgroundColor: "#FFFFFF",
+    paddingVertical: 24,
+    marginTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: "#F1F5F9",
+    paddingBottom: 32,
+  },
+  sectionHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    marginBottom: 16,
+  },
+  sectionHeaderTitle: {
+    fontSize: 20,
+    fontWeight: "bold",
+    color: "#1F2937",
+  },
+  viewAllText: {
+    fontSize: 14,
+    color: "#2563EB",
+    fontWeight: "500",
+  },
+  productsScrollContent: {
+    paddingHorizontal: 16,
+    gap: 12,
+  },
+  // Grid layout styles for similar products
+  similarProductsGrid: {
+    paddingHorizontal: 16,
+  },
+  gridRow: {
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  gridContent: {
+    paddingBottom: 8,
+  },
+  productCardContainer: {
+    width: (width - 48) / 2, // 2 columns: (screen width - 32px padding - 16px gap) / 2
+    marginBottom: 0,
+  },
+  productCard: {
+    borderRadius: 12,
+    overflow: "hidden",
+    backgroundColor: "#F8F8F3",
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+  },
+  productImageWrapper: {
+    position: "relative",
+    height: 140,
+    backgroundColor: "#FFFFFF",
+  },
+  productCardImage: {
+    width: "100%",
+    height: "100%",
+  },
+  promotedBadge: {
+    position: "absolute",
+    top: 8,
+    left: 8,
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#F59E0B",
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    borderRadius: 6,
+    gap: 4,
+  },
+  promotedBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: "600",
+  },
+  productWishlistButton: {
+    position: "absolute",
+    top: 8,
+    right: 8,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: "rgba(0, 0, 0, 0.4)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  productCardInfo: {
+    padding: 12,
+  },
+  productCardName: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#1F2937",
+    marginBottom: 6,
+    minHeight: 36,
+  },
+  productCardPrice: {
+    fontSize: 16,
+    fontWeight: "bold",
+    color: "#1F2937",
+    marginBottom: 6,
+  },
+  productCardRating: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  productCardRatingText: {
+    fontSize: 12,
+    color: "#6B7280",
+    fontWeight: "500",
+  },
+  loadingContainer: {
+    padding: 20,
+    alignItems: "center",
+  },
+  loadingText: {
+    fontSize: 14,
+    color: "#6B7280",
   },
   // Modern Action Buttons
   modernActionButtonsContainer: {
@@ -1362,6 +2248,288 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: "700",
     color: "#2563EB",
+  },
+  // Reviews Section Styles
+  reviewsSection: {
+    backgroundColor: "#FFFFFF",
+    marginTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: "#F1F5F9",
+  },
+  reviewsCard: {
+    marginHorizontal: 16,
+    marginTop: 16,
+    marginBottom: 8,
+    borderRadius: 12,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+  },
+  reviewsHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 20,
+  },
+  reviewsSectionTitle: {
+    fontSize: 20,
+    fontWeight: "bold",
+    color: "#1F2937",
+  },
+  writeReviewButton: {
+    fontSize: 14,
+    color: "#2563EB",
+    fontWeight: "600",
+  },
+  ratingSummary: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    paddingVertical: 16,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: "#E5E7EB",
+    marginBottom: 20,
+  },
+  ratingSummaryLeft: {
+    alignItems: "center",
+    flex: 1,
+  },
+  averageRatingText: {
+    fontSize: 48,
+    fontWeight: "bold",
+    color: "#1F2937",
+    marginBottom: 8,
+  },
+  starsRow: {
+    flexDirection: "row",
+    gap: 2,
+    marginBottom: 8,
+  },
+  totalReviewsText: {
+    fontSize: 14,
+    color: "#6B7280",
+  },
+  ratingSummaryRight: {
+    flex: 1,
+    paddingLeft: 20,
+    justifyContent: "center",
+  },
+  recommendationText: {
+    fontSize: 14,
+    color: "#059669",
+    fontWeight: "500",
+  },
+  starDistribution: {
+    marginBottom: 20,
+  },
+  distributionTitle: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#1F2937",
+    marginBottom: 12,
+  },
+  starDistributionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 10,
+    gap: 8,
+  },
+  starLabel: {
+    flexDirection: "row",
+    alignItems: "center",
+    width: 70,
+    gap: 4,
+  },
+  starLabelText: {
+    fontSize: 12,
+    color: "#6B7280",
+    fontWeight: "500",
+  },
+  progressBarContainer: {
+    flex: 1,
+    height: 8,
+    marginHorizontal: 8,
+  },
+  progressBarBackground: {
+    flex: 1,
+    height: 8,
+    backgroundColor: "#E5E7EB",
+    borderRadius: 4,
+    overflow: "hidden",
+  },
+  progressBarFill: {
+    height: "100%",
+    backgroundColor: "#F59E0B",
+    borderRadius: 4,
+  },
+  starCountText: {
+    fontSize: 12,
+    color: "#6B7280",
+    width: 30,
+    textAlign: "right",
+  },
+  reviewFilters: {
+    flexDirection: "row",
+    gap: 12,
+    marginTop: 8,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: "#E5E7EB",
+  },
+  filterButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: "#F9FAFB",
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+    gap: 6,
+  },
+  filterButtonText: {
+    fontSize: 14,
+    color: "#1F2937",
+    fontWeight: "500",
+  },
+  reviewsList: {
+    paddingHorizontal: 16,
+    paddingBottom: 16,
+  },
+  reviewCard: {
+    marginBottom: 16,
+    borderRadius: 12,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+  },
+  reviewCardContent: {
+    padding: 16,
+  },
+  reviewHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    marginBottom: 12,
+  },
+  reviewUserInfo: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    flex: 1,
+  },
+  userAvatarContainer: {
+    marginRight: 12,
+  },
+  userAvatar: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+  },
+  userAvatarPlaceholder: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: "#2563EB",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  userAvatarText: {
+    fontSize: 20,
+    fontWeight: "bold",
+    color: "#FFFFFF",
+  },
+  userInfoText: {
+    flex: 1,
+  },
+  userNameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    marginBottom: 4,
+    gap: 8,
+  },
+  reviewUserName: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#1F2937",
+  },
+  verifiedBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  verifiedText: {
+    fontSize: 12,
+    color: "#10B981",
+    fontWeight: "500",
+  },
+  reviewDate: {
+    fontSize: 12,
+    color: "#6B7280",
+  },
+  reviewRatingContainer: {
+    marginLeft: 8,
+  },
+  reviewTitle: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#1F2937",
+    marginBottom: 8,
+  },
+  reviewComment: {
+    fontSize: 14,
+    color: "#374151",
+    lineHeight: 20,
+    marginBottom: 12,
+  },
+  reviewActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 16,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: "#F1F5F9",
+  },
+  helpfulButton: {
+    paddingVertical: 4,
+  },
+  helpfulText: {
+    fontSize: 13,
+    color: "#6B7280",
+    fontWeight: "500",
+  },
+  reportButton: {
+    paddingVertical: 4,
+  },
+  reportText: {
+    fontSize: 13,
+    color: "#EF4444",
+    fontWeight: "500",
+  },
+  vendorResponse: {
+    marginTop: 12,
+    padding: 12,
+    backgroundColor: "#F0F9FF",
+    borderRadius: 8,
+    borderLeftWidth: 3,
+    borderLeftColor: "#2563EB",
+  },
+  vendorResponseHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 8,
+    gap: 6,
+  },
+  vendorResponseLabel: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: "#2563EB",
+  },
+  vendorResponseText: {
+    fontSize: 14,
+    color: "#1F2937",
+    lineHeight: 20,
   },
 });
 
