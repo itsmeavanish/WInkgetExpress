@@ -7,7 +7,7 @@ import {
   createProduct,
   updateProduct as updateProductService,
   deleteProduct as deleteProductService,
-  fetchProducts,
+  getVendorProducts,
 } from "../services/productService.js";
 import { useEffect } from "react";
 
@@ -25,35 +25,27 @@ export default function Products() {
     (async () => {
       try {
         setLoading(true);
-        const response = await fetchProducts();
+        const response = await getVendorProducts();
 
-        // Handle different response formats
+        // Handle response format from getVendorProducts
         let list = [];
-        if (Array.isArray(response)) {
-          list = response;
-        } else if (response && Array.isArray(response.products)) {
+        if (response && Array.isArray(response.products)) {
           list = response.products;
+        } else if (Array.isArray(response)) {
+          list = response;
         } else if (response && Array.isArray(response.data)) {
           list = response.data;
         } else {
           console.warn(
-            "Unexpected response format from fetchProducts:",
+            "Unexpected response format from getVendorProducts:",
             response
           );
           list = [];
         }
 
-        // normalize to id field for UI
+        // normalize to id field for UI and replace existing products list
         const normalized = list.map((p) => ({ ...p, id: p._id }));
-        // simple approach: clear and add
-        normalized.forEach(() => {});
-        // dispatching a replace is not present; emulate by resetting via logout+login would be overkill.
-        // Instead, remove duplicates and add missing
-        const existingIds = new Set(state.products.map((p) => p.id));
-        normalized.forEach((p) => {
-          if (!existingIds.has(p.id))
-            dispatch({ type: "ADD_PRODUCT", payload: p });
-        });
+        dispatch({ type: "SET_PRODUCTS", payload: normalized });
       } catch (err) {
         console.error("Error fetching products:", err);
         setError(err.message || "Failed to fetch products");
@@ -74,19 +66,31 @@ export default function Products() {
   };
 
   const handleSubmit = async (values) => {
-    if (editing) {
-      const updatedServer = await updateProductService({
-        ...editing,
-        ...values,
-      });
-      const updated = { ...updatedServer, id: updatedServer._id };
-      dispatch({ type: "UPDATE_PRODUCT", payload: updated });
-    } else {
-      const created = await createProduct(values);
-      const newProduct = { ...created, id: created._id };
-      dispatch({ type: "ADD_PRODUCT", payload: newProduct });
+    try {
+      setLoading(true);
+      if (editing) {
+        const productId = editing.id || editing._id;
+        const updatedServer = await updateProductService(productId, values);
+        const updated = { ...updatedServer, id: updatedServer._id };
+        dispatch({ type: "UPDATE_PRODUCT", payload: updated });
+      } else {
+        const created = await createProduct(values);
+        const newProduct = { ...created, id: created._id };
+        dispatch({ type: "ADD_PRODUCT", payload: newProduct });
+      }
+      setShowForm(false);
+      setEditing(null);
+      // Refresh products list
+      const response = await getVendorProducts();
+      const list = response?.products || response || [];
+      const normalized = list.map((p) => ({ ...p, id: p._id }));
+      dispatch({ type: "SET_PRODUCTS", payload: normalized });
+    } catch (err) {
+      console.error("Error saving product:", err);
+      setError(err.message || "Failed to save product");
+    } finally {
+      setLoading(false);
     }
-    setShowForm(false);
   };
 
   const handleEdit = (product) => {
@@ -105,9 +109,23 @@ export default function Products() {
       setShowPendingModal(true);
       return;
     }
-    if (!confirm(`Delete ${product.name}?`)) return;
-    await deleteProductService(product.id);
-    dispatch({ type: "DELETE_PRODUCT", payload: product.id });
+    if (!confirm(`Delete ${product.name || product.title}?`)) return;
+    try {
+      setLoading(true);
+      const productId = product.id || product._id;
+      await deleteProductService(productId);
+      dispatch({ type: "DELETE_PRODUCT", payload: productId });
+      // Refresh products list
+      const response = await getVendorProducts();
+      const list = response?.products || response || [];
+      const normalized = list.map((p) => ({ ...p, id: p._id }));
+      dispatch({ type: "SET_PRODUCTS", payload: normalized });
+    } catch (err) {
+      console.error("Error deleting product:", err);
+      setError(err.message || "Failed to delete product");
+    } finally {
+      setLoading(false);
+    }
   };
 
   if (loading) {
@@ -157,18 +175,32 @@ export default function Products() {
       </div>
 
       {showForm && (
-        <div className="bg-white border rounded-lg p-4">
-          <div className="flex items-center justify-between">
-            <h3 className="font-semibold">
-              {editing ? "Edit Product" : "Add Product"}
-            </h3>
-          </div>
-          <div className="mt-4">
-            <ProductForm
-              initialValues={editing || undefined}
-              onSubmit={handleSubmit}
-              onCancel={() => setShowForm(false)}
-            />
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="sticky top-0 bg-white border-b px-6 py-4 flex items-center justify-between">
+              <h3 className="text-xl font-semibold">
+                {editing ? "Edit Product" : "Add Product"}
+              </h3>
+              <button
+                onClick={() => {
+                  setShowForm(false);
+                  setEditing(null);
+                }}
+                className="text-gray-500 hover:text-gray-700 text-2xl"
+              >
+                ×
+              </button>
+            </div>
+            <div className="p-6">
+              <ProductForm
+                initialValues={editing || undefined}
+                onSubmit={handleSubmit}
+                onCancel={() => {
+                  setShowForm(false);
+                  setEditing(null);
+                }}
+              />
+            </div>
           </div>
         </div>
       )}
