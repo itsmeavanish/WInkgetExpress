@@ -325,7 +325,7 @@ export default function TransportTrackingScreen() {
               </View>
               <View style={styles.infoItem}>
                 <Text style={styles.infoLabel}>Fare</Text>
-                <Text style={styles.infoValue}>₹{trip.fareEstimate}</Text>
+                <Text style={styles.infoValue}>₹{typeof trip.fareEstimate === 'number' ? trip.fareEstimate.toFixed(2) : trip.fareEstimate}</Text>
               </View>
               {trip.paymentStatus && (
                 <View style={styles.infoItem}>

@@ -14,6 +14,7 @@ import AddressScreen from '../screens/store/AddressScreen';
 import OrderSummary from '../screens/store/OrderSummary';
 import PaymentPage from '../screens/store/PaymentPage';
 import ProfileScreen from '../screens/profile/ProfileScreen';
+import EditProfileScreen from '../screens/profile/EditProfileScreen';
 import MyOrdersScreen from '../screens/profile/MyOrdersScreen';
 import WishlistScreen from '../screens/profile/WishlistScreen';
 import HelpScreen from '../screens/profile/HelpScreen';
@@ -40,6 +41,7 @@ const DashboardStack = () => {
       <Stack.Screen name="OrderSummary" component={OrderSummary} />
       <Stack.Screen name="Payment" component={PaymentPage} />
       <Stack.Screen name="Profile" component={ProfileScreen} />
+      <Stack.Screen name="EditProfile" component={EditProfileScreen} />
       <Stack.Screen name="MyOrders" component={MyOrdersScreen} />
       <Stack.Screen name="Wishlist" component={WishlistScreen} />
       <Stack.Screen name="Help" component={HelpScreen} />

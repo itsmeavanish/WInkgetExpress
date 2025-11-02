@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -7,8 +7,6 @@ import {
   TouchableOpacity,
   RefreshControl,
   Animated,
-  Modal,
-  TextInput,
   Alert,
   Share,
 } from 'react-native';
@@ -16,28 +14,31 @@ import { Card, Title, Paragraph, Button, Avatar } from 'react-native-paper';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { Image } from 'react-native';
 import LoadingSpinner from '../../components/LoadingSpinner';
 
 const ProfileScreen = () => {
-  const { user, logout, updateProfile } = useAuth();
+  const { user, logout, refreshProfile } = useAuth();
   const navigation = useNavigation();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [fadeAnim] = useState(new Animated.Value(0));
-  const [editModalVisible, setEditModalVisible] = useState(false);
-  const [editName, setEditName] = useState('');
-  const [editProfileImage, setEditProfileImage] = useState('');
-  const [editAddress, setEditAddress] = useState({
-    street: '',
-    city: '',
-    state: '',
-    zipCode: '',
-    country: 'India',
-  });
-  const [saving, setSaving] = useState(false);
+  const [imageCacheKey, setImageCacheKey] = useState(Date.now());
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
 
   useEffect(() => {
+    if (user) {
+      console.log('ProfileScreen: User data available on mount:', {
+        hasName: !!user.name,
+        hasEmail: !!user.email,
+        hasPhone: !!user.phone,
+        hasAddress: !!user.address,
+        hasProfileImage: !!user.profileImage,
+        fullData: user
+      });
+    }
+    
     const timer = setTimeout(() => {
       setLoading(false);
       Animated.timing(fadeAnim, {
@@ -50,19 +51,64 @@ const ProfileScreen = () => {
     return () => clearTimeout(timer);
   }, [user]);
 
+  // Watch for user changes and update UI immediately, especially profileImage
   useEffect(() => {
     if (user) {
-      setEditName(user.name || '');
-      setEditProfileImage(user.profileImage || '');
-      setEditAddress({
-        street: user.address?.street || '',
-        city: user.address?.city || '',
-        state: user.address?.state || '',
-        zipCode: user.address?.zipCode || '',
-        country: user.address?.country || 'India',
-      });
+      // Update cache key when user data changes to force image reload
+      setImageCacheKey(Date.now());
+      setRefreshTrigger(prev => prev + 1);
     }
   }, [user]);
+
+  // Refresh profile data from database on every screen focus (especially after editing profile)
+  // Only depend on refreshProfile, not user, to avoid infinite loops
+  useFocusEffect(
+    useCallback(() => {
+      let isMounted = true;
+      const refreshProfileData = async () => {
+        try {
+          console.log('Profile screen focused - fetching user data from database...');
+          setRefreshing(true);
+          
+          // Always fetch fresh data from backend API
+          await refreshProfile();
+          
+          // Only update state if component is still mounted
+          if (isMounted) {
+            // Wait a bit to ensure state propagation
+            await new Promise(resolve => setTimeout(resolve, 300));
+            
+            // Force component re-render by updating trigger and cache key
+            setRefreshTrigger(prev => prev + 1);
+            setImageCacheKey(Date.now());
+            
+            console.log('Profile data refreshed');
+          }
+        } catch (err) {
+          // refreshProfile now handles errors gracefully, but catch here for safety
+          console.error('Failed to refresh profile:', err);
+          // Still update cache key even if refresh fails
+          if (isMounted) {
+            setImageCacheKey(Date.now());
+            setRefreshTrigger(prev => prev + 1);
+          }
+        } finally {
+          if (isMounted) {
+            setRefreshing(false);
+          }
+        }
+      };
+      
+      // Refresh whenever screen comes into focus
+      // This ensures data is fresh after returning from edit-profile or any other screen
+      refreshProfileData();
+      
+      // Cleanup function to prevent state updates after unmount
+      return () => {
+        isMounted = false;
+      };
+    }, [refreshProfile]) // Removed 'user' from dependencies to prevent infinite loop
+  );
 
   const handleLogout = async () => {
     await logout();
@@ -71,10 +117,12 @@ const ProfileScreen = () => {
   const onRefresh = async () => {
     setRefreshing(true);
     try {
-      // The AuthContext should handle refreshing user data automatically
-      // Just wait a bit for any updates
-      await new Promise(resolve => setTimeout(resolve, 800));
+      await refreshProfile();
+      await new Promise(resolve => setTimeout(resolve, 300));
+      setRefreshTrigger(prev => prev + 1);
+      setImageCacheKey(Date.now());
     } catch (error) {
+      // refreshProfile handles errors gracefully now
       console.error('Error refreshing profile:', error);
     } finally {
       setRefreshing(false);
@@ -124,7 +172,14 @@ const ProfileScreen = () => {
     if (user.email) completed++;
     if (user.phone) completed++;
     if (user.profileImage) completed++;
-    if (user.address && (user.address.street || user.address.city)) completed++;
+    // Check address - handle both string and object formats
+    if (user.address) {
+      if (typeof user.address === 'string' && user.address.trim()) {
+        completed++;
+      } else if (typeof user.address === 'object' && (user.address.street || user.address.city)) {
+        completed++;
+      }
+    }
 
     return Math.round((completed / total) * 100);
   };
@@ -132,14 +187,25 @@ const ProfileScreen = () => {
   // Format address for display
   const formatAddress = () => {
     if (!user?.address) return 'No address provided';
-    const addr = user.address;
-    const parts = [];
-    if (addr.street) parts.push(addr.street);
-    if (addr.city) parts.push(addr.city);
-    if (addr.state) parts.push(addr.state);
-    if (addr.zipCode) parts.push(addr.zipCode);
-    if (addr.country) parts.push(addr.country);
-    return parts.length > 0 ? parts.join(', ') : 'No address provided';
+    
+    // Handle address as string (from Express User model)
+    if (typeof user.address === 'string') {
+      return user.address.trim() || 'No address provided';
+    }
+    
+    // Handle address as object (if backend returns object structure)
+    if (typeof user.address === 'object') {
+      const addr = user.address;
+      const parts = [];
+      if (addr.street) parts.push(addr.street);
+      if (addr.city) parts.push(addr.city);
+      if (addr.state) parts.push(addr.state);
+      if (addr.zipCode || addr.pincode) parts.push(addr.zipCode || addr.pincode);
+      if (addr.country) parts.push(addr.country);
+      return parts.length > 0 ? parts.join(', ') : 'No address provided';
+    }
+    
+    return 'No address provided';
   };
 
   // Calculate member since date
@@ -152,52 +218,7 @@ const ProfileScreen = () => {
   };
 
   const handleEdit = () => {
-    setEditName(user?.name || '');
-    setEditProfileImage(user?.profileImage || '');
-    setEditAddress({
-      street: user?.address?.street || '',
-      city: user?.address?.city || '',
-      state: user?.address?.state || '',
-      zipCode: user?.address?.zipCode || '',
-      country: user?.address?.country || 'India',
-    });
-    setEditModalVisible(true);
-  };
-
-  const handleSaveProfile = async () => {
-    if (!editName.trim()) {
-      Alert.alert('Error', 'Name is required');
-      return;
-    }
-
-    setSaving(true);
-    try {
-      const updateData = {
-        name: editName.trim(),
-        profileImage: editProfileImage.trim() || undefined,
-        address: {
-          street: editAddress.street.trim() || undefined,
-          city: editAddress.city.trim() || undefined,
-          state: editAddress.state.trim() || undefined,
-          zipCode: editAddress.zipCode.trim() || undefined,
-          country: editAddress.country.trim() || 'India',
-        },
-      };
-
-      const result = await updateProfile(updateData);
-
-      if (result.success) {
-        Alert.alert('Success', 'Profile updated successfully');
-        setEditModalVisible(false);
-      } else {
-        Alert.alert('Error', result.error || 'Failed to update profile');
-      }
-    } catch (error) {
-      console.error('Profile update error:', error);
-      Alert.alert('Error', 'Failed to update profile. Please try again.');
-    } finally {
-      setSaving(false);
-    }
+    navigation.navigate('EditProfile');
   };
 
   const handleShare = async () => {
@@ -231,19 +252,37 @@ const ProfileScreen = () => {
     >
       <View style={styles.headerContainer}>
         <View style={styles.header}>
-          <Animated.View style={[styles.profileContainer, { opacity: fadeAnim }]}>
+          <Animated.View 
+            key={`profile-container-${refreshTrigger}-${user?.id || user?.email || 'default'}`}
+            style={[styles.profileContainer, { opacity: fadeAnim }]}
+          >
             {user?.profileImage ? (
-              <Avatar.Image
-                size={100}
-                source={{ uri: user.profileImage }}
+              <Image 
+                key={`profile-img-${user.profileImage}-${refreshTrigger}-${imageCacheKey}`}
+                source={{ 
+                  uri: (() => {
+                    // Add cache bust parameters to ensure fresh image loads
+                    const baseUrl = user.profileImage.split('?')[0];
+                    const urlHash = user.profileImage.split('/').pop() || '';
+                    const finalUrl = `${baseUrl}?v=${imageCacheKey}&refresh=${refreshTrigger}&hash=${urlHash.substring(0, 8)}`;
+                    console.log('Profile image URL:', finalUrl);
+                    return finalUrl;
+                  })()
+                }} 
                 style={styles.avatar}
+                resizeMode="cover"
+                onError={(error) => {
+                  console.error('Profile image load error:', error);
+                  console.error('Failed image URL:', user.profileImage);
+                }}
+                onLoad={() => {
+                  console.log('Profile image loaded successfully:', user.profileImage);
+                }}
               />
             ) : (
-              <Avatar.Text
-                size={100}
-                label={getInitials(user?.name)}
-                style={styles.avatar}
-              />
+              <View style={styles.avatarPlaceholder}>
+                <Text style={styles.avatarInitials}>{getInitials(user?.name)}</Text>
+              </View>
             )}
             <Title style={styles.name}>{user?.name || 'User'}</Title>
           </Animated.View>
@@ -285,15 +324,13 @@ const ProfileScreen = () => {
             </View>
 
             {/* Phone */}
-            {user?.phone && (
-              <View style={styles.infoRow}>
-                <Ionicons name="call-outline" size={20} color="#6B7280" style={styles.infoIcon} />
-                <View style={styles.infoContent}>
-                  <Text style={styles.infoLabel}>Phone</Text>
-                  <Text style={styles.infoValue}>{user.phone}</Text>
-                </View>
+            <View style={styles.infoRow}>
+              <Ionicons name="call-outline" size={20} color="#6B7280" style={styles.infoIcon} />
+              <View style={styles.infoContent}>
+                <Text style={styles.infoLabel}>Phone</Text>
+                <Text style={styles.infoValue}>{user?.phone || user?.mobileNumber || 'No phone provided'}</Text>
               </View>
-            )}
+            </View>
 
             {/* Address */}
             <View style={styles.infoRow}>
@@ -355,117 +392,6 @@ const ProfileScreen = () => {
           </LinearGradient>
         </TouchableOpacity>
       </Animated.View>
-
-      {/* Edit Profile Modal */}
-      <Modal
-        visible={editModalVisible}
-        transparent={true}
-        animationType="slide"
-        onRequestClose={() => setEditModalVisible(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Title style={styles.modalTitle}>Edit Profile</Title>
-              <TouchableOpacity
-                onPress={() => setEditModalVisible(false)}
-                style={styles.modalCloseButton}
-              >
-                <Ionicons name="close" size={24} color="#6B7280" />
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false}>
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>Name *</Text>
-                <TextInput
-                  style={styles.input}
-                  value={editName}
-                  onChangeText={setEditName}
-                  placeholder="Enter your name"
-                  placeholderTextColor="#9CA3AF"
-                />
-              </View>
-
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>Profile Image URL</Text>
-                <TextInput
-                  style={styles.input}
-                  value={editProfileImage}
-                  onChangeText={setEditProfileImage}
-                  placeholder="Enter image URL"
-                  placeholderTextColor="#9CA3AF"
-                  autoCapitalize="none"
-                />
-              </View>
-
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>Address</Text>
-                <TextInput
-                  style={styles.input}
-                  value={editAddress.street}
-                  onChangeText={(text) => setEditAddress({ ...editAddress, street: text })}
-                  placeholder="Street Address"
-                  placeholderTextColor="#9CA3AF"
-                />
-                <View style={styles.addressRow}>
-                  <TextInput
-                    style={[styles.input, styles.addressInputHalf]}
-                    value={editAddress.city}
-                    onChangeText={(text) => setEditAddress({ ...editAddress, city: text })}
-                    placeholder="City"
-                    placeholderTextColor="#9CA3AF"
-                  />
-                  <TextInput
-                    style={[styles.input, styles.addressInputHalf]}
-                    value={editAddress.state}
-                    onChangeText={(text) => setEditAddress({ ...editAddress, state: text })}
-                    placeholder="State"
-                    placeholderTextColor="#9CA3AF"
-                  />
-                </View>
-                <View style={styles.addressRow}>
-                  <TextInput
-                    style={[styles.input, styles.addressInputHalf]}
-                    value={editAddress.zipCode}
-                    onChangeText={(text) => setEditAddress({ ...editAddress, zipCode: text })}
-                    placeholder="Zip Code"
-                    placeholderTextColor="#9CA3AF"
-                    keyboardType="numeric"
-                  />
-                  <TextInput
-                    style={[styles.input, styles.addressInputHalf]}
-                    value={editAddress.country}
-                    onChangeText={(text) => setEditAddress({ ...editAddress, country: text })}
-                    placeholder="Country"
-                    placeholderTextColor="#9CA3AF"
-                  />
-                </View>
-              </View>
-            </ScrollView>
-
-            <View style={styles.modalFooter}>
-              <Button
-                mode="outlined"
-                onPress={() => setEditModalVisible(false)}
-                style={[styles.modalButton, styles.cancelButton]}
-                disabled={saving}
-              >
-                Cancel
-              </Button>
-              <Button
-                mode="contained"
-                onPress={handleSaveProfile}
-                style={[styles.modalButton, styles.saveButton]}
-                loading={saving}
-                disabled={saving}
-              >
-                Save
-              </Button>
-            </View>
-          </View>
-        </View>
-      </Modal>
     </ScrollView>
   );
 };
@@ -494,8 +420,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   avatar: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
     backgroundColor: '#667eea',
     marginBottom: 16,
+  },
+  avatarPlaceholder: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    backgroundColor: '#667eea',
+    marginBottom: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarInitials: {
+    fontSize: 36,
+    fontWeight: 'bold',
+    color: '#fff',
   },
   name: {
     fontSize: 28,

@@ -57,11 +57,11 @@ export default function PackersHistory() {
         </View>
         <View style={styles.body}>
           <Text style={styles.route}>{item.pickup?.address?.split(',')[0]} → {item.delivery?.address?.split(',')[0]}</Text>
-          <Text style={styles.sub}>Items: {totalQty} • ₹{item.fareEstimate}</Text>
+          <Text style={styles.sub}>Items: {totalQty} • ₹{typeof item.fareEstimate === 'number' ? item.fareEstimate.toFixed(2) : item.fareEstimate}</Text>
         </View>
         <View style={styles.footer}>
           <Text style={styles.time}>{formatDate(item.createdAt)}</Text>
-          <Text style={styles.type}>Packers & Movers</Text>
+          <Text style={styles.type}>{item.serviceName || 'Packers & Movers'}</Text>
         </View>
       </TouchableOpacity>
     );
@@ -94,19 +94,99 @@ export default function PackersHistory() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
-  list: { padding: Spacing.lg },
-  card: { backgroundColor: '#fff', borderRadius: Radius.lg, padding: Spacing.lg, marginBottom: Spacing.md, borderWidth: 1, borderColor: Colors.border, shadowColor: '#333333', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4, elevation: 2 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.sm },
-  id: { fontSize: 16, fontWeight: '700', color: Colors.text },
-  badge: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Spacing.sm, paddingVertical: 4, borderRadius: Radius.md },
-  badgeIcon: { fontSize: 12, marginRight: 4, color: '#374151' }, // Dark gray for better contrast
-  badgeText: { color: '#374151', fontWeight: '600', fontSize: 11 }, // Dark gray for better contrast
-  body: { marginBottom: Spacing.sm },
-  route: { fontSize: 14, fontWeight: '600', color: Colors.text, marginBottom: 4 },
-  sub: { fontSize: 12, color: Colors.mutedText },
-  footer: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  time: { fontSize: 11, color: Colors.mutedText },
-  type: { fontSize: 11, color: Colors.mutedText },
+  list: { paddingHorizontal: 0, paddingTop: 0, paddingBottom: Spacing.lg },
+  card: { 
+    backgroundColor: '#fff', 
+    borderRadius: Radius.lg, 
+    padding: Spacing.lg, 
+    marginHorizontal: Spacing.lg,
+    marginBottom: Spacing.md, 
+    borderWidth: 1, 
+    borderColor: '#E5E7EB', 
+    shadowColor: Colors.primary, 
+    shadowOffset: { width: 0, height: 3 }, 
+    shadowOpacity: 0.12, 
+    shadowRadius: 8, 
+    elevation: 4 
+  },
+  header: { 
+    flexDirection: 'row', 
+    justifyContent: 'space-between', 
+    alignItems: 'center', 
+    marginBottom: Spacing.md,
+    paddingBottom: Spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6'
+  },
+  id: { 
+    fontSize: 17, 
+    fontWeight: '800', 
+    color: Colors.text,
+    letterSpacing: 0.3
+  },
+  badge: { 
+    flexDirection: 'row', 
+    alignItems: 'center', 
+    paddingHorizontal: 10, 
+    paddingVertical: 6, 
+    borderRadius: 20,
+    borderWidth: 0,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2
+  },
+  badgeIcon: { 
+    fontSize: 14, 
+    marginRight: 5, 
+    color: '#1F2937'
+  },
+  badgeText: { 
+    color: '#1F2937', 
+    fontWeight: '700', 
+    fontSize: 12,
+    letterSpacing: 0.2
+  },
+  body: { 
+    marginBottom: Spacing.md,
+    paddingLeft: 2
+  },
+  route: { 
+    fontSize: 15, 
+    fontWeight: '700', 
+    color: Colors.text, 
+    marginBottom: 6,
+    lineHeight: 20
+  },
+  sub: { 
+    fontSize: 13, 
+    color: Colors.text,
+    fontWeight: '600'
+  },
+  footer: { 
+    flexDirection: 'row', 
+    justifyContent: 'space-between', 
+    alignItems: 'center',
+    paddingTop: Spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: '#F3F4F6',
+    marginTop: Spacing.sm
+  },
+  time: { 
+    fontSize: 12, 
+    color: Colors.mutedText,
+    fontWeight: '500'
+  },
+  type: { 
+    fontSize: 12, 
+    color: Colors.primary,
+    fontWeight: '700',
+    backgroundColor: 'rgba(22, 163, 74, 0.1)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12
+  },
   empty: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: Spacing.xl * 2 },
   emptyIcon: { fontSize: 48, marginBottom: Spacing.md },
   emptyTitle: { fontSize: 18, fontWeight: '700', color: Colors.text, marginBottom: Spacing.sm },

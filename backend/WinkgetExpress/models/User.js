@@ -10,14 +10,13 @@ const userSchema = new mongoose.Schema(
 		approved: { type: Boolean, default: true },
 		lastLogin: { type: Date },
 		profileImage: { type: String, trim: true }, // Profile image URL
-		address: {
-			street: { type: String, trim: true },
-			city: { type: String, trim: true },
-			state: { type: String, trim: true },
-			zipCode: { type: String, trim: true },
-			country: { type: String, trim: true, default: 'India' },
-		},
+		address: { type: String, trim: true },
 		bills: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Bill' }], // Reference to bills
+		preferences: {
+			type: Map,
+			of: mongoose.Schema.Types.Mixed,
+			default: {}
+		},
 	},
 	{ timestamps: true }
 );

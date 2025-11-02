@@ -64,11 +64,30 @@ async function login(req, res) {
     if (!email || !password)
       return res.status(400).json({ message: "Missing credentials" });
 
-    const user = await User.findOne({ email }).select("+passwordHash");
+    // Fetch user with both password fields (support legacy users with 'password' field)
+    const user = await User.findOne({ email }).lean();
     console.log(user);
 
     if (!user) return res.status(401).json({ message: "Invalid credentials" });
-    const ok = await bcrypt.compare(password, user.passwordHash);
+
+    // Support both passwordHash (new schema) and password (legacy schema)
+    const passwordHash = user.passwordHash || user.password;
+    
+    if (!passwordHash) {
+      console.error("User has no password field");
+      return res.status(401).json({ message: "Invalid credentials" });
+    }
+
+    // Type check before bcrypt.compare
+    if (typeof password !== 'string' || typeof passwordHash !== 'string') {
+      console.error("Password or hash is not a string", {
+        passwordType: typeof password,
+        hashType: typeof passwordHash
+      });
+      return res.status(401).json({ message: "Invalid credentials" });
+    }
+
+    const ok = await bcrypt.compare(password, passwordHash);
     if (!ok) return res.status(401).json({ message: "Invalid credentials" });
 
     // Update login tracking
@@ -95,11 +114,13 @@ async function login(req, res) {
         id: user._id,
         name: user.name,
         email: user.email,
+        phone: user.phone || null,
+        address: user.address || null,
         role: user.role,
-        phone: user.phone,
-        profileImage: user.profileImage,
-        businessAccess: user.businessAccess,
-        preferences: user.preferences,
+        profileImage: user.profileImage || null,
+        businessAccess: user.businessAccess || [],
+        preferences: user.preferences || {},
+        createdAt: user.createdAt,
       },
     });
   } catch (err) {
@@ -117,15 +138,25 @@ async function profile(req, res) {
         "name slug category logo primaryColor"
       );
 
-    if (!user) return res.status(404).json({ message: "User not found" });
+    if (!user) return res.status(404).json({ success: false, message: "User not found" });
 
+    // Convert user to plain object and ensure all fields are included
+    const userObj = user.toObject ? user.toObject() : user;
+    
     return res.json({
       success: true,
-      user,
+      user: {
+        ...userObj,
+        phone: userObj.phone || null,
+        address: userObj.address || null,
+        profileImage: userObj.profileImage || null,
+        preferences: userObj.preferences || {},
+        businessAccess: userObj.businessAccess || [],
+      },
     });
   } catch (err) {
     console.error("Profile error:", err);
-    return res.status(500).json({ message: "Server error" });
+    return res.status(500).json({ success: false, message: "Server error" });
   }
 }
 
@@ -147,16 +178,64 @@ async function updateProfile(req, res) {
       select: "-passwordHash",
     });
 
-    if (!user) return res.status(404).json({ message: "User not found" });
+    if (!user) return res.status(404).json({ success: false, message: "User not found" });
+
+    // Convert to plain object and ensure all fields are included
+    const userObj = user.toObject ? user.toObject() : user;
 
     return res.json({
       success: true,
       message: "Profile updated successfully",
-      user,
+      user: {
+        ...userObj,
+        phone: userObj.phone || null,
+        address: userObj.address || null,
+        profileImage: userObj.profileImage || null,
+        preferences: userObj.preferences || {},
+      },
     });
   } catch (err) {
     console.error("Update profile error:", err);
     return res.status(500).json({ message: "Server error" });
+  }
+}
+
+// Upload profile image
+async function uploadProfileImage(req, res) {
+  try {
+    const { file } = req.body; // base64/data URI string
+    const userId = req.user.id;
+
+    if (!file) {
+      return res.status(400).json({ success: false, message: "File is required" });
+    }
+
+    const { uploadDataURI } = require('../utils/cloudinary');
+    const folder = `winkget/user_profiles/${userId}`;
+    
+    // Upload to cloudinary
+    const upload = await uploadDataURI(file, folder);
+
+    // Update user profile image
+    const user = await User.findByIdAndUpdate(
+      userId,
+      { profileImage: upload.secure_url },
+      { new: true, select: "-password" }
+    );
+
+    if (!user) {
+      return res.status(404).json({ success: false, message: "User not found" });
+    }
+
+    return res.json({
+      success: true,
+      message: "Profile image updated successfully",
+      profileImage: upload.secure_url,
+      user,
+    });
+  } catch (err) {
+    console.error("Upload profile image error:", err);
+    return res.status(500).json({ success: false, message: err.message || "Server error" });
   }
 }
 // captain controller
@@ -225,7 +304,8 @@ async function CaptainSignup(req, res) {
 
     return res.status(201).json({
       success: true,
-      message: "Registration successful! Your account is pending admin approval. You will be notified once approved.",
+      message:
+        "Registration successful! Your account is pending admin approval. You will be notified once approved.",
       agent: agentData,
       approved: false,
       requiresApproval: true,
@@ -265,7 +345,8 @@ async function CaptainLogin(req, res) {
     if (!agent.approved) {
       return res.status(403).json({
         success: false,
-        message: "Your account is pending approval. Please wait for admin approval.",
+        message:
+          "Your account is pending approval. Please wait for admin approval.",
         approved: false,
         agent: {
           id: agent._id,
@@ -277,7 +358,7 @@ async function CaptainLogin(req, res) {
           serviceType: agent.serviceType,
           vehicleSubType: agent.vehicleSubType,
           approved: agent.approved,
-        }
+        },
       });
     }
 
@@ -294,11 +375,11 @@ async function CaptainLogin(req, res) {
     const agentData = agent.toObject();
     delete agentData.password;
 
-    return res.status(200).json({ 
-      success: true, 
-      token, 
+    return res.status(200).json({
+      success: true,
+      token,
       agent: agentData,
-      approved: true 
+      approved: true,
     });
   } catch (error) {
     console.error("Login error:", error);
@@ -428,9 +509,6 @@ module.exports = {
   loginAdmin,
   loginSuperAdmin,
   updateProfile,
+  uploadProfileImage,
   CaptainProfile,
 };
-
-
-
-

@@ -132,6 +132,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } finally {
         setIsLoading(false);
       }
+    } else if (role === "user" && token) {
+      setIsLoading(true);
+      try {
+        const me = await getProfile();
+        if (me) {
+          setUser(me);
+          await AsyncStorage.setItem("user", JSON.stringify(me));
+        }
+      } catch (err) {
+        console.warn("Error refreshing user profile", err);
+      } finally {
+        setIsLoading(false);
+      }
     }
   };
 
