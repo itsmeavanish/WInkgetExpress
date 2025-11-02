@@ -88,6 +88,7 @@ app.use("/api/business/products", require("./WinkgetBusiness/routes/products"));
 app.use("/api/business/contact", require("./WinkgetBusiness/routes/contact"));
 app.use("/api/business/bills", require("./WinkgetBusiness/routes/bills"));
 app.use("/api/business/orders", require("./WinkgetBusiness/routes/orders"));
+app.use("/api/business/wishlist", require("./WinkgetBusiness/routes/wishlist"));
 app.use(
   "/api/business/categories",
   require("./WinkgetBusiness/routes/categories")
@@ -161,6 +162,6 @@ io.on("connection", (socket) => {
   });
 });
 
-http.listen(PORT, SERVER_IP, () =>
-  console.log(`Server running on ${SERVER_IP}:${PORT}`)
+http.listen(PORT, '0.0.0.0', () =>
+  console.log(`Server running on port ${PORT}`)
 );

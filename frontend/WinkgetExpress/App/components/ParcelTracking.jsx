@@ -382,7 +382,7 @@ const styles = StyleSheet.create({
   },
   detailLabel: { color: Colors.mutedText },
   detailValue: { color: Colors.text, fontWeight: "600" },
-  locationRow: { marginBottom: Spacing.sm },
+  locationRow: { marginBottom: 6 },
   locationLabel: { color: Colors.mutedText, fontSize: 12, marginBottom: 2 },
   locationValue: { color: Colors.text, fontWeight: "500" },
   captainText: {

@@ -220,6 +220,23 @@ const PaymentPage = ({ route, navigation }) => {
       console.log('💳 Processing payment and creating order...');
       console.log('🎯 Payment method:', selectedPaymentMethod);
       
+      // Get user ID with proper fallback
+      const userId = customerInfo?.userId || user?._id || user?.id;
+      
+      // Validate user ID exists
+      if (!userId) {
+        console.error('❌ User ID is missing!', { customerInfo, user });
+        Alert.alert(
+          'Authentication Error',
+          'User information is missing. Please log in again.',
+          [{ text: 'OK', onPress: () => navigation.navigate('Login') }]
+        );
+        setIsProcessing(false);
+        return;
+      }
+      
+      console.log('👤 User ID being used:', userId);
+      
       // Prepare payment details based on selected method
       let paymentDetails = {};
       
@@ -238,7 +255,7 @@ const PaymentPage = ({ route, navigation }) => {
       
       // Prepare order data for API (matching backend expectations)
       const orderData = {
-        userId: customerInfo.userId || user._id || user.id,
+        userId: userId,
         products: [{
           productId: product._id || 'unknown',
           title: product.title || product.name || 'Unknown Product',

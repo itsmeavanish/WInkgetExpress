@@ -5,7 +5,9 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
+    "icon": "./assets/applogo.png",
     "splash": {
+      "image": "./assets/applogo.png",
       "resizeMode": "contain",
       "backgroundColor": "#ffffff"
     },
@@ -13,10 +15,14 @@
       "**/*"
     ],
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "icon": "./assets/applogo.png",
+      "bundleIdentifier": "com.akash_gupta05.winkgetbusiness"
     },
     "android": {
+      "icon": "./assets/applogo.png",
       "adaptiveIcon": {
+        "foregroundImage": "./assets/applogo.png",
         "backgroundColor": "#FFFFFF"
       },
       "permissions": [
@@ -25,7 +31,10 @@
       ],
       "package": "com.akash_gupta05.winkgetbusiness"
     },
-    "web": {},
+    "web": {
+      "favicon": "./assets/applogo.png",
+      "name": "Winkget Business"
+    },
     "sdkVersion": "54.0.0",
     "plugins": [
       "expo-asset",
@@ -34,9 +43,8 @@
     ],
     "extra": {
       "eas": {
-        "projectId": "6a0e44cd-fdf2-444d-b323-cc0edc0f051a"
+        "projectId": "1d2eb375-2968-4c92-b9cb-9b10338628e9"
       }
-    },
-    "owner": "akash_gupta05"
+    }
   }
 }

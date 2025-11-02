@@ -211,7 +211,7 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   overviewCard: {
-    marginBottom: 24,
+    marginBottom: 14,
     elevation: 4,
     borderRadius: 16,
     shadowColor: '#000',
