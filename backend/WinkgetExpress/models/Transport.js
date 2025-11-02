@@ -18,6 +18,7 @@ const transportSchema = new mongoose.Schema(
 		vehicleSubType: { type: String, trim: true },
 		fareEstimate: { type: Number, required: true },
 		distanceKm: { type: Number, default: 0 },
+		serviceName: { type: String, trim: true },
 		captainRef: { type: mongoose.Schema.Types.ObjectId, ref: 'Captain', default: null },
 		rideAccepted: { type: Boolean, default: false },
 		status: { type: String, enum: ['pending', 'accepted', 'in_progress', 'completed', 'cancelled'], default: 'pending' },

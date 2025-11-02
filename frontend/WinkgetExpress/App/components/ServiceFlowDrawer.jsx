@@ -1,6 +1,6 @@
 import Constants from "expo-constants";
 import React, { forwardRef, useImperativeHandle, useRef, useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Modal, Animated, Easing, ScrollView, TextInput, Dimensions, Image, ActivityIndicator, Platform } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Modal, Animated, Easing, ScrollView, TextInput, Dimensions, Image, ActivityIndicator, Platform, KeyboardAvoidingView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Alert } from '../utils/alert';
 
@@ -175,7 +175,7 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
     const [showEditResults, setShowEditResults] = useState(false);
     const [addressUpdateTrigger, setAddressUpdateTrigger] = useState(0);
     const [routeCoordinates, setRouteCoordinates] = useState([]);
-    const [drawerHeight, setDrawerHeight] = useState(0.5); // 50% of screen height
+    const [drawerHeight, setDrawerHeight] = useState(0.6); // 60% of screen height
     const [isDragging, setIsDragging] = useState(false);
     const [isResizing, setIsResizing] = useState(false);
     const [startY, setStartY] = useState(0);
@@ -396,7 +396,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
         setItemSearchQuery('');
         setEstimatedFare(null);
         setAutoCalculateFare(true);
-        setDrawerHeight(0.5); // Reset to 50% height
+        setDrawerHeight(0.6); // Reset to 60% height
         setIsResizing(false); // Reset resizing state
         setIsDragging(false); // Reset dragging state
         setVisible(true);
@@ -436,11 +436,108 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
         }
     };
 
+    // Function to reset all forms and state
+    const resetAllForms = () => {
+        // Reset Local Parcel form
+        setParcelForm({
+            name: '',
+            size: '',
+            weight: '',
+            description: '',
+            value: '',
+            receiverName: '',
+            receiverContact: '',
+            containerType: '',
+            contentTypes: [],
+        });
+        
+        // Reset All India Parcel form
+        setAllIndiaForm({
+            pkgType: 'Documents',
+            weight: '',
+            dimensions: '',
+            length: '',
+            width: '',
+            height: '',
+            senderName: '',
+            senderPhone: '',
+            receiverName: '',
+            receiverPhone: '',
+            description: '',
+            typeOfDelivery: 'standard',
+            contentTypes: [],
+            containerType: '',
+            size: '',
+        });
+        
+        // Reset Truck form
+        setTruckForm({
+            senderName: '',
+            senderPhone: '',
+            receiverName: '',
+            receiverPhone: '',
+            pkgType: 'Household',
+            weight: '10',
+            dimensions: '',
+            description: '',
+            contentTypes: [],
+            containerType: '',
+            size: '',
+        });
+        setSelectedTruckVehicle(null);
+        setTruckStep(0);
+        
+        // Reset Packers form
+        setPackersForm({
+            receiverName: '',
+            receiverPhone: '',
+            receiverAddress: '',
+            additionalNotes: ''
+        });
+        setSelectedItems({});
+        setItemSearchQuery('');
+        setPackersStep(0);
+        
+        // Reset drawer states
+        setDrawerStates({
+            categoryOpen: false,
+            sizeOpen: false,
+            containerOpen: false,
+        });
+        setTruckDrawerStates({
+            categoryOpen: false,
+            sizeOpen: false,
+            containerOpen: false,
+            contentOpen: false,
+        });
+        setAllIndiaDrawerStates({
+            categoryOpen: false,
+            sizeOpen: false,
+            containerOpen: false,
+            contentOpen: false,
+        });
+        
+        // Reset content modal
+        setContentModalVisible(false);
+        setCurrentContentForm(null);
+        
+        // Reset step and service
+        setStep(0);
+        setService(null);
+        
+        // Reset fare estimate
+        setEstimatedFare(null);
+        setAutoCalculateFare(false);
+    };
+
     const close = () => {
         setIsResizing(false); // Reset resizing state
         setIsDragging(false); // Reset dragging state
+        
         Animated.timing(translateY, { toValue: 400, duration: 250, easing: Easing.in(Easing.ease), useNativeDriver: true }).start(() => {
             setVisible(false);
+            // Reset all forms after drawer is closed
+            resetAllForms();
             onClose && onClose();
         });
     };
@@ -541,16 +638,16 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
             } else if (velocity > 500) {
                 // Fast swipe down - go to min height
                 targetHeight = minHeight;
-            } else {
-                // Snap to nearest position (20%, 50%, 90%)
-                if (currentHeight <= screenHeight * 0.35) {
-                    targetHeight = minHeight; // 20%
-                } else if (currentHeight <= screenHeight * 0.7) {
-                    targetHeight = screenHeight * 0.5; // 50%
                 } else {
-                    targetHeight = maxHeight; // 90%
+                    // Snap to nearest position (20%, 60%, 90%)
+                    if (currentHeight <= screenHeight * 0.4) {
+                        targetHeight = minHeight; // 20%
+                    } else if (currentHeight <= screenHeight * 0.75) {
+                        targetHeight = screenHeight * 0.6; // 60%
+                    } else {
+                        targetHeight = maxHeight; // 90%
+                    }
                 }
-            }
             
             const targetDrawerHeight = targetHeight / screenHeight;
             setDrawerHeight(targetDrawerHeight);
@@ -560,6 +657,18 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
     const scrollToTop = () => {
         if (scrollViewRef.current) {
             scrollViewRef.current.scrollTo({ y: 0, animated: true });
+        }
+    };
+
+    // Function to handle input focus - scroll to show input above keyboard
+    const handleInputFocus = () => {
+        if (scrollViewRef.current) {
+            // Small delay to ensure keyboard is shown, then scroll to bottom
+            setTimeout(() => {
+                if (scrollViewRef.current) {
+                    scrollViewRef.current.scrollToEnd({ animated: true });
+                }
+            }, 300);
         }
     };
 
@@ -1055,12 +1164,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                                 setTruckStep(1);
                             }}
                         >
-                            <View style={[
-                                styles.compactVehicleIconContainer,
-                                { backgroundColor: selectedTruckVehicle?.id === vehicle.id ? vehicle.color : '#f8f9fa' }
-                            ]}>
-                                <Text style={styles.compactVehicleIcon}>{vehicle.icon}</Text>
-                            </View>
+                            <Text style={styles.compactVehicleIcon}>{vehicle.icon}</Text>
                             
                             <View style={styles.compactVehicleContent}>
                                 <Text style={[
@@ -1207,6 +1311,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                     receiverContact: parcelForm.receiverContact,
                     vehicleType: 'bike',
                     fareEstimate: fare || 0,
+                    serviceName: 'Local Parcel',
                 };
                 const created = await createParcel(payload);
                 onSuccess && onSuccess({ type: 'parcel', id: created?._id });
@@ -1259,6 +1364,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                     vehicleType: 'admin',
                     typeOfDelivery: allIndiaForm.typeOfDelivery,
                     fareEstimate: kmFare || 0,
+                    serviceName: 'All India Parcel',
                 };
                 const created = await createParcel(payload);
                 onSuccess && onSuccess({ type: 'parcel', id: created?._id });
@@ -1275,12 +1381,17 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                     distanceKm = km;
                     fare = estimateFareKm(km, vehicleType);
                 }
+                const serviceNameMap = {
+                    'bike': 'Bike Ride',
+                    'cab': 'Cab Booking'
+                };
                 const created = await createTransport({
                     pickup,
                     destination: delivery,
                     vehicleType,
                     fareEstimate: fare || 0,
                     distanceKm: distanceKm || 0,
+                    serviceName: serviceNameMap[vehicleType] || vehicleType,
                 });
                 // Start waiting screen instead of navigating immediately
                 if (created?._id) {
@@ -1342,6 +1453,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                     vehicleType: 'truck',
                     vehicleSubType: selectedTruckVehicle.name,
                     fareEstimate: fare,
+                    serviceName: 'Truck Booking',
                 };
                 const created = await createParcel(payload);
                 onSuccess && onSuccess({ type: 'parcel', id: created?._id });
@@ -1398,6 +1510,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                     additionalNotes,
                     selectedItems,
                     fareEstimate: fare,
+                    serviceName: 'Packers & Movers',
                 };
 
                 const created = await createPackersBooking(payload);
@@ -1438,18 +1551,6 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                         selectContainer,
                         'archive-outline'
                     )}
-
-                    {/* Package Size Drawer Selector */}
-                    {renderDrawerSelector(
-                        'Package Size',
-                        drawerStates.sizeOpen,
-                        () => toggleDrawer('sizeOpen'),
-                        PACKAGE_SIZES,
-                        parcelForm.size,
-                        selectSize,
-                        'resize-outline'
-                    )}
-
 
                     {/* Package Category Drawer Selector */}
                     {renderDrawerSelector(
@@ -1500,6 +1601,17 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                         </View>
                     )}
 
+                    {/* Package Size Drawer Selector */}
+                    {renderDrawerSelector(
+                        'Package Size',
+                        drawerStates.sizeOpen,
+                        () => toggleDrawer('sizeOpen'),
+                        PACKAGE_SIZES,
+                        parcelForm.size,
+                        selectSize,
+                        'resize-outline'
+                    )}
+
                     {/* Declared Value */}
                     <Text style={styles.fieldLabel}>Declared Value (₹)</Text>
                     <TextInput 
@@ -1515,6 +1627,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                             const formatted = formatNumericInput(t);
                             setParcelForm((s) => ({ ...s, value: formatted }));
                         }}
+                        onFocus={handleInputFocus}
                         maxLength={10}
                     />
                     {parcelForm.value && !validateDeclaredValue(parcelForm.value) && (
@@ -1533,6 +1646,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                         placeholderTextColor="#C0C0C0"
                         value={parcelForm.receiverName} 
                         onChangeText={(t) => setParcelForm((s) => ({ ...s, receiverName: t }))} 
+                        onFocus={handleInputFocus}
                         maxLength={50}
                     />
                     {parcelForm.receiverName && !validateName(parcelForm.receiverName) && (
@@ -1553,6 +1667,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                             const formatted = formatPhoneInput(t);
                             setParcelForm((s) => ({ ...s, receiverContact: formatted }));
                         }}
+                        onFocus={handleInputFocus}
                         maxLength={15}
                     />
                     {parcelForm.receiverContact && !validatePhone(parcelForm.receiverContact) && (
@@ -1594,17 +1709,6 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                                 allIndiaForm.pkgType,
                                 selectAllIndiaCategory,
                                 'cube-outline'
-                            )}
-                            
-                            {/* Package Size */}
-                            {renderDrawerSelector(
-                                'Package Size',
-                                allIndiaDrawerStates.sizeOpen,
-                                () => toggleAllIndiaDrawer('sizeOpen'),
-                                PACKAGE_SIZES,
-                                allIndiaForm.size,
-                                selectAllIndiaSize,
-                                'resize-outline'
                             )}
                             
                             {/* Weight Input */}
@@ -1664,6 +1768,17 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                                         })}
                                     </View>
                                 </View>
+                            )}
+                            
+                            {/* Package Size */}
+                            {renderDrawerSelector(
+                                'Package Size',
+                                allIndiaDrawerStates.sizeOpen,
+                                () => toggleAllIndiaDrawer('sizeOpen'),
+                                PACKAGE_SIZES,
+                                allIndiaForm.size,
+                                selectAllIndiaSize,
+                                'resize-outline'
                             )}
                             
                             {/* Dimensions - Badge Display */}
@@ -2081,9 +2196,24 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                 {/* Locations */}
                 <View style={styles.reviewBox}>
                     <Text style={styles.sectionTitle}>Locations</Text>
-                    {renderRow('Pickup', pickup?.address)}
-                    <View style={styles.divider} />
-                    {renderRow('Delivery', delivery?.address)}
+                    <View style={styles.reviewLocationContainer}>
+                        <View style={styles.reviewLocationIndicators}>
+                            <View style={styles.reviewCirclePick} />
+                            <View style={styles.reviewVertDash} />
+                            <View style={styles.reviewCircleDrop} />
+                        </View>
+                        <View style={styles.reviewLocationContent}>
+                            <View style={styles.reviewLocationRow}>
+                                <Text style={styles.reviewLocationLabel}>Pickup</Text>
+                                <Text style={styles.reviewLocationValue}>{pickup?.address || '-'}</Text>
+                            </View>
+                            <View style={styles.reviewLocationSeparator} />
+                            <View style={styles.reviewLocationRow}>
+                                <Text style={styles.reviewLocationLabel}>Delivery</Text>
+                                <Text style={styles.reviewLocationValue}>{delivery?.address || '-'}</Text>
+                            </View>
+                        </View>
+                    </View>
                 </View>
 
                 {service === 'local_parcel' && (
@@ -2488,14 +2618,21 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                         }
                     }
                 }}>
-                    <Ionicons name="arrow-back" size={24} color="#fff" />
+                    <Ionicons name="arrow-back" size={22} color="#fff" />
                 </TouchableOpacity>
-                <ScrollView 
-                    ref={scrollViewRef}
-                    contentContainerStyle={styles.content}
-                    showsVerticalScrollIndicator={false}
-                    scrollEnabled={true}
+                <KeyboardAvoidingView 
+                    behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                    style={{ flex: 1 }}
+                    keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+                    enabled={true}
                 >
+                    <ScrollView 
+                        ref={scrollViewRef}
+                        contentContainerStyle={styles.content}
+                        showsVerticalScrollIndicator={false}
+                        scrollEnabled={true}
+                        keyboardShouldPersistTaps="handled"
+                    >
                     {renderTimeline()}
                     {step === 0 ? (
                         <View>
@@ -2648,7 +2785,8 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                             </View>
                         </View>
                     )}
-                </ScrollView>
+                    </ScrollView>
+                </KeyboardAvoidingView>
                 {waitingForCaptain && (
                     <View style={styles.waitingOverlay}>
                         <View style={styles.waitingCard}>
@@ -2727,23 +2865,25 @@ const styles = StyleSheet.create({
         position: 'absolute',
         top: 5,
         left: 10,
-        width: 40,
-        height: 40,
-        borderRadius: 20,
-        backgroundColor: 'rgba(0, 0, 0, 0.6)',
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        backgroundColor: Colors.primary,
         alignItems: 'center',
         justifyContent: 'center',
         zIndex: 20,
-        shadowColor: '#333333',
-        shadowOffset: { width: 0, height: 2 },
+        shadowColor: Colors.primary,
+        shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.3,
-        shadowRadius: 4,
-        elevation: 5,
+        shadowRadius: 8,
+        elevation: 6,
+        borderWidth: 2,
+        borderColor: '#fff',
     },
     // Address overlay styles
     addressOverlay: { 
         position: 'absolute', 
-        top: 20, 
+        top: 25, // Increased from 20 to 60 to avoid notch
         left: Spacing.lg, 
         right: Spacing.lg, 
         zIndex: 12 
@@ -2991,11 +3131,12 @@ const styles = StyleSheet.create({
     content: { 
         padding: Spacing.sm, 
         paddingTop: 0, // Minimal padding for very small back button
+        paddingBottom: Spacing.xl * 2, // Extra bottom padding for keyboard
         gap: Spacing.xs 
     },
-    title: { fontSize: 16, fontWeight: '800', color: Colors.text, marginBottom: Spacing.sm },
-    sectionTitle: { fontSize: 14, fontWeight: '700', color: Colors.text, marginBottom: 6 },
-    fieldLabel: { fontSize: 12, fontWeight: '700', color: Colors.mutedText, marginBottom: 6, marginLeft: 2 },
+    title: { fontSize: 18, fontWeight: '800', color: Colors.text, marginBottom: Spacing.sm }, // Increased from 16 to 18
+    sectionTitle: { fontSize: 16, fontWeight: '700', color: Colors.text, marginBottom: 6 }, // Increased from 14 to 16
+    fieldLabel: { fontSize: 14, fontWeight: '700', color: Colors.mutedText, marginBottom: 6, marginLeft: 2 }, // Increased from 12 to 14
     grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     serviceBtn: { paddingVertical: 10, paddingHorizontal: 12, borderRadius: 18, borderWidth: 1, borderColor: Colors.border, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', gap: 8,
         shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 8 },
@@ -3003,20 +3144,41 @@ const styles = StyleSheet.create({
     serviceTxt: { color: Colors.text },
     serviceIconWrap: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(74,222,128,0.08)' },
     serviceTxtActive: { color: '#fff', fontWeight: '700' },
-    primaryBtn: { backgroundColor: Colors.primary, paddingVertical: 12, paddingHorizontal: 18, borderRadius: Radius.lg, alignItems: 'center', marginTop: Spacing.md },
-    primaryBtnDisabled: { opacity: 0.5 },
-    primaryBtnTxt: { color: '#fff', fontWeight: '700' },
+    primaryBtn: { 
+        backgroundColor: Colors.primary,
+        paddingVertical: 18,
+        paddingHorizontal: 28,
+        borderRadius: 12,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginTop: Spacing.md,
+        width: '100%',
+        shadowColor: Colors.primary,
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.25,
+        shadowRadius: 10,
+        elevation: 6
+    },
+    primaryBtnDisabled: { 
+        opacity: 0.5,
+        backgroundColor: Colors.border 
+    },
+    primaryBtnTxt: { 
+        color: '#fff',
+        fontWeight: '800',
+        fontSize: 18
+    },
     secondaryBtn: { backgroundColor: Colors.background, borderWidth: 1, borderColor: Colors.border, paddingVertical: 12, paddingHorizontal: 18, borderRadius: Radius.lg },
     secondaryBtnTxt: { color: Colors.text, fontWeight: '700' },
     input: { 
         backgroundColor: '#F3F4F6', // light grey
         borderWidth: 0,             // no border
         borderColor: 'transparent',
-        borderRadius: 4, // Changed from Radius.md (12) to 4 for square-like appearance
+        borderRadius: 8, // Increased from 4 to 8
         paddingHorizontal: Spacing.md, 
         paddingVertical: Spacing.sm, 
         marginBottom: Spacing.xs,
-        fontSize: 16,
+        fontSize: 17, // Increased from 16
         color: Colors.text,
         minHeight: 48,
         shadowColor: 'transparent', // remove shadow
@@ -3028,14 +3190,14 @@ const styles = StyleSheet.create({
         backgroundColor: '#FEF2F2',
     },
     errorText: {
-        fontSize: 12,
+        fontSize: 13, // Increased from 12 to 13
         color: '#EF4444',
         marginLeft: 4,
         marginBottom: Spacing.sm,
         marginTop: -Spacing.xs,
     },
     errorTextSmall: {
-        fontSize: 10,
+        fontSize: 11, // Increased from 10 to 11
     },
     multiline: { height: 80, textAlignVertical: 'top' },
     meta: { color: Colors.mutedText },
@@ -3051,21 +3213,97 @@ const styles = StyleSheet.create({
     timelineLabels: { flexDirection: 'row', alignItems: 'center' },
     labelItem: { flex: 1, alignItems: 'center' },
     timelineItem: { flexDirection: 'row', alignItems: 'center' },
-    bullet: { width: 12, height: 12, borderRadius: 6, backgroundColor: Colors.border },
+    bullet: { width: 16, height: 16, borderRadius: 8, backgroundColor: Colors.border }, // Increased from 12 to 16
     bulletActive: { backgroundColor: Colors.primary },
     connector: { width: 24, height: 2, backgroundColor: Colors.border, marginHorizontal: 8 },
     connectorFlex: { flex: 1, height: 2, backgroundColor: Colors.border, marginHorizontal: 8 },
     connectorHalf: { flex: 1, height: 2, backgroundColor: Colors.border },
     connectorHalfEmpty: { flex: 1, height: 2, backgroundColor: 'transparent' },
     connectorActive: { backgroundColor: Colors.primary },
-    bulletLabel: { color: Colors.mutedText, textAlign: 'center' },
-    bulletLabelActive: { color: Colors.text, fontWeight: '700' },
+    bulletLabel: { color: Colors.mutedText, textAlign: 'center', fontSize: 14 }, // Added fontSize 14
+    bulletLabelActive: { color: Colors.text, fontWeight: '700', fontSize: 14 }, // Added fontSize 14
     reviewBox: { backgroundColor: '#fff', borderWidth: 1, borderColor: Colors.border, borderRadius: Radius.md, padding: Spacing.md, marginBottom: Spacing.md,
         shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.06, shadowRadius: 6 },
     reviewRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', paddingVertical: 6 },
-    reviewLabel: { color: Colors.mutedText },
-    reviewValue: { color: Colors.text, fontWeight: '600', flexShrink: 1, textAlign: 'right' },
+    reviewLabel: { color: Colors.mutedText, fontSize: 14 }, // Added fontSize 14
+    reviewValue: { color: Colors.text, fontWeight: '600', flexShrink: 1, textAlign: 'right', fontSize: 15 }, // Added fontSize 15
     divider: { height: 1, backgroundColor: Colors.border, marginVertical: 4 },
+    // Review Location Styles (with vertical line and dots)
+    reviewLocationContainer: {
+        flexDirection: 'row',
+        marginTop: Spacing.sm,
+        alignItems: 'flex-start'
+    },
+    reviewLocationIndicators: {
+        alignItems: 'center',
+        marginRight: Spacing.md,
+        paddingTop: 4
+    },
+    reviewCirclePick: {
+        width: 12,
+        height: 12,
+        borderRadius: 6,
+        backgroundColor: '#16A34A',
+        borderWidth: 2,
+        borderColor: '#fff',
+        marginBottom: 4,
+        shadowColor: '#16A34A',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.3,
+        shadowRadius: 3,
+        elevation: 3
+    },
+    reviewCircleDrop: {
+        width: 12,
+        height: 12,
+        borderRadius: 6,
+        backgroundColor: '#F8713B',
+        borderWidth: 2,
+        borderColor: '#fff',
+        marginTop: 4,
+        shadowColor: '#F8713B',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.3,
+        shadowRadius: 3,
+        elevation: 3
+    },
+    reviewVertDash: {
+        width: 2,
+        flex: 1,
+        borderRightWidth: 1.5,
+        borderRightColor: '#CBD5E1',
+        borderStyle: 'dashed',
+        marginVertical: 4,
+        minHeight: 30,
+        alignSelf: 'center'
+    },
+    reviewLocationContent: {
+        flex: 1
+    },
+    reviewLocationRow: {
+        paddingVertical: 6,
+        flexDirection: 'column'
+    },
+    reviewLocationLabel: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: Colors.mutedText,
+        marginBottom: 4,
+        textTransform: 'uppercase',
+        letterSpacing: 0.5
+    },
+    reviewLocationValue: {
+        fontSize: 15,
+        fontWeight: '500',
+        color: Colors.text,
+        lineHeight: 20
+    },
+    reviewLocationSeparator: {
+        height: 1,
+        backgroundColor: '#E5EAF0',
+        marginVertical: 8,
+        width: '100%'
+    },
     // Estimate Fare Styles
     estimateFareContainer: { marginTop: Spacing.md, marginBottom: Spacing.sm },
     estimateFareBtn: { 
@@ -3226,7 +3464,7 @@ const styles = StyleSheet.create({
         flex: 1 
     },
     specLabel: { 
-        fontSize: 11, 
+        fontSize: 12, // Increased from 11 to 12
         color: Colors.mutedText, 
         fontWeight: '600', 
         marginBottom: 2 
@@ -3258,7 +3496,7 @@ const styles = StyleSheet.create({
     },
     useCaseTagText: { 
         color: '#fff', 
-        fontSize: 11, 
+        fontSize: 12, // Increased from 11 to 12
         fontWeight: '600' 
     },
     // Selected Vehicle Styles
@@ -3394,10 +3632,10 @@ const styles = StyleSheet.create({
         fontWeight: '700' 
     },
     deliveryTypeDescription: { 
-        fontSize: 11, 
+        fontSize: 12, // Increased from 11 to 12
         color: Colors.mutedText, 
         textAlign: 'center',
-        lineHeight: 14 
+        lineHeight: 15 // Increased from 14 to 15
     },
     // Packers & Movers Styles
     searchContainer: {
@@ -3466,7 +3704,7 @@ const styles = StyleSheet.create({
         marginBottom: 2
     },
     itemCategory: {
-        fontSize: 11,
+        fontSize: 12, // Increased from 11 to 12
         color: Colors.mutedText,
         textAlign: 'center',
         textTransform: 'capitalize'
@@ -3756,7 +3994,7 @@ const styles = StyleSheet.create({
     // Drawer Selector Styles
     drawerSelector: {
         backgroundColor: '#F3F4F6',
-        borderRadius: 4,
+        borderRadius: 8, // Increased from 4 to 8
         borderWidth: 0,
         borderColor: 'transparent',
         marginBottom: Spacing.md,
@@ -3780,7 +4018,7 @@ const styles = StyleSheet.create({
         flex: 1
     },
     drawerSelectorText: {
-        fontSize: 16,
+        fontSize: 17, // Increased from 16 to 17
         fontWeight: '600'
     },
     drawerSelectorTextSelected: {
@@ -3791,7 +4029,7 @@ const styles = StyleSheet.create({
     },
     drawerDropdown: {
         backgroundColor: '#fff',
-        borderRadius: 4,
+        borderRadius: 8, // Increased from 4 to 8
         borderWidth: 1,
         borderColor: Colors.border,
         marginTop: -4,
@@ -3822,7 +4060,7 @@ const styles = StyleSheet.create({
         flex: 1
     },
     drawerOptionText: {
-        fontSize: 16,
+        fontSize: 17, // Increased from 16 to 17
         fontWeight: '600',
         color: Colors.text
     },
@@ -3957,7 +4195,7 @@ const styles = StyleSheet.create({
         alignItems: 'center'
     },
     enhancedPriceLabel: {
-        fontSize: 11,
+        fontSize: 12, // Increased from 11 to 12
         color: '#6B7280',
         fontWeight: '600',
         marginBottom: 2
@@ -3979,7 +4217,7 @@ const styles = StyleSheet.create({
         marginRight: Spacing.xs
     },
     enhancedUseCaseText: {
-        fontSize: 11,
+        fontSize: 12, // Increased from 11 to 12
         fontWeight: '600'
     },
     enhancedSelectedIndicator: {
@@ -4262,14 +4500,15 @@ const styles = StyleSheet.create({
     },
     serviceCardCompact: {
         width: '31%',
+        aspectRatio: 1,
         backgroundColor: '#F5F5F7',
         borderRadius: Radius.md,
         padding: Spacing.sm,
         alignItems: 'center',
+        justifyContent: 'center',
         borderWidth: 1,
         borderColor: '#E5E7EB',
         marginBottom: Spacing.sm,
-        minHeight: 80
     },
     serviceCardCompactActive: {
         borderColor: Colors.primary,
@@ -4289,11 +4528,11 @@ const styles = StyleSheet.create({
         backgroundColor: Colors.primary
     },
     serviceNameCompact: {
-        fontSize: 11,
+        fontSize: 12, // Increased from 11 to 12
         fontWeight: '700',
         color: Colors.text,
         textAlign: 'center',
-        lineHeight: 14
+        lineHeight: 15 // Increased from 14 to 15
     },
     serviceNameCompactActive: {
         color: Colors.primary
@@ -4342,21 +4581,11 @@ const styles = StyleSheet.create({
         shadowOpacity: 0.15,
         elevation: 6
     },
-    compactVehicleIconContainer: {
-        width: 48,
-        height: 48,
-        borderRadius: 24,
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginRight: Spacing.md,
-        shadowColor: '#333333',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.1,
-        shadowRadius: 4,
-        elevation: 2
-    },
     compactVehicleIcon: {
-        fontSize: 24
+        fontSize: 36,
+        fontWeight: 'bold',
+        marginRight: Spacing.md,
+        textAlign: 'center'
     },
     compactVehicleContent: {
         flex: 1
@@ -4425,24 +4654,25 @@ const styles = StyleSheet.create({
         fontWeight: '700',
         fontSize: 16
     },
-    // Full Width Button Styles
+    // Full Width Button Styles (Book Now button)
     fullWidthBtn: {
         backgroundColor: Colors.primary,
-        paddingVertical: 16,
-        paddingHorizontal: 24,
+        paddingVertical: 18,
+        paddingHorizontal: 28,
         borderRadius: 12,
         alignItems: 'center',
+        justifyContent: 'center',
         marginTop: Spacing.md,
         width: '100%',
         shadowColor: Colors.primary,
         shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.3,
-        shadowRadius: 8,
+        shadowOpacity: 0.25,
+        shadowRadius: 10,
         elevation: 6
     },
     fullWidthBtnTxt: {
         color: '#fff',
-        fontWeight: '700',
+        fontWeight: '800',
         fontSize: 18
     },
     // Read-only input styles
@@ -4457,7 +4687,7 @@ const styles = StyleSheet.create({
     // Content Selection Button Styles
     contentSelectionButton: {
         backgroundColor: '#F3F4F6',
-        borderRadius: 4,
+        borderRadius: 8, // Increased from 4 to 8
         borderWidth: 0,
         borderColor: 'transparent',
         marginBottom: Spacing.md,

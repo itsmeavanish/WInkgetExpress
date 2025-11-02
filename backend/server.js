@@ -36,7 +36,9 @@ app.use(
     exposedHeaders: ["Set-Cookie"],
   })
 );
-app.use(express.json());
+// Increase body size limit for image uploads (50MB)
+app.use(express.json({ limit: '50mb' }));
+app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
 connectDB();
 
@@ -73,7 +75,20 @@ app.post("/test/transport", (req, res) => {
   });
 });
 
-app.use("/api/auth", require("./WinkgetExpress/routes/auth"));
+// Load auth routes with logging
+const authRoutes = require("./WinkgetExpress/routes/auth");
+app.use("/api/auth", authRoutes);
+
+// Debug: Log registered auth routes
+console.log("\n=== Registered Auth Routes ===");
+authRoutes.stack.forEach((layer) => {
+  if (layer.route) {
+    const method = Object.keys(layer.route.methods)[0]?.toUpperCase() || "?";
+    console.log(`  ${method.padEnd(6)} /api/auth${layer.route.path}`);
+  }
+});
+console.log("==============================\n");
+
 app.use("/api/parcels", require("./WinkgetExpress/routes/parcelRoutes"));
 app.use("/api/transport", require("./WinkgetExpress/routes/transportRoutes"));
 app.use("/api/packers", require("./WinkgetExpress/routes/packersMoveRoutes"));
@@ -93,14 +108,7 @@ app.use(
   require("./WinkgetBusiness/routes/categories")
 );
 
-app.use("/api/auth", require("./WinkgetExpress/routes/auth"));
-app.use("/api/parcels", require("./WinkgetExpress/routes/parcelRoutes"));
-app.use("/api/transport", require("./WinkgetExpress/routes/transportRoutes"));
-app.use("/api/packers", require("./WinkgetExpress/routes/packersMoveRoutes"));
-app.use(
-  "/api/captain-matching",
-  require("./WinkgetExpress/routes/captainMatching")
-);
+// Duplicate removed - auth routes already registered above
 
 //captain routing
 

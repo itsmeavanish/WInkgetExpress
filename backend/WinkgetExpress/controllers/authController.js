@@ -96,11 +96,13 @@ async function login(req, res) {
         id: user._id,
         name: user.name,
         email: user.email,
+        phone: user.phone || null,
+        address: user.address || null,
         role: user.role,
-        phone: user.phone,
-        profileImage: user.profileImage,
-        businessAccess: user.businessAccess,
-        preferences: user.preferences,
+        profileImage: user.profileImage || null,
+        businessAccess: user.businessAccess || [],
+        preferences: user.preferences || {},
+        createdAt: user.createdAt,
       },
     });
   } catch (err) {
@@ -118,15 +120,25 @@ async function profile(req, res) {
         "name slug category logo primaryColor"
       );
 
-    if (!user) return res.status(404).json({ message: "User not found" });
+    if (!user) return res.status(404).json({ success: false, message: "User not found" });
 
+    // Convert user to plain object and ensure all fields are included
+    const userObj = user.toObject ? user.toObject() : user;
+    
     return res.json({
       success: true,
-      user,
+      user: {
+        ...userObj,
+        phone: userObj.phone || null,
+        address: userObj.address || null,
+        profileImage: userObj.profileImage || null,
+        preferences: userObj.preferences || {},
+        businessAccess: userObj.businessAccess || [],
+      },
     });
   } catch (err) {
     console.error("Profile error:", err);
-    return res.status(500).json({ message: "Server error" });
+    return res.status(500).json({ success: false, message: "Server error" });
   }
 }
 
@@ -148,16 +160,64 @@ async function updateProfile(req, res) {
       select: "-password",
     });
 
-    if (!user) return res.status(404).json({ message: "User not found" });
+    if (!user) return res.status(404).json({ success: false, message: "User not found" });
+
+    // Convert to plain object and ensure all fields are included
+    const userObj = user.toObject ? user.toObject() : user;
 
     return res.json({
       success: true,
       message: "Profile updated successfully",
-      user,
+      user: {
+        ...userObj,
+        phone: userObj.phone || null,
+        address: userObj.address || null,
+        profileImage: userObj.profileImage || null,
+        preferences: userObj.preferences || {},
+      },
     });
   } catch (err) {
     console.error("Update profile error:", err);
     return res.status(500).json({ message: "Server error" });
+  }
+}
+
+// Upload profile image
+async function uploadProfileImage(req, res) {
+  try {
+    const { file } = req.body; // base64/data URI string
+    const userId = req.user.id;
+
+    if (!file) {
+      return res.status(400).json({ success: false, message: "File is required" });
+    }
+
+    const { uploadDataURI } = require('../utils/cloudinary');
+    const folder = `winkget/user_profiles/${userId}`;
+    
+    // Upload to cloudinary
+    const upload = await uploadDataURI(file, folder);
+
+    // Update user profile image
+    const user = await User.findByIdAndUpdate(
+      userId,
+      { profileImage: upload.secure_url },
+      { new: true, select: "-password" }
+    );
+
+    if (!user) {
+      return res.status(404).json({ success: false, message: "User not found" });
+    }
+
+    return res.json({
+      success: true,
+      message: "Profile image updated successfully",
+      profileImage: upload.secure_url,
+      user,
+    });
+  } catch (err) {
+    console.error("Upload profile image error:", err);
+    return res.status(500).json({ success: false, message: err.message || "Server error" });
   }
 }
 // captain controller
@@ -429,6 +489,7 @@ module.exports = {
   loginAdmin,
   loginSuperAdmin,
   updateProfile,
+  uploadProfileImage,
   CaptainProfile,
 };
 

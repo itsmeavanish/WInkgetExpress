@@ -39,6 +39,9 @@ export default function RootLayout() {
 						<Stack.Screen name="packers-movers" />
 						<Stack.Screen name="captain/index" />
 						<Stack.Screen name="history" />
+						<Stack.Screen name="help" />
+						<Stack.Screen name="safety" />
+						<Stack.Screen name="edit-profile" />
 					</Stack>
 				</AuthProvider>
 			</AlertProvider>

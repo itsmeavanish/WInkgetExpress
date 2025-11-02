@@ -29,6 +29,7 @@ const packersMoveSchema = new mongoose.Schema(
     fareEstimate: { type: Number, required: true },
     distanceKm: { type: Number, default: 0 },
     serviceType: { type: String, default: 'Packers & Movers' },
+    serviceName: { type: String, trim: true },
     status: { type: String, enum: ['pending', 'accepted', 'in_transit', 'delivered', 'cancelled'], default: 'pending' },
     accepted: { type: Boolean, default: false },
     captainRef: { type: mongoose.Schema.Types.ObjectId, ref: 'Agent', default: null },
