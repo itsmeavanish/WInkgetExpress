@@ -3,8 +3,11 @@ import { View, Text, StyleSheet, TouchableOpacity, Dimensions } from 'react-nati
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 const isTablet = SCREEN_WIDTH > 768;
+
+const BANNER_WIDTH = SCREEN_WIDTH - 43; // Matching PromotionalBanner
+const BANNER_HEIGHT = Math.min(160, SCREEN_HEIGHT * 0.22); // Matching PromotionalBanner
 
 const JustdialBanner = ({ onPress }) => {
   return (
@@ -77,72 +80,16 @@ const JustdialBanner = ({ onPress }) => {
               </View>
               
               {/* Enhanced Floating chart elements - Bar Chart with % */}
-              <View style={[styles.chartElement, styles.barChart]}>
-                <View style={styles.chartShadow} />
-                <View style={styles.barContainer}>
-                  <View style={[styles.bar1, { backgroundColor: '#EF4444' }]}>
-                    <View style={styles.barGradient1} />
-                  </View>
-                  <View style={[styles.bar2, { backgroundColor: '#F59E0B' }]}>
-                    <View style={styles.barGradient2} />
-                  </View>
-                  <View style={[styles.bar3, { backgroundColor: '#10B981' }]}>
-                    <View style={styles.barGradient3} />
-                  </View>
-                </View>
-                <View style={styles.barChartBadge}>
-                  <View style={styles.barChartBadgeInner}>
-                    <Text style={styles.barChartPercent}>+25%</Text>
-                    <Ionicons name="trending-up" size={8} color="white" />
-                  </View>
-                </View>
-              </View>
+              
               
               {/* Enhanced Pie Chart */}
-              <View style={[styles.chartElement, styles.pieChart]}>
-                <View style={styles.chartShadow} />
-                <View style={styles.pieInner}>
-                  <View style={styles.pieSlice1}>
-                    <View style={styles.pieHighlight1} />
-                  </View>
-                  <View style={styles.pieSlice2}>
-                    <View style={styles.pieHighlight2} />
-                  </View>
-                  <View style={styles.pieSlice3}>
-                    <View style={styles.pieHighlight3} />
-                  </View>
-                  <View style={styles.pieCenter} />
-                </View>
-              </View>
+              
               
               {/* Enhanced Line Chart with arrow */}
-              <View style={[styles.chartElement, styles.lineChart]}>
-                <View style={styles.chartShadow} />
-                <View style={styles.lineContainer}>
-                  <View style={styles.lineBg} />
-                  <View style={styles.lineBarContainer}>
-                    <View style={[styles.lineBar, { backgroundColor: '#EF4444', height: 6 }]} />
-                    <View style={[styles.lineBar, { backgroundColor: '#F97316', height: 8 }]} />
-                    <View style={[styles.lineBar, { backgroundColor: '#F59E0B', height: 10 }]} />
-                    <View style={[styles.lineBar, { backgroundColor: '#60A5FA', height: 12 }]} />
-                    <View style={[styles.lineBar, { backgroundColor: '#3B82F6', height: 14 }]} />
-                  </View>
-                  <View style={styles.arrowUp}>
-                    <Ionicons name="arrow-up" size={12} color="white" />
-                  </View>
-                </View>
-                <View style={styles.lineChartBadge}>
-                  <Text style={styles.lineChartText}>↑</Text>
-                </View>
-              </View>
+              
               
               {/* Success indicators */}
-              <View style={styles.successIndicator1}>
-                <Ionicons name="checkmark-circle" size={12} color="#10B981" />
-              </View>
-              <View style={styles.successIndicator2}>
-                <Ionicons name="star" size={10} color="#FCD34D" />
-              </View>
+              
             </View>
           </View>
         </View>
@@ -153,19 +100,21 @@ const JustdialBanner = ({ onPress }) => {
 
 const styles = StyleSheet.create({
   container: {
-    marginHorizontal: isTablet ? 40 : 20,
+    marginHorizontal: 5,
     marginVertical: 16,
-    borderRadius: 16,
+    borderRadius: 20,
     overflow: 'hidden',
     elevation: 4,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 8,
+    width: BANNER_WIDTH,
+    height: BANNER_HEIGHT,
   },
   gradient: {
-    padding: isTablet ? 32 : 20,
-    minHeight: isTablet ? 180 : 140,
+    padding: 20,
+    height: BANNER_HEIGHT,
   },
   content: {
     flexDirection: 'row',
@@ -179,9 +128,9 @@ const styles = StyleSheet.create({
     minWidth: isTablet ? 400 : 200,
   },
   connectText: {
-    fontSize: isTablet ? 16 : 14,
+    fontSize: isTablet ? 16 : 10,
     color: '#6B7280',
-    marginBottom: 6,
+    marginBottom: 0.1,
     fontWeight: '500',
   },
   mainTextContainer: {
