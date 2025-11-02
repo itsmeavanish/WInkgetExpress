@@ -60,13 +60,33 @@ const createOrder = asyncHandler(async (req, res) => {
   }
 
   // Check if user exists
-  console.log(userId);
-  const user = await User.findById(userId);
+  console.log('🔍 [createOrder] Looking for user with ID:', userId, 'Type:', typeof userId);
+  let user = await User.findById(userId);
   if (!user) {
-    return res.status(404).json({
-      success: false,
-      message: 'User not found'
-    });
+    console.error('❌ [createOrder] User not found with ID:', userId);
+    // Try to find user by email if userId lookup fails
+    if (customerInfo?.email) {
+      const userByEmail = await User.findOne({ email: customerInfo.email });
+      if (userByEmail) {
+        console.log('✅ [createOrder] Found user by email, using ID:', userByEmail._id);
+        userId = userByEmail._id.toString();
+        user = userByEmail;
+      } else {
+        return res.status(404).json({
+          success: false,
+          message: 'User not found. Please ensure you are logged in.',
+          receivedUserId: userId
+        });
+      }
+    } else {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found. Please ensure you are logged in.',
+        receivedUserId: userId
+      });
+    }
+  } else {
+    console.log('✅ [createOrder] User found:', user.email || user.name || 'Unknown');
   }
 
   // Validate and fetch product details
@@ -226,12 +246,34 @@ const processPaymentAndCreateOrder = asyncHandler(async (req, res) => {
   }
 
   // Check if user exists
-  const user = await User.findById(userId);
+  console.log('🔍 [processPaymentAndCreateOrder] Looking for user with ID:', userId, 'Type:', typeof userId);
+  let user = await User.findById(userId);
   if (!user) {
-    return res.status(404).json({
-      success: false,
-      message: 'User not found'
-    });
+    console.error('❌ [processPaymentAndCreateOrder] User not found with ID:', userId);
+    // Try to find user by email if userId lookup fails
+    if (customerInfo?.email) {
+      const userByEmail = await User.findOne({ email: customerInfo.email });
+      if (userByEmail) {
+        console.log('✅ [processPaymentAndCreateOrder] Found user by email, using ID:', userByEmail._id);
+        // Update userId to the correct one
+        userId = userByEmail._id.toString();
+        user = userByEmail;
+      } else {
+        return res.status(404).json({
+          success: false,
+          message: 'User not found. Please ensure you are logged in.',
+          receivedUserId: userId
+        });
+      }
+    } else {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found. Please ensure you are logged in.',
+        receivedUserId: userId
+      });
+    }
+  } else {
+    console.log('✅ [processPaymentAndCreateOrder] User found:', user.email || user.name || 'Unknown');
   }
 
   // Validate and fetch product details

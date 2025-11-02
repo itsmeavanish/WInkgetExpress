@@ -1632,7 +1632,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-around",
     paddingHorizontal: 20,
-    paddingVertical: 20,
+    paddingVertical: 5,
     backgroundColor: '#FBFBFF',
     borderBottomWidth: 1,
     borderBottomColor: '#F3F4F6',
