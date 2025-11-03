@@ -12,7 +12,7 @@ import {
   Pressable,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { Card, Chip, Button } from "react-native-paper";
+import { Card, Chip, Button, Snackbar } from "react-native-paper";
 import { LinearGradient } from "expo-linear-gradient";
 import { useNavigation } from "@react-navigation/native";
 import { useCart } from "../../context/CartContext";
@@ -32,6 +32,16 @@ const ProductManagement = ({
 }) => {
   const navigation = useNavigation();
   const { addToCart, removeFromCart, isInCart, getCartItem } = useCart();
+  // Snackbar state for better feedback
+  const [snackbarVisible, setSnackbarVisible] = useState(false);
+  const [snackbarMessage, setSnackbarMessage] = useState("");
+  const [snackbarColor, setSnackbarColor] = useState("#10B981");
+
+  const showSnackbar = (message, color = "#10B981") => {
+    setSnackbarMessage(message);
+    setSnackbarColor(color);
+    setSnackbarVisible(true);
+  };
   const { isInWishlist, addToWishlist, removeFromWishlist } = useWishlist();
   // user-facing view: grid only
   const [sortBy, setSortBy] = useState("name"); // 'name', 'price', 'stock', 'rating'
@@ -130,18 +140,12 @@ const ProductManagement = ({
 
   const handleAddToCart = (product) => {
     addToCart(product, 1);
-    Alert.alert(
-      "Added to Cart",
-      `${product.name || product.title} has been added to your cart`
-    );
+    showSnackbar(`${product.name || product.title} added to cart`, "#10B981");
   };
 
   const handleRemoveFromCart = (product) => {
     removeFromCart(product._id || product.id);
-    Alert.alert(
-      "Removed from Cart",
-      `${product.name || product.title} has been removed from your cart`
-    );
+    showSnackbar(`${product.name || product.title} removed from cart`, "#EF4444");
   };
 
   // Inventory and admin functions removed in user view
@@ -234,23 +238,12 @@ const ProductManagement = ({
               </Text>
             )}
 
-            {/* Product Name */}
-            <Text style={styles.productName} numberOfLines={2}>
+            {/* Product Name - force single line to reduce height */}
+            <Text style={styles.productName} numberOfLines={1} ellipsizeMode="tail">
               {product.name || product.title}
             </Text>
 
-            {/* Category Badge */}
-            {product.subcategory && (
-              <View style={styles.categoryBadgeContainer}>
-                <Chip 
-                  style={styles.categoryBadge}
-                  textStyle={styles.categoryBadgeText}
-                  compact
-                >
-                  {product.subcategory}
-                </Chip>
-              </View>
-            )}
+            {/* Category badge removed to eliminate separator and save space */}
 
             {/* Price and Rating Container */}
             <View style={styles.priceContainer}>
@@ -293,27 +286,38 @@ const ProductManagement = ({
 
             {/* Action buttons: Add to Cart */}
             <View style={styles.actionButtonsRow}>
-              <TouchableOpacity
-                style={[
-                  styles.addToCartButton,
-                  isOutOfStock && styles.addToCartButtonDisabled
-                ]}
-                onPress={() => !isOutOfStock && handleAddToCart(product)}
-                activeOpacity={0.85}
-                disabled={isOutOfStock}
-              >
-                <Ionicons 
-                  name={isOutOfStock ? "close-circle" : isInCartItem ? "checkmark-circle" : "cart-outline"} 
-                  size={16} 
-                  color={isOutOfStock ? "#9CA3AF" : "#0B63D6"} 
-                />
-                <Text style={[
-                  styles.addToCartButtonText,
-                  isOutOfStock && styles.addToCartButtonTextDisabled
-                ]}>
-                  {isOutOfStock ? "Out of Stock" : isInCartItem ? "In Cart" : "Add to Cart"}
-                </Text>
-              </TouchableOpacity>
+              {isInCartItem ? (
+                <TouchableOpacity
+                  style={[styles.removeFromCartButton]}
+                  onPress={() => handleRemoveFromCart(product)}
+                  activeOpacity={0.85}
+                >
+                  <Ionicons name="trash-outline" size={16} color="#FFFFFF" />
+                  <Text style={styles.removeFromCartButtonText}>Remove from Cart</Text>
+                </TouchableOpacity>
+              ) : (
+                <TouchableOpacity
+                  style={[
+                    styles.addToCartButton,
+                    isOutOfStock && styles.addToCartButtonDisabled
+                  ]}
+                  onPress={() => !isOutOfStock && handleAddToCart(product)}
+                  activeOpacity={0.85}
+                  disabled={isOutOfStock}
+                >
+                  <Ionicons 
+                    name={isOutOfStock ? "close-circle" : "cart-outline"} 
+                    size={16} 
+                    color={isOutOfStock ? "#9CA3AF" : "#0B63D6"} 
+                  />
+                  <Text style={[
+                    styles.addToCartButtonText,
+                    isOutOfStock && styles.addToCartButtonTextDisabled
+                  ]}>
+                    {isOutOfStock ? "Out of Stock" : "Add to Cart"}
+                  </Text>
+                </TouchableOpacity>
+              )}
             </View>
           </View>
         </Card>
@@ -577,6 +581,16 @@ const ProductManagement = ({
           </View>
         </View>
       </Modal>
+
+      {/* Snackbar feedback */}
+      <Snackbar
+        visible={snackbarVisible}
+        onDismiss={() => setSnackbarVisible(false)}
+        duration={2000}
+        style={{ backgroundColor: snackbarColor }}
+      >
+        {snackbarMessage}
+      </Snackbar>
     </View>
   );
 };
@@ -796,20 +810,11 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "600",
     color: "#1F2937",
-    marginBottom: 6,
-    lineHeight: 18,
+    marginBottom: 2,
+    lineHeight: 16,
   },
   categoryBadgeContainer: {
-    marginBottom: 8,
-  },
-  categoryBadge: {
-    height: 20,
-    backgroundColor: '#F3F4F6',
-  },
-  categoryBadgeText: {
-    fontSize: 10,
-    color: '#6B7280',
-    fontWeight: '500',
+    display: 'none',
   },
   priceContainer: {
     flexDirection: "row",
@@ -923,12 +928,30 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 6,
   },
+  removeFromCartButton: {
+    width: "100%",
+    backgroundColor: "#EF4444",
+    borderWidth: 1,
+    borderColor: "#EF4444",
+    paddingVertical: 12,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 6,
+    flexDirection: "row",
+    gap: 6,
+  },
   addToCartButtonDisabled: {
     backgroundColor: "#F9FAFB",
     borderColor: "#E5E7EB",
   },
   addToCartButtonText: {
     color: "#0B63D6",
+    fontWeight: "700",
+    fontSize: 13,
+  },
+  removeFromCartButtonText: {
+    color: "#FFFFFF",
     fontWeight: "700",
     fontSize: 13,
   },

@@ -25,6 +25,7 @@ import {
   Divider,
   Badge,
   TextInput,
+  Snackbar,
 } from "react-native-paper";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
@@ -75,6 +76,19 @@ const ProductDetailScreen = ({ route, navigation }) => {
   });
   const [submittingReview, setSubmittingReview] = useState(false);
 
+  // Snackbar feedback for cart actions
+  const [snackbarVisible, setSnackbarVisible] = useState(false);
+  const [snackbarMessage, setSnackbarMessage] = useState("");
+  const [snackbarColor, setSnackbarColor] = useState("#10B981");
+
+  const showSnackbar = (message, color = "#10B981") => {
+    setSnackbarMessage(message);
+    setSnackbarColor(color);
+    setSnackbarVisible(true);
+  };
+
+  
+
   const productId = product._id || product.id;
   const isFavorited = isInWishlist(productId);
   // Extract vendorId - handle both object (populated) and string cases
@@ -118,39 +132,20 @@ const ProductDetailScreen = ({ route, navigation }) => {
 
       if (quantityDifference > 0) {
         addToCart(product, quantityDifference);
-        Alert.alert(
-          "Cart Updated",
-          `Added ${quantityDifference} more ${product.title || product.name
-          } to your cart`,
-          [{ text: "OK" }]
-        );
+        showSnackbar(`Added ${quantityDifference} more to cart`, "#10B981");
       } else if (quantityDifference < 0) {
         const removeQuantity = Math.abs(quantityDifference);
         for (let i = 0; i < removeQuantity; i++) {
           removeFromCart(product._id);
         }
-        Alert.alert(
-          "Cart Updated",
-          `Removed ${removeQuantity} ${product.title || product.name
-          } from your cart`,
-          [{ text: "OK" }]
-        );
+        showSnackbar(`Removed ${removeQuantity} from cart`, "#EF4444");
       } else {
-        Alert.alert(
-          "Cart Updated",
-          `Cart quantity is already set to ${quantity}`,
-          [{ text: "OK" }]
-        );
+        showSnackbar(`Cart quantity already ${quantity}`, "#6B7280");
       }
     } else {
       // Add new item to cart
       addToCart(product, quantity);
-      Alert.alert(
-        "Added to Cart",
-        `${quantity}x ${product.title || product.name
-        } has been added to your cart`,
-        [{ text: "OK" }]
-      );
+      showSnackbar(`${quantity} added to cart`, "#10B981");
     }
   };
 
@@ -742,19 +737,23 @@ const ProductDetailScreen = ({ route, navigation }) => {
 
   const renderActionButtons = () => (
     <View style={styles.actionButtonsRow}>
-      <TouchableOpacity
-        onPress={handleAddToCart}
-        style={[styles.addToCartButton, isInCartItem && styles.addToCartButtonActive]}
-      >
-        <Ionicons
-          name={isInCartItem ? "checkmark-circle" : "cart-outline"}
-          size={20}
-          color="white"
-        />
-        <Text style={styles.addToCartButtonText}>
-          {isInCartItem ? "Update Cart" : "Add to Cart"}
-        </Text>
-      </TouchableOpacity>
+      {isInCartItem ? (
+        <TouchableOpacity
+          onPress={() => removeFromCart(product._id)}
+          style={styles.removeFromCartButton}
+        >
+          <Ionicons name="trash-outline" size={20} color="#FFFFFF" />
+          <Text style={styles.removeFromCartButtonText}>Remove from Cart</Text>
+        </TouchableOpacity>
+      ) : (
+        <TouchableOpacity
+          onPress={handleAddToCart}
+          style={styles.addToCartButton}
+        >
+          <Ionicons name="cart-outline" size={20} color="#FFFFFF" />
+          <Text style={styles.addToCartButtonText}>Add to Cart</Text>
+        </TouchableOpacity>
+      )}
       <TouchableOpacity
         style={styles.buyNowButton}
         onPress={handleBuyNow}
@@ -1466,64 +1465,63 @@ const ProductDetailScreen = ({ route, navigation }) => {
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
 
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.headerButton}
-          onPress={() => navigation.goBack()}
-        >
-          <Ionicons name="arrow-back" size={24} color="#1F2937" />
-        </TouchableOpacity>
-        <View style={styles.headerTitleContainer}>
-          <Text style={styles.headerTitle}>Product Details</Text>
-        </View>
-        <View style={styles.headerActions}>
-          <TouchableOpacity
-            style={styles.headerButton}
-            onPress={handleWishlistToggle}
-          >
-            <Ionicons
-              name={isFavorited ? "heart" : "heart-outline"}
-              size={24}
-              color={isFavorited ? "#EF4444" : "#1F2937"}
-            />
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.headerButton}
-            onPress={() => navigation.navigate("Cart")}
-          >
-            <View style={styles.cartBadgeContainer}>
-              <Ionicons name="bag-outline" size={24} color="#1F2937" />
-              {isInCartItem && (
-                <View style={styles.cartBadge}>
-                  <Text style={styles.cartBadgeText}>{cartItem?.quantity || 0}</Text>
-                </View>
-              )}
-            </View>
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {/* Breadcrumbs */}
-      <View style={styles.breadcrumbs}>
-        <TouchableOpacity onPress={() => navigation.navigate("Home")}>
-          <Ionicons name="home-outline" size={14} color="#6B7280" />
-        </TouchableOpacity>
-        <Text style={styles.breadcrumbSeparator}> › </Text>
-        <Text style={styles.breadcrumbText}>{product.category || "Category"}</Text>
-        {product.subcategory && (
-          <>
-            <Text style={styles.breadcrumbSeparator}> › </Text>
-            <Text style={styles.breadcrumbText}>{product.subcategory}</Text>
-          </>
-        )}
-      </View>
-
       <ScrollView
         style={styles.scrollView}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
+        {/* Header (scrollable) */}
+        <View style={styles.header}>
+          <TouchableOpacity
+            style={styles.headerButton}
+            onPress={() => navigation.goBack()}
+          >
+            <Ionicons name="arrow-back" size={24} color="#1F2937" />
+          </TouchableOpacity>
+          <View style={styles.headerTitleContainer}>
+            <Text style={styles.headerTitle}>Product Details</Text>
+          </View>
+          <View style={styles.headerActions}>
+            <TouchableOpacity
+              style={styles.headerButton}
+              onPress={handleWishlistToggle}
+            >
+              <Ionicons
+                name={isFavorited ? "heart" : "heart-outline"}
+                size={24}
+                color={isFavorited ? "#EF4444" : "#1F2937"}
+              />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.headerButton}
+              onPress={() => navigation.navigate("Cart")}
+            >
+              <View style={styles.cartBadgeContainer}>
+                <Ionicons name="bag-outline" size={24} color="#1F2937" />
+                {isInCartItem && (
+                  <View style={styles.cartBadge}>
+                    <Text style={styles.cartBadgeText}>{cartItem?.quantity || 0}</Text>
+                  </View>
+                )}
+              </View>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Breadcrumbs (scrollable) */}
+        <View style={styles.breadcrumbs}>
+          <TouchableOpacity onPress={() => navigation.navigate("Home")}>
+            <Ionicons name="home-outline" size={14} color="#6B7280" />
+          </TouchableOpacity>
+          <Text style={styles.breadcrumbSeparator}> › </Text>
+          <Text style={styles.breadcrumbText}>{product.category || "Category"}</Text>
+          {product.subcategory && (
+            <>
+              <Text style={styles.breadcrumbSeparator}> › </Text>
+              <Text style={styles.breadcrumbText}>{product.subcategory}</Text>
+            </>
+          )}
+        </View>
         {renderImageGallery()}
         {renderProductInfo()}
         {renderColorSelection()}
@@ -1540,6 +1538,16 @@ const ProductDetailScreen = ({ route, navigation }) => {
       <View style={styles.fixedActions}>
         {renderActionButtons()}
       </View>
+
+      {/* Snackbar feedback */}
+      <Snackbar
+        visible={snackbarVisible}
+        onDismiss={() => setSnackbarVisible(false)}
+        duration={2000}
+        style={{ backgroundColor: snackbarColor }}
+      >
+        {snackbarMessage}
+      </Snackbar>
 
       {/* Review Modal */}
       {renderReviewModal()}
@@ -2304,6 +2312,23 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "600",
     color: "white",
+  },
+  removeFromCartButton: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#EF4444",
+    paddingVertical: 14,
+    borderRadius: 8,
+    gap: 8,
+    borderWidth: 1,
+    borderColor: "#EF4444",
+  },
+  removeFromCartButtonText: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#FFFFFF",
   },
   buyNowButton: {
     flex: 1,
