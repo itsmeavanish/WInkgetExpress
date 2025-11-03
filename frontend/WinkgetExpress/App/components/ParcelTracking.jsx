@@ -147,6 +147,12 @@ export default function ParcelTracking({ parcelId, onStatusUpdate }) {
     return STATUS_CONFIG[status] || STATUS_CONFIG.pending;
   };
 
+  const getSizeWithWeight = (sizeKey) => {
+    if (!sizeKey) return '';
+    const map = { S: 'S (0-2kg)', M: 'M (2-20kg)', L: 'L (20-50kg)', XL: 'XL (above 50kg)' };
+    return map[sizeKey] || sizeKey;
+  };
+
   if (!parcelId) {
     return (
       <View style={styles.container}>
@@ -274,7 +280,7 @@ export default function ParcelTracking({ parcelId, onStatusUpdate }) {
           <View style={styles.detailRow}>
             <Text style={styles.detailLabel}>Package:</Text>
             <Text style={styles.detailValue}>
-              {parcel.package?.name} ({parcel.package?.size})
+              {parcel.package?.name} ({getSizeWithWeight(parcel.package?.size)})
             </Text>
           </View>
         </View>

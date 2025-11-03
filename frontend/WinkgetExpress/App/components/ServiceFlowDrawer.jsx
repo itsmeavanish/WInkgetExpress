@@ -2184,6 +2184,16 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
 
     const renderReview = () => {
         const { pickup, delivery } = contextRef.current || {};
+        const getSizeWithWeight = (sizeKey) => {
+            if (!sizeKey) return '';
+            const opt = PACKAGE_SIZES.find(o => o.key === sizeKey);
+            if (!opt) return sizeKey;
+            return opt.key === 'S' ? 'S (0-2kg)'
+                 : opt.key === 'M' ? 'M (2-20kg)'
+                 : opt.key === 'L' ? 'L (20-50kg)'
+                 : opt.key === 'XL' ? 'XL (above 50kg)'
+                 : opt.label || sizeKey;
+        };
         const renderRow = (label, value) => (
             <View style={styles.reviewRow}>
                 <Text style={styles.reviewLabel}>{label}</Text>
@@ -2221,7 +2231,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                         <Text style={styles.sectionTitle}>Package Details</Text>
                         {renderRow('Category', parcelForm.name || '-')}
                         <View style={styles.divider} />
-                        {renderRow('Size', parcelForm.size || '-')}
+                        {renderRow('Size', getSizeWithWeight(parcelForm.size) || '-')}
                         <View style={styles.divider} />
                         {renderRow('Container Type', parcelForm.containerType || '-')}
                         <View style={styles.divider} />
@@ -2247,7 +2257,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                         <Text style={styles.sectionTitle}>Package Details</Text>
                         {renderRow('Category', allIndiaForm.pkgType || '-')}
                         <View style={styles.divider} />
-                        {renderRow('Size', allIndiaForm.size || '-')}
+                        {renderRow('Size', getSizeWithWeight(allIndiaForm.size) || '-')}
                         <View style={styles.divider} />
                         {renderRow('Weight (kg)', allIndiaForm.weight || '0')}
                         <View style={styles.divider} />
@@ -2417,157 +2427,162 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
 
     return (
         <Modal visible={visible} transparent animationType="fade" onRequestClose={close}>
-            <LoadingOverlay visible={loading} />
-            
-            {/* Map Background (replaced with static image) */}
-            <View style={styles.mapBackground}>
-                <Image 
-                    source={require('../assets/images/mapdummy.jpg')} 
-                    style={styles.map} 
-                    resizeMode="cover" 
-                />
-            </View>
+            <KeyboardAvoidingView 
+                behavior={Platform.OS === 'ios' ? 'padding' : 'height'} 
+                style={{ flex: 1 }}
+                keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top : 0}
+            >
+                <LoadingOverlay visible={loading} />
+                
+                {/* Map Background (replaced with static image) */}
+                <View style={styles.mapBackground}>
+                    <Image 
+                        source={require('../assets/images/mapdummy.jpg')} 
+                        style={styles.map} 
+                        resizeMode="cover" 
+                    />
+                </View>
 
 
-            {/* Address Labels Overlay */}
-            {contextRef.current?.pickup && contextRef.current?.delivery && (
-                <View style={styles.addressOverlay}>
-                    <View style={styles.addressCard}>
-                        <View style={styles.addressIndicators}>
-                            <View style={styles.circlePick} />
-                            <View style={styles.vertDash} />
-                            <View style={styles.circleDrop} />
+                {/* Address Labels Overlay */}
+                {contextRef.current?.pickup && contextRef.current?.delivery && (
+                    <View style={styles.addressOverlay}>
+                        <View style={styles.addressCard}>
+                            <View style={styles.addressIndicators}>
+                                <View style={styles.circlePick} />
+                                <View style={styles.vertDash} />
+                                <View style={styles.circleDrop} />
+                            </View>
+                            <View style={styles.addressContent}>
+                                <TouchableOpacity 
+                                    style={styles.addressRow}
+                                    onPress={() => handleEditAddress('pickup')}
+                                    activeOpacity={0.7}
+                                >
+                                    <Text style={styles.pickupAddressText} numberOfLines={2}>
+                                        {contextRef.current.pickup.address}
+                                    </Text>
+                                </TouchableOpacity>
+                                <View style={styles.addressSeparator} />
+                                <TouchableOpacity 
+                                    style={styles.addressRow}
+                                    onPress={() => handleEditAddress('delivery')}
+                                    activeOpacity={0.7}
+                                >
+                                    <Text style={styles.deliveryAddressText} numberOfLines={2}>
+                                        {contextRef.current.delivery.address}
+                                    </Text>
+                                </TouchableOpacity>
+                            </View>
                         </View>
-                        <View style={styles.addressContent}>
+                    </View>
+                )}
+                
+                {/* Address Editing Modal */}
+                {editingAddress && (
+                    <View style={styles.editModal}>
+                        <View style={styles.editModalContent}>
+                            <Text style={styles.editModalTitle}>
+                                Edit {editingAddress === 'pickup' ? 'Pickup' : 'Destination'} Address
+                            </Text>
+                            <TextInput
+                                style={styles.editInput}
+                                placeholder="Search address"
+                                placeholderTextColor="#C0C0C0"
+                                value={editSearch}
+                                onChangeText={handleEditSearch}
+                                onFocus={() => setShowEditResults(true)}
+                            />
+                            {showEditResults && editResults.length > 0 && (
+                                <ScrollView style={styles.editResults}>
+                                    {editResults.map((result, index) => (
+                                        <TouchableOpacity
+                                            key={index}
+                                            style={styles.editResultItem}
+                                            onPress={() => handleSelectEditAddress(result)}
+                                        >
+                                            <Text style={styles.editResultText}>{result.address}</Text>
+                                        </TouchableOpacity>
+                                    ))}
+                                </ScrollView>
+                            )}
                             <TouchableOpacity 
-                                style={styles.addressRow}
-                                onPress={() => handleEditAddress('pickup')}
-                                activeOpacity={0.7}
+                                style={styles.cancelButton} 
+                                onPress={() => setEditingAddress(null)}
                             >
-                                <Text style={styles.pickupAddressText} numberOfLines={2}>
-                                    {contextRef.current.pickup.address}
-                                </Text>
-                            </TouchableOpacity>
-                            <View style={styles.addressSeparator} />
-                            <TouchableOpacity 
-                                style={styles.addressRow}
-                                onPress={() => handleEditAddress('delivery')}
-                                activeOpacity={0.7}
-                            >
-                                <Text style={styles.deliveryAddressText} numberOfLines={2}>
-                                    {contextRef.current.delivery.address}
-                                </Text>
+                                <Text style={styles.cancelButtonText}>Cancel</Text>
                             </TouchableOpacity>
                         </View>
                     </View>
-                </View>
-            )}
+                )}
 
-            {/* Address Editing Modal */}
-            {editingAddress && (
-                <View style={styles.editModal}>
-                    <View style={styles.editModalContent}>
-                        <Text style={styles.editModalTitle}>
-                            Edit {editingAddress === 'pickup' ? 'Pickup' : 'Destination'} Address
-                        </Text>
-                        <TextInput
-                            style={styles.editInput}
-                            placeholder="Search address"
-                            placeholderTextColor="#C0C0C0"
-                            value={editSearch}
-                            onChangeText={handleEditSearch}
-                            onFocus={() => setShowEditResults(true)}
-                        />
-                        {showEditResults && editResults.length > 0 && (
-                            <ScrollView style={styles.editResults}>
-                                {editResults.map((result, index) => (
-                                    <TouchableOpacity
-                                        key={index}
-                                        style={styles.editResultItem}
-                                        onPress={() => handleSelectEditAddress(result)}
-                                    >
-                                        <Text style={styles.editResultText}>{result.address}</Text>
-                                    </TouchableOpacity>
-                                ))}
+                {/* Content Selection Modal */}
+                {contentModalVisible && (
+                    <View style={styles.contentModal}>
+                        <View style={styles.contentModalContent}>
+                            <View style={styles.contentModalHeader}>
+                                <Text style={styles.contentModalTitle}>Select Package Content</Text>
+                                <TouchableOpacity 
+                                    style={styles.closeModalButton} 
+                                    onPress={closeContentModal}
+                                >
+                                    <Ionicons name="close" size={24} color={Colors.mutedText} />
+                                </TouchableOpacity>
+                            </View>
+                            
+                            <ScrollView style={styles.contentModalList}>
+                                {PACKAGE_CONTENTS.map((content) => {
+                                    const currentContentTypes = currentContentForm === 'local' 
+                                        ? parcelForm.contentTypes 
+                                        : allIndiaForm.contentTypes;
+                                    const isSelected = currentContentTypes?.includes(content.key) || false;
+                                    
+                                    return (
+                                        <TouchableOpacity
+                                            key={content.key}
+                                            style={styles.contentModalItem}
+                                            onPress={() => toggleContentType(content.key)}
+                                        >
+                                            <View style={styles.contentModalItemContent}>
+                                                <View style={[
+                                                    styles.contentModalCheckbox,
+                                                    isSelected ? styles.contentModalCheckboxActive : null
+                                                ]}>
+                                                    {isSelected && (
+                                                        <Ionicons name="checkmark" size={16} color="#fff" />
+                                                    )}
+                                                </View>
+                                                <Ionicons 
+                                                    name={content.icon} 
+                                                    size={24} 
+                                                    color={Colors.primary} 
+                                                />
+                                                <Text style={styles.contentModalItemText}>
+                                                    {content.label}
+                                                </Text>
+                                            </View>
+                                        </TouchableOpacity>
+                                    );
+                                })}
                             </ScrollView>
-                        )}
-                        <TouchableOpacity 
-                            style={styles.cancelButton} 
-                            onPress={() => setEditingAddress(null)}
-                        >
-                            <Text style={styles.cancelButtonText}>Cancel</Text>
-                        </TouchableOpacity>
-                    </View>
-                </View>
-            )}
-
-            {/* Content Selection Modal */}
-            {contentModalVisible && (
-                <View style={styles.contentModal}>
-                    <View style={styles.contentModalContent}>
-                        <View style={styles.contentModalHeader}>
-                            <Text style={styles.contentModalTitle}>Select Package Content</Text>
+                            
                             <TouchableOpacity 
-                                style={styles.closeModalButton} 
+                                style={styles.doneButton} 
                                 onPress={closeContentModal}
                             >
-                                <Ionicons name="close" size={24} color={Colors.mutedText} />
+                                <Text style={styles.doneButtonText}>Done</Text>
                             </TouchableOpacity>
                         </View>
-                        
-                        <ScrollView style={styles.contentModalList}>
-                            {PACKAGE_CONTENTS.map((content) => {
-                                const currentContentTypes = currentContentForm === 'local' 
-                                    ? parcelForm.contentTypes 
-                                    : allIndiaForm.contentTypes;
-                                const isSelected = currentContentTypes?.includes(content.key) || false;
-                                
-                                return (
-                                    <TouchableOpacity
-                                        key={content.key}
-                                        style={styles.contentModalItem}
-                                        onPress={() => toggleContentType(content.key)}
-                                    >
-                                        <View style={styles.contentModalItemContent}>
-                                            <View style={[
-                                                styles.contentModalCheckbox,
-                                                isSelected ? styles.contentModalCheckboxActive : null
-                                            ]}>
-                                                {isSelected && (
-                                                    <Ionicons name="checkmark" size={16} color="#fff" />
-                                                )}
-                                            </View>
-                                            <Ionicons 
-                                                name={content.icon} 
-                                                size={24} 
-                                                color={Colors.primary} 
-                                            />
-                                            <Text style={styles.contentModalItemText}>
-                                                {content.label}
-                                            </Text>
-                                        </View>
-                                    </TouchableOpacity>
-                                );
-                            })}
-                        </ScrollView>
-                        
-                        <TouchableOpacity 
-                            style={styles.doneButton} 
-                            onPress={closeContentModal}
-                        >
-                            <Text style={styles.doneButtonText}>Done</Text>
-                        </TouchableOpacity>
                     </View>
-                </View>
-            )}
+                )}
 
-            <Animated.View style={[styles.sheet, { 
-                height: drawerHeight * screenHeight, 
-                transform: [{ translateY }],
-                paddingBottom: Math.max(insets.bottom, Spacing.lg) // Add safe area bottom padding
-            }]}
-            
-            > 
+                <Animated.View style={[styles.sheet, { 
+                    height: drawerHeight * screenHeight, 
+                    transform: [{ translateY }],
+                    paddingBottom: Math.max(insets.bottom, Spacing.lg) // Add safe area bottom padding
+                }]}
+                
+                > 
                 <GestureDetector gesture={panGesture}>
                     <View style={styles.handleContainer}
                     onTouchStart={handleTouchStart}
@@ -2620,18 +2635,14 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                 }}>
                     <Ionicons name="arrow-back" size={22} color="#fff" />
                 </TouchableOpacity>
-                <KeyboardAvoidingView 
-                    behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-                    style={{ flex: 1 }}
-                    keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
-                    enabled={true}
-                >
+                
                     <ScrollView 
                         ref={scrollViewRef}
-                        contentContainerStyle={styles.content}
+                        contentContainerStyle={[styles.content, { flexGrow: 1 }]}
                         showsVerticalScrollIndicator={false}
                         scrollEnabled={true}
                         keyboardShouldPersistTaps="handled"
+                        keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
                     >
                     {renderTimeline()}
                     {step === 0 ? (
@@ -2786,7 +2797,6 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                         </View>
                     )}
                     </ScrollView>
-                </KeyboardAvoidingView>
                 {waitingForCaptain && (
                     <View style={styles.waitingOverlay}>
                         <View style={styles.waitingCard}>
@@ -2799,7 +2809,8 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                         </View>
                     </View>
                 )}
-            </Animated.View>
+                </Animated.View>
+            </KeyboardAvoidingView>
         </Modal>
     );
 });

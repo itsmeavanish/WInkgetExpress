@@ -566,10 +566,10 @@ const styles = StyleSheet.create({
     ctaNew: {backgroundColor: Colors.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderRadius: 12, paddingVertical: 12, paddingHorizontal: 22, alignSelf: 'center', shadowColor: Colors.primary, shadowOffset: {width: 0, height: 3}, shadowOpacity: 0.14, shadowRadius: 6, elevation: 2, marginTop: Spacing.md, marginBottom: Spacing.lg},
     vertAddressCard: {flexDirection: 'row', backgroundColor: '#F7F9FB', borderRadius: 10, padding: 6, marginBottom: Spacing.md, alignItems: 'flex-start', borderColor: '#E0E7EF', borderWidth: 1, shadowColor: '#111', shadowOpacity: 0.03, shadowRadius: 2, shadowOffset: {width:0, height:1}, elevation: 1, minHeight: 70, marginTop: 2},
     circlePick: {
-        width: 11, height: 11, borderRadius: 5.5, backgroundColor: '#16A34A', borderWidth: 1.5, borderColor: '#fff', marginBottom: 0.5, marginTop: 2
+        width: 16, height: 16, borderRadius: 8, backgroundColor: '#16A34A', borderWidth: 2, borderColor: '#fff', marginBottom: 1, marginTop: 2
     },
     circleDrop: {
-        width: 11, height: 11, borderRadius: 5.5, backgroundColor: '#F8713B', borderWidth: 1.5, borderColor: '#fff', marginTop: 0.5, marginBottom: 2
+        width: 16, height: 16, borderRadius: 8, backgroundColor: '#F8713B', borderWidth: 2, borderColor: '#fff', marginTop: 1, marginBottom: 2
     },
     vertDash: {width:1, flex:1, borderRightWidth:1, borderRightColor:'#CBD5E1', borderStyle:'dashed', marginVertical:1, minHeight:7, alignSelf:'center'},
     currAddrLabel: {fontSize:20, fontWeight:'600', color:'#222B3A', marginBottom:6, fontFamily:'Poppins'},
