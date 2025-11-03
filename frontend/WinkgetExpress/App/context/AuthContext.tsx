@@ -60,6 +60,7 @@ interface AuthContextType {
   signupCaptain: (payload: CaptainSignupPayload) => Promise<any>;
   verifyOTP: (email: string, otp: string) => Promise<any>;
   refreshProfile: () => Promise<void>;
+  updateUser: (userData: any) => void;
   logout: () => Promise<void>;
 }
 
@@ -113,6 +114,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     })();
   }, []);
 
+  const updateUser = (userData: any) => {
+    // Replace entire user object with merged data, ensuring all fields are present
+    const updatedUser = user ? { ...user, ...userData } : { ...userData };
+    console.log('[Auth] UPDATE_USER - previous user:', JSON.stringify(user, null, 2));
+    console.log('[Auth] UPDATE_USER - payload:', JSON.stringify(userData, null, 2));
+    console.log('[Auth] UPDATE_USER - final merged user:', JSON.stringify(updatedUser, null, 2));
+    setUser(updatedUser);
+    AsyncStorage.setItem("user", JSON.stringify(updatedUser));
+  };
+
   const refreshProfile = async () => {
     if (role === "captain" && token) {
       setIsLoading(true);
@@ -137,8 +148,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         const me = await getProfile();
         if (me) {
-          setUser(me);
-          await AsyncStorage.setItem("user", JSON.stringify(me));
+          // Use updateUser to properly merge user data
+          updateUser(me);
         }
       } catch (err) {
         console.warn("Error refreshing user profile", err);
@@ -279,6 +290,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       },
 
       refreshProfile,
+      updateUser,
 
       logout: async () => {
         try {

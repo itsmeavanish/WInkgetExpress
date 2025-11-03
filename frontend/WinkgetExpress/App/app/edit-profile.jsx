@@ -1,19 +1,18 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Modal, Platform, TextInput, KeyboardAvoidingView } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Modal, Platform, TextInput, KeyboardAvoidingView, Alert, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Spacing, Radius } from '../constants/colors';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 import { useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
-import * as ImageManipulator from 'expo-image-manipulator';
-import { Image as ExpoImage } from 'expo-image';
 import { uploadProfileImage, updateProfile } from '../services/authService';
 import LoadingOverlay from '../components/LoadingOverlay';
-import { Alert as CustomAlert } from '../utils/alert';
+import { useAlert } from '../context/AlertContext';
 
 export default function EditProfileScreen() {
-	const { user, refreshProfile } = useAuth();
+	const { user, refreshProfile, updateUser } = useAuth();
+	const { showAlert, hideAlert } = useAlert();
 	const router = useRouter();
 	const [imageModalVisible, setImageModalVisible] = useState(false);
 	const [uploading, setUploading] = useState(false);
@@ -29,9 +28,21 @@ export default function EditProfileScreen() {
 	// Initialize edit values when user data changes
 	useEffect(() => {
 		if (user) {
+			// Handle address - can be string or object, convert to string
+			let addressString = '';
+			if (user.address) {
+				if (typeof user.address === 'string') {
+					addressString = user.address;
+				} else if (typeof user.address === 'object' && user.address !== null) {
+					// If address is an object, try to extract street or join all parts
+					addressString = user.address.street || user.address.address || 
+						Object.values(user.address).filter(v => v && typeof v === 'string').join(', ') || '';
+				}
+			}
+
 			setEditValues({
 				name: user.name || '',
-				address: user.address || ''
+				address: addressString
 			});
 		}
 	}, [user?.name, user?.address]); // Update when name or address changes
@@ -60,77 +71,50 @@ export default function EditProfileScreen() {
 			if (source === 'camera') {
 				const { status } = await ImagePicker.requestCameraPermissionsAsync();
 				if (status !== 'granted') {
-					CustomAlert.alert('Permission Required', 'Camera permission is required to take a photo.');
+					Alert.alert('Permission Required', 'Camera permission is required to take a photo.');
 					return;
 				}
 				result = await ImagePicker.launchCameraAsync({
 					mediaTypes: ImagePicker.MediaTypeOptions.Images,
-					allowsEditing: false, // We'll crop programmatically
-					quality: 1.0, // Use full quality before cropping
+					allowsEditing: true,
+					aspect: [1, 1], // Square crop
+					quality: 0.85,
 					allowsMultipleSelection: false,
 					exif: false,
-					presentationStyle: 'fullScreen', // Better visibility
+					presentationStyle: 'fullScreen',
 				});
 			} else {
 				const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
 				if (status !== 'granted') {
-					CustomAlert.alert('Permission Required', 'Photo library permission is required to select an image.');
+					Alert.alert('Permission Required', 'Photo library permission is required to select an image.');
 					return;
 				}
 				result = await ImagePicker.launchImageLibraryAsync({
 					mediaTypes: ImagePicker.MediaTypeOptions.Images,
-					allowsEditing: false, // We'll crop programmatically
-					quality: 1.0, // Use full quality before cropping
+					allowsEditing: true,
+					aspect: [1, 1], // Square crop
+					quality: 0.85,
 					allowsMultipleSelection: false,
 					exif: false,
-					presentationStyle: 'pageSheet', // Better UX on iOS
+					presentationStyle: 'pageSheet',
 				});
 			}
 
 			if (!result.canceled && result.assets && result.assets[0]) {
 				const asset = result.assets[0];
 				if (asset.uri) {
-					// Get image dimensions from asset
-					const imageWidth = asset.width || 800;
-					const imageHeight = asset.height || 800;
-					
-					// Calculate square crop from center
-					const size = Math.min(imageWidth, imageHeight);
-					const originX = (imageWidth - size) / 2;
-					const originY = (imageHeight - size) / 2;
-
-					// Crop image to square (1:1 aspect ratio) from center
-					const croppedImage = await ImageManipulator.manipulateAsync(
-						asset.uri,
-						[
-							{
-								crop: {
-									originX: Math.max(0, originX),
-									originY: Math.max(0, originY),
-									width: size,
-									height: size,
-								},
-							},
-							{ resize: { width: 800 } }, // Resize to reasonable size
-						],
-						{
-							compress: 0.85,
-							format: ImageManipulator.SaveFormat.JPEG,
-						}
-					);
-
-					const imageUri = croppedImage.uri;
+					const imageUri = asset.uri;
 					// Update local image immediately for instant preview
 					setLocalProfileImage(imageUri);
 					setImageCacheKey(Date.now());
-					// Upload directly after cropping
+					// Upload directly after selection
 					await uploadImage(imageUri);
 				}
 			}
 			setImageModalVisible(false);
 		} catch (error) {
 			console.error('Image picker error:', error);
-			CustomAlert.alert('Error', 'Failed to pick image. Please try again.');
+			Alert.alert('Error', 'Failed to pick image. Please try again.');
 			setImageModalVisible(false);
 		}
 	};
@@ -184,6 +168,11 @@ export default function EditProfileScreen() {
 				const newImageUrl = res.profileImage || res.user?.profileImage;
 				console.log('Upload response:', { profileImage: res.profileImage, userImage: res.user?.profileImage, fullRes: res });
 				
+				// Immediately update AuthContext with the returned user data if available
+				if (res.user) {
+					updateUser(res.user);
+				}
+				
 				if (!newImageUrl) {
 					console.warn('No profile image URL in response:', res);
 					// Still refresh profile - the database should have the updated image
@@ -203,10 +192,14 @@ export default function EditProfileScreen() {
 				await refreshProfile();
 				
 				// Wait for React state to update in context
-				// The useEffect watching user?.profileImage will automatically sync localProfileImage
 				await new Promise(resolve => setTimeout(resolve, 300));
 				
-				CustomAlert.alert('Success', 'Profile image updated successfully!');
+				showAlert(
+					'Success!',
+					'Profile image updated successfully!',
+					[{ text: 'OK', onPress: () => hideAlert(), style: 'primary' }],
+					'success'
+				);
 			} else {
 				// Revert to original image on failure
 				setLocalProfileImage(user?.profileImage || null);
@@ -219,47 +212,61 @@ export default function EditProfileScreen() {
 			setLocalProfileImage(user?.profileImage || null);
 			setImageCacheKey(Date.now());
 			const errorMessage = error.message || 'Failed to upload image. Please try again.';
-			CustomAlert.alert('Error', errorMessage);
+			Alert.alert('Error', errorMessage);
 		} finally {
 			setUploading(false);
 		}
 	};
 
 	const handleSave = async () => {
+		if (!editValues.name.trim()) {
+			Alert.alert('Error', 'Name is required');
+			return;
+		}
+
 		try {
 			setSaving(true);
 			const updateData = {
-				name: editValues.name,
-				phone: user?.phone || '',
-				address: editValues.address
+				name: editValues.name.trim(),
+				address: editValues.address.trim() || undefined
 			};
 
-			const res = await updateProfile(
-				updateData.name,
-				updateData.phone,
-				updateData.address,
-				null
-			);
+			const res = await updateProfile(updateData);
 
 			if (res && res.success) {
+				// Immediately update AuthContext with the returned user data
 				if (res.user) {
-					setEditValues({
-						name: res.user.name || '',
-						address: res.user.address || ''
-					});
+					updateUser(res.user);
 				}
-				// Wait for profile refresh to complete before navigating back
+				
+				// Also refresh from server to ensure we have the latest data
 				await refreshProfile();
+				
 				// Small delay to ensure state updates propagate
 				await new Promise(resolve => setTimeout(resolve, 300));
-				CustomAlert.alert('Success', 'Profile updated successfully!');
-				router.back();
+				
+				showAlert(
+					'Profile Updated!',
+					'Your profile has been updated successfully.',
+					[{ 
+						text: 'OK', 
+						onPress: () => {
+							hideAlert();
+							// Small delay to ensure alert closes smoothly before navigation
+							setTimeout(() => {
+								router.back();
+							}, 100);
+						}, 
+						style: 'primary' 
+					}],
+					'success'
+				);
 			} else {
-				throw new Error(res?.message || 'Update failed');
+				throw new Error(res?.error || 'Update failed');
 			}
 		} catch (error) {
 			console.error('Update error:', error);
-			CustomAlert.alert('Error', error.message || 'Failed to update profile. Please try again.');
+			Alert.alert('Error', error.message || 'Failed to update profile. Please try again.');
 		} finally {
 			setSaving(false);
 		}
@@ -295,15 +302,12 @@ export default function EditProfileScreen() {
 				<View style={styles.profilePhotoSection}>
 					<View style={styles.profilePhotoContainer}>
 						{(localProfileImage || user?.profileImage) ? (
-							<ExpoImage 
+							<Image 
 								source={{ 
-									uri: localProfileImage || user.profileImage,
-									cacheKey: `profile-${imageCacheKey}`
+									uri: localProfileImage || user.profileImage
 								}} 
 								style={styles.profilePhoto}
-								contentFit="cover"
-								transition={300}
-								cachePolicy="memory-disk"
+								resizeMode="cover"
 								onError={(error) => {
 									console.error('Image load error:', error);
 									// Fallback to user profile image if local image fails
@@ -341,7 +345,7 @@ export default function EditProfileScreen() {
 
 				{/* Name Field */}
 				<View style={styles.fieldContainer}>
-					<Text style={styles.fieldLabel}>Name</Text>
+					<Text style={styles.fieldLabel}>Name *</Text>
 					<TextInput
 						style={styles.fieldInput}
 						value={editValues.name}
@@ -356,13 +360,15 @@ export default function EditProfileScreen() {
 					<Text style={styles.fieldLabel}>Address</Text>
 					<TextInput
 						style={[styles.fieldInput, styles.fieldInputMultiline]}
-						value={editValues.address}
-						onChangeText={(text) => setEditValues({ ...editValues, address: text })}
+						value={editValues.address || ''}
+						onChangeText={(text) => setEditValues({ 
+							...editValues, 
+							address: text
+						})}
 						placeholder="Enter address"
 						placeholderTextColor={Colors.mutedText}
 						multiline
-						numberOfLines={4}
-						textAlignVertical="top"
+						numberOfLines={3}
 					/>
 				</View>
 
@@ -432,24 +438,24 @@ export default function EditProfileScreen() {
 								}}
 								activeOpacity={0.7}
 							>
-								<View style={[styles.modalOptionIcon, styles.modalOptionIconCamera]}>
-									<Ionicons name="camera" size={32} color={Colors.primary} />
-								</View>
-								<Text style={styles.modalOptionText}>Take Photo</Text>
-								<Text style={styles.modalOptionSubtext}>Capture a new photo</Text>
-							</TouchableOpacity>
-							
-							<TouchableOpacity
-								style={styles.modalOption}
-								onPress={() => {
-									setImageModalVisible(false);
-									handleImagePicker('gallery');
-								}}
-								activeOpacity={0.7}
-							>
-								<View style={[styles.modalOptionIcon, styles.modalOptionIconGallery]}>
-									<Ionicons name="images" size={32} color={Colors.primary} />
-								</View>
+							<View style={[styles.modalOptionIcon, styles.modalOptionIconCamera]}>
+								<Ionicons name="camera" size={32} color={Colors.primary} />
+							</View>
+							<Text style={styles.modalOptionText}>Take Photo</Text>
+							<Text style={styles.modalOptionSubtext}>Capture a new photo</Text>
+						</TouchableOpacity>
+						
+						<TouchableOpacity
+							style={styles.modalOption}
+							onPress={() => {
+								setImageModalVisible(false);
+								handleImagePicker('gallery');
+							}}
+							activeOpacity={0.7}
+						>
+							<View style={[styles.modalOptionIcon, styles.modalOptionIconGallery]}>
+								<Ionicons name="images" size={32} color={Colors.accent} />
+							</View>
 								<Text style={styles.modalOptionText}>Choose from Gallery</Text>
 								<Text style={styles.modalOptionSubtext}>Select an existing photo</Text>
 							</TouchableOpacity>
@@ -622,13 +628,13 @@ const styles = StyleSheet.create({
 	fieldNonEditable: {
 		fontSize: 16,
 		color: Colors.mutedText,
-		fontStyle: 'italic',
 		paddingVertical: Spacing.sm,
-		backgroundColor: '#fff',
+		backgroundColor: '#F3F4F6',
 		borderWidth: 1,
 		borderColor: Colors.border,
 		borderRadius: Radius.md,
-		paddingHorizontal: Spacing.md
+		paddingHorizontal: Spacing.md,
+		opacity: 0.8
 	},
 	saveButton: {
 		backgroundColor: Colors.primary,
@@ -746,9 +752,9 @@ const styles = StyleSheet.create({
 		borderColor: Colors.primary
 	},
 	modalOptionIconGallery: {
-		backgroundColor: '#EFF6FF',
+		backgroundColor: '#F0FDF4',
 		borderWidth: 2,
-		borderColor: '#3B82F6'
+		borderColor: Colors.accent
 	},
 	modalOptionText: {
 		fontSize: 16,
