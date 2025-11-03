@@ -15,6 +15,7 @@ import {
   SafeAreaView,
   Modal,
   ActivityIndicator,
+  Platform,
 } from "react-native";
 import {
   Card,
@@ -65,6 +66,7 @@ const ProductDetailScreen = ({ route, navigation }) => {
     }
   });
   const [showReviewModal, setShowReviewModal] = useState(false);
+  const [showSizeGuideModal, setShowSizeGuideModal] = useState(false);
   const [reviewForm, setReviewForm] = useState({
     rating: 5,
     title: "",
@@ -590,7 +592,7 @@ const ProductDetailScreen = ({ route, navigation }) => {
       <View style={styles.optionHeader}>
         <Text style={styles.optionLabel}>SIZE</Text>
         <TouchableOpacity
-          onPress={() => Alert.alert("Size Guide", "Size guide coming soon")}
+          onPress={() => setShowSizeGuideModal(true)}
         >
           <Text style={styles.sizeGuideLink}>Size Guide</Text>
         </TouchableOpacity>
@@ -1225,6 +1227,105 @@ const ProductDetailScreen = ({ route, navigation }) => {
     );
   };
 
+  const renderSizeGuideModal = () => {
+    // Dummy size guide data - can be customized based on product type
+    const sizeGuideData = [
+      { size: 'XS', chest: '86-90', waist: '70-74', length: '68', shoulders: '42' },
+      { size: 'S', chest: '91-95', waist: '75-79', length: '69', shoulders: '44' },
+      { size: 'M', chest: '96-100', waist: '80-84', length: '70', shoulders: '46' },
+      { size: 'L', chest: '101-105', waist: '85-89', length: '71', shoulders: '48' },
+      { size: 'XL', chest: '106-110', waist: '90-94', length: '72', shoulders: '50' },
+      { size: 'XXL', chest: '111-115', waist: '95-99', length: '73', shoulders: '52' },
+    ];
+
+    return (
+      <Modal
+        visible={showSizeGuideModal}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setShowSizeGuideModal(false)}
+      >
+        <View style={styles.sizeGuideModalOverlay}>
+          <SafeAreaView style={styles.sizeGuideModalContent}>
+            <View style={styles.sizeGuideModalHeader}>
+              <Text style={styles.sizeGuideModalTitle}>Size Guide</Text>
+              <TouchableOpacity
+                onPress={() => setShowSizeGuideModal(false)}
+                style={styles.sizeGuideModalCloseButton}
+              >
+                <Ionicons name="close" size={24} color="#6B7280" />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView
+              style={styles.sizeGuideModalScroll}
+              contentContainerStyle={styles.sizeGuideModalScrollContent}
+              showsVerticalScrollIndicator={false}
+            >
+              {/* Instructions */}
+              <View style={styles.sizeGuideInstructions}>
+                <Text style={styles.sizeGuideInstructionsTitle}>How to Measure</Text>
+                <Text style={styles.sizeGuideInstructionsText}>
+                  Measure your body with a soft measuring tape. All measurements are in centimeters (cm).
+                </Text>
+              </View>
+
+              {/* Size Guide Table */}
+              <View style={styles.sizeGuideTableContainer}>
+                <View style={styles.sizeGuideTableHeader}>
+                  <Text style={styles.sizeGuideTableHeaderText}>Size</Text>
+                  <Text style={styles.sizeGuideTableHeaderText}>Chest (cm)</Text>
+                  <Text style={styles.sizeGuideTableHeaderText}>Waist (cm)</Text>
+                  <Text style={styles.sizeGuideTableHeaderText}>Length (cm)</Text>
+                  <Text style={styles.sizeGuideTableHeaderText}>Shoulders (cm)</Text>
+                </View>
+                {sizeGuideData.map((row, index) => (
+                  <View
+                    key={index}
+                    style={[
+                      styles.sizeGuideTableRow,
+                      index % 2 === 0 && styles.sizeGuideTableRowEven
+                    ]}
+                  >
+                    <Text style={[styles.sizeGuideTableCell, styles.sizeGuideTableCellSize]}>
+                      {row.size}
+                    </Text>
+                    <Text style={styles.sizeGuideTableCell}>{row.chest}</Text>
+                    <Text style={styles.sizeGuideTableCell}>{row.waist}</Text>
+                    <Text style={styles.sizeGuideTableCell}>{row.length}</Text>
+                    <Text style={styles.sizeGuideTableCell}>{row.shoulders}</Text>
+                  </View>
+                ))}
+              </View>
+
+              {/* Additional Tips */}
+              <View style={styles.sizeGuideTips}>
+                <Text style={styles.sizeGuideTipsTitle}>💡 Tips</Text>
+                <Text style={styles.sizeGuideTipsText}>
+                  • If you're between sizes, we recommend choosing the larger size
+                </Text>
+                <Text style={styles.sizeGuideTipsText}>
+                  • This size guide is for reference only. Actual fit may vary
+                </Text>
+                <Text style={styles.sizeGuideTipsText}>
+                  • For personalized size recommendations, contact our support team
+                </Text>
+              </View>
+
+              {/* Close Button */}
+              <TouchableOpacity
+                style={styles.sizeGuideCloseButton}
+                onPress={() => setShowSizeGuideModal(false)}
+              >
+                <Text style={styles.sizeGuideCloseButtonText}>Got it</Text>
+              </TouchableOpacity>
+            </ScrollView>
+          </SafeAreaView>
+        </View>
+      </Modal>
+    );
+  };
+
   const renderReviewModal = () => {
     return (
       <Modal
@@ -1442,6 +1543,9 @@ const ProductDetailScreen = ({ route, navigation }) => {
 
       {/* Review Modal */}
       {renderReviewModal()}
+
+      {/* Size Guide Modal */}
+      {renderSizeGuideModal()}
     </SafeAreaView>
   );
 };
@@ -2902,6 +3006,133 @@ const styles = StyleSheet.create({
   },
   disabledButton: {
     opacity: 0.6,
+  },
+  // Size Guide Modal Styles
+  sizeGuideModalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
+    justifyContent: "flex-end",
+  },
+  sizeGuideModalContent: {
+    backgroundColor: "#FFFFFF",
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    maxHeight: "90%",
+    flex: 1,
+  },
+  sizeGuideModalHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    padding: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: "#E5E7EB",
+  },
+  sizeGuideModalTitle: {
+    fontSize: 20,
+    fontWeight: "700",
+    color: "#1F2937",
+  },
+  sizeGuideModalCloseButton: {
+    padding: 4,
+  },
+  sizeGuideModalScroll: {
+    flex: 1,
+  },
+  sizeGuideModalScrollContent: {
+    padding: 20,
+    paddingBottom: Platform.OS === 'ios' ? 40 : 60,
+  },
+  sizeGuideInstructions: {
+    marginBottom: 24,
+    padding: 16,
+    backgroundColor: "#F0F9FF",
+    borderRadius: 12,
+    borderLeftWidth: 4,
+    borderLeftColor: "#2563EB",
+  },
+  sizeGuideInstructionsTitle: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#1F2937",
+    marginBottom: 8,
+  },
+  sizeGuideInstructionsText: {
+    fontSize: 14,
+    color: "#6B7280",
+    lineHeight: 20,
+  },
+  sizeGuideTableContainer: {
+    marginBottom: 24,
+    borderRadius: 12,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+  },
+  sizeGuideTableHeader: {
+    flexDirection: "row",
+    backgroundColor: "#1F2937",
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+  },
+  sizeGuideTableHeaderText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#FFFFFF",
+    textAlign: "center",
+  },
+  sizeGuideTableRow: {
+    flexDirection: "row",
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+    backgroundColor: "#FFFFFF",
+  },
+  sizeGuideTableRowEven: {
+    backgroundColor: "#F9FAFB",
+  },
+  sizeGuideTableCell: {
+    flex: 1,
+    fontSize: 13,
+    color: "#374151",
+    textAlign: "center",
+    fontWeight: "500",
+  },
+  sizeGuideTableCellSize: {
+    fontWeight: "700",
+    color: "#1F2937",
+  },
+  sizeGuideTips: {
+    marginBottom: 24,
+    padding: 16,
+    backgroundColor: "#FEF3C7",
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#FCD34D",
+  },
+  sizeGuideTipsTitle: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#92400E",
+    marginBottom: 12,
+  },
+  sizeGuideTipsText: {
+    fontSize: 14,
+    color: "#78350F",
+    lineHeight: 22,
+    marginBottom: 8,
+  },
+  sizeGuideCloseButton: {
+    backgroundColor: "#2563EB",
+    paddingVertical: 14,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  sizeGuideCloseButtonText: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#FFFFFF",
   },
 });
 
