@@ -35,7 +35,7 @@ import PremiumServicesSection from "./components/PremiumServicesSection";
 const { width, height } = Dimensions.get("window");
 
 const DashboardScreen = ({ navigation }) => {
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const [categories, setCategories] = useState([]);
   const [searchValue, setSearchValue] = useState("");
   const [headerImgError, setHeaderImgError] = useState(false);
@@ -222,19 +222,21 @@ const DashboardScreen = ({ navigation }) => {
 
         {/* Justdial Banner */}
 
-        {/* Featured Businesses */}
-        <FadeInUpView delay={180}>
-          <FeaturedBusinesses
-            onPressViewAll={() => navigation.navigate("CategoryPage")}
-            onPressItem={(vendor) =>
-              navigation.navigate("VendorStore", {
-                vendorId: vendor.id,
-                vendorName: vendor.shopName || vendor.storeName || vendor.name,
-                vendor,
-              })
-            }
-          />
-        </FadeInUpView>
+        {/* Featured Businesses (Marketplace) - render only when authenticated to avoid 401 */}
+        {isAuthenticated ? (
+          <FadeInUpView delay={180}>
+            <FeaturedBusinesses
+              onPressViewAll={() => navigation.navigate("CategoryPage")}
+              onPressItem={(vendor) =>
+                navigation.navigate("VendorStore", {
+                  vendorId: vendor.id,
+                  vendorName: vendor.shopName || vendor.storeName || vendor.name,
+                  vendor,
+                })
+              }
+            />
+          </FadeInUpView>
+        ) : null}
 
         {/* Service Icons */}
         {/* <FadeInUpView delay={200}>

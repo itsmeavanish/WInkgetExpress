@@ -195,9 +195,9 @@ const CategoryBusinessListScreen = ({ route, navigation }) => {
       >
         {/* Business Image */}
         <View style={styles.cardImageContainer}>
-          {business.businessProfilePic ? (
+          {business.businessProfilePic || business.ownerPic ? (
             <Image
-              source={{ uri: business.businessProfilePic }}
+              source={{ uri: business.businessProfilePic || business.ownerPic }}
               style={styles.cardImage}
               resizeMode="cover"
             />
@@ -530,7 +530,7 @@ const styles = StyleSheet.create({
   },
   cardImage: {
     width: 80,
-    height: 80,
+    height: 90,
     borderRadius: 6,
   },
   cardPlaceholderImage: {
@@ -540,6 +540,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#F3F4F6",
     justifyContent: "center",
     alignItems: "center",
+    
   },
   cardInfo: {
     flex: 1,
