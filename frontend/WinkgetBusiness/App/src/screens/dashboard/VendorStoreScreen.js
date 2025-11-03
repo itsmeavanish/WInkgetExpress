@@ -20,6 +20,7 @@ import { Card, Title, Paragraph, Button } from 'react-native-paper';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import api, { API_ENDPOINTS } from '../../config/api';
+import { useFocusEffect } from '@react-navigation/native';
 
 const VendorStoreScreen = ({ route, navigation }) => {
   const {
@@ -42,6 +43,13 @@ const VendorStoreScreen = ({ route, navigation }) => {
     loadVendorProducts();
   }, [vendorId]);
 
+  // Reset to Posts tab whenever this screen gains focus
+  useFocusEffect(
+    React.useCallback(() => {
+      setActiveTab("Posts");
+    }, [])
+  );
+
   const loadVendorDetails = async () => {
     try {
       setLoading(true);
@@ -50,9 +58,26 @@ const VendorStoreScreen = ({ route, navigation }) => {
       const response = await api.get(
         `${API_ENDPOINTS.VENDORS.DETAILS}/${vendorId}`
       );
-      if (response.data.success) {
-        console.log("✅ Vendor data:", response.data.vendor);
-        setVendor(response.data.vendor);
+      // Support multiple response shapes from API layers
+      // 1) { vendor: {...} }
+      // 2) { data: { vendor: {...}, success: true } }
+      // 3) direct vendor object
+      let vendorData = null;
+      if (response && response.vendor) vendorData = response.vendor;
+      else if (response && response.data && response.data.vendor)
+        vendorData = response.data.vendor;
+      else if (
+        response &&
+        response.data &&
+        response.data.success &&
+        response.data.vendor
+      )
+        vendorData = response.data.vendor;
+      else vendorData = response;
+
+      if (vendorData) {
+        console.log("✅ Vendor data:", vendorData);
+        setVendor(vendorData);
       }
     } catch (error) {
       console.error("❌ Error loading vendor details:", error);
@@ -329,6 +354,11 @@ const VendorStoreScreen = ({ route, navigation }) => {
   };
 
   const getVendorBannerImage = () => {
+    // Prefer vendor's uploaded banner if present, otherwise use demo images based on category
+    if (vendor && (vendor.profileBanner || vendor.profileBannerUrl)) {
+      return vendor.profileBanner || vendor.profileBannerUrl;
+    }
+
     // Different banner images based on business category
     const bannerImages = {
       Electronics:
@@ -379,6 +409,14 @@ const VendorStoreScreen = ({ route, navigation }) => {
   };
 
   const getVendorProfileImage = () => {
+    // Prefer vendor uploaded ownerPic or businessProfilePic if available
+    if (
+      vendor &&
+      (vendor.ownerPic || vendor.businessProfilePic || vendor.ownerPicUrl)
+    ) {
+      return vendor.ownerPic || vendor.businessProfilePic || vendor.ownerPicUrl;
+    }
+
     // Different profile images based on business category
     const profileImages = {
       Electronics:
@@ -1195,8 +1233,12 @@ const VendorStoreScreen = ({ route, navigation }) => {
 
   return (
     <View style={styles.container}>
-      {/* Premium Header Design */}
-      <View style={styles.headerContainer}>
+      <ScrollView
+        style={styles.scrollableContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Premium Header Design */}
+        <View style={styles.headerContainer}>
         {/* Status Bar Spacer */}
         <View style={styles.statusBarSpacer} />
 
@@ -1298,12 +1340,6 @@ const VendorStoreScreen = ({ route, navigation }) => {
           </View>
         </View>
       </View>
-
-      {/* Scrollable Content */}
-      <ScrollView
-        style={styles.scrollableContent}
-        showsVerticalScrollIndicator={false}
-      >
         {/* Visual Separator */}
         <View style={styles.headerSeparator} />
 

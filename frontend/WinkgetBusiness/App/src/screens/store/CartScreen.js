@@ -17,6 +17,7 @@ import {
   Surface,
   Divider,
   Badge,
+  Snackbar,
 } from 'react-native-paper';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -35,6 +36,15 @@ const CartScreen = ({ navigation }) => {
   } = useCart();
 
   const [isProcessing, setIsProcessing] = useState(false);
+  const [snackbarVisible, setSnackbarVisible] = useState(false);
+  const [snackbarMessage, setSnackbarMessage] = useState('');
+  const [snackbarColor, setSnackbarColor] = useState('#10B981');
+
+  const showSnackbar = (msg, color = '#10B981') => {
+    setSnackbarMessage(msg);
+    setSnackbarColor(color);
+    setSnackbarVisible(true);
+  };
 
   const formatPrice = (price) => {
     return `₹${price?.toLocaleString() || "0"}`;
@@ -46,18 +56,8 @@ const CartScreen = ({ navigation }) => {
   };
 
   const handleRemoveItem = (item) => {
-    Alert.alert(
-      'Remove Item',
-      `Are you sure you want to remove ${item.title || item.name} from your cart?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Remove',
-          style: 'destructive',
-          onPress: () => removeFromCart(item._id),
-        },
-      ]
-    );
+    removeFromCart(item._id);
+    showSnackbar(`${item.title || item.name} removed from cart`, '#EF4444');
   };
 
   const handleClearCart = () => {
@@ -294,6 +294,16 @@ const CartScreen = ({ navigation }) => {
           </View>
         </LinearGradient>
       </View>
+
+      {/* Snackbar */}
+      <Snackbar
+        visible={snackbarVisible}
+        onDismiss={() => setSnackbarVisible(false)}
+        duration={2000}
+        style={{ backgroundColor: snackbarColor }}
+      >
+        {snackbarMessage}
+      </Snackbar>
     </SafeAreaView>
   );
 };

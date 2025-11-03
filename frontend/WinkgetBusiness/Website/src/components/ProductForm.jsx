@@ -1,126 +1,163 @@
-import React, { useEffect, useMemo, useState } from 'react'
-import { getVendorProfile } from '../services/vendorService'
-import { getSubcategories, getSecondarySubcategories, hasCategory } from '../utils/categoryUtils'
-import SpecEditor from './SpecEditor'
+import React, { useEffect, useMemo, useState } from "react";
+import { getVendorProfile } from "../services/vendorService";
+import {
+  getSubcategories,
+  getSecondarySubcategories,
+  hasCategory,
+} from "../utils/categoryUtils";
+import SpecEditor from "./SpecEditor";
 
 export default function ProductForm({ initialValues, onSubmit, onCancel }) {
   const [values, setValues] = useState({
-    title: '',
-    description: '',
-    category: '',
-    subcategory: '',
-    secondarySubcategory: '',
-    price: '',
-    maxSellingPrice: '',
-    purchasedPrice: '',
-    units: '',
-    brand: '',
-    color: '',
-    tags: '',
+    title: "",
+    description: "",
+    category: "",
+    subcategory: "",
+    secondarySubcategory: "",
+    price: "",
+    maxSellingPrice: "",
+    purchasedPrice: "",
+    units: "",
+    brand: "",
+    color: "",
+    tags: "",
     recommended: false,
-    weightPerUnit: '',
-    size: '',
-    capacity: '',
-    length: '',
+    weightPerUnit: "",
+    size: "",
+    capacity: "",
+    length: "",
     images: [],
-    specifications: '{}',
-  })
+    specifications: "{}",
+  });
 
-  const [vendorCategory, setVendorCategory] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [localFiles, setLocalFiles] = useState([])
+  const [vendorCategory, setVendorCategory] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [localFiles, setLocalFiles] = useState([]);
 
   useEffect(() => {
-    loadVendorCategory()
+    loadVendorCategory();
     if (initialValues) {
       setValues({
-        title: initialValues.title || initialValues.name || '',
-        description: initialValues.description || '',
-        category: initialValues.category || '',
-        subcategory: initialValues.subcategory || '',
-        secondarySubcategory: initialValues.secondarySubcategory || '',
-        price: initialValues.price || '',
-        maxSellingPrice: initialValues.maxSellingPrice || '',
-        purchasedPrice: initialValues.purchasedPrice || '',
-        units: initialValues.units || initialValues.stock || '',
-        brand: initialValues.brand || '',
-        color: initialValues.color || '',
-        tags: Array.isArray(initialValues.tags) ? initialValues.tags.join(', ') : (initialValues.tags || ''),
+        title: initialValues.title || initialValues.name || "",
+        description: initialValues.description || "",
+        category: initialValues.category || "",
+        subcategory: initialValues.subcategory || "",
+        secondarySubcategory: initialValues.secondarySubcategory || "",
+        price: initialValues.price || "",
+        maxSellingPrice: initialValues.maxSellingPrice || "",
+        purchasedPrice: initialValues.purchasedPrice || "",
+        units: initialValues.units || initialValues.stock || "",
+        brand: initialValues.brand || "",
+        color: initialValues.color || "",
+        tags: Array.isArray(initialValues.tags)
+          ? initialValues.tags.join(", ")
+          : initialValues.tags || "",
         recommended: initialValues.recommended || false,
-        weightPerUnit: initialValues.weightPerUnit || '',
-        size: initialValues.size || '',
-        capacity: initialValues.capacity || '',
-        length: initialValues.length || '',
-        images: Array.isArray(initialValues.images) ? initialValues.images : (initialValues.images?.[0] ? [initialValues.images[0]] : []),
-        specifications: typeof initialValues.specifications === 'string'
-          ? initialValues.specifications
-          : JSON.stringify(initialValues.specifications || {}),
-      })
+        weightPerUnit: initialValues.weightPerUnit || "",
+        size: initialValues.size || "",
+        capacity: initialValues.capacity || "",
+        length: initialValues.length || "",
+        images: Array.isArray(initialValues.images)
+          ? initialValues.images
+          : initialValues.images?.[0]
+          ? [initialValues.images[0]]
+          : [],
+        specifications:
+          typeof initialValues.specifications === "string"
+            ? initialValues.specifications
+            : JSON.stringify(initialValues.specifications || {}),
+      });
     }
-  }, [initialValues])
+  }, [initialValues]);
 
   const loadVendorCategory = async () => {
     try {
-      setLoading(true)
-      const profile = await getVendorProfile()
-      const cat = profile?.category || ''
-      setVendorCategory(cat)
+      setLoading(true);
+      const profile = await getVendorProfile();
+      const cat = profile?.category || "";
+      setVendorCategory(cat);
       // If no initial category, set it from vendor
-      setValues(prev => ({ ...prev, category: cat }))
+      setValues((prev) => ({ ...prev, category: cat }));
     } catch (error) {
-      console.error('Failed to load vendor profile:', error)
+      console.error("Failed to load vendor profile:", error);
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
   const handleChange = (e) => {
-    const { name, value, type, checked } = e.target
-    setValues(prev => ({ 
-      ...prev, 
-      [name]: type === 'checkbox' ? checked : value 
-    }))
-  }
+    const { name, value, type, checked } = e.target;
+    setValues((prev) => ({
+      ...prev,
+      [name]: type === "checkbox" ? checked : value,
+    }));
+  };
 
   const handleSubmit = (e) => {
-    e.preventDefault()
-    if (!values.title || !values.price || !values.category || !values.subcategory) return
+    e.preventDefault();
+    if (
+      !values.title ||
+      !values.price ||
+      !values.category ||
+      !values.subcategory
+    )
+      return;
 
-    const formData = new FormData()
-    formData.append('title', values.title)
-    formData.append('description', values.description)
-    formData.append('category', values.category)
-    formData.append('subcategory', values.subcategory)
-    if (values.secondarySubcategory) formData.append('secondarySubcategory', values.secondarySubcategory)
-    formData.append('price', String(parseFloat(values.price)))
-    if (values.maxSellingPrice) formData.append('maxSellingPrice', String(parseFloat(values.maxSellingPrice)))
-    if (values.purchasedPrice) formData.append('purchasedPrice', String(parseFloat(values.purchasedPrice)))
-    formData.append('units', String(parseInt(values.units, 10) || 0))
-    if (values.weightPerUnit) formData.append('weightPerUnit', String(parseFloat(values.weightPerUnit)))
-    if (values.length) formData.append('length', String(parseFloat(values.length)))
-    if (values.brand) formData.append('brand', values.brand)
-    if (values.color) formData.append('color', values.color)
-    if (values.size) formData.append('size', values.size)
-    if (values.capacity) formData.append('capacity', values.capacity)
-    if (values.recommended) formData.append('recommended', 'true')
-    const tagsArray = values.tags ? values.tags.split(',').map(t => t.trim()).filter(Boolean) : []
-    if (tagsArray.length) formData.append('tags', JSON.stringify(tagsArray))
-    if (values.specifications) formData.append('specifications', values.specifications)
+    const formData = new FormData();
+    formData.append("title", values.title);
+    formData.append("description", values.description);
+    formData.append("category", values.category);
+    formData.append("subcategory", values.subcategory);
+    if (values.secondarySubcategory)
+      formData.append("secondarySubcategory", values.secondarySubcategory);
+    formData.append("price", String(parseFloat(values.price)));
+    if (values.maxSellingPrice)
+      formData.append(
+        "maxSellingPrice",
+        String(parseFloat(values.maxSellingPrice))
+      );
+    if (values.purchasedPrice)
+      formData.append(
+        "purchasedPrice",
+        String(parseFloat(values.purchasedPrice))
+      );
+    formData.append("units", String(parseInt(values.units, 10) || 0));
+    if (values.weightPerUnit)
+      formData.append(
+        "weightPerUnit",
+        String(parseFloat(values.weightPerUnit))
+      );
+    if (values.length)
+      formData.append("length", String(parseFloat(values.length)));
+    if (values.brand) formData.append("brand", values.brand);
+    if (values.color) formData.append("color", values.color);
+    if (values.size) formData.append("size", values.size);
+    if (values.capacity) formData.append("capacity", values.capacity);
+    if (values.recommended) formData.append("recommended", "true");
+    const tagsArray = values.tags
+      ? values.tags
+          .split(",")
+          .map((t) => t.trim())
+          .filter(Boolean)
+      : [];
+    if (tagsArray.length) formData.append("tags", JSON.stringify(tagsArray));
+    if (values.specifications)
+      formData.append("specifications", values.specifications);
     // Append files for backend upload
-    localFiles.forEach(file => formData.append('images', file))
+    localFiles.forEach((file) => formData.append("images", file));
 
-    onSubmit?.(formData)
-  }
+    onSubmit?.(formData);
+  };
 
   const availableSubcategories = useMemo(() => {
-    if (!values.category || !hasCategory(values.category)) return []
-    return getSubcategories(values.category)
-  }, [values.category])
+    if (!values.category || !hasCategory(values.category)) return [];
+    return getSubcategories(values.category);
+  }, [values.category]);
 
   const availableSecondarySubcategories = useMemo(() => {
-    if (!values.category || !values.subcategory) return []
-    return getSecondarySubcategories(values.category, values.subcategory)
-  }, [values.category, values.subcategory])
+    if (!values.category || !values.subcategory) return [];
+    return getSecondarySubcategories(values.category, values.subcategory);
+  }, [values.category, values.subcategory]);
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
@@ -129,7 +166,9 @@ export default function ProductForm({ initialValues, onSubmit, onCancel }) {
         <h3 className="text-lg font-semibold mb-4">Basic Information</h3>
         <div className="grid sm:grid-cols-2 gap-4">
           <div className="sm:col-span-2">
-            <label className="block text-sm font-medium mb-1">Product Title *</label>
+            <label className="block text-sm font-medium mb-1">
+              Product Title *
+            </label>
             <input
               name="title"
               value={values.title}
@@ -139,7 +178,9 @@ export default function ProductForm({ initialValues, onSubmit, onCancel }) {
             />
           </div>
           <div className="sm:col-span-2">
-            <label className="block text-sm font-medium mb-1">Description</label>
+            <label className="block text-sm font-medium mb-1">
+              Description
+            </label>
             <textarea
               name="description"
               value={values.description}
@@ -167,7 +208,9 @@ export default function ProductForm({ initialValues, onSubmit, onCancel }) {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1">Subcategory</label>
+            <label className="block text-sm font-medium mb-1">
+              Subcategory
+            </label>
             <select
               name="subcategory"
               value={values.subcategory}
@@ -176,13 +219,17 @@ export default function ProductForm({ initialValues, onSubmit, onCancel }) {
               required
             >
               <option value="">Select Subcategory</option>
-              {availableSubcategories.map(sub => (
-                <option key={sub} value={sub}>{sub}</option>
+              {availableSubcategories.map((sub) => (
+                <option key={sub} value={sub}>
+                  {sub}
+                </option>
               ))}
             </select>
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1">Secondary Subcategory</label>
+            <label className="block text-sm font-medium mb-1">
+              Secondary Subcategory
+            </label>
             <select
               name="secondarySubcategory"
               value={values.secondarySubcategory}
@@ -190,8 +237,10 @@ export default function ProductForm({ initialValues, onSubmit, onCancel }) {
               className="w-full rounded-md border px-3 py-2"
             >
               <option value="">Select Secondary Subcategory</option>
-              {availableSecondarySubcategories.map(sec => (
-                <option key={sec} value={sec}>{sec}</option>
+              {availableSecondarySubcategories.map((sec) => (
+                <option key={sec} value={sec}>
+                  {sec}
+                </option>
               ))}
             </select>
           </div>
@@ -215,7 +264,9 @@ export default function ProductForm({ initialValues, onSubmit, onCancel }) {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1">Max Selling Price</label>
+            <label className="block text-sm font-medium mb-1">
+              Max Selling Price
+            </label>
             <input
               type="number"
               step="0.01"
@@ -226,7 +277,9 @@ export default function ProductForm({ initialValues, onSubmit, onCancel }) {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1">Purchased Price</label>
+            <label className="block text-sm font-medium mb-1">
+              Purchased Price
+            </label>
             <input
               type="number"
               step="0.01"
@@ -244,7 +297,9 @@ export default function ProductForm({ initialValues, onSubmit, onCancel }) {
         <h3 className="text-lg font-semibold mb-4">Inventory & Details</h3>
         <div className="grid sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-medium mb-1">Units in Stock *</label>
+            <label className="block text-sm font-medium mb-1">
+              Units in Stock *
+            </label>
             <input
               type="number"
               name="units"
@@ -289,7 +344,9 @@ export default function ProductForm({ initialValues, onSubmit, onCancel }) {
         <h3 className="text-lg font-semibold mb-4">Physical Attributes</h3>
         <div className="grid sm:grid-cols-3 gap-4">
           <div>
-            <label className="block text-sm font-medium mb-1">Weight per Unit (kg)</label>
+            <label className="block text-sm font-medium mb-1">
+              Weight per Unit (kg)
+            </label>
             <input
               type="number"
               step="0.01"
@@ -309,7 +366,9 @@ export default function ProductForm({ initialValues, onSubmit, onCancel }) {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1">Length (cm)</label>
+            <label className="block text-sm font-medium mb-1">
+              Length (cm)
+            </label>
             <input
               type="number"
               step="0.01"
@@ -327,38 +386,52 @@ export default function ProductForm({ initialValues, onSubmit, onCancel }) {
         <h3 className="text-lg font-semibold mb-4">Media & Tags</h3>
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium mb-1">Product Images</label>
+            <label className="block text-sm font-medium mb-1">
+              Product Images
+            </label>
             <input
               type="file"
               accept="image/*"
               multiple
               onChange={(e) => {
-                const files = e.target.files
-                if (!files || files.length === 0) return
-                setLocalFiles(prev => [...prev, ...Array.from(files)])
+                const files = e.target.files;
+                if (!files || files.length === 0) return;
+                setLocalFiles((prev) => [...prev, ...Array.from(files)]);
               }}
               className="w-full"
             />
             {localFiles.length > 0 && (
               <div className="mt-3 grid grid-cols-3 sm:grid-cols-4 gap-2">
                 {localFiles.map((file, idx) => {
-                  const url = URL.createObjectURL(file)
+                  const url = URL.createObjectURL(file);
                   return (
                     <div key={idx} className="relative">
-                      <img src={url} alt={`product-${idx}`} className="h-20 w-full object-cover rounded border" />
+                      <img
+                        src={url}
+                        alt={`product-${idx}`}
+                        className="h-20 w-full object-cover rounded border"
+                      />
                       <button
                         type="button"
-                        onClick={() => setLocalFiles(prev => prev.filter((_, i) => i !== idx))}
+                        onClick={() =>
+                          setLocalFiles((prev) =>
+                            prev.filter((_, i) => i !== idx)
+                          )
+                        }
                         className="absolute -top-2 -right-2 bg-white border rounded-full h-6 w-6 text-xs"
-                      >×</button>
+                      >
+                        ×
+                      </button>
                     </div>
-                  )
+                  );
                 })}
               </div>
             )}
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1">Tags (comma-separated)</label>
+            <label className="block text-sm font-medium mb-1">
+              Tags (comma-separated)
+            </label>
             <input
               name="tags"
               value={values.tags}
@@ -368,10 +441,17 @@ export default function ProductForm({ initialValues, onSubmit, onCancel }) {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1">Specifications</label>
+            <label className="block text-sm font-medium mb-1">
+              Specifications
+            </label>
             <SpecEditor
               value={values.specifications}
-              onChange={(specJsonString) => setValues(prev => ({ ...prev, specifications: specJsonString }))}
+              onChange={(specJsonString) =>
+                setValues((prev) => ({
+                  ...prev,
+                  specifications: specJsonString,
+                }))
+              }
             />
           </div>
           <div className="flex items-center">
@@ -403,7 +483,5 @@ export default function ProductForm({ initialValues, onSubmit, onCancel }) {
         </button>
       </div>
     </form>
-  )
+  );
 }
-
-
