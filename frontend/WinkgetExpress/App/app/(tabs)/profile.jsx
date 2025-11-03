@@ -36,8 +36,12 @@ export default function ProfileScreen() {
 	}, [user?.name, user?.phone, user?.email, user?.address, user?.profileImage]);
 
 	// Refresh profile data from database on every screen focus (especially after editing profile)
+	// Also reset activeView to 'profile' when screen comes into focus
 	useFocusEffect(
 		useCallback(() => {
+			// Reset to profile view when screen is focused
+			setActiveView('profile');
+			
 			const refreshProfileData = async () => {
 				try {
 					console.log('Profile screen focused - fetching user data from database...');

@@ -12,7 +12,9 @@ const STATUS_CONFIG = {
     pending: { label: 'Pending', color: '#FFB366', icon: '⏳' }, // Light orange
     accepted: { label: 'Accepted', color: '#86EFAC', icon: '✅' }, // Light green
     in_transit: { label: 'In Transit', color: Colors.primary, icon: '🚚' },
+    in_progress: { label: 'In Progress', color: Colors.primary, icon: '🚗' }, // For transport
     delivered: { label: 'Delivered', color: Colors.success || '#34C759', icon: '📦' },
+    completed: { label: 'Completed', color: Colors.success || '#34C759', icon: '🏁' }, // For transport
     cancelled: { label: 'Cancelled', color: Colors.error || '#FF3B30', icon: '❌' }
 };
 
@@ -93,26 +95,53 @@ export default function ParcelHistory({ serviceType = 'parcel' }) {
                 const uid = user?.id || user?._id;
                 if (!uid) throw new Error('User not found');
                 const data = await listTransportByUser(uid);
-                setParcels((data.transports || []).map((t) => ({
-                    _id: t._id,
-                    pickup: t.pickup,
-                    delivery: { address: t.destination?.address },
-                    receiverName: '-',
-                    receiverContact: '-',
-                    package: { name: t.vehicleType, size: '—' },
-                    fareEstimate: t.fareEstimate,
-                    vehicleType: t.vehicleType,
-                    serviceName: t.serviceName,
-                    status: mapTransportStatus(t.status),
-                    createdAt: t.createdAt,
-                })));
+                setParcels((data.transports || []).map((t) => {
+                    // Preserve exact status from database - only normalize if missing
+                    let status = t.status;
+                    if (!status || status.trim() === '') {
+                        // Only fallback to boolean field if status is completely missing
+                        if (t.rideAccepted) {
+                            status = 'accepted';
+                        } else {
+                            status = 'pending';
+                        }
+                    } else {
+                        // Preserve exact status from database (trim whitespace but keep value)
+                        status = status.trim();
+                    }
+                    
+                    return {
+                        _id: t._id,
+                        pickup: t.pickup,
+                        delivery: { address: t.destination?.address },
+                        receiverName: '-',
+                        receiverContact: '-',
+                        package: { name: t.vehicleType, size: '—' },
+                        fareEstimate: t.fareEstimate,
+                        vehicleType: t.vehicleType,
+                        serviceName: t.serviceName,
+                        status: status, // Use exact status from DB
+                        createdAt: t.createdAt,
+                    };
+                }));
             } else {
                 const data = await getParcelHistory(serviceType);
                 const normalized = (data.parcels || []).map((p) => {
-                    if (p.accepted && p.status !== 'accepted') {
-                        return { ...p, status: 'accepted' };
+                    // Preserve exact status from database - only normalize if missing
+                    let status = p.status;
+                    if (!status || status.trim() === '') {
+                        // Only fallback to boolean field if status is completely missing
+                        if (p.accepted) {
+                            status = 'accepted';
+                        } else {
+                            status = 'pending';
+                        }
+                    } else {
+                        // Preserve exact status from database (trim whitespace but keep value)
+                        status = status.trim();
                     }
-                    return p;
+                    
+                    return { ...p, status: status };
                 });
                 setParcels(normalized);
             }
@@ -146,11 +175,7 @@ export default function ParcelHistory({ serviceType = 'parcel' }) {
         return STATUS_CONFIG[status] || STATUS_CONFIG.pending;
     };
 
-    function mapTransportStatus(s) {
-        if (s === 'in_progress') return 'in_transit';
-        if (s === 'completed') return 'delivered';
-        return s;
-    }
+    // Removed mapTransportStatus - now preserving exact status from database
 
     const formatDate = (dateString) => {
         const date = new Date(dateString);

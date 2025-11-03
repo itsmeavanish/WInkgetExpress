@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, ScrollView, RefreshControl, Animated } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, ScrollView, RefreshControl, Animated, Linking, Image } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getPackersById } from '../services/packersService';
@@ -76,7 +76,23 @@ export default function PackersTrackingScreen() {
     try {
       setLoading(true);
       const data = await getPackersById(id);
-      setBooking(data);
+      const normalized = { ...data };
+      
+      // Preserve exact status from database - only normalize if missing
+      // Valid statuses: 'pending', 'accepted', 'in_transit', 'delivered', 'cancelled'
+      if (!normalized.status || normalized.status.trim() === '') {
+        // Only fallback to boolean field if status is completely missing
+        if (normalized.accepted) {
+          normalized.status = "accepted";
+        } else {
+          normalized.status = "pending";
+        }
+      } else {
+        // Preserve exact status from database (trim whitespace but keep value)
+        normalized.status = normalized.status.trim();
+      }
+      
+      setBooking(normalized);
       Animated.timing(fadeAnim, {
         toValue: 1,
         duration: 500,
@@ -166,7 +182,7 @@ export default function PackersTrackingScreen() {
     <SafeAreaView style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+        <TouchableOpacity style={styles.backButton} onPress={() => router.replace('/') }>
           <Ionicons name="arrow-back" size={24} color={Colors.text} />
         </TouchableOpacity>
         <View style={styles.headerContent}>
@@ -201,6 +217,77 @@ export default function PackersTrackingScreen() {
               <Text style={styles.statusDate}>Created: {formatDate(booking.createdAt)}</Text>
             </View>
           </View>
+
+          {/* Captain Details (if accepted) */}
+          {booking.status === 'accepted' && booking.captainRef && (
+            <View style={styles.card}>
+              <View style={styles.cardHeader}>
+                <Ionicons name="person-circle" size={20} color={Colors.primary} />
+                <Text style={styles.cardTitle}>Captain Details</Text>
+              </View>
+              <View style={styles.captainContainer}>
+                <View style={styles.captainRow}>
+                  {booking.captainRef.driverVehiclePhotoUrl ? (
+                    <Image 
+                      source={{ uri: booking.captainRef.driverVehiclePhotoUrl }} 
+                      style={styles.captainAvatarImage}
+                    />
+                  ) : (
+                    <View style={styles.captainAvatar}>
+                      <Ionicons name="person" size={22} color="#fff" />
+                    </View>
+                  )}
+                  <View style={styles.captainInfo}>
+                    <Text style={styles.captainName}>
+                      {booking.captainRef.fullName || booking.captainRef.name || 'Assigned Captain'}
+                    </Text>
+                    {booking.captainRef.vehicleNumber && (
+                      <View style={styles.captainInfoRow}>
+                        <Ionicons name="car-outline" size={14} color={Colors.mutedText} />
+                        <Text style={styles.captainMeta}>
+                          {booking.captainRef.vehicleNumber}
+                        </Text>
+                      </View>
+                    )}
+                    {booking.captainRef.phone && (
+                      <View style={styles.captainInfoRow}>
+                        <Ionicons name="call-outline" size={14} color={Colors.mutedText} />
+                        <Text style={styles.captainMeta}>
+                          {booking.captainRef.phone}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                  {booking.captainRef.phone && (
+                    <TouchableOpacity
+                      style={styles.callBtn}
+                      onPress={() => Linking.openURL(`tel:${booking.captainRef.phone}`)}
+                    >
+                      <Ionicons name="call" size={18} color="#fff" />
+                    </TouchableOpacity>
+                  )}
+                </View>
+                <Text style={styles.captainSubtext}>
+                  Captain has accepted your booking
+                </Text>
+              </View>
+            </View>
+          )}
+
+          {/* Map Image (if accepted) */}
+          {booking.status === 'accepted' && (
+            <View style={styles.card}>
+              <View style={styles.cardHeader}>
+                <Ionicons name="map" size={20} color={Colors.primary} />
+                <Text style={styles.cardTitle}>Route Map</Text>
+              </View>
+              <Image 
+                source={require('../assets/images/mapdummy.jpg')} 
+                style={styles.mapImage}
+                resizeMode="cover"
+              />
+            </View>
+          )}
 
           {/* Route Card */}
           <View style={styles.card}>
@@ -313,11 +400,10 @@ export default function PackersTrackingScreen() {
 
           {/* Action Buttons */}
           <View style={styles.actionContainer}>
-            <TouchableOpacity style={styles.secondaryBtn} onPress={() => router.back()}>
-              <Ionicons name="arrow-back" size={16} color={Colors.text} />
-              <Text style={styles.secondaryBtnTxt}>Back to History</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.primaryBtn}>
+            <TouchableOpacity 
+              style={styles.primaryBtn}
+              onPress={() => Linking.openURL('tel:9876543210')}
+            >
               <Ionicons name="call" size={16} color="#fff" />
               <Text style={styles.primaryBtnTxt}>Contact Support</Text>
             </TouchableOpacity>
@@ -709,6 +795,84 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: Spacing.lg,
     lineHeight: 20
+  },
+  // Captain
+  captainContainer: {
+    gap: Spacing.sm
+  },
+  captainRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md
+  },
+  captainAvatar: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: Colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: Colors.shadow,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2
+  },
+  captainAvatarImage: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: Colors.border,
+    shadowColor: Colors.shadow,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2
+  },
+  captainInfo: {
+    flex: 1
+  },
+  captainInfoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 4
+  },
+  captainName: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: Colors.text,
+    marginBottom: 4
+  },
+  captainMeta: {
+    fontSize: 12,
+    color: Colors.mutedText
+  },
+  captainSubtext: {
+    fontSize: 12,
+    color: Colors.mutedText,
+    fontStyle: 'italic',
+    marginTop: Spacing.sm
+  },
+  callBtn: {
+    backgroundColor: '#34C759',
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: Radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#34C759',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 2
+  },
+  // Map Image
+  mapImage: {
+    width: '100%',
+    height: 200,
+    borderRadius: Radius.md,
+    marginTop: Spacing.sm
   }
 });
 

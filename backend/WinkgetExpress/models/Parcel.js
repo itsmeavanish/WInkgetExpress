@@ -10,17 +10,18 @@ const pointSchema = new mongoose.Schema(
 );
 
 const packageSchema = new mongoose.Schema(
-	{
-		name: { type: String, required: true, trim: true },
-		size: { type: String, required: true, trim: true },
-		weight: { type: Number, required: true },
-		description: { type: String, trim: true },
-		value: { type: Number, default: 0 },
-		length: { type: Number, default: 0 },
-		width: { type: Number, default: 0 },
-		height: { type: Number, default: 0 },
-	},
-	{ _id: false }
+    {
+        name: { type: String, required: true, trim: true },
+        size: { type: String, required: true, trim: true },
+        // Store weight as a human-readable string like "12kg" or "450g"
+        weight: { type: String, required: true, trim: true },
+        description: { type: String, trim: true },
+        value: { type: Number, default: 0 },
+        length: { type: Number, default: 0 },
+        width: { type: Number, default: 0 },
+        height: { type: Number, default: 0 },
+    },
+    { _id: false }
 );
 
 const otpSchema = new mongoose.Schema(
