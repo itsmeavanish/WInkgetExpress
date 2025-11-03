@@ -56,6 +56,13 @@
           "locationAlwaysAndWhenInUsePermission": "This app needs access to location to set pickup and delivery addresses."
         }
       ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "The app accesses your photos to let you set your profile picture.",
+          "cameraPermission": "The app accesses your camera to let you take a photo for your profile picture."
+        }
+      ],
       "expo-secure-store",
       "expo-font"
     ],
@@ -66,8 +73,9 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "2cdfd237-6c9a-4351-975b-095a5cbbaf59"
+        "projectId": "8510e4a1-ba1d-4435-b72c-958bf774a3e9"
       }
-    }
+    },
+    "owner": "a.p_singh_27"
   }
 }
