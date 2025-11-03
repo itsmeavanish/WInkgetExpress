@@ -5,7 +5,7 @@ const wishlistSchema = new mongoose.Schema(
     // User Reference
     userId: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: 'WB_User',
+      ref: 'User',
       required: true,
       index: true
     },

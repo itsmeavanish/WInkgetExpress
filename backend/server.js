@@ -104,6 +104,7 @@ app.use("/api/business/contact", require("./WinkgetBusiness/routes/contact"));
 app.use("/api/business/bills", require("./WinkgetBusiness/routes/bills"));
 app.use("/api/business/orders", require("./WinkgetBusiness/routes/orders"));
 app.use("/api/business/wishlist", require("./WinkgetBusiness/routes/wishlist"));
+app.use("/api/business/reviews", require("./WinkgetBusiness/routes/reviews"));
 app.use(
   "/api/business/categories",
   require("./WinkgetBusiness/routes/categories")
