@@ -13,6 +13,8 @@ import {
   Dimensions,
   Modal,
   Pressable,
+  Share,
+  Platform,
 } from "react-native";
 import { Card, Title, Paragraph, Button } from 'react-native-paper';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -180,8 +182,68 @@ const VendorStoreScreen = ({ route, navigation }) => {
     Alert.alert("Queries", "Queries feature will be implemented here");
   };
 
-  const handleShareVendor = () => {
-    Alert.alert("Share", "Share feature will be implemented here");
+  const handleShareVendor = async () => {
+    try {
+      const vendorName = getVendorDisplayName();
+      const vendorCategory = getVendorCategory();
+      const address = formatAddress();
+      const website = vendor?.website || "";
+      
+      // Create share message
+      let shareMessage = `Check out ${vendorName}!\n\n`;
+      shareMessage += `Category: ${vendorCategory}\n`;
+      
+      if (address && address !== "No address provided") {
+        shareMessage += `Location: ${address}\n`;
+      }
+      
+      if (vendor?.businessContact) {
+        shareMessage += `Contact: ${vendor.businessContact}\n`;
+      }
+      
+      if (website) {
+        shareMessage += `Website: ${website}\n`;
+      }
+      
+      shareMessage += `\nDiscover amazing products and services from ${vendorName}!`;
+      
+      // Optional: Add a deep link if available
+      const url = vendor?.website || `winkget://vendor/${vendorId}`;
+      
+      // Configure share options based on platform
+      const shareOptions = Platform.select({
+        ios: {
+          message: shareMessage,
+          url: url,
+        },
+        android: {
+          message: shareMessage + (url ? `\n${url}` : ''),
+          title: `Share ${vendorName}`,
+          subject: `Check out ${vendorName}`,
+        },
+      });
+      
+      const result = await Share.share(shareOptions);
+      
+      if (result.action === Share.sharedAction) {
+        if (result.activityType) {
+          // Shared with activity type of result.activityType
+          console.log("Shared with activity type:", result.activityType);
+        } else {
+          // Shared
+          console.log("Successfully shared vendor");
+        }
+      } else if (result.action === Share.dismissedAction) {
+        // Dismissed
+        console.log("Share dialog dismissed");
+      }
+    } catch (error) {
+      console.error("Error sharing vendor:", error);
+      Alert.alert(
+        "Share Error",
+        "Unable to share vendor information. Please try again."
+      );
+    }
   };
 
   const handleTabPress = (tabName) => {

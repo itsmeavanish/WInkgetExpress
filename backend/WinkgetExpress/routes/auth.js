@@ -5,6 +5,7 @@ const { register, login, profile, updateProfile, uploadProfileImage, getBusiness
 const router = express.Router();
 
 router.post('/register', register);
+router.post('/signup', register); // Alias for register endpoint
 router.post('/login', login);
 // More specific routes first
 router.post('/profile/image', authMiddleware, uploadProfileImage);
