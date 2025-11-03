@@ -113,6 +113,12 @@ export default function ParcelTrackingScreen() {
     return STATUS_CONFIG[status] || STATUS_CONFIG.pending;
   };
 
+  const getSizeWithWeight = (sizeKey) => {
+    if (!sizeKey) return '';
+    const map = { S: 'S (0-2kg)', M: 'M (2-20kg)', L: 'L (20-50kg)', XL: 'XL (above 50kg)' };
+    return map[sizeKey] || sizeKey;
+  };
+
   const formatDate = (dateString) => {
     const date = new Date(dateString);
     return date.toLocaleDateString('en-IN', {
@@ -356,7 +362,7 @@ export default function ParcelTrackingScreen() {
               </View>
               <View style={styles.infoItem}>
                 <Text style={styles.infoLabel}>Package Size</Text>
-                <Text style={styles.infoValue}>{parcel.package?.size || '-'}</Text>
+                <Text style={styles.infoValue}>{getSizeWithWeight(parcel.package?.size) || '-'}</Text>
               </View>
               {parcel.package?.weight && (
                 <View style={styles.infoItem}>

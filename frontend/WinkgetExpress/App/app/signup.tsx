@@ -58,7 +58,7 @@ export default function SignupScreen(): JSX.Element {
     setLoading(true)
     try {
       await register(name, email.trim(), password)
-      router.replace("/(tabs)")
+      router.replace("/(tabs)/explore") // navigate directly to explore page
     } catch (e: any) {
       Alert.alert("Signup failed", e?.response?.data?.message || e?.message || "Please try again")
     } finally {

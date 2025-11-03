@@ -109,18 +109,18 @@ export default function ProfileScreen() {
 		<ScrollView style={styles.profileContent} showsVerticalScrollIndicator={false}>
 			<Text style={styles.heading}>Profile</Text>
 			
-			{/* User Info Card - Matching Image Design */}
+			{/* User Info Card - Enhanced Beautiful Design */}
 			<TouchableOpacity 
 				key={`user-info-${refreshTrigger}-${user?.id || user?.email || 'default'}`}
 				style={styles.userInfoCard}
-				activeOpacity={0.8}
+				activeOpacity={0.95}
 				onPress={() => router.push('/edit-profile')}
 			>
 				<View style={styles.userInfoTop}>
 					<View style={styles.userInfoLeft}>
-				<View style={styles.profilePhotoContainer}>
-					{user?.profileImage ? (
-						<ExpoImage 
+						<View style={styles.profilePhotoContainer}>
+							{user?.profileImage ? (
+								<ExpoImage 
 									key={`profile-img-${user.profileImage}-${refreshTrigger}-${imageCacheKey}`}
 									source={{ 
 										uri: (() => {
@@ -134,8 +134,8 @@ export default function ProfileScreen() {
 										cacheKey: `profile-${user.profileImage?.split('/').pop() || 'default'}-${imageCacheKey}-${refreshTrigger}`
 									}} 
 									style={styles.profilePhotoSmall}
-							contentFit="cover"
-							transition={200}
+									contentFit="cover"
+									transition={200}
 									cachePolicy="memory-disk"
 									onError={(error) => {
 										console.error('Profile image load error:', error);
@@ -143,33 +143,37 @@ export default function ProfileScreen() {
 									onLoad={() => {
 										console.log('Profile image loaded successfully:', user.profileImage);
 									}}
-						/>
-					) : (
+								/>
+							) : (
 								<View style={styles.profilePhotoPlaceholderSmall}>
-									<Ionicons name="person" size={32} color={Colors.primary} />
-						</View>
-					)}
+									<Ionicons name="person" size={36} color={Colors.primary} />
+								</View>
+							)}
 						</View>
 						<View style={styles.userInfoText}>
 							<Text style={styles.userName}>{user?.name || 'User Name'}</Text>
 							<Text style={styles.userPhone}>{user?.phone || user?.email || '-'}</Text>
-				</View>
-			</View>
-					<Ionicons name="chevron-forward" size={20} color={Colors.mutedText} />
+						</View>
 					</View>
+					<View style={styles.editIndicator}>
+						<Ionicons name="chevron-forward" size={22} color={Colors.primary} />
+					</View>
+				</View>
 				<View style={styles.userInfoDivider} />
-									<TouchableOpacity 
+				<TouchableOpacity 
 					style={styles.userInfoBottom}
 					activeOpacity={0.7}
 					onPress={() => {}}
 				>
 					<View style={styles.userInfoBottomLeft}>
-						<Ionicons name="star" size={20} color="#FFD700" />
+						<View style={styles.ratingIconContainer}>
+							<Ionicons name="star" size={18} color="#FFD700" />
+						</View>
 						<Text style={styles.userRating}>5.00 My Rating</Text>
 					</View>
-					<Ionicons name="chevron-forward" size={20} color={Colors.mutedText} />
+					<Ionicons name="chevron-forward" size={18} color={Colors.mutedText} />
 				</TouchableOpacity>
-									</TouchableOpacity>
+			</TouchableOpacity>
 			
 			{/* Menu Items List */}
 			<View style={styles.menuSection}>
@@ -348,17 +352,18 @@ const styles = StyleSheet.create({
 	},
 	userInfoCard: {
 		backgroundColor: '#fff',
-		borderRadius: Radius.lg,
-		padding: Spacing.lg,
+		borderRadius: Radius.xl,
+		padding: Spacing.xl,
 		marginHorizontal: Spacing.lg,
 		marginBottom: Spacing.lg,
-		borderWidth: 1,
-		borderColor: Colors.border,
-		shadowColor: Colors.shadow,
-		shadowOffset: { width: 0, height: 6 },
-		shadowOpacity: 0.08,
-		shadowRadius: 12,
-		elevation: 2
+		borderWidth: 0,
+		shadowColor: Colors.primary,
+		shadowOffset: { width: 0, height: 8 },
+		shadowOpacity: 0.15,
+		shadowRadius: 16,
+		elevation: 8,
+		overflow: 'hidden',
+		position: 'relative'
 	},
 	userInfoTop: {
 		flexDirection: 'row',
@@ -371,58 +376,98 @@ const styles = StyleSheet.create({
 		alignItems: 'center',
 		flex: 1
 	},
-	profilePhotoContainer: {
-		marginRight: Spacing.md
-	},
-	profilePhotoSmall: {
-		width: 60,
-		height: 60,
-		borderRadius: 30,
-		borderWidth: 2,
-		borderColor: Colors.primary
-	},
-	profilePhotoPlaceholderSmall: {
-		width: 60,
-		height: 60,
-		borderRadius: 30,
-		backgroundColor: '#F0FDF4',
-		borderWidth: 2,
-		borderColor: Colors.primary,
-		alignItems: 'center', 
+	editIndicator: {
+		width: 36,
+		height: 36,
+		borderRadius: 18,
+		backgroundColor: Colors.background,
+		alignItems: 'center',
 		justifyContent: 'center'
 	},
+	ratingIconContainer: {
+		width: 28,
+		height: 28,
+		borderRadius: 14,
+		backgroundColor: '#FFF9E6',
+		alignItems: 'center',
+		justifyContent: 'center'
+	},
+	profilePhotoContainer: {
+		marginRight: Spacing.xl + Spacing.md,
+		position: 'relative'
+	},
+	profilePhotoSmall: {
+		width: 70,
+		height: 70,
+		borderRadius: 35,
+		borderWidth: 3,
+		borderColor: Colors.primary,
+		shadowColor: Colors.primary,
+		shadowOffset: { width: 0, height: 4 },
+		shadowOpacity: 0.3,
+		shadowRadius: 8,
+		elevation: 6
+	},
+	profilePhotoPlaceholderSmall: {
+		width: 70,
+		height: 70,
+		borderRadius: 35,
+		backgroundColor: '#F0FDF4',
+		borderWidth: 3,
+		borderColor: Colors.primary,
+		alignItems: 'center', 
+		justifyContent: 'center',
+		shadowColor: Colors.primary,
+		shadowOffset: { width: 0, height: 4 },
+		shadowOpacity: 0.3,
+		shadowRadius: 8,
+		elevation: 6
+	},
 	userInfoText: {
-		flex: 1
+		flex: 1,
+		marginLeft: Spacing.xs
 	},
 	userName: {
-		fontSize: 18,
-		fontWeight: '700',
+		fontSize: 20,
+		fontWeight: '800',
 		color: Colors.text,
-		marginBottom: 4
+		marginBottom: 6,
+		letterSpacing: 0.3
 	},
 	userPhone: {
 		fontSize: 14,
-		color: Colors.mutedText 
+		color: Colors.mutedText,
+		fontWeight: '500'
 	},
 	userInfoDivider: {
 		height: 1,
-		backgroundColor: '#F3F4F6',
-		marginVertical: Spacing.md
+		backgroundColor: '#E5E7EB',
+		marginVertical: Spacing.lg,
+		marginHorizontal: -Spacing.lg,
+		opacity: 0.5
 	},
 	userInfoBottom: {
 		flexDirection: 'row',
 		alignItems: 'center',
-		justifyContent: 'space-between'
+		justifyContent: 'space-between',
+		paddingVertical: Spacing.xs,
+		paddingHorizontal: Spacing.sm,
+		backgroundColor: '#F9FAFB',
+		borderRadius: Radius.md,
+		marginHorizontal: -Spacing.xl,
+		marginTop: Spacing.xs
 	},
 	userInfoBottomLeft: {
 		flexDirection: 'row',
 		alignItems: 'center',
-		gap: Spacing.xs
+		gap: Spacing.sm,
+		paddingLeft: Spacing.xl
 	},
 	userRating: {
 		fontSize: 15,
-		fontWeight: '600',
-		color: Colors.text
+		fontWeight: '700',
+		color: Colors.text,
+		letterSpacing: 0.2
 	},
 	menuSection: {
 		backgroundColor: '#fff',

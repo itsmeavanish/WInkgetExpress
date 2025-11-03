@@ -85,12 +85,17 @@ export async function getProfile() {
   throw new Error("Invalid profile response");
 }
 
-export async function updateProfile(name, phone, address, preferences) {
-  return await request("/api/auth/profile", {
+export async function updateProfile(profileData) {
+  const res = await request("/api/auth/profile", {
     method: "PUT",
-    body: { name, phone, address, preferences },
+    body: profileData,
     auth: true,
   });
+  
+  if (res && res.success) {
+    return { success: true, user: res.user };
+  }
+  return { success: false, error: res?.message || 'Profile update failed' };
 }
 
 export async function uploadProfileImage(imageDataURI) {

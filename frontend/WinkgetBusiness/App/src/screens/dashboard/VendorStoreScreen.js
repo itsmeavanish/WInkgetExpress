@@ -58,9 +58,26 @@ const VendorStoreScreen = ({ route, navigation }) => {
       const response = await api.get(
         `${API_ENDPOINTS.VENDORS.DETAILS}/${vendorId}`
       );
-      if (response.data.success) {
-        console.log("✅ Vendor data:", response.data.vendor);
-        setVendor(response.data.vendor);
+      // Support multiple response shapes from API layers
+      // 1) { vendor: {...} }
+      // 2) { data: { vendor: {...}, success: true } }
+      // 3) direct vendor object
+      let vendorData = null;
+      if (response && response.vendor) vendorData = response.vendor;
+      else if (response && response.data && response.data.vendor)
+        vendorData = response.data.vendor;
+      else if (
+        response &&
+        response.data &&
+        response.data.success &&
+        response.data.vendor
+      )
+        vendorData = response.data.vendor;
+      else vendorData = response;
+
+      if (vendorData) {
+        console.log("✅ Vendor data:", vendorData);
+        setVendor(vendorData);
       }
     } catch (error) {
       console.error("❌ Error loading vendor details:", error);
@@ -337,6 +354,11 @@ const VendorStoreScreen = ({ route, navigation }) => {
   };
 
   const getVendorBannerImage = () => {
+    // Prefer vendor's uploaded banner if present, otherwise use demo images based on category
+    if (vendor && (vendor.profileBanner || vendor.profileBannerUrl)) {
+      return vendor.profileBanner || vendor.profileBannerUrl;
+    }
+
     // Different banner images based on business category
     const bannerImages = {
       Electronics:
@@ -387,6 +409,14 @@ const VendorStoreScreen = ({ route, navigation }) => {
   };
 
   const getVendorProfileImage = () => {
+    // Prefer vendor uploaded ownerPic or businessProfilePic if available
+    if (
+      vendor &&
+      (vendor.ownerPic || vendor.businessProfilePic || vendor.ownerPicUrl)
+    ) {
+      return vendor.ownerPic || vendor.businessProfilePic || vendor.ownerPicUrl;
+    }
+
     // Different profile images based on business category
     const profileImages = {
       Electronics:
