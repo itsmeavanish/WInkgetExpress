@@ -251,21 +251,6 @@ const FeaturedSection = ({
               </View>
             ))}
           </ScrollView>
-
-          <View style={styles.featuredActions}>
-            <TouchableOpacity
-              style={styles.promoteButton}
-              onPress={handlePromoteProduct}
-            >
-              <LinearGradient
-                colors={["#007BFF", "#0056CC"]}
-                style={styles.promoteButtonGradient}
-              >
-                <Ionicons name="star" size={18} color="#FFFFFF" />
-                <Text style={styles.promoteButtonText}>Promote a Product</Text>
-              </LinearGradient>
-            </TouchableOpacity>
-          </View>
         </View>
       ) : (
         <View>

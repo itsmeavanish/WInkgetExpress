@@ -1,8 +1,6 @@
-import React from 'react';
+import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import { Colors } from '../../constants/colors';
-import { Ionicons } from '@expo/vector-icons';
-import HeaderTitle from '../../components/HeaderTitle';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function TabsLayout() {

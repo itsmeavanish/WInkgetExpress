@@ -15,6 +15,7 @@ import {
   ActivityIndicator,
   ImageBackground,
 } from "react-native"
+import { SafeAreaView } from "react-native-safe-area-context"
 import { useRouter } from "expo-router"
 import { useAuth } from "../context/AuthContext"
 import { Colors } from "../constants/colors"
@@ -57,7 +58,7 @@ export default function SignupScreen(): JSX.Element {
     setLoading(true)
     try {
       await register(name, email.trim(), password)
-      router.replace("/(tabs)")
+      router.replace("/(tabs)/explore") // navigate directly to explore page
     } catch (e: any) {
       Alert.alert("Signup failed", e?.response?.data?.message || e?.message || "Please try again")
     } finally {
@@ -71,14 +72,15 @@ export default function SignupScreen(): JSX.Element {
       style={styles.backgroundImage}
       resizeMode="cover"
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        style={styles.container}
-      >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
+      <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={styles.container}
         >
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+          >
           <View style={styles.formWrapper}>
             <Text style={styles.title}>Create account</Text>
             <Text style={styles.subtitle}>Join Winkget and start your journey</Text>
@@ -136,16 +138,17 @@ export default function SignupScreen(): JSX.Element {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+      </SafeAreaView>
     </ImageBackground>
   )
 }
 
 const styles = StyleSheet.create({
   backgroundImage: { flex: 1 },
+  safeArea: { flex: 1, backgroundColor: "transparent" },
   container: { 
     flex: 1, 
     backgroundColor: "transparent",
-    paddingTop: Platform.OS === 'ios' ? 80 : 60,
   },
   scrollContent: { 
     flexGrow: 1, 

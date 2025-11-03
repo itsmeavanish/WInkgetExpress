@@ -8,6 +8,8 @@ import {
   ScrollView,
   TextInput,
   Linking,
+  KeyboardAvoidingView,
+  Platform,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Colors, Spacing, Radius } from "../constants/colors";
@@ -145,6 +147,12 @@ export default function ParcelTracking({ parcelId, onStatusUpdate }) {
     return STATUS_CONFIG[status] || STATUS_CONFIG.pending;
   };
 
+  const getSizeWithWeight = (sizeKey) => {
+    if (!sizeKey) return '';
+    const map = { S: 'S (0-2kg)', M: 'M (2-20kg)', L: 'L (20-50kg)', XL: 'XL (above 50kg)' };
+    return map[sizeKey] || sizeKey;
+  };
+
   if (!parcelId) {
     return (
       <View style={styles.container}>
@@ -171,7 +179,16 @@ export default function ParcelTracking({ parcelId, onStatusUpdate }) {
     <View style={styles.container}>
       <LoadingOverlay visible={loading && !refreshing} />
 
-      <ScrollView contentContainerStyle={styles.content} style={{ paddingTop: 60 }}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={{ flex: 1 }}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+      >
+      <ScrollView 
+        contentContainerStyle={styles.content} 
+        style={{ paddingTop: 60 }}
+        keyboardShouldPersistTaps="handled"
+      >
         {/* Header */}
         <View style={styles.header}>
           <Text style={styles.title}>Parcel #{parcel._id?.slice(-6)}</Text>
@@ -250,7 +267,7 @@ export default function ParcelTracking({ parcelId, onStatusUpdate }) {
           <Text style={styles.cardTitle}>Parcel Details</Text>
           <View style={styles.detailRow}>
             <Text style={styles.detailLabel}>Fare:</Text>
-            <Text style={styles.detailValue}>₹{parcel.fareEstimate}</Text>
+            <Text style={styles.detailValue}>₹{typeof parcel.fareEstimate === 'number' ? parcel.fareEstimate.toFixed(2) : parcel.fareEstimate}</Text>
           </View>
           <View style={styles.detailRow}>
             <Text style={styles.detailLabel}>Vehicle:</Text>
@@ -263,7 +280,7 @@ export default function ParcelTracking({ parcelId, onStatusUpdate }) {
           <View style={styles.detailRow}>
             <Text style={styles.detailLabel}>Package:</Text>
             <Text style={styles.detailValue}>
-              {parcel.package?.name} ({parcel.package?.size})
+              {parcel.package?.name} ({getSizeWithWeight(parcel.package?.size)})
             </Text>
           </View>
         </View>
@@ -337,6 +354,7 @@ export default function ParcelTracking({ parcelId, onStatusUpdate }) {
           </Text>
         </TouchableOpacity>
       </ScrollView>
+      </KeyboardAvoidingView>
     </View>
   );
 }

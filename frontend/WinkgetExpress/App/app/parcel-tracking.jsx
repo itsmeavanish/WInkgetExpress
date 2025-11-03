@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, ScrollView, RefreshControl, Animated, TextInput, Linking, Alert } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, ScrollView, RefreshControl, Animated, TextInput, Linking, Alert, KeyboardAvoidingView, Platform } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Spacing, Radius } from '../constants/colors';
@@ -113,6 +113,12 @@ export default function ParcelTrackingScreen() {
     return STATUS_CONFIG[status] || STATUS_CONFIG.pending;
   };
 
+  const getSizeWithWeight = (sizeKey) => {
+    if (!sizeKey) return '';
+    const map = { S: 'S (0-2kg)', M: 'M (2-20kg)', L: 'L (20-50kg)', XL: 'XL (above 50kg)' };
+    return map[sizeKey] || sizeKey;
+  };
+
   const formatDate = (dateString) => {
     const date = new Date(dateString);
     return date.toLocaleDateString('en-IN', {
@@ -214,10 +220,16 @@ export default function ParcelTrackingScreen() {
         </View>
       </View>
 
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={{ flex: 1 }}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+      >
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         <Animated.View style={[styles.content, { opacity: fadeAnim }]}>
           {/* Status Card */}
@@ -350,7 +362,7 @@ export default function ParcelTrackingScreen() {
               </View>
               <View style={styles.infoItem}>
                 <Text style={styles.infoLabel}>Package Size</Text>
-                <Text style={styles.infoValue}>{parcel.package?.size || '-'}</Text>
+                <Text style={styles.infoValue}>{getSizeWithWeight(parcel.package?.size) || '-'}</Text>
               </View>
               {parcel.package?.weight && (
                 <View style={styles.infoItem}>
@@ -401,7 +413,7 @@ export default function ParcelTrackingScreen() {
               )}
               <View style={styles.infoItem}>
                 <Text style={styles.infoLabel}>Fare</Text>
-                <Text style={styles.infoValue}>₹{parcel.fareEstimate}</Text>
+                <Text style={styles.infoValue}>₹{typeof parcel.fareEstimate === 'number' ? parcel.fareEstimate.toFixed(2) : parcel.fareEstimate}</Text>
               </View>
             </View>
           </View>
@@ -464,6 +476,7 @@ export default function ParcelTrackingScreen() {
           </View>
         </Animated.View>
       </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }

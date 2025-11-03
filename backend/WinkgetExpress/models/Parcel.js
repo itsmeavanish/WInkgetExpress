@@ -45,6 +45,7 @@ const parcelSchema = new mongoose.Schema(
 		vehicleSubType: { type: String, trim: true },
 		typeOfDelivery: { type: String, enum: ['standard', 'express'], default: 'standard' },
 		fareEstimate: { type: Number, required: true },
+		serviceName: { type: String, trim: true },
 		accepted: { type: Boolean, default: false },
 		captainRef: { type: mongoose.Schema.Types.ObjectId, ref: 'Captain', default: null },
 		status: { type: String, enum: ['pending', 'accepted', 'in_transit', 'delivered', 'cancelled'], default: 'pending' },

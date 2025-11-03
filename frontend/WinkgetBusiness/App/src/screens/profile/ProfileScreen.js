@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -7,22 +7,38 @@ import {
   TouchableOpacity,
   RefreshControl,
   Animated,
+  Alert,
+  Share,
 } from 'react-native';
 import { Card, Title, Paragraph, Button, Avatar } from 'react-native-paper';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { Image } from 'react-native';
 import LoadingSpinner from '../../components/LoadingSpinner';
 
 const ProfileScreen = () => {
-  const { user, logout } = useAuth();
+  const { user, logout, refreshProfile } = useAuth();
   const navigation = useNavigation();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [fadeAnim] = useState(new Animated.Value(0));
+  const [imageCacheKey, setImageCacheKey] = useState(Date.now());
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
 
   useEffect(() => {
+    if (user) {
+      console.log('ProfileScreen: User data available on mount:', {
+        hasName: !!user.name,
+        hasEmail: !!user.email,
+        hasPhone: !!user.phone,
+        hasAddress: !!user.address,
+        hasProfileImage: !!user.profileImage,
+        fullData: user
+      });
+    }
+    
     const timer = setTimeout(() => {
       setLoading(false);
       Animated.timing(fadeAnim, {
@@ -35,15 +51,82 @@ const ProfileScreen = () => {
     return () => clearTimeout(timer);
   }, [user]);
 
+  // Watch for user changes and update UI immediately, especially profileImage
+  useEffect(() => {
+    if (user) {
+      // Update cache key when user data changes to force image reload
+      setImageCacheKey(Date.now());
+      setRefreshTrigger(prev => prev + 1);
+    }
+  }, [user]);
+
+  // Refresh profile data from database on every screen focus (especially after editing profile)
+  // Only depend on refreshProfile, not user, to avoid infinite loops
+  useFocusEffect(
+    useCallback(() => {
+      let isMounted = true;
+      const refreshProfileData = async () => {
+        try {
+          console.log('Profile screen focused - fetching user data from database...');
+          setRefreshing(true);
+          
+          // Always fetch fresh data from backend API
+          await refreshProfile();
+          
+          // Only update state if component is still mounted
+          if (isMounted) {
+            // Wait a bit to ensure state propagation
+            await new Promise(resolve => setTimeout(resolve, 300));
+            
+            // Force component re-render by updating trigger and cache key
+            setRefreshTrigger(prev => prev + 1);
+            setImageCacheKey(Date.now());
+            
+            console.log('Profile data refreshed');
+          }
+        } catch (err) {
+          // refreshProfile now handles errors gracefully, but catch here for safety
+          console.error('Failed to refresh profile:', err);
+          // Still update cache key even if refresh fails
+          if (isMounted) {
+            setImageCacheKey(Date.now());
+            setRefreshTrigger(prev => prev + 1);
+          }
+        } finally {
+          if (isMounted) {
+            setRefreshing(false);
+          }
+        }
+      };
+      
+      // Refresh whenever screen comes into focus
+      // This ensures data is fresh after returning from edit-profile or any other screen
+      refreshProfileData();
+      
+      // Cleanup function to prevent state updates after unmount
+      return () => {
+        isMounted = false;
+      };
+    }, [refreshProfile]) // Removed 'user' from dependencies to prevent infinite loop
+  );
+
   const handleLogout = async () => {
     await logout();
   };
 
   const onRefresh = async () => {
     setRefreshing(true);
-    setTimeout(() => {
+    try {
+      await refreshProfile();
+      await new Promise(resolve => setTimeout(resolve, 300));
+      setRefreshTrigger(prev => prev + 1);
+      setImageCacheKey(Date.now());
+    } catch (error) {
+      // refreshProfile handles errors gracefully now
+      console.error('Error refreshing profile:', error);
+    } finally {
       setRefreshing(false);
-    }, 1200);
+    }
   };
 
   if (loading) {
@@ -79,10 +162,85 @@ const ProfileScreen = () => {
       .toUpperCase();
   };
 
+  // Calculate profile progress percentage
+  const calculateProgress = () => {
+    if (!user) return 0;
+    let completed = 0;
+    const total = 5; // name, email, phone, profileImage, address
+
+    if (user.name) completed++;
+    if (user.email) completed++;
+    if (user.phone) completed++;
+    if (user.profileImage) completed++;
+    // Check address - handle both string and object formats
+    if (user.address) {
+      if (typeof user.address === 'string' && user.address.trim()) {
+        completed++;
+      } else if (typeof user.address === 'object' && (user.address.street || user.address.city)) {
+        completed++;
+      }
+    }
+
+    return Math.round((completed / total) * 100);
+  };
+
+  // Format address for display
+  const formatAddress = () => {
+    if (!user?.address) return 'No address provided';
+    
+    // Handle address as string (from Express User model)
+    if (typeof user.address === 'string') {
+      return user.address.trim() || 'No address provided';
+    }
+    
+    // Handle address as object (if backend returns object structure)
+    if (typeof user.address === 'object') {
+      const addr = user.address;
+      const parts = [];
+      if (addr.street) parts.push(addr.street);
+      if (addr.city) parts.push(addr.city);
+      if (addr.state) parts.push(addr.state);
+      if (addr.zipCode || addr.pincode) parts.push(addr.zipCode || addr.pincode);
+      if (addr.country) parts.push(addr.country);
+      return parts.length > 0 ? parts.join(', ') : 'No address provided';
+    }
+    
+    return 'No address provided';
+  };
+
   // Calculate member since date
   const getMemberSince = () => {
-    // You can add createdAt field to user model if you want actual date
-    return 'January 2023';
+    if (user?.createdAt) {
+      const date = new Date(user.createdAt);
+      return date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    }
+    return 'Recently';
+  };
+
+  const handleEdit = () => {
+    navigation.navigate('EditProfile');
+  };
+
+  const handleShare = async () => {
+    try {
+      const message = `Check out my profile on Winkget!\nName: ${user?.name || 'User'}\nEmail: ${user?.email || ''}`;
+      const result = await Share.share({
+        message: message,
+        title: 'My Winkget Profile',
+      });
+
+      if (result.action === Share.sharedAction) {
+        if (result.activityType) {
+          // Shared with activity type of result.activityType
+        } else {
+          // Shared
+        }
+      } else if (result.action === Share.dismissedAction) {
+        // Dismissed
+      }
+    } catch (error) {
+      Alert.alert('Error', 'Failed to share profile');
+    }
   };
 
   return (
@@ -94,12 +252,38 @@ const ProfileScreen = () => {
     >
       <View style={styles.headerContainer}>
         <View style={styles.header}>
-          <Animated.View style={[styles.profileContainer, { opacity: fadeAnim }]}>
-            <Avatar.Text
-              size={100}
-              label={getInitials(user?.name)}
-              style={styles.avatar}
-            />
+          <Animated.View 
+            key={`profile-container-${refreshTrigger}-${user?.id || user?.email || 'default'}`}
+            style={[styles.profileContainer, { opacity: fadeAnim }]}
+          >
+            {user?.profileImage ? (
+              <Image 
+                key={`profile-img-${user.profileImage}-${refreshTrigger}-${imageCacheKey}`}
+                source={{ 
+                  uri: (() => {
+                    // Add cache bust parameters to ensure fresh image loads
+                    const baseUrl = user.profileImage.split('?')[0];
+                    const urlHash = user.profileImage.split('/').pop() || '';
+                    const finalUrl = `${baseUrl}?v=${imageCacheKey}&refresh=${refreshTrigger}&hash=${urlHash.substring(0, 8)}`;
+                    console.log('Profile image URL:', finalUrl);
+                    return finalUrl;
+                  })()
+                }} 
+                style={styles.avatar}
+                resizeMode="cover"
+                onError={(error) => {
+                  console.error('Profile image load error:', error);
+                  console.error('Failed image URL:', user.profileImage);
+                }}
+                onLoad={() => {
+                  console.log('Profile image loaded successfully:', user.profileImage);
+                }}
+              />
+            ) : (
+              <View style={styles.avatarPlaceholder}>
+                <Text style={styles.avatarInitials}>{getInitials(user?.name)}</Text>
+              </View>
+            )}
             <Title style={styles.name}>{user?.name || 'User'}</Title>
           </Animated.View>
         </View>
@@ -111,21 +295,17 @@ const ProfileScreen = () => {
           <Card.Content style={styles.cardContent}>
             <View style={styles.profileHeader}>
               <View style={styles.progressSection}>
-                <Text style={styles.progressLabel}>Profile Progress: 75%</Text>
+                <Text style={styles.progressLabel}>Profile Progress: {calculateProgress()}%</Text>
                 <View style={styles.progressBarContainer}>
-                  <View style={[styles.progressBar, { width: '75%' }]} />
+                  <View style={[styles.progressBar, { width: `${calculateProgress()}%` }]} />
                 </View>
               </View>
               <View style={styles.actionButtons}>
-                <TouchableOpacity style={styles.actionButton}>
+                <TouchableOpacity style={styles.actionButton} onPress={handleEdit}>
                   <Ionicons name="create-outline" size={20} color="#667eea" />
                   <Text style={styles.actionButtonText}>Edit</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.actionButton}>
-                  <Ionicons name="settings-outline" size={20} color="#667eea" />
-                  <Text style={styles.actionButtonText}>Settings</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.actionButton}>
+                <TouchableOpacity style={styles.actionButton} onPress={handleShare}>
                   <Ionicons name="share-outline" size={20} color="#667eea" />
                   <Text style={styles.actionButtonText}>Share</Text>
                 </TouchableOpacity>
@@ -148,9 +328,16 @@ const ProfileScreen = () => {
               <Ionicons name="call-outline" size={20} color="#6B7280" style={styles.infoIcon} />
               <View style={styles.infoContent}>
                 <Text style={styles.infoLabel}>Phone</Text>
-                <Text style={styles.infoValue}>
-                  {user?.phone || 'No phone provided'}
-                </Text>
+                <Text style={styles.infoValue}>{user?.phone || user?.mobileNumber || 'No phone provided'}</Text>
+              </View>
+            </View>
+
+            {/* Address */}
+            <View style={styles.infoRow}>
+              <Ionicons name="location-outline" size={20} color="#6B7280" style={styles.infoIcon} />
+              <View style={styles.infoContent}>
+                <Text style={styles.infoLabel}>Address</Text>
+                <Text style={styles.infoValue}>{formatAddress()}</Text>
               </View>
             </View>
 
@@ -162,23 +349,6 @@ const ProfileScreen = () => {
                 <Text style={styles.infoValue}>{getMemberSince()}</Text>
               </View>
             </View>
-
-            {/* Subscription Tier */}
-            <View style={styles.subscriptionSection}>
-              <Text style={styles.subscriptionLabel}>Subscription Tier: </Text>
-              <Text style={styles.subscriptionTier}>Premium</Text>
-            </View>
-
-            <Button
-              mode="contained"
-              onPress={() => {
-                // TODO: Implement upgrade/manage plan
-                alert('Upgrade/Manage Plan feature coming soon!');
-              }}
-              style={styles.upgradeButton}
-            >
-              Upgrade/Manage Plan
-            </Button>
           </Card.Content>
         </Card>
 
@@ -191,6 +361,24 @@ const ProfileScreen = () => {
             >
               <Ionicons name="bag-outline" size={24} color="#667eea" />
               <Text style={styles.quickActionText}>My Orders</Text>
+              <Ionicons name="chevron-forward" size={20} color="#9CA3AF" />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.quickAction}
+              onPress={() => navigation.navigate('Help')}
+            >
+              <Ionicons name="help-circle-outline" size={24} color="#667eea" />
+              <Text style={styles.quickActionText}>Help</Text>
+              <Ionicons name="chevron-forward" size={20} color="#9CA3AF" />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.quickAction}
+              onPress={() => navigation.navigate('Safety')}
+            >
+              <Ionicons name="shield-checkmark-outline" size={24} color="#667eea" />
+              <Text style={styles.quickActionText}>Safety</Text>
               <Ionicons name="chevron-forward" size={20} color="#9CA3AF" />
             </TouchableOpacity>
           </Card.Content>
@@ -232,8 +420,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   avatar: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
     backgroundColor: '#667eea',
     marginBottom: 16,
+  },
+  avatarPlaceholder: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    backgroundColor: '#667eea',
+    marginBottom: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarInitials: {
+    fontSize: 36,
+    fontWeight: 'bold',
+    color: '#fff',
   },
   name: {
     fontSize: 28,
@@ -330,24 +535,6 @@ const styles = StyleSheet.create({
     color: '#1F2937',
     fontWeight: '500',
   },
-  subscriptionSection: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 8,
-    marginBottom: 20,
-  },
-  subscriptionLabel: {
-    fontSize: 14,
-    color: '#374151',
-  },
-  subscriptionTier: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#667eea',
-  },
-  upgradeButton: {
-    marginTop: 8,
-  },
   quickActionsCard: {
     marginBottom: 16,
     elevation: 2,
@@ -386,6 +573,85 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: 'bold',
     marginLeft: 8,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'flex-end',
+  },
+  modalContent: {
+    backgroundColor: 'white',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingTop: 20,
+    paddingBottom: 40,
+    maxHeight: '80%',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingBottom: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#1F2937',
+  },
+  modalCloseButton: {
+    padding: 4,
+  },
+  modalBody: {
+    padding: 20,
+    maxHeight: 400,
+  },
+  inputGroup: {
+    marginBottom: 20,
+  },
+  inputLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#374151',
+    marginBottom: 8,
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    borderRadius: 8,
+    padding: 12,
+    fontSize: 16,
+    color: '#1F2937',
+    backgroundColor: '#FFFFFF',
+  },
+  modalFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    borderTopWidth: 1,
+    borderTopColor: '#E5E7EB',
+  },
+  modalButton: {
+    flex: 1,
+    marginHorizontal: 8,
+  },
+  cancelButton: {
+    borderColor: '#D1D5DB',
+  },
+  saveButton: {
+    backgroundColor: '#667eea',
+  },
+  addressRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 12,
+    gap: 12,
+  },
+  addressInputHalf: {
+    flex: 1,
   },
 });
 

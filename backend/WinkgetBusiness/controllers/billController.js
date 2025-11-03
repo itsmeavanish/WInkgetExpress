@@ -1,6 +1,6 @@
 const Bill = require('../models/Bill');
 const Vendor = require('../models/Vendor');
-const User = require('../models/User');
+const User = require('../../WinkgetExpress/models/User');
 const Product = require('../models/Product');
 
 // Create a new bill
