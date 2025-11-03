@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useLayoutEffect } from "react";
 import {
   View,
   Text,
@@ -184,6 +184,13 @@ const MyStoreScreen = () => {
       setLoading(false);
     }
   };
+
+  // Configure navigation header (hidden so our in-screen header can scroll)
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerShown: false,
+    });
+  }, [navigation, storeData.category]);
 
   // Handler functions for components
   const handleEditStore = () => {
@@ -417,15 +424,22 @@ const MyStoreScreen = () => {
         data={[{ id: "main" }]}
         renderItem={() => (
           <>
-            <View style={styles.categoryContainer}>
-              <Chip
-                mode="outlined"
-                style={styles.categoryChip}
-                textStyle={styles.categoryChipText}
-                icon="store"
+            {/* Scrollable Header Bar */}
+            <View style={styles.scrollHeaderBar}>
+              <TouchableOpacity
+                style={styles.scrollHeaderBack}
+                onPress={() => navigation.goBack()}
+                activeOpacity={0.7}
               >
-                {storeData.category}
-              </Chip>
+                <Ionicons name="arrow-back" size={22} color="#1F2937" />
+              </TouchableOpacity>
+              <View style={styles.scrollHeaderTitle}>
+                <Ionicons name="storefront-outline" size={18} color="#374151" />
+                <Text style={styles.scrollHeaderTitleText} numberOfLines={1}>
+                  {storeData.category || "Store"}
+                </Text>
+              </View>
+              <View style={{ width: 40 }} />
             </View>
             {/* Store Banner Image */}
             <View style={[styles.bannerContainer, { height: isTablet ? 220 : 180 }]}>
@@ -599,8 +613,48 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "#F8FAFC",
   },
+  navHeaderBack: {
+    marginLeft: 12,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#FFFFFF',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
   scrollContainer: {
     flex: 1,
+  },
+  scrollHeaderBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: '#FFFFFF',
+  },
+  scrollHeaderBack: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#FFFFFF',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  scrollHeaderTitle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  scrollHeaderTitleText: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#1F2937',
+    maxWidth: width - 160,
   },
   // Loading and Error States
   loadingContainer: {
@@ -681,7 +735,7 @@ const styles = StyleSheet.create({
     position: "relative",
     overflow: "hidden",
     borderRadius: 10,
-    marginTop: -10,
+    marginTop: 0,
   },
   bannerImage: {
     width: "100%",
@@ -729,11 +783,11 @@ const styles = StyleSheet.create({
         },
   // Store Name Container Styles
   storeNameContainer: {
-        marginTop: 25, // Adds space from profile image for better UI
-        marginLeft: 16, // Adds space between image and text
-        flex: 1, // Allows this container to fill the remaining space
+        marginTop: 0,
+        marginLeft: 12,
+        flex: 1,
         justifyContent: "center",
-        alignItems: "flex-end", // Right align the content
+        alignItems: "flex-start",
         display: "flex",
         flexDirection: "column",
       },
@@ -746,21 +800,17 @@ const styles = StyleSheet.create({
             fontSize: 20,
             fontWeight: "700",
             color: "#1F2937",
-            textAlign: "right", // Right align the text
-            marginTop: 4, // Adds slight spacing from the top for better UI
-            // Removed flex, flexShrink, and flexWrap
+            textAlign: "left",
+            marginTop: 30,
           },
   // Rating Badge Styles
   ratingBadge: {
         flexDirection: "row",
         alignItems: "center",
-        justifyContent: "flex-end", // Right align the rating badge
-        // Removed paddingHorizontal
-        // Removed paddingVertical
-        // Removed borderRadius
-        gap: 4, // Reduced gap slightly
-        // Removed marginLeft: 180
-        marginTop: 6, // Adds spacing below the name for better UI
+        justifyContent: "flex-end",
+        gap: 4,
+        marginTop: 6,
+        marginRight: 0,
       },
     ratingBadgeText: {
           marginLeft: 0,
@@ -852,6 +902,17 @@ const styles = StyleSheet.create({
   filterChipTextSelected: {
     color: "#FFFFFF",
     fontWeight: "700",
+  },
+  navHeaderTitle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  navHeaderTitleText: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#1F2937',
+    maxWidth: 220,
   },
 });
 

@@ -20,6 +20,7 @@ import { Card, Title, Paragraph, Button } from 'react-native-paper';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import api, { API_ENDPOINTS } from '../../config/api';
+import { useFocusEffect } from '@react-navigation/native';
 
 const VendorStoreScreen = ({ route, navigation }) => {
   const {
@@ -41,6 +42,13 @@ const VendorStoreScreen = ({ route, navigation }) => {
     }
     loadVendorProducts();
   }, [vendorId]);
+
+  // Reset to Posts tab whenever this screen gains focus
+  useFocusEffect(
+    React.useCallback(() => {
+      setActiveTab("Posts");
+    }, [])
+  );
 
   const loadVendorDetails = async () => {
     try {
@@ -1225,8 +1233,12 @@ const VendorStoreScreen = ({ route, navigation }) => {
 
   return (
     <View style={styles.container}>
-      {/* Premium Header Design */}
-      <View style={styles.headerContainer}>
+      <ScrollView
+        style={styles.scrollableContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Premium Header Design */}
+        <View style={styles.headerContainer}>
         {/* Status Bar Spacer */}
         <View style={styles.statusBarSpacer} />
 
@@ -1328,12 +1340,6 @@ const VendorStoreScreen = ({ route, navigation }) => {
           </View>
         </View>
       </View>
-
-      {/* Scrollable Content */}
-      <ScrollView
-        style={styles.scrollableContent}
-        showsVerticalScrollIndicator={false}
-      >
         {/* Visual Separator */}
         <View style={styles.headerSeparator} />
 
