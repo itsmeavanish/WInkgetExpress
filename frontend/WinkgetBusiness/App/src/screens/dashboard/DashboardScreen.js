@@ -28,11 +28,14 @@ import QuickLinksSection from "./components/QuickLinksSection";
 import TrendingServicesSection from "./components/TrendingServicesSection";
 import DealsSection from "./components/DealsSection";
 import AdvertiseSection from "./components/AdvertiseSection";
+import HomeServicesSection from "./components/HomeServicesSection";
+import TrendingSearchesSection from "./components/TrendingSearchesSection";
+import PremiumServicesSection from "./components/PremiumServicesSection";
 
 const { width, height } = Dimensions.get("window");
 
 const DashboardScreen = ({ navigation }) => {
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const [categories, setCategories] = useState([]);
   const [searchValue, setSearchValue] = useState("");
   const [headerImgError, setHeaderImgError] = useState(false);
@@ -174,6 +177,28 @@ const DashboardScreen = ({ navigation }) => {
   const handleAdvertisePress = () =>
     navigation.navigate("BusinessRegistration");
 
+  const handleHomeServicePress = (service) => {
+    console.log("Home service pressed:", service);
+    navigation.navigate("CategoryBusinessList", {
+      category: service.name,
+    });
+  };
+
+  const handleTrendingSearchPress = (search) => {
+    console.log("Trending search pressed:", search);
+    navigation.navigate("SearchResults", {
+      query: search.name,
+      category: search.name,
+    });
+  };
+
+  const handlePremiumServicePress = (service) => {
+    console.log("Premium service pressed:", service);
+    navigation.navigate("CategoryBusinessList", {
+      category: service.name,
+    });
+  };
+
   return (
     <ScrollView
       style={styles.container}
@@ -221,19 +246,21 @@ const DashboardScreen = ({ navigation }) => {
 
         {/* Justdial Banner */}
 
-        {/* Featured Businesses */}
-        <FadeInUpView delay={180}>
-          <FeaturedBusinesses
-            onPressViewAll={() => navigation.navigate("CategoryPage")}
-            onPressItem={(vendor) =>
-              navigation.navigate("VendorStore", {
-                vendorId: vendor.id,
-                vendorName: vendor.shopName || vendor.storeName || vendor.name,
-                vendor,
-              })
-            }
-          />
-        </FadeInUpView>
+        {/* Featured Businesses (Marketplace) - render only when authenticated to avoid 401 */}
+        {isAuthenticated ? (
+          <FadeInUpView delay={180}>
+            <FeaturedBusinesses
+              onPressViewAll={() => navigation.navigate("CategoryPage")}
+              onPressItem={(vendor) =>
+                navigation.navigate("VendorStore", {
+                  vendorId: vendor.id,
+                  vendorName: vendor.shopName || vendor.storeName || vendor.name,
+                  vendor,
+                })
+              }
+            />
+          </FadeInUpView>
+        ) : null}
 
         {/* Service Icons */}
         {/* <FadeInUpView delay={200}>
@@ -255,18 +282,33 @@ const DashboardScreen = ({ navigation }) => {
           />
         </FadeInUpView>
 
-        {/* Quick Links */}
+        {/* Our Premium Services Section */}
         <FadeInUpView delay={240}>
+          <PremiumServicesSection onPressService={handlePremiumServicePress} />
+        </FadeInUpView>
+
+        {/* Quick Links */}
+        <FadeInUpView delay={260}>
           <QuickLinksSection onPressLink={handleQuickLinkPress} />
         </FadeInUpView>
 
         {/* Justdial Banner - Business Listing */}
-        <FadeInUpView delay={260}>
+        <FadeInUpView delay={280}>
           <JustdialBanner
             onPress={() => {
               handleAdvertisePress();
             }}
           />
+        </FadeInUpView>
+
+        {/* HOME SERVICES Section */}
+        <FadeInUpView delay={300}>
+          <HomeServicesSection onPressService={handleHomeServicePress} />
+        </FadeInUpView>
+
+        {/* Trending Searches Near You Section */}
+        <FadeInUpView delay={320}>
+          <TrendingSearchesSection onPressSearch={handleTrendingSearchPress} />
         </FadeInUpView>
 
         {/* Trending Services */}

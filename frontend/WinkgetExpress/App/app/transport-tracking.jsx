@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, ScrollView, RefreshControl, Animated, Linking, Alert } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, ScrollView, RefreshControl, Animated, Linking, Alert, Image } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Spacing, Radius } from '../constants/colors';
@@ -24,12 +24,26 @@ const STATUS_CONFIG = {
     bgColor: '#E6F3FF',
     description: 'Captain assigned and ready'
   },
+  in_transit: { 
+    label: 'In Transit', 
+    color: '#2A5EE4', 
+    icon: '🚚',
+    bgColor: '#E6F0FF',
+    description: 'Your ride is in transit'
+  },
   in_progress: { 
     label: 'In Progress', 
     color: '#2A5EE4', 
     icon: '🚗',
     bgColor: '#E6F0FF',
     description: 'Your ride is underway'
+  },
+  delivered: { 
+    label: 'Delivered', 
+    color: '#34C759', 
+    icon: '📦',
+    bgColor: '#E6F7E6',
+    description: 'Ride delivered successfully'
   },
   completed: { 
     label: 'Completed', 
@@ -71,7 +85,20 @@ export default function TransportTrackingScreen() {
       if (!found) throw new Error('Not found');
       
       const normalized = { ...found };
-      if (normalized.rideAccepted && normalized.status !== 'accepted') normalized.status = 'accepted';
+      
+      // Preserve exact status from database - only normalize if missing
+      // Valid statuses: 'pending', 'accepted', 'in_transit', 'in_progress', 'delivered', 'completed', 'cancelled'
+      if (!normalized.status || normalized.status.trim() === '') {
+        // Only fallback to boolean field if status is completely missing
+        if (normalized.rideAccepted) {
+          normalized.status = 'accepted';
+        } else {
+          normalized.status = 'pending';
+        }
+      } else {
+        // Preserve exact status from database (trim whitespace but keep value)
+        normalized.status = normalized.status.trim();
+      }
       
       // Hydrate captain details if only an id is present
       if (normalized.captainRef && typeof normalized.captainRef === "string") {
@@ -238,7 +265,7 @@ export default function TransportTrackingScreen() {
           </View>
 
           {/* Captain Details (if accepted) - Moved to top */}
-          {(trip.status === 'accepted' || trip.status === 'in_progress' || trip.status === 'completed') && trip.captainRef && (
+          {(trip.status === 'accepted' || trip.status === 'in_progress' || trip.status === 'in_transit' || trip.status === 'delivered' || trip.status === 'completed') && trip.captainRef && (
             <View style={styles.card}>
               <View style={styles.cardHeader}>
                 <Ionicons name="person-circle" size={20} color={Colors.primary} />
@@ -246,20 +273,35 @@ export default function TransportTrackingScreen() {
               </View>
               <View style={styles.captainContainer}>
                 <View style={styles.captainRow}>
-                  <View style={styles.captainAvatar}>
-                    <Ionicons name="person" size={22} color="#fff" />
-                  </View>
+                  {trip.captainRef.driverVehiclePhotoUrl ? (
+                    <Image 
+                      source={{ uri: trip.captainRef.driverVehiclePhotoUrl }} 
+                      style={styles.captainAvatarImage}
+                    />
+                  ) : (
+                    <View style={styles.captainAvatar}>
+                      <Ionicons name="person" size={22} color="#fff" />
+                    </View>
+                  )}
                   <View style={styles.captainInfo}>
                     <Text style={styles.captainName}>
                       {trip.captainRef.fullName || trip.captainRef.name || 'Assigned Captain'}
                     </Text>
-                    <Text style={styles.captainMeta}>
-                      {trip.captainRef.phone || 'Phone pending'}
-                    </Text>
-                    {(trip.captainRef.vehicleType || trip.captainRef.vehicleSubType) && (
-                      <Text style={styles.captainMeta}>
-                        {[trip.captainRef.vehicleType, trip.captainRef.vehicleSubType].filter(Boolean).join(' • ')}
-                      </Text>
+                    {trip.captainRef.vehicleNumber && (
+                      <View style={styles.captainInfoRow}>
+                        <Ionicons name="car-outline" size={14} color={Colors.mutedText} />
+                        <Text style={styles.captainMeta}>
+                          {trip.captainRef.vehicleNumber}
+                        </Text>
+                      </View>
+                    )}
+                    {trip.captainRef.phone && (
+                      <View style={styles.captainInfoRow}>
+                        <Ionicons name="call-outline" size={14} color={Colors.mutedText} />
+                        <Text style={styles.captainMeta}>
+                          {trip.captainRef.phone}
+                        </Text>
+                      </View>
                     )}
                   </View>
                   {trip.captainRef.phone && (
@@ -275,6 +317,21 @@ export default function TransportTrackingScreen() {
                   Your captain will contact you soon
                 </Text>
               </View>
+            </View>
+          )}
+
+          {/* Map Image (if accepted) */}
+          {(trip.status === 'accepted' || trip.status === 'in_progress' || trip.status === 'in_transit' || trip.status === 'delivered' || trip.status === 'completed') && (
+            <View style={styles.card}>
+              <View style={styles.cardHeader}>
+                <Ionicons name="map" size={20} color={Colors.primary} />
+                <Text style={styles.cardTitle}>Route Map</Text>
+              </View>
+              <Image 
+                source={require('../assets/images/mapdummy.jpg')} 
+                style={styles.mapImage}
+                resizeMode="cover"
+              />
             </View>
           )}
 
@@ -325,7 +382,7 @@ export default function TransportTrackingScreen() {
               </View>
               <View style={styles.infoItem}>
                 <Text style={styles.infoLabel}>Fare</Text>
-                <Text style={styles.infoValue}>₹{trip.fareEstimate}</Text>
+                <Text style={styles.infoValue}>₹{typeof trip.fareEstimate === 'number' ? trip.fareEstimate.toFixed(2) : trip.fareEstimate}</Text>
               </View>
               {trip.paymentStatus && (
                 <View style={styles.infoItem}>
@@ -339,10 +396,6 @@ export default function TransportTrackingScreen() {
 
           {/* Action Buttons */}
           <View style={styles.actionContainer}>
-            <TouchableOpacity style={styles.secondaryBtn} onPress={() => router.back()}>
-              <Ionicons name="arrow-back" size={16} color={Colors.text} />
-              <Text style={styles.secondaryBtnTxt}>Back to History</Text>
-            </TouchableOpacity>
             <TouchableOpacity style={styles.refreshBtn} onPress={() => fetchData()} disabled={refreshing}>
               <Ionicons name="refresh" size={16} color={Colors.text} />
               <Text style={styles.refreshBtnTxt}>{refreshing ? "Refreshing..." : "Refresh"}</Text>
@@ -566,19 +619,35 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 2
   },
+  captainAvatarImage: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: Colors.border,
+    shadowColor: Colors.shadow,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2
+  },
   captainInfo: {
     flex: 1
+  },
+  captainInfoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 4
   },
   captainName: {
     fontSize: 16,
     fontWeight: '700',
     color: Colors.text,
-    marginBottom: 2
+    marginBottom: 4
   },
   captainMeta: {
     fontSize: 12,
-    color: Colors.mutedText,
-    marginBottom: 1
+    color: Colors.mutedText
   },
   captainSubtext: {
     fontSize: 12,
@@ -716,6 +785,13 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontWeight: '700',
     fontSize: 16
+  },
+  // Map Image
+  mapImage: {
+    width: '100%',
+    height: 200,
+    borderRadius: Radius.md,
+    marginTop: Spacing.sm
   }
 });
 

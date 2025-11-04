@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, ScrollView, RefreshControl, Animated, TextInput, Linking, Alert } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, ScrollView, RefreshControl, Animated, TextInput, Linking, Alert, KeyboardAvoidingView, Platform, Image } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Spacing, Radius } from '../constants/colors';
@@ -59,9 +59,18 @@ export default function ParcelTrackingScreen() {
       const data = await getParcelTracking(id);
       const normalized = { ...data };
 
-      // Normalize status
-      if (normalized.accepted && normalized.status !== "accepted") {
-        normalized.status = "accepted";
+      // Preserve exact status from database - only normalize if missing
+      // Valid statuses: 'pending', 'accepted', 'in_transit', 'delivered', 'cancelled'
+      if (!normalized.status || normalized.status.trim() === '') {
+        // Only fallback to boolean field if status is completely missing
+        if (normalized.accepted) {
+          normalized.status = "accepted";
+        } else {
+          normalized.status = "pending";
+        }
+      } else {
+        // Preserve exact status from database (trim whitespace but keep value)
+        normalized.status = normalized.status.trim();
       }
 
       // Hydrate captain details if only an id is present
@@ -111,6 +120,12 @@ export default function ParcelTrackingScreen() {
 
   const getStatusConfig = (status) => {
     return STATUS_CONFIG[status] || STATUS_CONFIG.pending;
+  };
+
+  const getSizeWithWeight = (sizeKey) => {
+    if (!sizeKey) return '';
+    const map = { S: 'S (0-2kg)', M: 'M (2-20kg)', L: 'L (20-50kg)', XL: 'XL (above 50kg)' };
+    return map[sizeKey] || sizeKey;
   };
 
   const formatDate = (dateString) => {
@@ -214,10 +229,16 @@ export default function ParcelTrackingScreen() {
         </View>
       </View>
 
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={{ flex: 1 }}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+      >
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         <Animated.View style={[styles.content, { opacity: fadeAnim }]}>
           {/* Status Card */}
@@ -247,9 +268,16 @@ export default function ParcelTrackingScreen() {
               </View>
               <View style={styles.captainContainer}>
                 <View style={styles.captainRow}>
-                  <View style={styles.captainAvatar}>
-                    <Ionicons name="person" size={22} color="#fff" />
-                  </View>
+                  {parcel.captainRef.driverVehiclePhotoUrl ? (
+                    <Image 
+                      source={{ uri: parcel.captainRef.driverVehiclePhotoUrl }} 
+                      style={styles.captainAvatarImage}
+                    />
+                  ) : (
+                    <View style={styles.captainAvatar}>
+                      <Ionicons name="person" size={22} color="#fff" />
+                    </View>
+                  )}
                   <View style={styles.captainInfo}>
                     <Text style={styles.captainName}>
                       {parcel.captainRef.fullName ||
@@ -257,22 +285,21 @@ export default function ParcelTrackingScreen() {
                         parcel.captainRef.username ||
                         "Assigned Captain"}
                     </Text>
-                    <Text style={styles.captainMeta}>
-                      {parcel.captainRef.phone ||
-                        parcel.captainRef.mobile ||
-                        parcel.captainRef.contact ||
-                        "Phone pending"}
-                    </Text>
-                    {(parcel.captainRef.vehicle || parcel.captainRef.vehicleType || parcel.captainRef.vehicleNumber || parcel.captainRef.vehicleSubType) && (
-                      <Text style={styles.captainMeta}>
-                        {[
-                          parcel.captainRef.vehicleType ||
-                          parcel.captainRef.vehicle?.type ||
-                          parcel.captainRef.vehicleSubType ||
-                          "Vehicle",
-                          parcel.captainRef.vehicleNumber ? `• ${parcel.captainRef.vehicleNumber}` : null
-                        ].filter(Boolean).join(' ')}
-                      </Text>
+                    {parcel.captainRef.vehicleNumber && (
+                      <View style={styles.captainInfoRow}>
+                        <Ionicons name="car-outline" size={14} color={Colors.mutedText} />
+                        <Text style={styles.captainMeta}>
+                          {parcel.captainRef.vehicleNumber}
+                        </Text>
+                      </View>
+                    )}
+                    {(parcel.captainRef.phone || parcel.captainRef.mobile || parcel.captainRef.contact) && (
+                      <View style={styles.captainInfoRow}>
+                        <Ionicons name="call-outline" size={14} color={Colors.mutedText} />
+                        <Text style={styles.captainMeta}>
+                          {parcel.captainRef.phone || parcel.captainRef.mobile || parcel.captainRef.contact}
+                        </Text>
+                      </View>
                     )}
                   </View>
                   {(parcel.captainRef.phone || parcel.captainRef.mobile) && (
@@ -292,6 +319,21 @@ export default function ParcelTrackingScreen() {
                   Captain has accepted your order
                 </Text>
               </View>
+            </View>
+          )}
+
+          {/* Map Image (if accepted) */}
+          {parcel.status === "accepted" && (
+            <View style={styles.card}>
+              <View style={styles.cardHeader}>
+                <Ionicons name="map" size={20} color={Colors.primary} />
+                <Text style={styles.cardTitle}>Route Map</Text>
+              </View>
+              <Image 
+                source={require('../assets/images/mapdummy.jpg')} 
+                style={styles.mapImage}
+                resizeMode="cover"
+              />
             </View>
           )}
 
@@ -350,11 +392,11 @@ export default function ParcelTrackingScreen() {
               </View>
               <View style={styles.infoItem}>
                 <Text style={styles.infoLabel}>Package Size</Text>
-                <Text style={styles.infoValue}>{parcel.package?.size || '-'}</Text>
+                <Text style={styles.infoValue}>{getSizeWithWeight(parcel.package?.size) || '-'}</Text>
               </View>
               {parcel.package?.weight && (
                 <View style={styles.infoItem}>
-                  <Text style={styles.infoLabel}>Weight (kg)</Text>
+                  <Text style={styles.infoLabel}>Weight</Text>
                   <Text style={styles.infoValue}>{parcel.package.weight}</Text>
                 </View>
               )}
@@ -385,14 +427,16 @@ export default function ParcelTrackingScreen() {
                   <Text style={styles.infoValue}>{parcel.package.description}</Text>
                 </View>
               )}
-              <View style={styles.infoItem}>
-                <Text style={styles.infoLabel}>Vehicle</Text>
-                <Text style={styles.infoValue}>
-                  {parcel.vehicleType === 'truck' && parcel.vehicleSubType
-                    ? parcel.vehicleSubType
-                    : parcel.vehicleType}
-                </Text>
-              </View>
+              {parcel.serviceName !== 'All India Parcel' && (
+                <View style={styles.infoItem}>
+                  <Text style={styles.infoLabel}>Vehicle</Text>
+                  <Text style={styles.infoValue}>
+                    {parcel.vehicleType === 'truck' && parcel.vehicleSubType
+                      ? parcel.vehicleSubType
+                      : parcel.vehicleType}
+                  </Text>
+                </View>
+              )}
               {parcel.typeOfDelivery && (
                 <View style={styles.infoItem}>
                   <Text style={styles.infoLabel}>Delivery Type</Text>
@@ -401,7 +445,7 @@ export default function ParcelTrackingScreen() {
               )}
               <View style={styles.infoItem}>
                 <Text style={styles.infoLabel}>Fare</Text>
-                <Text style={styles.infoValue}>₹{parcel.fareEstimate}</Text>
+                <Text style={styles.infoValue}>₹{typeof parcel.fareEstimate === 'number' ? parcel.fareEstimate.toFixed(2) : parcel.fareEstimate}</Text>
               </View>
             </View>
           </View>
@@ -453,10 +497,6 @@ export default function ParcelTrackingScreen() {
 
           {/* Action Buttons */}
           <View style={styles.actionContainer}>
-            <TouchableOpacity style={styles.secondaryBtn} onPress={() => router.back()}>
-              <Ionicons name="arrow-back" size={16} color={Colors.text} />
-              <Text style={styles.secondaryBtnTxt}>Back to History</Text>
-            </TouchableOpacity>
             <TouchableOpacity style={styles.refreshBtn} onPress={() => fetchData()} disabled={refreshing}>
               <Ionicons name="refresh" size={16} color={Colors.text} />
               <Text style={styles.refreshBtnTxt}>{refreshing ? "Refreshing..." : "Refresh"}</Text>
@@ -464,6 +504,7 @@ export default function ParcelTrackingScreen() {
           </View>
         </Animated.View>
       </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -680,19 +721,35 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 2
   },
+  captainAvatarImage: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: Colors.border,
+    shadowColor: Colors.shadow,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2
+  },
   captainInfo: {
     flex: 1
+  },
+  captainInfoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 4
   },
   captainName: {
     fontSize: 16,
     fontWeight: '700',
     color: Colors.text,
-    marginBottom: 2
+    marginBottom: 4
   },
   captainMeta: {
     fontSize: 12,
-    color: Colors.mutedText,
-    marginBottom: 1
+    color: Colors.mutedText
   },
   captainSubtext: {
     fontSize: 12,
@@ -876,5 +933,12 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: Spacing.lg,
     lineHeight: 20
+  },
+  // Map Image
+  mapImage: {
+    width: '100%',
+    height: 200,
+    borderRadius: Radius.md,
+    marginTop: Spacing.sm
   }
 });

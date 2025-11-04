@@ -60,6 +60,7 @@ async function createParcel(req, res) {
       vehicleSubType,
       typeOfDelivery = "standard",
       fareEstimate,
+      serviceName,
     } = req.body;
     if (
       !pickup ||
@@ -82,6 +83,7 @@ async function createParcel(req, res) {
       vehicleSubType,
       typeOfDelivery,
       fareEstimate,
+      serviceName,
       accepted: false,
       status: "pending",
       otp,

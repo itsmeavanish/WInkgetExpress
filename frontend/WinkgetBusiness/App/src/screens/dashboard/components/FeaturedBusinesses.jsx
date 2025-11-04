@@ -279,37 +279,7 @@ const FeaturedBusinesses = ({ onPressItem, onPressViewAll }) => {
               </View>
             </View>
 
-            <View style={styles.actionsRow}>
-              <TouchableOpacity
-                style={styles.actionButton}
-                onPress={() => {
-                  // Redirect to VendorStore and open Marketplace tab
-                  // Open the ecommerce/marketplace-style MyStore screen for this vendor
-                  navigation.navigate("MyStore", {
-                    vendorId: vendor.id,
-                    vendorName:
-                      vendor.shopName || vendor.storeName || vendor.name,
-                    businessName:
-                      vendor.shopName || vendor.storeName || vendor.name,
-                    vendor,
-                  });
-                }}
-              >
-                <Ionicons name="storefront" size={16} color="#0B5FFF" />
-                <Text style={styles.actionText}>My Store</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.actionButton, styles.actionOutline]}
-                onPress={() => {
-                  /* visit */
-                }}
-              >
-                <Ionicons name="globe" size={16} color="#0B5FFF" />
-                <Text style={[styles.actionText, { color: "#0B5FFF" }]}>
-                  Visit Site
-                </Text>
-              </TouchableOpacity>
-            </View>
+            
           </View>
         </LinearGradient>
       </TouchableOpacity>
@@ -491,7 +461,7 @@ const styles = StyleSheet.create({
     paddingRight: 20,
   },
   card: {
-    width: 280,
+    width: 170,
     borderRadius: 20,
     marginRight: 20,
     overflow: "hidden",
@@ -589,7 +559,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   vendorNameNew: {
-    fontSize: 18,
+    fontSize: 14,
     fontWeight: "800",
     color: "#0F172A",
   },
@@ -645,7 +615,7 @@ const styles = StyleSheet.create({
   locationTextNew: {
     fontSize: 12,
     color: "#6B7280",
-    marginLeft: 6,
+    marginLeft: 4,
   },
   actionsRow: {
     flexDirection: "row",

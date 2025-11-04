@@ -15,9 +15,11 @@ import {
   ActivityIndicator,
   ImageBackground,
 } from "react-native"
+import { SafeAreaView } from "react-native-safe-area-context"
 import { useRouter } from "expo-router"
 import { useAuth } from "../context/AuthContext"
 import { Colors } from "../constants/colors"
+import { Ionicons } from "@expo/vector-icons"
 
 export default function SignupScreen(): JSX.Element {
   const router = useRouter()
@@ -29,6 +31,8 @@ export default function SignupScreen(): JSX.Element {
   const [password, setPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
   const [loading, setLoading] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
 
   // Validation
   const validate = () => {
@@ -57,7 +61,7 @@ export default function SignupScreen(): JSX.Element {
     setLoading(true)
     try {
       await register(name, email.trim(), password)
-      router.replace("/(tabs)")
+      router.replace("/(tabs)/explore") // navigate directly to explore page
     } catch (e: any) {
       Alert.alert("Signup failed", e?.response?.data?.message || e?.message || "Please try again")
     } finally {
@@ -71,14 +75,15 @@ export default function SignupScreen(): JSX.Element {
       style={styles.backgroundImage}
       resizeMode="cover"
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        style={styles.container}
-      >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
+      <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={styles.container}
         >
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+          >
           <View style={styles.formWrapper}>
             <Text style={styles.title}>Create account</Text>
             <Text style={styles.subtitle}>Join Winkget and start your journey</Text>
@@ -100,20 +105,44 @@ export default function SignupScreen(): JSX.Element {
               onChangeText={setPhone}
               keyboardType="phone-pad"
             />
-            <TextInput
-              style={styles.input}
-              placeholder="Password"
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-            />
-            <TextInput
-              style={styles.input}
-              placeholder="Confirm Password"
-              value={confirmPassword}
-              onChangeText={setConfirmPassword}
-              secureTextEntry
-            />
+            <View style={styles.passwordContainer}>
+              <TextInput
+                style={styles.passwordInput}
+                placeholder="Password"
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry={!showPassword}
+              />
+              <TouchableOpacity
+                style={styles.eyeButton}
+                onPress={() => setShowPassword(!showPassword)}
+              >
+                <Ionicons
+                  name={showPassword ? "eye-off" : "eye"}
+                  size={20}
+                  color="#6B7280"
+                />
+              </TouchableOpacity>
+            </View>
+            <View style={styles.passwordContainer}>
+              <TextInput
+                style={styles.passwordInput}
+                placeholder="Confirm Password"
+                value={confirmPassword}
+                onChangeText={setConfirmPassword}
+                secureTextEntry={!showConfirmPassword}
+              />
+              <TouchableOpacity
+                style={styles.eyeButton}
+                onPress={() => setShowConfirmPassword(!showConfirmPassword)}
+              >
+                <Ionicons
+                  name={showConfirmPassword ? "eye-off" : "eye"}
+                  size={20}
+                  color="#6B7280"
+                />
+              </TouchableOpacity>
+            </View>
 
             <TouchableOpacity
               style={[styles.btn, loading && styles.btnDisabled]}
@@ -136,16 +165,17 @@ export default function SignupScreen(): JSX.Element {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+      </SafeAreaView>
     </ImageBackground>
   )
 }
 
 const styles = StyleSheet.create({
   backgroundImage: { flex: 1 },
+  safeArea: { flex: 1, backgroundColor: "transparent" },
   container: { 
     flex: 1, 
     backgroundColor: "transparent",
-    paddingTop: Platform.OS === 'ios' ? 80 : 60,
   },
   scrollContent: { 
     flexGrow: 1, 
@@ -176,6 +206,27 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     fontSize: 16,
     shadowColor: 'transparent', // Remove any shadow
+  },
+  passwordContainer: {
+    position: 'relative',
+    marginBottom: 16,
+  },
+  passwordInput: {
+    backgroundColor: '#F3F4F6',
+    borderWidth: 0,
+    borderColor: 'transparent',
+    borderRadius: 16,
+    padding: 16,
+    paddingRight: 50,
+    fontSize: 16,
+    shadowColor: 'transparent',
+  },
+  eyeButton: {
+    position: 'absolute',
+    right: 16,
+    top: '50%',
+    transform: [{ translateY: -10 }],
+    padding: 4,
   },
   btn: { 
     backgroundColor: Colors.primary,

@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
-import { View, Text, StyleSheet, FlatList, SafeAreaView, StatusBar } from 'react-native';
+import { View, Text, StyleSheet, FlatList, StatusBar } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import ServiceCard from '../components/ServiceCard';
 import { Colors, Spacing } from '../constants/colors';
@@ -23,7 +24,7 @@ export default function HomeScreen() {
 		}
 	}, [loading, user]);
 	return (
-		<SafeAreaView style={styles.safe}>
+		<SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
 			<StatusBar barStyle="dark-content" />
 			<View style={styles.container}>
 				<Text style={styles.heading}>Choose a service</Text>
@@ -46,7 +47,7 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
 	safe: { flex: 1, backgroundColor: Colors.background },
-	container: { flex: 1, padding: 24, paddingTop: 60 },
+	container: { flex: 1, padding: 24 },
 	heading: { 
 		fontSize: 28, 
 		fontWeight: '800', 

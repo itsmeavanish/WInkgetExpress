@@ -20,7 +20,7 @@ function estimateFareKm(distanceKm, vehicleType = 'bike') {
 
 async function create(req, res) {
 	try {
-		const { pickup, destination, vehicleType, vehicleSubType } = req.body;
+		const { pickup, destination, vehicleType, vehicleSubType, serviceName } = req.body;
 		if (!pickup?.lat || !pickup?.lng || !destination?.lat || !destination?.lng || !vehicleType) {
 			return res.status(400).json({ message: 'Missing fields' });
 		}
@@ -34,6 +34,7 @@ async function create(req, res) {
 			vehicleSubType,
 			fareEstimate,
 			distanceKm,
+			serviceName,
 			rideAccepted: false,
 			status: 'pending',
 		});

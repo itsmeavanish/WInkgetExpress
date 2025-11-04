@@ -3,8 +3,11 @@ import { View, Text, StyleSheet, TouchableOpacity, Dimensions } from 'react-nati
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 const isTablet = SCREEN_WIDTH > 768;
+
+const BANNER_WIDTH = SCREEN_WIDTH - 43; // Matching PromotionalBanner
+const BANNER_HEIGHT = Math.min(160, SCREEN_HEIGHT * 0.22); // Matching PromotionalBanner
 
 const FestivalBanner = ({ onPress }) => {
   return (
@@ -108,7 +111,7 @@ const FestivalBanner = ({ onPress }) => {
 
 const styles = StyleSheet.create({
   container: {
-    marginHorizontal: isTablet ? 20 : 5,
+    marginHorizontal: 5,
     marginVertical: 16,
     borderRadius: 20,
     overflow: 'hidden',
@@ -117,10 +120,12 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 12,
+    width: BANNER_WIDTH,
+    height: BANNER_HEIGHT,
   },
   gradient: {
-    padding: isTablet ? 28 : 24,
-    minHeight: isTablet ? 180 : 160,
+    padding: 20,
+    height: BANNER_HEIGHT,
     position: 'relative',
     overflow: 'hidden',
   },

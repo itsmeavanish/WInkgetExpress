@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useLayoutEffect } from "react";
 import {
   View,
   Text,
@@ -20,6 +20,7 @@ import { Chip } from "react-native-paper";
 import { useRoute, useNavigation } from "@react-navigation/native";
 import { useCart } from "../../context/CartContext";
 import api from "../../config/api";
+import rawCategories from "../../utils/categories";
 
 // Import new modular components
 import StoreHeader from "../../components/store/StoreHeader";
@@ -76,6 +77,11 @@ const MyStoreScreen = () => {
   // Products data
   const [products, setProducts] = useState([]);
   const [featuredProducts, setFeaturedProducts] = useState([]);
+
+  // Category and Subcategory filters
+  const [selectedCategory, setSelectedCategory] = useState("All");
+  const [selectedSubcategory, setSelectedSubcategory] = useState("All");
+  const [filteredProducts, setFilteredProducts] = useState([]);
 
   // Fetch store data with retry mechanism
   const fetchStoreData = async () => {
@@ -159,10 +165,11 @@ const MyStoreScreen = () => {
 
         setProducts(productsArray);
         setFeaturedProducts(productsArray.slice(0, 3));
+        setFilteredProducts(productsArray); // Initialize filtered products
       }
     } catch (err) {
       console.error("Error fetching store data:", err);
-      
+
       // If it's a network error, provide helpful message
       if (err.code === 'ERR_NETWORK' || err.message === 'Network Error') {
         console.log("🔄 Network error detected. Please check:");
@@ -177,6 +184,13 @@ const MyStoreScreen = () => {
       setLoading(false);
     }
   };
+
+  // Configure navigation header (hidden so our in-screen header can scroll)
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerShown: false,
+    });
+  }, [navigation, storeData.category]);
 
   // Handler functions for components
   const handleEditStore = () => {
@@ -307,6 +321,60 @@ const MyStoreScreen = () => {
     fetchStoreData();
   }, [currentVendorId]);
 
+  // Filter products by category and subcategory
+  useEffect(() => {
+    let filtered = [...products];
+
+    if (selectedCategory !== "All") {
+      filtered = filtered.filter(
+        (p) => p.category === selectedCategory || p.categoryName === selectedCategory
+      );
+    }
+
+    if (selectedSubcategory !== "All") {
+      filtered = filtered.filter(
+        (p) =>
+          p.subcategory === selectedSubcategory ||
+          p.subCategory === selectedSubcategory ||
+          p.subcategoryName === selectedSubcategory
+      );
+    }
+
+    setFilteredProducts(filtered);
+  }, [selectedCategory, selectedSubcategory, products]);
+
+  // Get unique categories from products
+  const getAvailableCategories = () => {
+    const categories = Array.from(
+      new Set(
+        products
+          .map((p) => p.category || p.categoryName)
+          .filter(Boolean)
+      )
+    );
+    return categories;
+  };
+
+  // Get subcategories for selected category
+  const getAvailableSubcategories = () => {
+    if (selectedCategory === "All") return [];
+
+    // Get subcategories from products that match the selected category
+    const categoryProducts = products.filter(
+      (p) => p.category === selectedCategory || p.categoryName === selectedCategory
+    );
+
+    const subcategories = Array.from(
+      new Set(
+        categoryProducts
+          .map((p) => p.subcategory || p.subCategory || p.subcategoryName)
+          .filter(Boolean)
+      )
+    );
+
+    return subcategories;
+  };
+
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
@@ -328,8 +396,8 @@ const MyStoreScreen = () => {
           <TouchableOpacity style={styles.retryButton} onPress={fetchStoreData}>
             <Text style={styles.retryButtonText}>Retry</Text>
           </TouchableOpacity>
-          <TouchableOpacity 
-            style={[styles.retryButton, styles.findIPButton]} 
+          <TouchableOpacity
+            style={[styles.retryButton, styles.findIPButton]}
             onPress={() => {
               Alert.alert(
                 'API Configuration',
@@ -346,7 +414,7 @@ const MyStoreScreen = () => {
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="white" />
+      <StatusBar barStyle="dark-content" />
       <FlatList
         style={styles.scrollContainer}
         showsVerticalScrollIndicator={false}
@@ -356,16 +424,23 @@ const MyStoreScreen = () => {
         data={[{ id: "main" }]}
         renderItem={() => (
           <>
-            <View style={styles.categoryContainer}>
-                <Chip
-                  mode="outlined"
-                  style={styles.categoryChip}
-                  textStyle={styles.categoryChipText}
-                  icon="store"
-                >
-                  {storeData.category}
-                </Chip>
+            {/* Scrollable Header Bar */}
+            <View style={styles.scrollHeaderBar}>
+              <TouchableOpacity
+                style={styles.scrollHeaderBack}
+                onPress={() => navigation.goBack()}
+                activeOpacity={0.7}
+              >
+                <Ionicons name="arrow-back" size={22} color="#1F2937" />
+              </TouchableOpacity>
+              <View style={styles.scrollHeaderTitle}>
+                <Ionicons name="storefront-outline" size={18} color="#374151" />
+                <Text style={styles.scrollHeaderTitleText} numberOfLines={1}>
+                  {storeData.category || "Store"}
+                </Text>
               </View>
+              <View style={{ width: 40 }} />
+            </View>
             {/* Store Banner Image */}
             <View style={[styles.bannerContainer, { height: isTablet ? 220 : 180 }]}>
               <Image
@@ -377,36 +452,142 @@ const MyStoreScreen = () => {
             </View>
 
             {/* Store Info Container */}
-            <View style={styles.storeInfoContainer}>
-              {/* Profile Image */}
-              <View style={styles.profileImageContainer}>
-                <Image
-                  source={getProfileImage()}
-                  style={styles.profileImage}
-                  resizeMode="cover"
-                />
-              </View>
 
-              {/* Store Name and Rating Badge */}
+            {/* Profile Image */}
+            <View style={styles.profileImageContainer}>
+              <Image
+                source={getProfileImage()}
+                style={styles.profileImage}
+                resizeMode="cover"
+              />
+
+
+              {/* Store Name and Rating Badge: name to the right of profile image, rating shown below name */}
               <View style={styles.storeNameContainer}>
-                <View style={styles.storeNameRow}>
-                  <Text style={styles.storeName} numberOfLines={2}>
-                    {storeData.name}
+                <Text style={styles.storeName} numberOfLines={2}>
+                  {storeData.name}
+                </Text>
+                <View style={styles.ratingBadge}>
+                  <Ionicons name="star" size={14} color="#F59E0B" />
+                  <Text style={styles.ratingBadgeText}>
+                    {storeData.rating.toFixed(1)}
                   </Text>
-                  <View style={styles.ratingBadge}>
-                    <Ionicons name="star" size={14} color="#F59E0B" />
-                    <Text style={styles.ratingBadgeText}>
-                      {storeData.rating.toFixed(1)}
-                    </Text>
-                  </View>
                 </View>
               </View>
             </View>
 
+            {/* Category and Subcategory Filters */}
+            {products.length > 0 && (
+              <View style={styles.filtersContainer}>
+                <View style={styles.filterSection}>
+                  <Text style={styles.filterSectionTitle}>Categories</Text>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.filterChipsContainer}
+                  >
+                    <TouchableOpacity
+                      style={[
+                        styles.filterChip,
+                        selectedCategory === "All" && styles.filterChipSelected,
+                      ]}
+                      onPress={() => {
+                        setSelectedCategory("All");
+                        setSelectedSubcategory("All");
+                      }}
+                    >
+                      <Text
+                        style={[
+                          styles.filterChipText,
+                          selectedCategory === "All" && styles.filterChipTextSelected,
+                        ]}
+                      >
+                        All
+                      </Text>
+                    </TouchableOpacity>
+                    {getAvailableCategories().map((category) => (
+                      <TouchableOpacity
+                        key={category}
+                        style={[
+                          styles.filterChip,
+                          selectedCategory === category && styles.filterChipSelected,
+                        ]}
+                        onPress={() => {
+                          setSelectedCategory(category);
+                          setSelectedSubcategory("All");
+                        }}
+                      >
+                        <Text
+                          style={[
+                            styles.filterChipText,
+                            selectedCategory === category && styles.filterChipTextSelected,
+                          ]}
+                        >
+                          {category}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
+                </View>
+
+                {selectedCategory !== "All" && getAvailableSubcategories().length > 0 && (
+                  <View style={styles.filterSection}>
+                    <Text style={styles.filterSectionTitle}>Subcategories</Text>
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={styles.filterChipsContainer}
+                    >
+                      <TouchableOpacity
+                        style={[
+                          styles.filterChip,
+                          selectedSubcategory === "All" && styles.filterChipSelected,
+                        ]}
+                        onPress={() => setSelectedSubcategory("All")}
+                      >
+                        <Text
+                          style={[
+                            styles.filterChipText,
+                            selectedSubcategory === "All" && styles.filterChipTextSelected,
+                          ]}
+                        >
+                          All
+                        </Text>
+                      </TouchableOpacity>
+                      {getAvailableSubcategories().map((subcategory) => (
+                        <TouchableOpacity
+                          key={subcategory}
+                          style={[
+                            styles.filterChip,
+                            selectedSubcategory === subcategory && styles.filterChipSelected,
+                          ]}
+                          onPress={() => setSelectedSubcategory(subcategory)}
+                        >
+                          <Text
+                            style={[
+                              styles.filterChipText,
+                              selectedSubcategory === subcategory &&
+                              styles.filterChipTextSelected,
+                            ]}
+                          >
+                            {subcategory}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </ScrollView>
+                  </View>
+                )}
+              </View>
+            )}
+
             {/* Product Management */}
             <ProductManagement
               vendorId={currentVendorId}
-              products={products}
+              products={
+                selectedCategory !== "All" || selectedSubcategory !== "All"
+                  ? filteredProducts
+                  : products
+              }
               onEditProduct={handleEditProduct}
               onToggleProduct={handleToggleProduct}
               onViewProduct={handleViewProduct}
@@ -432,8 +613,48 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "#F8FAFC",
   },
+  navHeaderBack: {
+    marginLeft: 12,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#FFFFFF',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
   scrollContainer: {
     flex: 1,
+  },
+  scrollHeaderBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: '#FFFFFF',
+  },
+  scrollHeaderBack: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#FFFFFF',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  scrollHeaderTitle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  scrollHeaderTitleText: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#1F2937',
+    maxWidth: width - 160,
   },
   // Loading and Error States
   loadingContainer: {
@@ -514,7 +735,7 @@ const styles = StyleSheet.create({
     position: "relative",
     overflow: "hidden",
     borderRadius: 10,
-    marginTop: -10,
+    marginTop: 0,
   },
   bannerImage: {
     width: "100%",
@@ -535,59 +756,68 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 16,
     marginHorizontal: 16,
-    marginTop: 10,
     marginBottom: 20,
+    marginLeft: 50,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 8,
     elevation: 4,
     alignItems: "center",
+    display: "flex",
   },
   // Profile Image Styles
   profileImageContainer: {
-    marginRight: 16,
-  },
-  profileImage: {
-    width: 70,
-    height: 70,
-    borderRadius: 35,
-    borderWidth: 2,
-    borderColor: "#E5E7EB",
-  },
+        marginTop: -30,
+        marginHorizontal: 20, // Changed from marginLeft/Right for even spacing
+        flexDirection: 'row',
+        alignItems: 'center',
+        // Removed width: '100%'
+      },
+    profileImage: {
+          width: 80,
+          height: 80,
+          borderRadius: 40,
+          borderWidth: 2,
+          borderColor: "#E5E7EB",
+        },
   // Store Name Container Styles
   storeNameContainer: {
-    flex: 1,
-    justifyContent: "center",
-  },
-  storeNameRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    flexWrap: "wrap",
-    gap: 12,
-  },
-  storeName: {
-    fontSize: 22,
-    fontWeight: "bold",
-    color: "#1F2937",
-    flex: 1,
-    flexShrink: 1,
-  },
+        marginTop: 0,
+        marginLeft: 12,
+        flex: 1,
+        justifyContent: "center",
+        alignItems: "flex-start",
+        display: "flex",
+        flexDirection: "column",
+      },
+    storeNameRow: {
+          flexDirection: "column",
+          alignItems: "flex-end",
+          flexWrap: "wrap",
+        },
+      storeName: {
+            fontSize: 20,
+            fontWeight: "700",
+            color: "#1F2937",
+            textAlign: "left",
+            marginTop: 30,
+          },
   // Rating Badge Styles
   ratingBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#FEF3C7",
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 12,
-    gap: 4,
-  },
-  ratingBadgeText: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: "#92400E",
-  },
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "flex-end",
+        gap: 4,
+        marginTop: 6,
+        marginRight: 0,
+      },
+    ratingBadgeText: {
+          marginLeft: 0,
+          fontSize: 14,
+          fontWeight: "600", // Slightly less bold
+          color: "#4B5563", // Changed from brown to dark gray
+        },
   categoryContainer: {
     marginTop: 10,
     marginLeft: 120,
@@ -625,6 +855,64 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: "rgba(255, 255, 255, 0.8)",
     fontWeight: "500",
+  },
+  // Category and Subcategory Filter Styles
+  filtersContainer: {
+    backgroundColor: "#FFFFFF",
+    paddingVertical: 16,
+    marginTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: "#F3F4F6",
+    borderBottomWidth: 1,
+    borderBottomColor: "#F3F4F6",
+  },
+  filterSection: {
+    marginBottom: 12,
+    paddingHorizontal: 20,
+  },
+  filterSectionTitle: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#6B7280",
+    marginBottom: 10,
+  },
+  filterChipsContainer: {
+    flexDirection: "row",
+    gap: 8,
+    paddingRight: 20,
+  },
+  filterChip: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 20,
+    backgroundColor: "#F3F4F6",
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+    marginRight: 8,
+  },
+  filterChipSelected: {
+    backgroundColor: "#3B82F6",
+    borderColor: "#3B82F6",
+  },
+  filterChipText: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: "#374151",
+  },
+  filterChipTextSelected: {
+    color: "#FFFFFF",
+    fontWeight: "700",
+  },
+  navHeaderTitle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  navHeaderTitleText: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#1F2937',
+    maxWidth: 220,
   },
 });
 

@@ -2,8 +2,9 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const Admin = require("../models/Admin");
 const Vendor = require("../models/Vendor");
-const User = require("../models/User");
+const User = require("../../WinkgetExpress/models/User");
 const { uploadBuffer } = require("../utils/cloudinary");
+const { cloudinary } = require("../utils/cloudinary");
 
 function signToken(user) {
   console.log("jwtSecret",process.env.JWT_SECRET);
@@ -90,15 +91,21 @@ const signup = async (req, res) => {
         role: "user",
       });
       const token = signToken(newUser);
+      // Return all user fields including profileImage, address (even if null initially)
+      const userData = {
+        id: newUser._id,
+        role: "user",
+        name: newUser.name,
+        email: newUser.email,
+        phone: newUser.phone !== undefined ? newUser.phone : null,
+        profileImage: newUser.profileImage !== undefined ? newUser.profileImage : null,
+        address: newUser.address !== undefined ? newUser.address : null,
+        createdAt: newUser.createdAt || new Date(),
+      };
+      console.log("Signup - User data being returned:", JSON.stringify(userData, null, 2));
       return res.json({
         token,
-        user: {
-          id: newUser._id,
-          role: "user",
-          name: newUser.name,
-          email: newUser.email,
-          phone: newUser.phone,
-        },
+        user: userData,
       });
     }
     
@@ -443,6 +450,21 @@ const login = async (req, res) => {
       return res.status(401).json({ message: "Invalid credentials" });
     }
 
+    // Log user data retrieved from database during login
+    if (role === "user") {
+      console.log("Login - User found in database:", {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        phone: user.phone,
+        profileImage: user.profileImage,
+        address: user.address,
+        hasPhone: !!user.phone,
+        hasProfileImage: !!user.profileImage,
+        hasAddress: !!user.address,
+      });
+    }
+
     // Verify password
     const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
     if (!isPasswordValid) {
@@ -465,14 +487,19 @@ const login = async (req, res) => {
         name: user.name,
         email: user.email,
       };
-    } else if (role === "user") {
-      userData = {
-        id: user._id,
-        role: user.role,
-        name: user.name,
-        email: user.email,
-        phone: user.phone,
-      };
+     } else if (role === "user") {
+       // Return all user fields including profileImage, address, etc.
+       userData = {
+         id: user._id,
+         role: user.role,
+         name: user.name,
+         email: user.email,
+         phone: user.phone !== undefined && user.phone !== null ? user.phone : null,
+         profileImage: user.profileImage !== undefined && user.profileImage !== null ? user.profileImage : null,
+         address: user.address !== undefined && user.address !== null ? user.address : null,
+         createdAt: user.createdAt || new Date(),
+       };
+       console.log("Login - User data being returned:", JSON.stringify(userData, null, 2));
     } else {
       userData = {
         id: user._id,
@@ -516,7 +543,13 @@ const getCurrentUser = async (req, res) => {
     const user = req.user;
 
     if (!user) {
+      console.error("getCurrentUser: No user in request");
       return res.status(401).json({ message: "Not authenticated" });
+    }
+
+    if (!user.id) {
+      console.error("getCurrentUser: No user ID in JWT token");
+      return res.status(400).json({ message: "Invalid token: missing user ID" });
     }
 
     // Return appropriate user data based on role
@@ -530,14 +563,59 @@ const getCurrentUser = async (req, res) => {
         email: admin.email,
       };
     } else if (user.role === "user") {
-      const regularUser = await User.findById(user.id).select("-passwordHash");
-      userData = {
-        id: regularUser._id,
-        role: regularUser.role,
-        name: regularUser.name,
-        email: regularUser.email,
-        phone: regularUser.phone,
-      };
+      try {
+        if (!User) {
+          console.error("User model is not imported/available");
+          return res.status(500).json({ message: "Database model error" });
+        }
+        
+        const regularUser = await User.findById(user.id).select("-passwordHash -password");
+        
+        if (!regularUser) {
+          console.error("User not found with ID:", user.id);
+          // Try finding by email as fallback
+          if (user.email) {
+            const userByEmail = await User.findOne({ email: user.email }).select("-passwordHash -password");
+            if (userByEmail) {
+              const fallbackUser = userByEmail;
+              userData = {
+                id: fallbackUser._id || fallbackUser.id,
+                role: fallbackUser.role || "user",
+                name: fallbackUser.name || "",
+                email: fallbackUser.email || "",
+                phone: fallbackUser.phone !== undefined ? fallbackUser.phone : null,
+                profileImage: fallbackUser.profileImage !== undefined ? fallbackUser.profileImage : null,
+                address: fallbackUser.address !== undefined ? fallbackUser.address : null,
+                createdAt: fallbackUser.createdAt || new Date(),
+              };
+            } else {
+              return res.status(404).json({ message: "User not found" });
+            }
+          } else {
+            return res.status(404).json({ message: "User not found" });
+          }
+        } else {
+          // Explicitly get all fields to ensure nothing is missed
+          userData = {
+            id: regularUser._id || regularUser.id,
+            role: regularUser.role || "user",
+            name: regularUser.name || "",
+            email: regularUser.email || "",
+            phone: regularUser.phone !== undefined && regularUser.phone !== null ? regularUser.phone : null,
+            profileImage: regularUser.profileImage !== undefined && regularUser.profileImage !== null ? regularUser.profileImage : null,
+            address: regularUser.address !== undefined && regularUser.address !== null ? regularUser.address : null,
+            createdAt: regularUser.createdAt || new Date(),
+          };
+        }
+      } catch (dbError) {
+        console.error("Database error in getCurrentUser:", dbError);
+        console.error("Error details:", {
+          name: dbError.name,
+          message: dbError.message,
+          stack: dbError.stack
+        });
+        throw dbError; // Re-throw to be caught by outer catch
+      }
     } else {
       const vendor = await Vendor.findById(user.id).select("-passwordHash");
       userData = {
@@ -551,10 +629,237 @@ const getCurrentUser = async (req, res) => {
       };
     }
 
+    // Ensure userData is defined before sending response
+    if (!userData) {
+      console.error("userData is undefined - this should not happen");
+      return res.status(500).json({ 
+        message: "Failed to fetch user data",
+        error: "User data was not properly retrieved"
+      });
+    }
+
     res.json({ user: userData });
   } catch (err) {
     console.error("Get current user error:", err);
-    res.status(500).json({ message: "Server error" });
+    console.error("Error name:", err.name);
+    console.error("Error message:", err.message);
+    console.error("Error stack:", err.stack);
+    
+    // More specific error handling
+    if (err.name === 'CastError' || err.message?.includes('Cast to ObjectId')) {
+      return res.status(400).json({ 
+        message: "Invalid user ID format",
+        error: err.message 
+      });
+    }
+    
+    res.status(500).json({ 
+      message: "Server error",
+      error: process.env.NODE_ENV === 'development' ? err.message : 'Internal server error'
+    });
+  }
+};
+
+// Update current user profile
+const updateCurrentUser = async (req, res) => {
+  try {
+    const user = req.user;
+
+    if (!user) {
+      return res.status(401).json({ message: "Not authenticated" });
+    }
+
+    // Only allow regular users to update their profile
+    if (user.role !== "user") {
+      return res.status(403).json({ message: "Profile update only available for regular users" });
+    }
+
+    const { name, profileImage, address } = req.body;
+    console.log("updateCurrentUser - Received data:", { name, profileImage, address });
+    const updateData = {};
+
+    // Only allow updating name, profileImage, and address
+    if (name !== undefined) updateData.name = name.trim();
+    if (profileImage !== undefined) updateData.profileImage = profileImage?.trim() || undefined;
+    if (address !== undefined) {
+      // User model stores address as a STRING, not an object
+      // Convert to string if needed
+      if (typeof address === 'string') {
+        // If it's already a string, use it directly (trim empty strings)
+        updateData.address = address.trim() || undefined;
+      } else if (typeof address === 'object' && address !== null) {
+        // Legacy support: if address is an object, try to extract street or join all parts
+        const addressParts = [];
+        if (address.street?.trim()) addressParts.push(address.street.trim());
+        if (address.city?.trim()) addressParts.push(address.city.trim());
+        if (address.state?.trim()) addressParts.push(address.state.trim());
+        if (address.zipCode?.trim()) addressParts.push(address.zipCode.trim());
+        if (address.country?.trim()) addressParts.push(address.country.trim());
+        
+        // Join parts with comma and space, or use undefined if empty
+        updateData.address = addressParts.length > 0 ? addressParts.join(', ') : undefined;
+      } else {
+        updateData.address = undefined;
+      }
+    }
+    
+    console.log("updateCurrentUser - Prepared updateData:", JSON.stringify(updateData, null, 2));
+
+    // Remove sensitive fields that shouldn't be updated
+    delete updateData.email;
+    delete updateData.phone;
+    delete updateData.password;
+    delete updateData.passwordHash;
+    delete updateData.role;
+
+    console.log("updateCurrentUser - Updating user with ID:", user.id);
+    const updatedUser = await User.findByIdAndUpdate(
+      user.id,
+      updateData,
+      { new: true, runValidators: true }
+    ).select("-passwordHash");
+
+    if (!updatedUser) {
+      console.error("updateCurrentUser - User not found with ID:", user.id);
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    console.log("updateCurrentUser - User updated successfully");
+    const userData = {
+      id: updatedUser._id,
+      role: updatedUser.role,
+      name: updatedUser.name,
+      email: updatedUser.email,
+      phone: updatedUser.phone,
+      profileImage: updatedUser.profileImage,
+      address: updatedUser.address,
+      createdAt: updatedUser.createdAt,
+    };
+
+    console.log("updateCurrentUser - Returning updated user data:", JSON.stringify(userData, null, 2));
+    res.json({ user: userData });
+  } catch (err) {
+    console.error("Update user profile error:", err);
+    console.error("Error name:", err.name);
+    console.error("Error message:", err.message);
+    console.error("Error stack:", err.stack);
+    
+    if (err.name === "ValidationError") {
+      console.error("Validation errors:", err.errors);
+      return res.status(400).json({ 
+        message: "Validation error", 
+        errors: err.errors 
+      });
+    }
+    
+    res.status(500).json({ 
+      message: "Server error",
+      error: process.env.NODE_ENV === 'development' ? err.message : 'Internal server error'
+    });
+  }
+};
+
+// Upload profile image
+const uploadProfileImage = async (req, res) => {
+  try {
+    const user = req.user;
+
+    if (!user) {
+      return res.status(401).json({ message: "Not authenticated" });
+    }
+
+    // Only allow regular users to update their profile image
+    if (user.role !== "user") {
+      return res.status(403).json({ message: "Profile image update only available for regular users" });
+    }
+
+    const { file } = req.body;
+
+    if (!file) {
+      return res.status(400).json({ message: "Image file is required" });
+    }
+
+    // Check if file is a base64 data URI
+    if (!file.startsWith('data:image/')) {
+      return res.status(400).json({ message: "Invalid image format. Expected base64 data URI." });
+    }
+
+    // Extract base64 data from data URI
+    const base64Data = file.split(',')[1] || file;
+    const imageBuffer = Buffer.from(base64Data, 'base64');
+
+    // Generate unique filename for the user's profile image
+    const filename = `user_profiles/${user.id}/${Date.now()}`;
+
+    // Upload to Cloudinary
+    let uploadResult;
+    try {
+      uploadResult = await new Promise((resolve, reject) => {
+        cloudinary.uploader.upload_stream(
+          {
+            folder: 'winkget/user_profiles',
+            public_id: `${user.id}/${Date.now()}`,
+            resource_type: 'image',
+            transformation: [
+              { width: 500, height: 500, crop: 'fill', gravity: 'face' },
+              { quality: 'auto', fetch_format: 'auto' }
+            ]
+          },
+          (error, result) => {
+            if (error) return reject(error);
+            resolve(result);
+          }
+        ).end(imageBuffer);
+      });
+    } catch (uploadError) {
+      console.error("Cloudinary upload error:", uploadError);
+      return res.status(500).json({ message: "Failed to upload image to cloud storage", error: uploadError.message });
+    }
+
+    const imageUrl = uploadResult.secure_url || uploadResult.url;
+
+    if (!imageUrl) {
+      return res.status(500).json({ message: "Failed to get image URL from upload service" });
+    }
+
+    // Update user's profileImage in database
+    const updatedUser = await User.findByIdAndUpdate(
+      user.id,
+      { profileImage: imageUrl },
+      { new: true, runValidators: true }
+    ).select("-passwordHash -password");
+
+    if (!updatedUser) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    const userData = {
+      id: updatedUser._id,
+      role: updatedUser.role,
+      name: updatedUser.name,
+      email: updatedUser.email,
+      phone: updatedUser.phone,
+      profileImage: updatedUser.profileImage,
+      address: updatedUser.address,
+      createdAt: updatedUser.createdAt,
+    };
+
+    res.json({
+      success: true,
+      message: "Profile image uploaded successfully",
+      profileImage: imageUrl,
+      user: userData
+    });
+  } catch (err) {
+    console.error("Upload profile image error:", err);
+    console.error("Error name:", err.name);
+    console.error("Error message:", err.message);
+    console.error("Error stack:", err.stack);
+    
+    res.status(500).json({ 
+      message: "Server error",
+      error: process.env.NODE_ENV === 'development' ? err.message : 'Internal server error'
+    });
   }
 };
 
@@ -565,4 +870,6 @@ module.exports = {
   login,
   logout,
   getCurrentUser,
+  updateCurrentUser,
+  uploadProfileImage,
 };

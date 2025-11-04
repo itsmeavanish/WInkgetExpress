@@ -10,17 +10,18 @@ const pointSchema = new mongoose.Schema(
 );
 
 const packageSchema = new mongoose.Schema(
-	{
-		name: { type: String, required: true, trim: true },
-		size: { type: String, required: true, trim: true },
-		weight: { type: Number, required: true },
-		description: { type: String, trim: true },
-		value: { type: Number, default: 0 },
-		length: { type: Number, default: 0 },
-		width: { type: Number, default: 0 },
-		height: { type: Number, default: 0 },
-	},
-	{ _id: false }
+    {
+        name: { type: String, required: true, trim: true },
+        size: { type: String, required: true, trim: true },
+        // Store weight as a human-readable string like "12kg" or "450g"
+        weight: { type: String, required: true, trim: true },
+        description: { type: String, trim: true },
+        value: { type: Number, default: 0 },
+        length: { type: Number, default: 0 },
+        width: { type: Number, default: 0 },
+        height: { type: Number, default: 0 },
+    },
+    { _id: false }
 );
 
 const otpSchema = new mongoose.Schema(
@@ -45,6 +46,7 @@ const parcelSchema = new mongoose.Schema(
 		vehicleSubType: { type: String, trim: true },
 		typeOfDelivery: { type: String, enum: ['standard', 'express'], default: 'standard' },
 		fareEstimate: { type: Number, required: true },
+		serviceName: { type: String, trim: true },
 		accepted: { type: Boolean, default: false },
 		captainRef: { type: mongoose.Schema.Types.ObjectId, ref: 'Captain', default: null },
 		status: { type: String, enum: ['pending', 'accepted', 'in_transit', 'delivered', 'cancelled'], default: 'pending' },

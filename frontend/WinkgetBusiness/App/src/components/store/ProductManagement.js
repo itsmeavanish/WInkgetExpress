@@ -12,7 +12,7 @@ import {
   Pressable,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { Card, Chip, Button } from "react-native-paper";
+import { Card, Chip, Button, Snackbar } from "react-native-paper";
 import { LinearGradient } from "expo-linear-gradient";
 import { useNavigation } from "@react-navigation/native";
 import { useCart } from "../../context/CartContext";
@@ -32,6 +32,16 @@ const ProductManagement = ({
 }) => {
   const navigation = useNavigation();
   const { addToCart, removeFromCart, isInCart, getCartItem } = useCart();
+  // Snackbar state for better feedback
+  const [snackbarVisible, setSnackbarVisible] = useState(false);
+  const [snackbarMessage, setSnackbarMessage] = useState("");
+  const [snackbarColor, setSnackbarColor] = useState("#10B981");
+
+  const showSnackbar = (message, color = "#10B981") => {
+    setSnackbarMessage(message);
+    setSnackbarColor(color);
+    setSnackbarVisible(true);
+  };
   const { isInWishlist, addToWishlist, removeFromWishlist } = useWishlist();
   // user-facing view: grid only
   const [sortBy, setSortBy] = useState("name"); // 'name', 'price', 'stock', 'rating'
@@ -130,18 +140,12 @@ const ProductManagement = ({
 
   const handleAddToCart = (product) => {
     addToCart(product, 1);
-    Alert.alert(
-      "Added to Cart",
-      `${product.name || product.title} has been added to your cart`
-    );
+    showSnackbar(`${product.name || product.title} added to cart`, "#10B981");
   };
 
   const handleRemoveFromCart = (product) => {
     removeFromCart(product._id || product.id);
-    Alert.alert(
-      "Removed from Cart",
-      `${product.name || product.title} has been removed from your cart`
-    );
+    showSnackbar(`${product.name || product.title} removed from cart`, "#EF4444");
   };
 
   // Inventory and admin functions removed in user view
@@ -151,6 +155,17 @@ const ProductManagement = ({
     const cartItem = getCartItem(product._id || product.id);
     const productId = product._id || product.id;
     const favorited = isInWishlist(productId);
+
+    // Calculate discount percentage
+    const discount = product.maxSellingPrice && product.maxSellingPrice > product.price
+      ? Math.round(((product.maxSellingPrice - product.price) / product.maxSellingPrice) * 100)
+      : null;
+
+    // Get stock availability
+    const stock = product.stock || product.units || 0;
+    const sold = product.sold || 0;
+    const isLowStock = stock > 0 && stock < 5;
+    const isOutOfStock = stock === 0;
 
     return (
       <Pressable
@@ -162,14 +177,46 @@ const ProductManagement = ({
           {/* Enhanced Product Image */}
           <View style={styles.imageContainer}>
             <Image
-              source={{ uri: product.image || product.images?.[0] }}
+              source={{ uri: product.image || product.images?.[0] || 'https://via.placeholder.com/200' }}
               style={styles.productImage}
               resizeMode="cover"
             />
+            
+            {/* Discount Badge */}
+            {discount && (
+              <View style={styles.discountBadge}>
+                <Text style={styles.discountBadgeText}>{discount}% OFF</Text>
+              </View>
+            )}
+
+            {/* Recommended Badge - positioned below discount if both exist */}
+            {product.recommended && (
+              <View style={[
+                styles.recommendedBadge,
+                discount && styles.recommendedBadgeOffset
+              ]}>
+                <Ionicons name="star" size={10} color="#FFFFFF" />
+                <Text style={styles.recommendedBadgeText}>Featured</Text>
+              </View>
+            )}
+
+            {/* Stock Status Badge */}
+            {isOutOfStock && (
+              <View style={styles.outOfStockBadge}>
+                <Text style={styles.outOfStockText}>Out of Stock</Text>
+              </View>
+            )}
+            {isLowStock && !isOutOfStock && (
+              <View style={styles.lowStockBadge}>
+                <Text style={styles.lowStockText}>Low Stock</Text>
+              </View>
+            )}
+
             {/* Wishlist Heart */}
             <TouchableOpacity
               style={[styles.wishlistButton, favorited ? styles.wishlistButtonActive : null]}
-              onPress={() => {
+              onPress={(e) => {
+                e.stopPropagation();
                 if (favorited) {
                   removeFromWishlist(productId);
                 } else {
@@ -180,35 +227,97 @@ const ProductManagement = ({
             >
               <Ionicons name={favorited ? 'heart' : 'heart-outline'} size={18} color={favorited ? '#EF4444' : '#111827'} />
             </TouchableOpacity>
-
-            {/* Badges removed for user-facing view (stock / cart count hidden) */}
           </View>
 
           {/* Enhanced Product Info */}
           <View style={styles.productInfo}>
-            <Text style={styles.productName} numberOfLines={2}>
+            {/* Brand */}
+            {product.brand && (
+              <Text style={styles.brandText} numberOfLines={1}>
+                {product.brand}
+              </Text>
+            )}
+
+            {/* Product Name - force single line to reduce height */}
+            <Text style={styles.productName} numberOfLines={1} ellipsizeMode="tail">
               {product.name || product.title}
             </Text>
 
+            {/* Category badge removed to eliminate separator and save space */}
+
+            {/* Price and Rating Container */}
             <View style={styles.priceContainer}>
-              <Text style={styles.price}>{formatPrice(product.price)}</Text>
+              <View style={styles.priceWrapper}>
+                <Text style={styles.price}>{formatPrice(product.price)}</Text>
+                {product.maxSellingPrice && product.maxSellingPrice > product.price && (
+                  <Text style={styles.originalPrice}>
+                    {formatPrice(product.maxSellingPrice)}
+                  </Text>
+                )}
+              </View>
               <View style={styles.ratingContainer}>
                 <Ionicons name="star" size={12} color="#F59E0B" />
                 <Text style={styles.rating}>
-                  {product.rating || product.averageRating || 0}
+                  {(product.rating || product.averageRating || 0).toFixed(1)}
                 </Text>
+                {(product.totalRatings || 0) > 0 && (
+                  <Text style={styles.ratingCount}>
+                    ({product.totalRatings})
+                  </Text>
+                )}
               </View>
             </View>
 
-            {/* Action buttons: Add to Cart and Buy Now (larger touch targets) */}
+            {/* Stock and Sold Info */}
+            <View style={styles.stockInfoContainer}>
+              {stock > 0 && (
+                <View style={styles.stockInfo}>
+                  <Ionicons name="cube-outline" size={12} color="#10B981" />
+                  <Text style={styles.stockInfoText}>{stock} in stock</Text>
+                </View>
+              )}
+              {sold > 0 && (
+                <View style={styles.soldInfo}>
+                  <Ionicons name="checkmark-circle-outline" size={12} color="#6B7280" />
+                  <Text style={styles.soldInfoText}>{sold} sold</Text>
+                </View>
+              )}
+            </View>
+
+            {/* Action buttons: Add to Cart */}
             <View style={styles.actionButtonsRow}>
-              <TouchableOpacity
-                style={styles.addToCartButton}
-                onPress={() => handleAddToCart(product)}
-                activeOpacity={0.85}
-              >
-                <Text style={styles.addToCartButtonText}>Add to Cart</Text>
-              </TouchableOpacity>
+              {isInCartItem ? (
+                <TouchableOpacity
+                  style={[styles.removeFromCartButton]}
+                  onPress={() => handleRemoveFromCart(product)}
+                  activeOpacity={0.85}
+                >
+                  <Ionicons name="trash-outline" size={16} color="#FFFFFF" />
+                  <Text style={styles.removeFromCartButtonText}>Remove from Cart</Text>
+                </TouchableOpacity>
+              ) : (
+                <TouchableOpacity
+                  style={[
+                    styles.addToCartButton,
+                    isOutOfStock && styles.addToCartButtonDisabled
+                  ]}
+                  onPress={() => !isOutOfStock && handleAddToCart(product)}
+                  activeOpacity={0.85}
+                  disabled={isOutOfStock}
+                >
+                  <Ionicons 
+                    name={isOutOfStock ? "close-circle" : "cart-outline"} 
+                    size={16} 
+                    color={isOutOfStock ? "#9CA3AF" : "#0B63D6"} 
+                  />
+                  <Text style={[
+                    styles.addToCartButtonText,
+                    isOutOfStock && styles.addToCartButtonTextDisabled
+                  ]}>
+                    {isOutOfStock ? "Out of Stock" : "Add to Cart"}
+                  </Text>
+                </TouchableOpacity>
+              )}
             </View>
           </View>
         </Card>
@@ -472,6 +581,16 @@ const ProductManagement = ({
           </View>
         </View>
       </Modal>
+
+      {/* Snackbar feedback */}
+      <Snackbar
+        visible={snackbarVisible}
+        onDismiss={() => setSnackbarVisible(false)}
+        duration={2000}
+        style={{ backgroundColor: snackbarColor }}
+      >
+        {snackbarMessage}
+      </Snackbar>
     </View>
   );
 };
@@ -563,20 +682,74 @@ const styles = StyleSheet.create({
     width: "100%",
     height: "100%",
   },
+  discountBadge: {
+    position: 'absolute',
+    top: 8,
+    left: 8,
+    backgroundColor: '#EF4444',
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    borderRadius: 6,
+    zIndex: 2,
+  },
+  discountBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  recommendedBadge: {
+    position: 'absolute',
+    top: 8,
+    left: 8,
+    backgroundColor: '#F59E0B',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    borderRadius: 6,
+    gap: 3,
+    zIndex: 2,
+  },
+  recommendedBadgeOffset: {
+    top: 32, // Position below discount badge
+  },
+  recommendedBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 9,
+    fontWeight: '700',
+  },
+  outOfStockBadge: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+  },
+  outOfStockText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  lowStockBadge: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: 'rgba(245, 158, 11, 0.9)',
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+  },
+  lowStockText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '600',
+  },
   inactiveOverlay: {
     position: "absolute",
-
-    wishlistButton: {
-      position: 'absolute',
-      top: 8,
-      right: 8,
-      backgroundColor: 'rgba(0,0,0,0.35)',
-      padding: 8,
-      borderRadius: 20,
-      justifyContent: 'center',
-      alignItems: 'center',
-      elevation: 3,
-    },
     top: 0,
     left: 0,
     right: 0,
@@ -602,6 +775,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(0,0,0,0.06)',
     elevation: 3,
+    zIndex: 2,
   },
   wishlistButtonActive: {
     backgroundColor: '#FFFFFF',
@@ -624,31 +798,86 @@ const styles = StyleSheet.create({
   productInfo: {
     padding: 12,
   },
+  brandText: {
+    fontSize: 11,
+    color: "#6B7280",
+    fontWeight: "500",
+    marginBottom: 4,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
   productName: {
     fontSize: 14,
     fontWeight: "600",
     color: "#1F2937",
-    marginBottom: 8,
+    marginBottom: 2,
+    lineHeight: 16,
+  },
+  categoryBadgeContainer: {
+    display: 'none',
   },
   priceContainer: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "center",
+    alignItems: "flex-start",
     marginBottom: 8,
+  },
+  priceWrapper: {
+    flex: 1,
   },
   price: {
     fontSize: 16,
     fontWeight: "bold",
     color: "#007BFF",
   },
+  originalPrice: {
+    fontSize: 12,
+    color: "#9CA3AF",
+    textDecorationLine: "line-through",
+    marginTop: 2,
+  },
   ratingContainer: {
     flexDirection: "row",
     alignItems: "center",
+    flexWrap: 'wrap',
   },
   rating: {
     fontSize: 12,
     color: "#6B7280",
     marginLeft: 2,
+    fontWeight: "600",
+  },
+  ratingCount: {
+    fontSize: 10,
+    color: "#9CA3AF",
+    marginLeft: 2,
+  },
+  stockInfoContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 8,
+    flexWrap: 'wrap',
+  },
+  stockInfo: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  stockInfoText: {
+    fontSize: 11,
+    color: "#10B981",
+    fontWeight: "500",
+  },
+  soldInfo: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  soldInfoText: {
+    fontSize: 11,
+    color: "#6B7280",
+    fontWeight: "500",
   },
   statsContainer: {
     flexDirection: "row",
@@ -696,10 +925,38 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 6,
+    flexDirection: "row",
+    gap: 6,
+  },
+  removeFromCartButton: {
+    width: "100%",
+    backgroundColor: "#EF4444",
+    borderWidth: 1,
+    borderColor: "#EF4444",
+    paddingVertical: 12,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 6,
+    flexDirection: "row",
+    gap: 6,
+  },
+  addToCartButtonDisabled: {
+    backgroundColor: "#F9FAFB",
+    borderColor: "#E5E7EB",
   },
   addToCartButtonText: {
     color: "#0B63D6",
     fontWeight: "700",
+    fontSize: 13,
+  },
+  removeFromCartButtonText: {
+    color: "#FFFFFF",
+    fontWeight: "700",
+    fontSize: 13,
+  },
+  addToCartButtonTextDisabled: {
+    color: "#9CA3AF",
   },
   buyNowButton: {
     width: "100%",
@@ -930,3 +1187,4 @@ const styles = StyleSheet.create({
 });
 
 export default ProductManagement;
+

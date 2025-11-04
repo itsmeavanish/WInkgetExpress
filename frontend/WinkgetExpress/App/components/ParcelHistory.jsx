@@ -1,26 +1,78 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, FlatList, Alert, RefreshControl } from 'react-native';
+import React, { useState, useEffect, useMemo } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, FlatList, Alert, RefreshControl, Modal } from 'react-native';
 import { Colors, Spacing, Radius } from '../constants/colors';
 import LoadingOverlay from './LoadingOverlay';
 import { getParcelHistory, testConnection } from '../services/parcelService';
 import { listTransportByUser } from '../services/transportService';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../context/AuthContext';
+import { Ionicons } from '@expo/vector-icons';
 
 const STATUS_CONFIG = {
     pending: { label: 'Pending', color: '#FFB366', icon: '⏳' }, // Light orange
     accepted: { label: 'Accepted', color: '#86EFAC', icon: '✅' }, // Light green
     in_transit: { label: 'In Transit', color: Colors.primary, icon: '🚚' },
+    in_progress: { label: 'In Progress', color: Colors.primary, icon: '🚗' }, // For transport
     delivered: { label: 'Delivered', color: Colors.success || '#34C759', icon: '📦' },
+    completed: { label: 'Completed', color: Colors.success || '#34C759', icon: '🏁' }, // For transport
     cancelled: { label: 'Cancelled', color: Colors.error || '#FF3B30', icon: '❌' }
 };
+
+// Filter options for parcel history
+const PARCEL_FILTERS = [
+    { label: 'All', value: 'all' },
+    { label: 'Local Parcel', value: 'Local Parcel' },
+    { label: 'Truck Booking', value: 'Truck Booking' },
+    { label: 'All India Parcel', value: 'All India Parcel' },
+];
+
+// Filter options for transport history
+const TRANSPORT_FILTERS = [
+    { label: 'All', value: 'all' },
+    { label: 'Bike Ride', value: 'Bike Ride' },
+    { label: 'Cab Booking', value: 'Cab Booking' },
+];
 
 export default function ParcelHistory({ serviceType = 'parcel' }) {
     const [parcels, setParcels] = useState([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
+    const [selectedFilter, setSelectedFilter] = useState('all');
+    const [dropdownVisible, setDropdownVisible] = useState(false);
     const router = useRouter();
     const { user } = useAuth?.() || {};
+    
+    const isTransport = serviceType === 'transport' || serviceType === 'cab' || serviceType === 'bike';
+    const filters = isTransport ? TRANSPORT_FILTERS : PARCEL_FILTERS;
+    
+    // Filter parcels based on selected filter
+    const filteredParcels = useMemo(() => {
+        if (selectedFilter === 'all') {
+            return parcels;
+        }
+        return parcels.filter(item => {
+            // Primary filter: match by serviceName
+            if (item.serviceName === selectedFilter) {
+                return true;
+            }
+            // Backward compatibility: for transport history, also match by vehicleType
+            if (isTransport) {
+                if (selectedFilter === 'Bike Ride' && item.vehicleType === 'bike') {
+                    return true;
+                }
+                if (selectedFilter === 'Cab Booking' && item.vehicleType === 'cab') {
+                    return true;
+                }
+            }
+            // Backward compatibility: for parcel history, also match by vehicleType
+            if (!isTransport) {
+                if (selectedFilter === 'Truck Booking' && item.vehicleType === 'truck') {
+                    return true;
+                }
+            }
+            return false;
+        });
+    }, [parcels, selectedFilter, isTransport]);
 
     const loadHistory = async (showRefresh = false) => {
         try {
@@ -43,25 +95,53 @@ export default function ParcelHistory({ serviceType = 'parcel' }) {
                 const uid = user?.id || user?._id;
                 if (!uid) throw new Error('User not found');
                 const data = await listTransportByUser(uid);
-                setParcels((data.transports || []).map((t) => ({
-                    _id: t._id,
-                    pickup: t.pickup,
-                    delivery: { address: t.destination?.address },
-                    receiverName: '-',
-                    receiverContact: '-',
-                    package: { name: t.vehicleType, size: '—' },
-                    fareEstimate: t.fareEstimate,
-                    vehicleType: t.vehicleType,
-                    status: mapTransportStatus(t.status),
-                    createdAt: t.createdAt,
-                })));
+                setParcels((data.transports || []).map((t) => {
+                    // Preserve exact status from database - only normalize if missing
+                    let status = t.status;
+                    if (!status || status.trim() === '') {
+                        // Only fallback to boolean field if status is completely missing
+                        if (t.rideAccepted) {
+                            status = 'accepted';
+                        } else {
+                            status = 'pending';
+                        }
+                    } else {
+                        // Preserve exact status from database (trim whitespace but keep value)
+                        status = status.trim();
+                    }
+                    
+                    return {
+                        _id: t._id,
+                        pickup: t.pickup,
+                        delivery: { address: t.destination?.address },
+                        receiverName: '-',
+                        receiverContact: '-',
+                        package: { name: t.vehicleType, size: '—' },
+                        fareEstimate: t.fareEstimate,
+                        vehicleType: t.vehicleType,
+                        serviceName: t.serviceName,
+                        status: status, // Use exact status from DB
+                        createdAt: t.createdAt,
+                    };
+                }));
             } else {
                 const data = await getParcelHistory(serviceType);
                 const normalized = (data.parcels || []).map((p) => {
-                    if (p.accepted && p.status !== 'accepted') {
-                        return { ...p, status: 'accepted' };
+                    // Preserve exact status from database - only normalize if missing
+                    let status = p.status;
+                    if (!status || status.trim() === '') {
+                        // Only fallback to boolean field if status is completely missing
+                        if (p.accepted) {
+                            status = 'accepted';
+                        } else {
+                            status = 'pending';
+                        }
+                    } else {
+                        // Preserve exact status from database (trim whitespace but keep value)
+                        status = status.trim();
                     }
-                    return p;
+                    
+                    return { ...p, status: status };
                 });
                 setParcels(normalized);
             }
@@ -76,6 +156,7 @@ export default function ParcelHistory({ serviceType = 'parcel' }) {
 
     useEffect(() => {
         loadHistory();
+        setSelectedFilter('all'); // Reset filter when serviceType changes
     }, [serviceType]);
 
     const onRefresh = () => {
@@ -94,11 +175,7 @@ export default function ParcelHistory({ serviceType = 'parcel' }) {
         return STATUS_CONFIG[status] || STATUS_CONFIG.pending;
     };
 
-    function mapTransportStatus(s) {
-        if (s === 'in_progress') return 'in_transit';
-        if (s === 'completed') return 'delivered';
-        return s;
-    }
+    // Removed mapTransportStatus - now preserving exact status from database
 
     const formatDate = (dateString) => {
         const date = new Date(dateString);
@@ -134,7 +211,7 @@ export default function ParcelHistory({ serviceType = 'parcel' }) {
                     </Text>
                     {isTransport ? (
                         <Text style={styles.packageText}>
-                            {item.vehicleType?.toUpperCase()} • ₹{item.fareEstimate}
+                            {item.vehicleType?.toUpperCase()} • ₹{typeof item.fareEstimate === 'number' ? item.fareEstimate.toFixed(2) : item.fareEstimate}
                         </Text>
                     ) : (
                         <>
@@ -142,7 +219,7 @@ export default function ParcelHistory({ serviceType = 'parcel' }) {
                                 To: {item.receiverName} • {item.receiverContact}
                             </Text>
                             <Text style={styles.packageText}>
-                                {item.package?.name} ({item.package?.size}) • ₹{item.fareEstimate}
+                                {item.package?.name} ({item.package?.size}) • ₹{typeof item.fareEstimate === 'number' ? item.fareEstimate.toFixed(2) : item.fareEstimate}
                             </Text>
                         </>
                     )}
@@ -151,9 +228,9 @@ export default function ParcelHistory({ serviceType = 'parcel' }) {
                 <View style={styles.parcelFooter}>
                     <Text style={styles.dateText}>{formatDate(item.createdAt)}</Text>
                     <Text style={styles.vehicleText}>
-                        {item.vehicleType === 'truck' && item.vehicleSubType 
+                        {item.serviceName || (item.vehicleType === 'truck' && item.vehicleSubType 
                             ? item.vehicleSubType 
-                            : item.vehicleType}
+                            : item.vehicleType)}
                     </Text>
                 </View>
             </TouchableOpacity>
@@ -170,14 +247,71 @@ export default function ParcelHistory({ serviceType = 'parcel' }) {
         </View>
     );
 
+    const selectedFilterLabel = filters.find(f => f.value === selectedFilter)?.label || 'All';
+
     if (loading) {
         return <LoadingOverlay visible={true} />;
     }
 
     return (
         <View style={styles.container}>
+            {/* Filter Dropdown Button */}
+            <View style={styles.filterContainer}>
+                <TouchableOpacity
+                    style={styles.filterButton}
+                    onPress={() => setDropdownVisible(true)}
+                    activeOpacity={0.7}
+                >
+                    <Ionicons name="filter-outline" size={18} color={Colors.primary} />
+                    <Text style={styles.filterButtonText}>{selectedFilterLabel}</Text>
+                    <Ionicons name="chevron-down" size={16} color={Colors.mutedText} />
+                </TouchableOpacity>
+            </View>
+
+            {/* Dropdown Modal */}
+            <Modal
+                visible={dropdownVisible}
+                transparent={true}
+                animationType="fade"
+                onRequestClose={() => setDropdownVisible(false)}
+            >
+                <TouchableOpacity
+                    style={styles.modalOverlay}
+                    activeOpacity={1}
+                    onPress={() => setDropdownVisible(false)}
+                >
+                    <View style={styles.dropdownContainer}>
+                        {filters.map((filter, index) => (
+                            <TouchableOpacity
+                                key={filter.value}
+                                style={[
+                                    styles.dropdownItem,
+                                    selectedFilter === filter.value && styles.dropdownItemActive,
+                                    index === filters.length - 1 && styles.dropdownItemLast
+                                ]}
+                                onPress={() => {
+                                    setSelectedFilter(filter.value);
+                                    setDropdownVisible(false);
+                                }}
+                                activeOpacity={0.7}
+                            >
+                                <Text style={[
+                                    styles.dropdownItemText,
+                                    selectedFilter === filter.value && styles.dropdownItemTextActive
+                                ]}>
+                                    {filter.label}
+                                </Text>
+                                {selectedFilter === filter.value && (
+                                    <Ionicons name="checkmark" size={20} color={Colors.primary} />
+                                )}
+                            </TouchableOpacity>
+                        ))}
+                    </View>
+                </TouchableOpacity>
+            </Modal>
+
             <FlatList
-                data={parcels}
+                data={filteredParcels}
                 keyExtractor={(item) => item._id}
                 renderItem={renderParcelItem}
                 contentContainerStyle={styles.listContainer}
@@ -198,79 +332,177 @@ export default function ParcelHistory({ serviceType = 'parcel' }) {
 
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: Colors.background },
-    listContainer: { padding: Spacing.lg },
+    filterContainer: {
+        paddingHorizontal: Spacing.lg,
+        paddingVertical: Spacing.md,
+        borderBottomWidth: 1,
+        borderBottomColor: '#E5E7EB',
+        backgroundColor: Colors.background,
+    },
+    filterButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#fff',
+        borderRadius: 12,
+        paddingHorizontal: Spacing.md,
+        paddingVertical: Spacing.sm,
+        borderWidth: 1,
+        borderColor: '#E5E7EB',
+        gap: 8,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.05,
+        shadowRadius: 2,
+        elevation: 2,
+    },
+    filterButtonText: {
+        flex: 1,
+        fontSize: 14,
+        fontWeight: '600',
+        color: Colors.text,
+    },
+    modalOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0, 0, 0, 0.5)',
+        justifyContent: 'flex-start',
+        paddingTop: 80,
+        paddingHorizontal: Spacing.lg,
+    },
+    dropdownContainer: {
+        backgroundColor: '#fff',
+        borderRadius: 12,
+        paddingVertical: Spacing.xs,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.15,
+        shadowRadius: 8,
+        elevation: 8,
+        borderWidth: 1,
+        borderColor: '#E5E7EB',
+    },
+    dropdownItem: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: Spacing.lg,
+        paddingVertical: Spacing.md,
+        borderBottomWidth: 1,
+        borderBottomColor: '#F3F4F6',
+    },
+    dropdownItemLast: {
+        borderBottomWidth: 0,
+    },
+    dropdownItemActive: {
+        backgroundColor: 'rgba(22, 163, 74, 0.05)',
+    },
+    dropdownItemText: {
+        fontSize: 15,
+        fontWeight: '600',
+        color: Colors.text,
+    },
+    dropdownItemTextActive: {
+        color: Colors.primary,
+        fontWeight: '700',
+    },
+    listContainer: { paddingHorizontal: 0, paddingTop: 0, paddingBottom: Spacing.lg },
     parcelCard: {
         backgroundColor: '#fff',
         borderRadius: Radius.lg,
         padding: Spacing.lg,
+        marginHorizontal: Spacing.lg,
         marginBottom: Spacing.md,
         borderWidth: 1,
-        borderColor: Colors.border,
-        shadowColor: '#333333',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.1,
-        shadowRadius: 4,
-        elevation: 2
+        borderColor: '#E5E7EB',
+        shadowColor: Colors.primary,
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.12,
+        shadowRadius: 8,
+        elevation: 4
     },
     parcelHeader: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: Spacing.sm
+        marginBottom: Spacing.md,
+        paddingBottom: Spacing.sm,
+        borderBottomWidth: 1,
+        borderBottomColor: '#F3F4F6'
     },
     parcelId: {
-        fontSize: 16,
-        fontWeight: '700',
-        color: Colors.text
+        fontSize: 17,
+        fontWeight: '800',
+        color: Colors.text,
+        letterSpacing: 0.3
     },
     statusBadge: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: Spacing.sm,
-        paddingVertical: 4,
-        borderRadius: Radius.md
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+        borderRadius: 20,
+        borderWidth: 0,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.1,
+        shadowRadius: 2,
+        elevation: 2
     },
     statusIcon: {
-        fontSize: 12,
-        marginRight: 4,
-        color: '#374151' // Dark gray for better contrast
+        fontSize: 14,
+        marginRight: 5,
+        color: '#1F2937'
     },
     statusText: {
-        color: '#374151', // Dark gray for better contrast with light colors
-        fontWeight: '600',
-        fontSize: 11
+        color: '#1F2937',
+        fontWeight: '700',
+        fontSize: 12,
+        letterSpacing: 0.2
     },
     parcelDetails: {
-        marginBottom: Spacing.sm
+        marginBottom: Spacing.md,
+        paddingLeft: 2
     },
     routeText: {
-        fontSize: 14,
-        fontWeight: '600',
+        fontSize: 15,
+        fontWeight: '700',
         color: Colors.text,
-        marginBottom: 4
+        marginBottom: 6,
+        lineHeight: 20
     },
     receiverText: {
-        fontSize: 12,
+        fontSize: 13,
         color: Colors.mutedText,
-        marginBottom: 2
+        marginBottom: 4,
+        fontWeight: '500'
     },
     packageText: {
-        fontSize: 12,
-        color: Colors.mutedText
+        fontSize: 13,
+        color: Colors.text,
+        fontWeight: '600'
     },
     parcelFooter: {
         flexDirection: 'row',
         justifyContent: 'space-between',
-        alignItems: 'center'
+        alignItems: 'center',
+        paddingTop: Spacing.sm,
+        borderTopWidth: 1,
+        borderTopColor: '#F3F4F6',
+        marginTop: Spacing.sm
     },
     dateText: {
-        fontSize: 11,
-        color: Colors.mutedText
+        fontSize: 12,
+        color: Colors.mutedText,
+        fontWeight: '500'
     },
     vehicleText: {
-        fontSize: 11,
-        color: Colors.mutedText,
-        textTransform: 'capitalize'
+        fontSize: 12,
+        color: Colors.primary,
+        fontWeight: '700',
+        textTransform: 'capitalize',
+        backgroundColor: 'rgba(22, 163, 74, 0.1)',
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 12
     },
     emptyState: {
         flex: 1,

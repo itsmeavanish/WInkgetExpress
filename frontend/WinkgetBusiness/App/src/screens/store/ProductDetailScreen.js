@@ -13,6 +13,9 @@ import {
   Share,
   StatusBar,
   SafeAreaView,
+  Modal,
+  ActivityIndicator,
+  Platform,
 } from "react-native";
 import {
   Card,
@@ -21,12 +24,16 @@ import {
   Button,
   Divider,
   Badge,
+  TextInput,
+  Snackbar,
 } from "react-native-paper";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { useCart } from "../../context/CartContext";
 import { useWishlist } from "../../context/WishlistContext";
+import { useAuth } from "../../context/AuthContext";
 import { productService } from "../../services/productService";
+import { reviewService } from "../../services/reviewService";
 import FeaturedSection from "../../components/store/FeaturedSection";
 
 const { width, height } = Dimensions.get("window");
@@ -35,6 +42,7 @@ const ProductDetailScreen = ({ route, navigation }) => {
   const { product } = route.params;
   const { addToCart, removeFromCart, isInCart, getCartItem } = useCart();
   const { isInWishlist, addToWishlist, removeFromWishlist } = useWishlist();
+  const { isAuthenticated, user } = useAuth();
 
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);
@@ -44,7 +52,7 @@ const ProductDetailScreen = ({ route, navigation }) => {
   const [similarProducts, setSimilarProducts] = useState([]);
   const [featuredProducts, setFeaturedProducts] = useState([]);
   const [loadingProducts, setLoadingProducts] = useState(false);
-  
+
   // Reviews state
   const [reviews, setReviews] = useState([]);
   const [reviewStats, setReviewStats] = useState({
@@ -58,11 +66,33 @@ const ProductDetailScreen = ({ route, navigation }) => {
       1: 4
     }
   });
+  const [showReviewModal, setShowReviewModal] = useState(false);
+  const [showSizeGuideModal, setShowSizeGuideModal] = useState(false);
+  const [reviewForm, setReviewForm] = useState({
+    rating: 5,
+    title: "",
+    comment: "",
+    images: [],
+  });
+  const [submittingReview, setSubmittingReview] = useState(false);
+
+  // Snackbar feedback for cart actions
+  const [snackbarVisible, setSnackbarVisible] = useState(false);
+  const [snackbarMessage, setSnackbarMessage] = useState("");
+  const [snackbarColor, setSnackbarColor] = useState("#10B981");
+
+  const showSnackbar = (message, color = "#10B981") => {
+    setSnackbarMessage(message);
+    setSnackbarColor(color);
+    setSnackbarVisible(true);
+  };
+
   
+
   const productId = product._id || product.id;
   const isFavorited = isInWishlist(productId);
   // Extract vendorId - handle both object (populated) and string cases
-  const vendorId = product.vendorRef 
+  const vendorId = product.vendorRef
     ? (typeof product.vendorRef === 'object' ? product.vendorRef._id || product.vendorRef.id : product.vendorRef)
     : (product.vendorId || null);
 
@@ -102,42 +132,20 @@ const ProductDetailScreen = ({ route, navigation }) => {
 
       if (quantityDifference > 0) {
         addToCart(product, quantityDifference);
-        Alert.alert(
-          "Cart Updated",
-          `Added ${quantityDifference} more ${
-            product.title || product.name
-          } to your cart`,
-          [{ text: "OK" }]
-        );
+        showSnackbar(`Added ${quantityDifference} more to cart`, "#10B981");
       } else if (quantityDifference < 0) {
         const removeQuantity = Math.abs(quantityDifference);
         for (let i = 0; i < removeQuantity; i++) {
           removeFromCart(product._id);
         }
-        Alert.alert(
-          "Cart Updated",
-          `Removed ${removeQuantity} ${
-            product.title || product.name
-          } from your cart`,
-          [{ text: "OK" }]
-        );
+        showSnackbar(`Removed ${removeQuantity} from cart`, "#EF4444");
       } else {
-        Alert.alert(
-          "Cart Updated",
-          `Cart quantity is already set to ${quantity}`,
-          [{ text: "OK" }]
-        );
+        showSnackbar(`Cart quantity already ${quantity}`, "#6B7280");
       }
     } else {
       // Add new item to cart
       addToCart(product, quantity);
-      Alert.alert(
-        "Added to Cart",
-        `${quantity}x ${
-          product.title || product.name
-        } has been added to your cart`,
-        [{ text: "OK" }]
-      );
+      showSnackbar(`${quantity} added to cart`, "#10B981");
     }
   };
 
@@ -152,9 +160,8 @@ const ProductDetailScreen = ({ route, navigation }) => {
   const handleShare = async () => {
     try {
       await Share.share({
-        message: `Check out this amazing product: ${
-          product.title || product.name
-        } - ${formatPrice(product.price)}`,
+        message: `Check out this amazing product: ${product.title || product.name
+          } - ${formatPrice(product.price)}`,
         url: product.images?.[0] || product.image,
       });
     } catch (error) {
@@ -188,6 +195,100 @@ const ProductDetailScreen = ({ route, navigation }) => {
       "View Promotions",
       "View promotions functionality will be implemented here"
     );
+  };
+
+  const handleSubmitReview = async () => {
+    if (!reviewForm.rating || !reviewForm.comment.trim()) {
+      Alert.alert("Error", "Please provide a rating and comment");
+      return;
+    }
+
+    try {
+      setSubmittingReview(true);
+      // Require authentication to submit reviews
+      if (!isAuthenticated) {
+        Alert.alert("Sign in required", "Please sign in to submit a review.", [
+          { text: "Cancel", style: "cancel" },
+          { text: "Sign In", onPress: () => navigation.navigate("Login") },
+        ]);
+        setSubmittingReview(false);
+        return;
+      }
+
+      // Validate productId before sending
+      const objectIdPattern = /^[0-9a-fA-F]{24}$/;
+      if (!productId || !objectIdPattern.test(String(productId))) {
+        Alert.alert("Error", "Invalid product. Can't submit review for this item.");
+        setSubmittingReview(false);
+        return;
+      }
+
+      const reviewData = {
+        productId: productId,
+        rating: reviewForm.rating,
+        title: reviewForm.title.trim(),
+        comment: reviewForm.comment.trim(),
+        images: reviewForm.images,
+      };
+
+      const response = await reviewService.createReview(reviewData);
+
+      if (response.success) {
+        Alert.alert("Success", "Your review has been submitted successfully!");
+        setShowReviewModal(false);
+        setReviewForm({ rating: 5, title: "", comment: "", images: [] });
+
+        // Refresh reviews
+        const reviewsResponse = await reviewService.getProductReviews(productId);
+        if (reviewsResponse.success && reviewsResponse.data) {
+          const transformedReviews = (reviewsResponse.data.reviews || []).map((review) => ({
+            id: review._id || review.id,
+            userName: review.userId?.name || "Anonymous User",
+            userAvatar: review.userId?.avatar || null,
+            rating: review.rating,
+            title: review.title || "",
+            comment: review.comment || "",
+            date: review.createdAt || new Date().toISOString(),
+            isVerified: review.isVerified || false,
+            helpful: review.helpful || 0,
+            images: review.images || [],
+          }));
+
+          setReviews(transformedReviews);
+
+          if (reviewsResponse.data.stats) {
+            setReviewStats({
+              average: parseFloat(reviewsResponse.data.stats.averageRating) || 0,
+              total: reviewsResponse.data.stats.totalRatings || 0,
+              distribution: reviewsResponse.data.stats.distribution || {
+                5: 0, 4: 0, 3: 0, 2: 0, 1: 0,
+              },
+            });
+          }
+        }
+      }
+    } catch (error) {
+      console.error("Error submitting review:", error);
+      // Friendly messages for known error shapes
+      if (error.isAuthError || error.status === 401) {
+        Alert.alert("Sign in required", error.message || "Please sign in to submit a review.", [
+          { text: "Cancel", style: "cancel" },
+          { text: "Sign In", onPress: () => navigation.navigate("Login") },
+        ]);
+      } else if (error.isClientValidation || error.status === 400) {
+        Alert.alert("Invalid request", error.message || "Please check your review and try again.");
+      } else if (error.status === 404) {
+        Alert.alert(
+          "Service unavailable", 
+          "Review service is currently unavailable. Please try again later or contact support if the problem persists."
+        );
+      } else {
+        const errorMessage = error.message || error.response?.data?.message || "Failed to submit review. Please try again.";
+        Alert.alert("Error", errorMessage);
+      }
+    } finally {
+      setSubmittingReview(false);
+    }
   };
 
   const handleQuantityChange = (change) => {
@@ -249,7 +350,7 @@ const ProductDetailScreen = ({ route, navigation }) => {
         setFeaturedProducts([]);
         return;
       }
-      
+
       // Validate ObjectId format (24 hex characters)
       const objectIdPattern = /^[0-9a-fA-F]{24}$/;
       if (!objectIdPattern.test(vendorIdString)) {
@@ -258,7 +359,7 @@ const ProductDetailScreen = ({ route, navigation }) => {
         setFeaturedProducts([]);
         return;
       }
-      
+
       console.log('📦 Fetching products for vendorId:', vendorIdString);
       try {
         setLoadingProducts(true);
@@ -271,13 +372,13 @@ const ProductDetailScreen = ({ route, navigation }) => {
 
         const allProducts = response.products || response.data?.products || [];
         const currentProductId = String(productId);
-        
+
         // Filter out current product and get similar products (same category) - limit to 6 for 2x3 grid
         const similar = allProducts
           .filter(p => {
             const pId = String(p._id || p.id);
-            return pId !== currentProductId && 
-                   (p.category === product.category || p.subcategory === product.subcategory);
+            return pId !== currentProductId &&
+              (p.category === product.category || p.subcategory === product.subcategory);
           })
           .slice(0, 6);
 
@@ -340,8 +441,8 @@ const ProductDetailScreen = ({ route, navigation }) => {
 
         {/* Image Thumbnails */}
         {images.length > 1 && (
-          <ScrollView 
-            horizontal 
+          <ScrollView
+            horizontal
             showsHorizontalScrollIndicator={false}
             style={styles.thumbnailsContainer}
             contentContainerStyle={styles.thumbnailsContent}
@@ -386,7 +487,7 @@ const ProductDetailScreen = ({ route, navigation }) => {
       )}
 
       {/* Rating */}
-      <TouchableOpacity 
+      <TouchableOpacity
         style={styles.ratingSection}
         onPress={() => Alert.alert("Reviews", `${product.totalRatings || 0} reviews`)}
         activeOpacity={0.7}
@@ -394,17 +495,17 @@ const ProductDetailScreen = ({ route, navigation }) => {
         <View style={styles.starsContainer}>
           {[...Array(5)].map((_, i) => {
             const rating = product.averageRating || 0;
-            const starType = i < Math.floor(rating) 
-              ? "star" 
-              : i < rating 
-                ? "star-half" 
+            const starType = i < Math.floor(rating)
+              ? "star"
+              : i < rating
+                ? "star-half"
                 : "star-outline";
             return (
-              <Ionicons 
-                key={i} 
-                name={starType} 
-                size={16} 
-                color={starType === "star-outline" ? "#D1D5DB" : "#F59E0B"} 
+              <Ionicons
+                key={i}
+                name={starType}
+                size={16}
+                color={starType === "star-outline" ? "#D1D5DB" : "#F59E0B"}
               />
             );
           })}
@@ -429,7 +530,7 @@ const ProductDetailScreen = ({ route, navigation }) => {
                 {Math.round(
                   ((product.maxSellingPrice - product.price) /
                     product.maxSellingPrice) *
-                    100
+                  100
                 )}% OFF
               </Text>
             </View>
@@ -455,8 +556,8 @@ const ProductDetailScreen = ({ route, navigation }) => {
           <Text style={styles.selectedOptionText}>{selectedColor}</Text>
         )}
       </View>
-      <ScrollView 
-        horizontal 
+      <ScrollView
+        horizontal
         showsHorizontalScrollIndicator={false}
         style={styles.colorsContainer}
       >
@@ -485,8 +586,8 @@ const ProductDetailScreen = ({ route, navigation }) => {
     <View style={styles.optionSection}>
       <View style={styles.optionHeader}>
         <Text style={styles.optionLabel}>SIZE</Text>
-        <TouchableOpacity 
-          onPress={() => Alert.alert("Size Guide", "Size guide coming soon")}
+        <TouchableOpacity
+          onPress={() => setShowSizeGuideModal(true)}
         >
           <Text style={styles.sizeGuideLink}>Size Guide</Text>
         </TouchableOpacity>
@@ -605,7 +706,7 @@ const ProductDetailScreen = ({ route, navigation }) => {
             style={[
               styles.modernQuantityButton,
               quantity >= (product.stock || product.units || 0) &&
-                styles.disabledButton,
+              styles.disabledButton,
             ]}
             onPress={() => handleQuantityChange(1)}
             disabled={quantity >= (product.stock || product.units || 0)}
@@ -636,19 +737,23 @@ const ProductDetailScreen = ({ route, navigation }) => {
 
   const renderActionButtons = () => (
     <View style={styles.actionButtonsRow}>
-      <TouchableOpacity 
-        onPress={handleAddToCart} 
-        style={[styles.addToCartButton, isInCartItem && styles.addToCartButtonActive]}
-      >
-        <Ionicons
-          name={isInCartItem ? "checkmark-circle" : "cart-outline"}
-          size={20}
-          color="white"
-        />
-        <Text style={styles.addToCartButtonText}>
-          {isInCartItem ? "Update Cart" : "Add to Cart"}
-        </Text>
-      </TouchableOpacity>
+      {isInCartItem ? (
+        <TouchableOpacity
+          onPress={() => removeFromCart(product._id)}
+          style={styles.removeFromCartButton}
+        >
+          <Ionicons name="trash-outline" size={20} color="#FFFFFF" />
+          <Text style={styles.removeFromCartButtonText}>Remove from Cart</Text>
+        </TouchableOpacity>
+      ) : (
+        <TouchableOpacity
+          onPress={handleAddToCart}
+          style={styles.addToCartButton}
+        >
+          <Ionicons name="cart-outline" size={20} color="#FFFFFF" />
+          <Text style={styles.addToCartButtonText}>Add to Cart</Text>
+        </TouchableOpacity>
+      )}
       <TouchableOpacity
         style={styles.buyNowButton}
         onPress={handleBuyNow}
@@ -675,7 +780,7 @@ const ProductDetailScreen = ({ route, navigation }) => {
         <Card style={styles.productCard} elevation={0}>
           <View style={styles.productImageWrapper}>
             <Image
-              source={{ 
+              source={{
                 uri: productItem.image || productItem.images?.[0] || 'https://via.placeholder.com/200'
               }}
               style={styles.productCardImage}
@@ -698,10 +803,10 @@ const ProductDetailScreen = ({ route, navigation }) => {
                 }
               }}
             >
-              <Ionicons 
-                name={isInWishlistItem ? "heart" : "heart-outline"} 
-                size={16} 
-                color={isInWishlistItem ? "#EF4444" : "#FFFFFF"} 
+              <Ionicons
+                name={isInWishlistItem ? "heart" : "heart-outline"}
+                size={16}
+                color={isInWishlistItem ? "#EF4444" : "#FFFFFF"}
               />
             </TouchableOpacity>
           </View>
@@ -762,109 +867,155 @@ const ProductDetailScreen = ({ route, navigation }) => {
     );
   };
 
-  // Initialize dummy reviews on component mount
+  // Fetch reviews from API
   useEffect(() => {
-    // Dummy reviews data
-    const dummyReviews = [
-      {
-        id: '1',
-        userName: 'Rajesh Kumar',
-        userAvatar: null,
-        rating: 5,
-        title: 'Excellent Product!',
-        comment: 'This product exceeded my expectations. Quality is top-notch and delivery was fast. Highly recommended!',
-        date: '2024-01-15',
-        isVerified: true,
-        helpful: 24,
-        images: []
-      },
-      {
-        id: '2',
-        userName: 'Priya Sharma',
-        userAvatar: null,
-        rating: 4,
-        title: 'Good value for money',
-        comment: 'Good quality product. The only minor issue is the packaging could be better. Overall satisfied with the purchase.',
-        date: '2024-01-12',
-        isVerified: true,
-        helpful: 18,
-        images: []
-      },
-      {
-        id: '3',
-        userName: 'Amit Patel',
-        userAvatar: null,
-        rating: 5,
-        title: 'Perfect!',
-        comment: 'Exactly as described. Fast shipping and great customer service. Will definitely buy again.',
-        date: '2024-01-10',
-        isVerified: true,
-        helpful: 31,
-        images: []
-      },
-      {
-        id: '4',
-        userName: 'Sneha Reddy',
-        userAvatar: null,
-        rating: 3,
-        title: 'Average quality',
-        comment: 'The product is okay but not exceptional. It works but I expected better quality for the price.',
-        date: '2024-01-08',
-        isVerified: false,
-        helpful: 5,
-        images: []
-      },
-      {
-        id: '5',
-        userName: 'Vikram Singh',
-        userAvatar: null,
-        rating: 4,
-        title: 'Great purchase',
-        comment: 'Very happy with the product. Good build quality and looks premium. Delivery was on time.',
-        date: '2024-01-05',
-        isVerified: true,
-        helpful: 12,
-        images: []
-      },
-      {
-        id: '6',
-        userName: 'Anjali Mehta',
-        userAvatar: null,
-        rating: 5,
-        title: 'Love it!',
-        comment: 'Amazing product! I use it every day and it works perfectly. The best purchase I\'ve made this year.',
-        date: '2024-01-03',
-        isVerified: true,
-        helpful: 45,
-        images: []
-      },
-      {
-        id: '7',
-        userName: 'Rohit Verma',
-        userAvatar: null,
-        rating: 2,
-        title: 'Not satisfied',
-        comment: 'Product arrived damaged. Had to return it. Customer service was helpful though.',
-        date: '2024-01-01',
-        isVerified: true,
-        helpful: 3,
-        images: []
-      },
-      {
-        id: '8',
-        userName: 'Neha Joshi',
-        userAvatar: null,
-        rating: 4,
-        title: 'Good product',
-        comment: 'Satisfied with the purchase. Good quality and reasonable price. Would recommend to others.',
-        date: '2023-12-28',
-        isVerified: true,
-        helpful: 9,
-        images: []
+    const fetchReviews = async () => {
+      try {
+        // Validate productId before requesting reviews
+        const objectIdPattern = /^[0-9a-fA-F]{24}$/;
+        if (!productId || !objectIdPattern.test(String(productId))) {
+          console.log('⚠️ Skipping review fetch: invalid or missing productId', productId);
+          setReviews([]);
+          setReviewStats((prev) => ({ ...prev, total: 0, average: 0 }));
+          return;
+        }
+
+        const response = await reviewService.getProductReviews(productId);
+        if (response && response.success && response.data) {
+          // Transform reviews to match the expected format
+          const transformedReviews = (response.data.reviews || []).map((review) => ({
+            id: review._id || review.id,
+            userName: review.userId?.name || "Anonymous User",
+            userAvatar: review.userId?.avatar || null,
+            rating: review.rating,
+            title: review.title || "",
+            comment: review.comment || "",
+            date: review.createdAt || new Date().toISOString(),
+            isVerified: review.isVerified || false,
+            helpful: review.helpful || 0,
+            images: review.images || [],
+          }));
+
+          setReviews(transformedReviews);
+
+          // Update review stats
+          if (response.data.stats) {
+            setReviewStats({
+              average: parseFloat(response.data.stats.averageRating) || 0,
+              total: response.data.stats.totalRatings || 0,
+              distribution: response.data.stats.distribution || {
+                5: 0, 4: 0, 3: 0, 2: 0, 1: 0,
+              },
+            });
+          }
+        }
+      } catch (error) {
+        console.error("Error fetching reviews:", error);
+        // Fallback to dummy reviews if API fails
+        const dummyReviews = [
+          {
+            id: '1',
+            userName: 'Rajesh Kumar',
+            userAvatar: null,
+            rating: 5,
+            title: 'Excellent Product!',
+            comment: 'This product exceeded my expectations. Quality is top-notch and delivery was fast. Highly recommended!',
+            date: '2024-01-15',
+            isVerified: true,
+            helpful: 24,
+            images: []
+          },
+          {
+            id: '2',
+            userName: 'Priya Sharma',
+            userAvatar: null,
+            rating: 4,
+            title: 'Good value for money',
+            comment: 'Good quality product. The only minor issue is the packaging could be better. Overall satisfied with the purchase.',
+            date: '2024-01-12',
+            isVerified: true,
+            helpful: 18,
+            images: []
+          },
+          {
+            id: '3',
+            userName: 'Amit Patel',
+            userAvatar: null,
+            rating: 5,
+            title: 'Perfect!',
+            comment: 'Exactly as described. Fast shipping and great customer service. Will definitely buy again.',
+            date: '2024-01-10',
+            isVerified: true,
+            helpful: 31,
+            images: []
+          },
+          {
+            id: '4',
+            userName: 'Sneha Reddy',
+            userAvatar: null,
+            rating: 3,
+            title: 'Average quality',
+            comment: 'The product is okay but not exceptional. It works but I expected better quality for the price.',
+            date: '2024-01-08',
+            isVerified: false,
+            helpful: 5,
+            images: []
+          },
+          {
+            id: '5',
+            userName: 'Vikram Singh',
+            userAvatar: null,
+            rating: 4,
+            title: 'Great purchase',
+            comment: 'Very happy with the product. Good build quality and looks premium. Delivery was on time.',
+            date: '2024-01-05',
+            isVerified: true,
+            helpful: 12,
+            images: []
+          },
+          {
+            id: '6',
+            userName: 'Anjali Mehta',
+            userAvatar: null,
+            rating: 5,
+            title: 'Love it!',
+            comment: 'Amazing product! I use it every day and it works perfectly. The best purchase I\'ve made this year.',
+            date: '2024-01-03',
+            isVerified: true,
+            helpful: 45,
+            images: []
+          },
+          {
+            id: '7',
+            userName: 'Rohit Verma',
+            userAvatar: null,
+            rating: 2,
+            title: 'Not satisfied',
+            comment: 'Product arrived damaged. Had to return it. Customer service was helpful though.',
+            date: '2024-01-01',
+            isVerified: true,
+            helpful: 3,
+            images: []
+          },
+          {
+            id: '8',
+            userName: 'Neha Joshi',
+            userAvatar: null,
+            rating: 4,
+            title: 'Good product',
+            comment: 'Satisfied with the purchase. Good quality and reasonable price. Would recommend to others.',
+            date: '2023-12-28',
+            isVerified: true,
+            helpful: 9,
+            images: []
+          }
+        ];
+        setReviews(dummyReviews);
       }
-    ];
-    setReviews(dummyReviews);
-  }, []);
+    };
+
+    fetchReviews();
+  }, [productId]);
 
   const renderReviewsSection = () => {
     const totalReviews = reviewStats.total;
@@ -886,17 +1037,17 @@ const ProductDetailScreen = ({ route, navigation }) => {
       return (
         <View style={styles.starsRow}>
           {[...Array(5)].map((_, i) => {
-            const starType = i < Math.floor(rating) 
-              ? "star" 
-              : i < rating 
-                ? "star-half" 
+            const starType = i < Math.floor(rating)
+              ? "star"
+              : i < rating
+                ? "star-half"
                 : "star-outline";
             return (
-              <Ionicons 
-                key={i} 
-                name={starType} 
-                size={14} 
-                color={starType === "star-outline" ? "#D1D5DB" : "#F59E0B"} 
+              <Ionicons
+                key={i}
+                name={starType}
+                size={14}
+                color={starType === "star-outline" ? "#D1D5DB" : "#F59E0B"}
               />
             );
           })}
@@ -912,7 +1063,23 @@ const ProductDetailScreen = ({ route, navigation }) => {
             <View style={styles.reviewsHeader}>
               <Text style={styles.reviewsSectionTitle}>Customer Reviews</Text>
               <TouchableOpacity
-                onPress={() => Alert.alert("Write Review", "Review writing functionality coming soon")}
+                onPress={() => {
+                  if (!isAuthenticated) {
+                    Alert.alert(
+                      "Login Required",
+                      "Please login to write a review",
+                      [
+                        { text: "Cancel", style: "cancel" },
+                        {
+                          text: "Login",
+                          onPress: () => navigation.navigate("Login"),
+                        },
+                      ]
+                    );
+                  } else {
+                    setShowReviewModal(true);
+                  }
+                }}
               >
                 <Text style={styles.writeReviewButton}>Write Review</Text>
               </TouchableOpacity>
@@ -944,11 +1111,11 @@ const ProductDetailScreen = ({ route, navigation }) => {
                     </TouchableOpacity>
                     <View style={styles.progressBarContainer}>
                       <View style={styles.progressBarBackground}>
-                        <View 
+                        <View
                           style={[
-                            styles.progressBarFill, 
+                            styles.progressBarFill,
                             { width: `${percentage}%` }
-                          ]} 
+                          ]}
                         />
                       </View>
                     </View>
@@ -960,14 +1127,14 @@ const ProductDetailScreen = ({ route, navigation }) => {
 
             {/* Filter and Sort Options */}
             <View style={styles.reviewFilters}>
-              <TouchableOpacity 
+              <TouchableOpacity
                 style={styles.filterButton}
                 onPress={() => Alert.alert("Filter", "Filter reviews by rating")}
               >
                 <Text style={styles.filterButtonText}>All Stars</Text>
                 <Ionicons name="chevron-down" size={16} color="#6B7280" />
               </TouchableOpacity>
-              <TouchableOpacity 
+              <TouchableOpacity
                 style={styles.filterButton}
                 onPress={() => Alert.alert("Sort", "Sort reviews")}
               >
@@ -1025,7 +1192,7 @@ const ProductDetailScreen = ({ route, navigation }) => {
 
                 {/* Review Actions */}
                 <View style={styles.reviewActions}>
-                  <TouchableOpacity 
+                  <TouchableOpacity
                     style={styles.helpfulButton}
                     onPress={() => Alert.alert("Helpful", `Marked as helpful (${review.helpful + 1})`)}
                   >
@@ -1033,7 +1200,7 @@ const ProductDetailScreen = ({ route, navigation }) => {
                       Helpful ({review.helpful})
                     </Text>
                   </TouchableOpacity>
-                  <TouchableOpacity 
+                  <TouchableOpacity
                     style={styles.reportButton}
                     onPress={() => Alert.alert("Report", "Report this review")}
                   >
@@ -1056,6 +1223,208 @@ const ProductDetailScreen = ({ route, navigation }) => {
           ))}
         </View>
       </View>
+    );
+  };
+
+  const renderSizeGuideModal = () => {
+    // Dummy size guide data - can be customized based on product type
+    const sizeGuideData = [
+      { size: 'XS', chest: '86-90', waist: '70-74', length: '68', shoulders: '42' },
+      { size: 'S', chest: '91-95', waist: '75-79', length: '69', shoulders: '44' },
+      { size: 'M', chest: '96-100', waist: '80-84', length: '70', shoulders: '46' },
+      { size: 'L', chest: '101-105', waist: '85-89', length: '71', shoulders: '48' },
+      { size: 'XL', chest: '106-110', waist: '90-94', length: '72', shoulders: '50' },
+      { size: 'XXL', chest: '111-115', waist: '95-99', length: '73', shoulders: '52' },
+    ];
+
+    return (
+      <Modal
+        visible={showSizeGuideModal}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setShowSizeGuideModal(false)}
+      >
+        <View style={styles.sizeGuideModalOverlay}>
+          <SafeAreaView style={styles.sizeGuideModalContent}>
+            <View style={styles.sizeGuideModalHeader}>
+              <Text style={styles.sizeGuideModalTitle}>Size Guide</Text>
+              <TouchableOpacity
+                onPress={() => setShowSizeGuideModal(false)}
+                style={styles.sizeGuideModalCloseButton}
+              >
+                <Ionicons name="close" size={24} color="#6B7280" />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView
+              style={styles.sizeGuideModalScroll}
+              contentContainerStyle={styles.sizeGuideModalScrollContent}
+              showsVerticalScrollIndicator={false}
+            >
+              {/* Instructions */}
+              <View style={styles.sizeGuideInstructions}>
+                <Text style={styles.sizeGuideInstructionsTitle}>How to Measure</Text>
+                <Text style={styles.sizeGuideInstructionsText}>
+                  Measure your body with a soft measuring tape. All measurements are in centimeters (cm).
+                </Text>
+              </View>
+
+              {/* Size Guide Table */}
+              <View style={styles.sizeGuideTableContainer}>
+                <View style={styles.sizeGuideTableHeader}>
+                  <Text style={styles.sizeGuideTableHeaderText}>Size</Text>
+                  <Text style={styles.sizeGuideTableHeaderText}>Chest (cm)</Text>
+                  <Text style={styles.sizeGuideTableHeaderText}>Waist (cm)</Text>
+                  <Text style={styles.sizeGuideTableHeaderText}>Length (cm)</Text>
+                  <Text style={styles.sizeGuideTableHeaderText}>Shoulders (cm)</Text>
+                </View>
+                {sizeGuideData.map((row, index) => (
+                  <View
+                    key={index}
+                    style={[
+                      styles.sizeGuideTableRow,
+                      index % 2 === 0 && styles.sizeGuideTableRowEven
+                    ]}
+                  >
+                    <Text style={[styles.sizeGuideTableCell, styles.sizeGuideTableCellSize]}>
+                      {row.size}
+                    </Text>
+                    <Text style={styles.sizeGuideTableCell}>{row.chest}</Text>
+                    <Text style={styles.sizeGuideTableCell}>{row.waist}</Text>
+                    <Text style={styles.sizeGuideTableCell}>{row.length}</Text>
+                    <Text style={styles.sizeGuideTableCell}>{row.shoulders}</Text>
+                  </View>
+                ))}
+              </View>
+
+              {/* Additional Tips */}
+              <View style={styles.sizeGuideTips}>
+                <Text style={styles.sizeGuideTipsTitle}>💡 Tips</Text>
+                <Text style={styles.sizeGuideTipsText}>
+                  • If you're between sizes, we recommend choosing the larger size
+                </Text>
+                <Text style={styles.sizeGuideTipsText}>
+                  • This size guide is for reference only. Actual fit may vary
+                </Text>
+                <Text style={styles.sizeGuideTipsText}>
+                  • For personalized size recommendations, contact our support team
+                </Text>
+              </View>
+
+              {/* Close Button */}
+              <TouchableOpacity
+                style={styles.sizeGuideCloseButton}
+                onPress={() => setShowSizeGuideModal(false)}
+              >
+                <Text style={styles.sizeGuideCloseButtonText}>Got it</Text>
+              </TouchableOpacity>
+            </ScrollView>
+          </SafeAreaView>
+        </View>
+      </Modal>
+    );
+  };
+
+  const renderReviewModal = () => {
+    return (
+      <Modal
+        visible={showReviewModal}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setShowReviewModal(false)}
+      >
+        <View style={styles.reviewModalOverlay}>
+          <View style={styles.reviewModalContent}>
+            <View style={styles.reviewModalHeader}>
+              <Text style={styles.reviewModalTitle}>Write a Review</Text>
+              <TouchableOpacity
+                onPress={() => setShowReviewModal(false)}
+                style={styles.reviewModalCloseButton}
+              >
+                <Ionicons name="close" size={24} color="#6B7280" />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={styles.reviewModalScroll} showsVerticalScrollIndicator={false}>
+              {/* Rating Selection */}
+              <View style={styles.reviewModalSection}>
+                <Text style={styles.reviewModalLabel}>Rating *</Text>
+                <View style={styles.starRatingContainer}>
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <TouchableOpacity
+                      key={star}
+                      onPress={() => setReviewForm({ ...reviewForm, rating: star })}
+                      style={styles.starButton}
+                    >
+                      <Ionicons
+                        name={star <= reviewForm.rating ? "star" : "star-outline"}
+                        size={36}
+                        color={star <= reviewForm.rating ? "#F59E0B" : "#D1D5DB"}
+                      />
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+
+              {/* Review Title */}
+              <View style={styles.reviewModalSection}>
+                <Text style={styles.reviewModalLabel}>Title (Optional)</Text>
+                <TextInput
+                  mode="outlined"
+                  placeholder="Give your review a title"
+                  value={reviewForm.title}
+                  onChangeText={(text) => setReviewForm({ ...reviewForm, title: text })}
+                  style={styles.reviewInput}
+                  maxLength={100}
+                />
+              </View>
+
+              {/* Review Comment */}
+              <View style={styles.reviewModalSection}>
+                <Text style={styles.reviewModalLabel}>Your Review *</Text>
+                <TextInput
+                  mode="outlined"
+                  placeholder="Share your experience with this product..."
+                  value={reviewForm.comment}
+                  onChangeText={(text) => setReviewForm({ ...reviewForm, comment: text })}
+                  style={styles.reviewTextArea}
+                  multiline
+                  numberOfLines={6}
+                  maxLength={1000}
+                />
+                <Text style={styles.characterCount}>
+                  {reviewForm.comment.length}/1000 characters
+                </Text>
+              </View>
+
+              {/* Submit Button */}
+              <View style={styles.reviewModalActions}>
+                <TouchableOpacity
+                  style={[styles.cancelReviewButton, submittingReview && styles.disabledButton]}
+                  onPress={() => setShowReviewModal(false)}
+                  disabled={submittingReview}
+                >
+                  <Text style={styles.cancelReviewButtonText}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[
+                    styles.submitReviewButton,
+                    submittingReview && styles.disabledButton,
+                  ]}
+                  onPress={handleSubmitReview}
+                  disabled={submittingReview}
+                >
+                  {submittingReview ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.submitReviewButtonText}>Submit Review</Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     );
   };
 
@@ -1096,64 +1465,63 @@ const ProductDetailScreen = ({ route, navigation }) => {
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
 
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.headerButton}
-          onPress={() => navigation.goBack()}
-        >
-          <Ionicons name="arrow-back" size={24} color="#1F2937" />
-        </TouchableOpacity>
-        <View style={styles.headerTitleContainer}>
-          <Text style={styles.headerTitle}>Product Details</Text>
-        </View>
-        <View style={styles.headerActions}>
-          <TouchableOpacity 
-            style={styles.headerButton}
-            onPress={handleWishlistToggle}
-          >
-            <Ionicons 
-              name={isFavorited ? "heart" : "heart-outline"} 
-              size={24} 
-              color={isFavorited ? "#EF4444" : "#1F2937"} 
-            />
-          </TouchableOpacity>
-          <TouchableOpacity 
-            style={styles.headerButton}
-            onPress={() => navigation.navigate("Cart")}
-          >
-            <View style={styles.cartBadgeContainer}>
-              <Ionicons name="bag-outline" size={24} color="#1F2937" />
-              {isInCartItem && (
-                <View style={styles.cartBadge}>
-                  <Text style={styles.cartBadgeText}>{cartItem?.quantity || 0}</Text>
-                </View>
-              )}
-            </View>
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {/* Breadcrumbs */}
-      <View style={styles.breadcrumbs}>
-        <TouchableOpacity onPress={() => navigation.navigate("Home")}>
-          <Ionicons name="home-outline" size={14} color="#6B7280" />
-        </TouchableOpacity>
-        <Text style={styles.breadcrumbSeparator}> › </Text>
-        <Text style={styles.breadcrumbText}>{product.category || "Category"}</Text>
-        {product.subcategory && (
-          <>
-            <Text style={styles.breadcrumbSeparator}> › </Text>
-            <Text style={styles.breadcrumbText}>{product.subcategory}</Text>
-          </>
-        )}
-      </View>
-
       <ScrollView
         style={styles.scrollView}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
+        {/* Header (scrollable) */}
+        <View style={styles.header}>
+          <TouchableOpacity
+            style={styles.headerButton}
+            onPress={() => navigation.goBack()}
+          >
+            <Ionicons name="arrow-back" size={24} color="#1F2937" />
+          </TouchableOpacity>
+          <View style={styles.headerTitleContainer}>
+            <Text style={styles.headerTitle}>Product Details</Text>
+          </View>
+          <View style={styles.headerActions}>
+            <TouchableOpacity
+              style={styles.headerButton}
+              onPress={handleWishlistToggle}
+            >
+              <Ionicons
+                name={isFavorited ? "heart" : "heart-outline"}
+                size={24}
+                color={isFavorited ? "#EF4444" : "#1F2937"}
+              />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.headerButton}
+              onPress={() => navigation.navigate("Cart")}
+            >
+              <View style={styles.cartBadgeContainer}>
+                <Ionicons name="bag-outline" size={24} color="#1F2937" />
+                {isInCartItem && (
+                  <View style={styles.cartBadge}>
+                    <Text style={styles.cartBadgeText}>{cartItem?.quantity || 0}</Text>
+                  </View>
+                )}
+              </View>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Breadcrumbs (scrollable) */}
+        <View style={styles.breadcrumbs}>
+          <TouchableOpacity onPress={() => navigation.navigate("Home")}>
+            <Ionicons name="home-outline" size={14} color="#6B7280" />
+          </TouchableOpacity>
+          <Text style={styles.breadcrumbSeparator}> › </Text>
+          <Text style={styles.breadcrumbText}>{product.category || "Category"}</Text>
+          {product.subcategory && (
+            <>
+              <Text style={styles.breadcrumbSeparator}> › </Text>
+              <Text style={styles.breadcrumbText}>{product.subcategory}</Text>
+            </>
+          )}
+        </View>
         {renderImageGallery()}
         {renderProductInfo()}
         {renderColorSelection()}
@@ -1170,6 +1538,22 @@ const ProductDetailScreen = ({ route, navigation }) => {
       <View style={styles.fixedActions}>
         {renderActionButtons()}
       </View>
+
+      {/* Snackbar feedback */}
+      <Snackbar
+        visible={snackbarVisible}
+        onDismiss={() => setSnackbarVisible(false)}
+        duration={2000}
+        style={{ backgroundColor: snackbarColor }}
+      >
+        {snackbarMessage}
+      </Snackbar>
+
+      {/* Review Modal */}
+      {renderReviewModal()}
+
+      {/* Size Guide Modal */}
+      {renderSizeGuideModal()}
     </SafeAreaView>
   );
 };
@@ -1181,7 +1565,7 @@ const styles = StyleSheet.create({
   },
   // Header
   header: {
-    marginTop:30,
+    marginTop: 30,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -1929,9 +2313,28 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: "white",
   },
-  buyNowButton: {
+  removeFromCartButton: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#EF4444",
     paddingVertical: 14,
-    paddingHorizontal: 24,
+    borderRadius: 8,
+    gap: 8,
+    borderWidth: 1,
+    borderColor: "#EF4444",
+  },
+  removeFromCartButtonText: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#FFFFFF",
+  },
+  buyNowButton: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 14,
     borderRadius: 8,
     backgroundColor: "#F9FAFB",
     borderWidth: 1,
@@ -2530,6 +2933,231 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: "#1F2937",
     lineHeight: 20,
+  },
+  // Review Modal Styles
+  reviewModalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
+    justifyContent: "flex-end",
+  },
+  reviewModalContent: {
+    backgroundColor: "#FFFFFF",
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    maxHeight: "90%",
+    paddingBottom: 20,
+  },
+  reviewModalHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    padding: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: "#E5E7EB",
+  },
+  reviewModalTitle: {
+    fontSize: 20,
+    fontWeight: "700",
+    color: "#1F2937",
+  },
+  reviewModalCloseButton: {
+    padding: 4,
+  },
+  reviewModalScroll: {
+    padding: 20,
+  },
+  reviewModalSection: {
+    marginBottom: 24,
+  },
+  reviewModalLabel: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#1F2937",
+    marginBottom: 12,
+  },
+  starRatingContainer: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 8,
+  },
+  starButton: {
+    padding: 4,
+  },
+  reviewInput: {
+    backgroundColor: "#FFFFFF",
+  },
+  reviewTextArea: {
+    backgroundColor: "#FFFFFF",
+    minHeight: 120,
+  },
+  characterCount: {
+    fontSize: 12,
+    color: "#6B7280",
+    marginTop: 8,
+    textAlign: "right",
+  },
+  reviewModalActions: {
+    flexDirection: "row",
+    gap: 12,
+    marginTop: 8,
+  },
+  cancelReviewButton: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: 10,
+    backgroundColor: "#F3F4F6",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  cancelReviewButtonText: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#6B7280",
+  },
+  submitReviewButton: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: 10,
+    backgroundColor: "#2563EB",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  submitReviewButtonText: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#FFFFFF",
+  },
+  disabledButton: {
+    opacity: 0.6,
+  },
+  // Size Guide Modal Styles
+  sizeGuideModalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
+    justifyContent: "flex-end",
+  },
+  sizeGuideModalContent: {
+    backgroundColor: "#FFFFFF",
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    maxHeight: "90%",
+    flex: 1,
+  },
+  sizeGuideModalHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    padding: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: "#E5E7EB",
+  },
+  sizeGuideModalTitle: {
+    fontSize: 20,
+    fontWeight: "700",
+    color: "#1F2937",
+  },
+  sizeGuideModalCloseButton: {
+    padding: 4,
+  },
+  sizeGuideModalScroll: {
+    flex: 1,
+  },
+  sizeGuideModalScrollContent: {
+    padding: 20,
+    paddingBottom: Platform.OS === 'ios' ? 40 : 60,
+  },
+  sizeGuideInstructions: {
+    marginBottom: 24,
+    padding: 16,
+    backgroundColor: "#F0F9FF",
+    borderRadius: 12,
+    borderLeftWidth: 4,
+    borderLeftColor: "#2563EB",
+  },
+  sizeGuideInstructionsTitle: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#1F2937",
+    marginBottom: 8,
+  },
+  sizeGuideInstructionsText: {
+    fontSize: 14,
+    color: "#6B7280",
+    lineHeight: 20,
+  },
+  sizeGuideTableContainer: {
+    marginBottom: 24,
+    borderRadius: 12,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+  },
+  sizeGuideTableHeader: {
+    flexDirection: "row",
+    backgroundColor: "#1F2937",
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+  },
+  sizeGuideTableHeaderText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#FFFFFF",
+    textAlign: "center",
+  },
+  sizeGuideTableRow: {
+    flexDirection: "row",
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+    backgroundColor: "#FFFFFF",
+  },
+  sizeGuideTableRowEven: {
+    backgroundColor: "#F9FAFB",
+  },
+  sizeGuideTableCell: {
+    flex: 1,
+    fontSize: 13,
+    color: "#374151",
+    textAlign: "center",
+    fontWeight: "500",
+  },
+  sizeGuideTableCellSize: {
+    fontWeight: "700",
+    color: "#1F2937",
+  },
+  sizeGuideTips: {
+    marginBottom: 24,
+    padding: 16,
+    backgroundColor: "#FEF3C7",
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#FCD34D",
+  },
+  sizeGuideTipsTitle: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#92400E",
+    marginBottom: 12,
+  },
+  sizeGuideTipsText: {
+    fontSize: 14,
+    color: "#78350F",
+    lineHeight: 22,
+    marginBottom: 8,
+  },
+  sizeGuideCloseButton: {
+    backgroundColor: "#2563EB",
+    paddingVertical: 14,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  sizeGuideCloseButtonText: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#FFFFFF",
   },
 });
 

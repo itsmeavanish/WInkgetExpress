@@ -12,9 +12,11 @@ import {
   ImageBackground,
   Image,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useAuth } from "../context/AuthContext";
 import { Colors } from "../constants/colors";
+import { Ionicons } from "@expo/vector-icons";
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -23,6 +25,7 @@ export default function LoginScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const onSubmit = async () => {
     if (!email || !password)
@@ -45,18 +48,19 @@ export default function LoginScreen() {
       style={styles.backgroundImage}
       resizeMode="cover"
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        style={styles.container}
-      >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
+      <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={styles.container}
         >
-          {/* Winkget Express Banner */}
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+          >
+          {/* winkget_express_banner */}
           <View style={styles.bannerWrap}>
             <Image
-              source={require('../assets/images/winkget express banner.jpg')}
+              source={require('../assets/images/winkget_express_banner.jpg')}
               style={styles.banner}
               resizeMode="cover"
             />
@@ -73,14 +77,26 @@ export default function LoginScreen() {
             onChangeText={setEmail}
             placeholderTextColor="#94A3B8"
           />
-          <TextInput
-            style={styles.input}
-            placeholder="Password"
-            secureTextEntry
-            value={password}
-            onChangeText={setPassword}
-            placeholderTextColor="#94A3B8"
-          />
+          <View style={styles.passwordContainer}>
+            <TextInput
+              style={styles.passwordInput}
+              placeholder="Password"
+              secureTextEntry={!showPassword}
+              value={password}
+              onChangeText={setPassword}
+              placeholderTextColor="#94A3B8"
+            />
+            <TouchableOpacity
+              style={styles.eyeButton}
+              onPress={() => setShowPassword(!showPassword)}
+            >
+              <Ionicons
+                name={showPassword ? "eye-off" : "eye"}
+                size={20}
+                color="#6B7280"
+              />
+            </TouchableOpacity>
+          </View>
 
           <TouchableOpacity
             style={[styles.btn, loading && styles.btnDisabled]}
@@ -100,16 +116,17 @@ export default function LoginScreen() {
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>
+      </SafeAreaView>
     </ImageBackground>
   );
 }
 
 const styles = StyleSheet.create({
   backgroundImage: { flex: 1 },
+  safeArea: { flex: 1, backgroundColor: "transparent" },
   container: { 
     flex: 1, 
     backgroundColor: "transparent",
-    paddingTop: Platform.OS === 'ios' ? 80 : 60,
   },
   scrollContent: { 
     flexGrow: 1, 
@@ -142,6 +159,28 @@ const styles = StyleSheet.create({
     fontSize: 16,
     shadowColor: 'transparent', // No shadow
     fontFamily: 'Poppins',
+  },
+  passwordContainer: {
+    position: 'relative',
+    marginBottom: 16,
+  },
+  passwordInput: {
+    backgroundColor: '#F3F4F6',
+    borderWidth: 0,
+    borderColor: 'transparent',
+    borderRadius: 16,
+    padding: 16,
+    paddingRight: 50,
+    fontSize: 16,
+    shadowColor: 'transparent',
+    fontFamily: 'Poppins',
+  },
+  eyeButton: {
+    position: 'absolute',
+    right: 16,
+    top: '50%',
+    transform: [{ translateY: -10 }],
+    padding: 4,
   },
   btn: { 
     backgroundColor: Colors.primary, 
