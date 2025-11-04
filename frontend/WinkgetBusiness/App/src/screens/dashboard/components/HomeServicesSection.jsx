@@ -25,7 +25,7 @@ const HomeServicesSection = ({ onPressService }) => {
     {
       id: 2,
       name: 'PAINTERS',
-      image: 'https://images.unsplash.com/photo-1564257574806-e3c3e5d4c5a5?w=400',
+      image: 'https://res.cloudinary.com/drgaqivxg/image/upload/v1762241721/istockphoto-121041040-612x612_wry7s2.jpg',
       gradientColors: ['rgba(236, 72, 153, 0.7)', 'rgba(219, 39, 119, 0.8)'],
     },
     {
