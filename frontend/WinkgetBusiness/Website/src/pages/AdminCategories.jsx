@@ -24,7 +24,10 @@ export default function AdminCategories() {
     name: "",
     icon: "",
     color: "",
+    type: "business", // default type
   });
+  const [iconFile, setIconFile] = useState(null);
+  const [iconPreview, setIconPreview] = useState(null);
 
   async function load() {
     try {
@@ -47,11 +50,27 @@ export default function AdminCategories() {
     e.preventDefault();
     if (!newCategory.name.trim()) return;
     try {
-      const created = await createCategory(newCategory);
+      const created = await createCategory(newCategory, iconFile);
       setCategories((prev) => [created, ...prev]);
-      setNewCategory({ name: "", icon: "", color: "" });
+      // keep type when resetting so dropdown stays consistent
+      setNewCategory({ name: "", icon: "", color: "", type: "business" });
+      setIconFile(null);
+      setIconPreview(null);
     } catch (e) {
       alert(e.message || "Failed to create category");
+    }
+  }
+
+  function handleIconChange(e) {
+    const file = e.target.files?.[0];
+    if (file) {
+      setIconFile(file);
+      // Create preview
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setIconPreview(reader.result);
+      };
+      reader.readAsDataURL(file);
     }
   }
 
@@ -240,7 +259,7 @@ export default function AdminCategories() {
 
       <form
         onSubmit={onCreateCategory}
-        className="bg-white border rounded-lg p-4 grid md:grid-cols-4 gap-3"
+        className="bg-white border rounded-lg p-4 grid md:grid-cols-5 gap-3"
       >
         <input
           value={newCategory.name}
@@ -250,14 +269,24 @@ export default function AdminCategories() {
           placeholder="Category name"
           className="border rounded px-3 py-2"
         />
-        <input
-          value={newCategory.icon}
-          onChange={(e) =>
-            setNewCategory((p) => ({ ...p, icon: e.target.value }))
-          }
-          placeholder="Icon (emoji or URL)"
-          className="border rounded px-3 py-2"
-        />
+        <div className="flex flex-col gap-2">
+          <label className="text-sm text-gray-600">Icon</label>
+          <input
+            type="file"
+            accept="image/*"
+            onChange={handleIconChange}
+            className="border rounded px-3 py-2 text-sm"
+          />
+          {iconPreview && (
+            <div className="mt-1">
+              <img
+                src={iconPreview}
+                alt="Icon preview"
+                className="h-12 w-12 object-cover rounded border"
+              />
+            </div>
+          )}
+        </div>
         <input
           value={newCategory.color}
           onChange={(e) =>
@@ -266,6 +295,16 @@ export default function AdminCategories() {
           placeholder="Color (#hex)"
           className="border rounded px-3 py-2"
         />
+        {/* Category type dropdown */}
+        <select
+          value={newCategory.type}
+          onChange={(e) => setNewCategory((p) => ({ ...p, type: e.target.value }))}
+          className="border rounded px-3 py-2"
+        >
+          <option value="business">Business</option>
+          <option value="b2b">B2B</option>
+          <option value="ecommerce">Ecommerce</option>
+        </select>
         <button className="bg-primary-600 text-white rounded px-4 py-2">
           Add Category
         </button>
@@ -277,13 +316,30 @@ export default function AdminCategories() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <div
-                  className="h-8 w-8 rounded-full flex items-center justify-center"
+                  className="h-8 w-8 rounded-full flex items-center justify-center overflow-hidden"
                   style={{ background: c.color || "#e5e7eb" }}
                 >
-                  <span>{c.icon || "🗂️"}</span>
+                  {c.icon && (c.icon.startsWith("http") || c.icon.startsWith("/")) ? (
+                    <img
+                      src={c.icon}
+                      alt={c.name}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <span>{c.icon || "🗂️"}</span>
+                  )}
                 </div>
                 <div>
-                  <div className="font-semibold">{c.name}</div>
+                  <div className="flex items-center gap-2">
+                    <div className="font-semibold">{c.name}</div>
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-700 border">
+                      {(() => {
+                        const map = { b2b: "B2B", business: "Business", ecommerce: "Ecommerce" };
+                        const t = (c.type || "").toString().toLowerCase();
+                        return map[t] || (t ? t.charAt(0).toUpperCase() + t.slice(1) : "Business");
+                      })()}
+                    </span>
+                  </div>
                   <div className="text-xs text-gray-500">{c.slug}</div>
                 </div>
               </div>

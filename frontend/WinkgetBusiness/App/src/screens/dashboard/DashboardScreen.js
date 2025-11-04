@@ -14,7 +14,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../../context/AuthContext";
 import { rawCategories } from "../../utils/categories";
-import api from "../../config/api";
+import api, { API_ENDPOINTS } from "../../config/api";
 import { testAPIConnection, testVendorAPI } from "../../utils/networkTest";
 import HeaderSection from "./components/HeaderSection";
 import PromotionalBanner from "./components/PromotionalBanner";
@@ -58,38 +58,62 @@ const DashboardScreen = ({ navigation }) => {
     });
   };
 
-  const loadCategories = () => {
-    const previousCategories = [
-      { name: "Electronics", icon: "mobile-alt" },
-      { name: "Fashion", icon: "tshirt" },
-      { name: "Home & Furniture", icon: "home" },
-      { name: "Beauty & Personal Care", icon: "spa" },
-      { name: "Grocery & Essentials", icon: "shopping-basket" },
-    ];
+  const loadCategories = async () => {
+    try {
+      // Fetch business categories from backend
+      const response = await api.get(API_ENDPOINTS.CATEGORIES.PUBLIC, {
+        params: { type: "business" },
+      });
+      
+      if (response.data && response.data.categories) {
+        // Map backend categories to frontend format
+        const backendCategories = response.data.categories.map((cat) => ({
+          _id: cat._id,
+          name: cat.name,
+          slug: cat.slug,
+          icon: cat.icon, // This is the Cloudinary URL from backend
+          iconUrl: cat.icon, // For CategoryGrid compatibility
+          color: cat.color || "",
+          type: cat.type,
+        }));
+        
+        setCategories(backendCategories);
+      }
+    } catch (error) {
+      console.error("Failed to load categories from API:", error);
+      // Fallback to hardcoded categories if API fails
+      const previousCategories = [
+        { name: "Electronics", icon: "mobile-alt" },
+        { name: "Fashion", icon: "tshirt" },
+        { name: "Home & Furniture", icon: "home" },
+        { name: "Beauty & Personal Care", icon: "spa" },
+        { name: "Grocery & Essentials", icon: "shopping-basket" },
+      ];
 
-    const additionalCategories = [
-      { name: "Contractor", icon: "tools" },
-      { name: "Placement Service", icon: "user-tie" },
-      { name: "Event Organisers", icon: "calendar-alt" },
-      { name: "Restaurants", icon: "utensils" },
-      { name: "Real Estate", icon: "home" },
-      { name: "Home Decor", icon: "couch" },
-      { name: "Automobile", icon: "car" },
-      { name: "Software & Website", icon: "laptop-code" },
-      { name: "Tour & Travels", icon: "suitcase-rolling" },
-      { name: "Hotel", icon: "hotel" },
-      { name: "Packers & Movers", icon: "truck-moving" },
-      { name: "Electricians", icon: "bolt" },
-      { name: "Plumbers", icon: "water" },
-      { name: "Education & Training", icon: "chalkboard-teacher" },
-      { name: "Beauty & Wellness", icon: "spa" },
-      { name: "Medical & Healthcare", icon: "stethoscope" },
-      { name: "Pet Services", icon: "paw" },
-      { name: "Photography", icon: "camera-retro" },
-    ];
+      const additionalCategories = [
+        { name: "Contractor", icon: "tools" },
+        { name: "Placement Service", icon: "user-tie" },
+        { name: "Event Organisers", icon: "calendar-alt" },
+        { name: "Restaurants", icon: "utensils" },
+        { name: "Real Estate", icon: "home" },
+        { name: "Home Decor", icon: "couch" },
+        { name: "Automobile", icon: "car" },
+        { name: "Software & Website", icon: "laptop-code" },
+        { name: "Tour & Travels", icon: "suitcase-rolling" },
+        { name: "Hotel", icon: "hotel" },
+        { name: "Packers & Movers", icon: "truck-moving" },
+        { name: "Electricians", icon: "bolt" },
+        { name: "Plumbers", icon: "water" },
+        { name: "Education & Training", icon: "chalkboard-teacher" },
+        { name: "Beauty & Wellness", icon: "spa" },
+        { name: "Medical & Healthcare", icon: "stethoscope" },
+        { name: "Pet Services", icon: "paw" },
+        { name: "Photography", icon: "camera-retro" },
+      ];
 
-    const enhancedCategories = [...previousCategories, ...additionalCategories];
-    setCategories(enhancedCategories);
+      const enhancedCategories = [...previousCategories, ...additionalCategories];
+      setCategories(enhancedCategories);
+    }
   };
 
   const handleCategoryPress = (category) => {

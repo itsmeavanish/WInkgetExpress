@@ -905,11 +905,40 @@ const VendorStoreScreen = ({ route, navigation }) => {
   };
 
   const renderVendorPosts = () => {
-    // Use real posts if available, otherwise show demo posts
+    // Use real posts from backend if available, otherwise show demo posts
     const realPosts = vendor?.businessPosts || [];
+    
+    // Transform backend posts to match the expected format
+    const formattedRealPosts = realPosts.map((post) => {
+      // Handle both new format (object with title, description, image) and old format (string)
+      if (typeof post === "string") {
+        return {
+          id: `post-${Math.random()}`,
+          image: post,
+          title: "Business Post",
+          description: "",
+          date: "Recent",
+          likes: 0,
+          comments: 0,
+        };
+      }
+      // New format: { title, description, image, createdAt, _id }
+      return {
+        id: post._id || `post-${Math.random()}`,
+        image: post.image || "",
+        title: post.title || "Business Post",
+        description: post.description || "",
+        date: post.createdAt
+          ? new Date(post.createdAt).toISOString().split("T")[0]
+          : "Recent",
+        likes: post.likes || 0,
+        comments: post.comments || 0,
+      };
+    });
+
     const demoPosts = getDemoPosts();
-    const postsToShow = realPosts.length > 0 ? realPosts : demoPosts;
-    const isDemoMode = realPosts.length === 0;
+    const postsToShow = formattedRealPosts.length > 0 ? formattedRealPosts : demoPosts;
+    const isDemoMode = formattedRealPosts.length === 0;
 
     // Calculate square card size based on screen width
     const screenWidth = Dimensions.get("window").width;
@@ -918,18 +947,12 @@ const VendorStoreScreen = ({ route, navigation }) => {
     const cardSize = Math.floor((screenWidth - containerPadding * 2 - gap) / 2);
 
     const renderPostCard = ({ item: post, index }) => {
-      const postTitle =
-        typeof post === "string"
-          ? `Post ${index + 1}`
-          : post.title || `Post ${index + 1}`;
-      const postImage =
-        typeof post === "string" ? post : post.image || "";
-      const postDescription =
-        typeof post === "string" ? "Business post" : post.description || "";
-      const postDate =
-        typeof post === "string" ? "Recent" : post.date || "Recent";
-      const postLikes = typeof post === "string" ? 0 : post.likes || 0;
-      const postComments = typeof post === "string" ? 0 : post.comments || 0;
+      const postTitle = post.title || `Post ${index + 1}`;
+      const postImage = post.image || "";
+      const postDescription = post.description || "";
+      const postDate = post.date || "Recent";
+      const postLikes = post.likes || 0;
+      const postComments = post.comments || 0;
 
       return (
         <TouchableOpacity

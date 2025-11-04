@@ -170,38 +170,55 @@ export default function MobileVendorPreview({ vendorData }) {
             <h3 className="text-sm font-semibold text-gray-900">
               Business Posts ({vendorData.businessPosts?.length || 0})
             </h3>
-            <span className="bg-yellow-100 text-yellow-800 text-xs px-2 py-0.5 rounded">
-              Demo
-            </span>
+            {vendorData.businessPosts && vendorData.businessPosts.length > 0 ? (
+              <span className="bg-green-100 text-green-800 text-xs px-2 py-0.5 rounded">
+                Live
+              </span>
+            ) : (
+              <span className="bg-yellow-100 text-yellow-800 text-xs px-2 py-0.5 rounded">
+                Demo
+              </span>
+            )}
           </div>
           <div className="flex gap-2 overflow-x-auto">
             {vendorData.businessPosts && vendorData.businessPosts.length > 0 ? (
-              vendorData.businessPosts.slice(0, 2).map((post, idx) => (
-                <div
-                  key={idx}
-                  className="flex-shrink-0 w-[140px] bg-white border rounded-lg overflow-hidden"
-                >
-                  {post.image && (
-                    <img
-                      src={post.image}
-                      alt={post.title}
-                      className="w-full h-24 object-cover"
-                    />
-                  )}
-                  <div className="p-2">
-                    <p className="text-xs font-medium text-gray-900 mb-1 truncate">
-                      {post.title || "Post Title"}
-                    </p>
-                    <div className="flex items-center gap-2 text-[10px] text-gray-500">
-                      <span>❤️ 15</span>
-                      <span>💬 3</span>
+              vendorData.businessPosts.slice(0, 2).map((post, idx) => {
+                // Handle both new format (object) and old format (string)
+                const postImage = typeof post === "string" ? post : post.image;
+                const postTitle = typeof post === "string" ? "Business Post" : (post.title || "Post Title");
+                const postDate = typeof post === "string" 
+                  ? "Recent" 
+                  : (post.createdAt 
+                    ? new Date(post.createdAt).toISOString().split("T")[0] 
+                    : post.date || "Recent");
+                
+                return (
+                  <div
+                    key={post._id || idx}
+                    className="flex-shrink-0 w-[140px] bg-white border rounded-lg overflow-hidden"
+                  >
+                    {postImage && (
+                      <img
+                        src={postImage}
+                        alt={postTitle}
+                        className="w-full h-24 object-cover"
+                      />
+                    )}
+                    <div className="p-2">
+                      <p className="text-xs font-medium text-gray-900 mb-1 truncate">
+                        {postTitle}
+                      </p>
+                      <div className="flex items-center gap-2 text-[10px] text-gray-500">
+                        <span>❤️ {post.likes || 0}</span>
+                        <span>💬 {post.comments || 0}</span>
+                      </div>
+                      <p className="text-[10px] text-gray-400 mt-1">
+                        {postDate}
+                      </p>
                     </div>
-                    <p className="text-[10px] text-gray-400 mt-1">
-                      {post.date || "2024-01-20"}
-                    </p>
                   </div>
-                </div>
-              ))
+                );
+              })
             ) : (
               <div className="flex-shrink-0 w-[140px] bg-gray-100 border-2 border-dashed rounded-lg flex items-center justify-center h-32">
                 <p className="text-xs text-gray-400 text-center px-2">

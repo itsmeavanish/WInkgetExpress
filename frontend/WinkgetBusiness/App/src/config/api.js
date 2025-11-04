@@ -6,10 +6,12 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 const getBaseUrl = () => {
   const envUrl = process.env.EXPO_PUBLIC_API_BASE;
   if (envUrl) {
-    return envUrl.endsWith("/api") ? envUrl : `${envUrl.replace(/\/$/, "")}/api`;
+    return envUrl.endsWith("/api")
+      ? envUrl
+      : `${envUrl.replace(/\/$/, "")}/api`;
   }
   // Fallback only if env is not set
-  return "http://localhost:5000/api";
+  return "http://172.20.33.200:5000/api";
 };
 
 // Use a single, immutable base URL across the app
@@ -65,6 +67,10 @@ export const API_ENDPOINTS = {
     LIST: "/business/vendors/public",
     BY_CATEGORY: "/business/vendors/category",
     DETAILS: "/business/vendors/public",
+  },
+  CATEGORIES: {
+    PUBLIC: "/business/categories/public",
+    LIST: "/business/categories",
   },
 };
 

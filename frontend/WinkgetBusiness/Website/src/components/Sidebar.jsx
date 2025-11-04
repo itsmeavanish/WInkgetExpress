@@ -11,6 +11,9 @@ import {
   LayersIcon,
   PhoneIcon,
   CreditCardIcon,
+  UserPlusIcon,
+  PackagePlusIcon,
+  NewspaperIcon,
 } from "lucide-react";
 
 const navLinkClasses = ({ isActive }) =>
@@ -29,6 +32,8 @@ export default function Sidebar() {
   const adminNavItems = [
     { to: "/admin/dashboard", label: "Dashboard", icon: HomeIcon },
     { to: "/admin/vendors", label: "Manage Vendors", icon: UsersIcon },
+    { to: "/admin/add-vendors", label: "Add Vendors", icon: UserPlusIcon },
+    { to: "/admin/add-product", label: "Add Product", icon: PackagePlusIcon },
     { to: "/admin/categories", label: "Categories", icon: LayersIcon },
     { to: "/admin/contact", label: "Contact Express", icon: PhoneIcon },
   ];
@@ -42,6 +47,7 @@ export default function Sidebar() {
     { to: "/billing", label: "Billing", icon: CreditCardIcon },
     { to: "/notifications", label: "Notifications", icon: BellIcon },
     { to: "/profile", label: "Profile", icon: UserIcon },
+    { to: "/vendor/posts", label: "Business Posts", icon: NewspaperIcon },
   ];
 
   const navItems = isAdmin ? adminNavItems : vendorNavItems;

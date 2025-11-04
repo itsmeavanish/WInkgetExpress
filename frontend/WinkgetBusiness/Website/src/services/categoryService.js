@@ -18,22 +18,56 @@ export async function listCategories() {
   return data.categories || [];
 }
 
-export async function createCategory(payload) {
+export async function createCategory(payload, iconFile = null) {
+  const token = localStorage.getItem("wb_token");
+  const formData = new FormData();
+  
+  // Add all payload fields to FormData
+  Object.keys(payload).forEach((key) => {
+    if (payload[key] !== null && payload[key] !== undefined) {
+      formData.append(key, payload[key]);
+    }
+  });
+  
+  // Add icon file if provided
+  if (iconFile) {
+    formData.append("icon", iconFile);
+  }
+  
+  const headers = token ? { Authorization: `Bearer ${token}` } : {};
+  
   const res = await fetch(base, {
     method: "POST",
-    headers: authHeaders(),
-    body: JSON.stringify(payload),
+    headers,
+    body: formData,
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.message || "Failed to create");
   return data;
 }
 
-export async function updateCategory(id, payload) {
+export async function updateCategory(id, payload, iconFile = null) {
+  const token = localStorage.getItem("wb_token");
+  const formData = new FormData();
+  
+  // Add all payload fields to FormData
+  Object.keys(payload).forEach((key) => {
+    if (payload[key] !== null && payload[key] !== undefined) {
+      formData.append(key, payload[key]);
+    }
+  });
+  
+  // Add icon file if provided
+  if (iconFile) {
+    formData.append("icon", iconFile);
+  }
+  
+  const headers = token ? { Authorization: `Bearer ${token}` } : {};
+  
   const res = await fetch(`${base}/${id}`, {
     method: "PUT",
-    headers: authHeaders(),
-    body: JSON.stringify(payload),
+    headers,
+    body: formData,
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.message || "Failed to update");

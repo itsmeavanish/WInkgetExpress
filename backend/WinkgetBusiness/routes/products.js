@@ -40,7 +40,7 @@ router.get("/vendor/my-products", requireRole("vendor"), getVendorProducts);
 router.get("/vendor/:vendorRef", getProductsByVendorRef);
 router.post(
   "/",
-  requireRole("vendor"),
+  requireRole("vendor", "admin"),
   uploadProductImagesMiddleware,
   createProduct
 );

@@ -1,5 +1,6 @@
 const router = require("express").Router();
 const { verifyToken, requireRole } = require("../middleware/auth");
+const upload = require("../middleware/upload");
 const {
   listCategories,
   createCategory,
@@ -14,11 +15,14 @@ const {
 } = require("../controllers/categoryController");
 
 // list and create categories
+// Public route for fetching categories (used in signup form)
+router.get("/public", listCategories);
+// Protected route for admin operations
 router.get("/", verifyToken, listCategories);
-router.post("/", verifyToken, requireRole("admin"), createCategory);
+router.post("/", verifyToken, requireRole("admin"), upload.single("icon"), createCategory);
 
 // update/delete category
-router.put("/:id", verifyToken, requireRole("admin"), updateCategory);
+router.put("/:id", verifyToken, requireRole("admin"), upload.single("icon"), updateCategory);
 router.delete("/:id", verifyToken, requireRole("admin"), deleteCategory);
 
 // subcategories

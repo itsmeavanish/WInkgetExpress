@@ -43,6 +43,11 @@ export default function VendorDashboard() {
       setVendorStats(statsData);
       setProducts(productsData.products || []);
 
+      // Update preview if sidebar is open
+      if (showProfileSidebar && profileData) {
+        setPreviewData(profileData);
+      }
+
       // Check if vendor is approved
       if (profileData && !profileData.isApproved) {
         setShowPendingModal(true);
@@ -169,13 +174,26 @@ export default function VendorDashboard() {
                 <div className="p-6 overflow-y-auto flex-1">
                   <VendorProfileForm
                     vendor={vendor}
-                    onUpdate={() => {
-                      loadVendorData();
-                      setShowProfileSidebar(false);
-                      setPreviewData(null);
+                    onUpdate={async (updatedVendor) => {
+                      // Reload vendor data from server to get fresh posts from database
+                      await loadVendorData();
+                      // Update preview with the latest vendor data immediately
+                      if (updatedVendor && updatedVendor.businessPosts) {
+                        setPreviewData((prev) => ({
+                          ...prev,
+                          businessPosts: updatedVendor.businessPosts,
+                        }));
+                      }
+                      // Don't close the sidebar - allow user to continue editing
                     }}
                     compact={false}
-                    onFormChange={setPreviewData}
+                    onFormChange={(formData) => {
+                      // Update preview in real-time as form changes
+                      setPreviewData({
+                        ...vendor,
+                        ...formData,
+                      });
+                    }}
                   />
                 </div>
               </div>

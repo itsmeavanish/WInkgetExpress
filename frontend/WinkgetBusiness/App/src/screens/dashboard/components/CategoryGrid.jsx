@@ -95,7 +95,13 @@ const CategoryGrid = ({ categories, onPressCategory }) => {
   };
 
   const getIconUrl = (category) => {
+    // First check if category has an icon URL from backend (Cloudinary)
+    if (category.icon && (category.icon.startsWith("http://") || category.icon.startsWith("https://"))) {
+      return category.icon;
+    }
+    // Fallback to iconUrl prop
     if (category.iconUrl) return category.iconUrl;
+    // Fallback to CDN mapping
     if (filenameMap[category.name])
       return `${ICON_CDN_BASE}${filenameMap[category.name]}`;
     const slug = category.name
@@ -225,7 +231,10 @@ const CategoryGrid = ({ categories, onPressCategory }) => {
               { backgroundColor: `${getCategoryColor(category.name)}15` },
             ]}
           >
-            {imgLoaded[category.name] && !imgError[category.name] ? (
+            {/* Try to show image if we have a URL, otherwise fallback to icon */}
+            {((category.icon && (category.icon.startsWith("http://") || category.icon.startsWith("https://"))) || 
+              category.iconUrl || 
+              (imgLoaded[category.name] && !imgError[category.name])) ? (
               <Image
                 source={{ uri: getIconUrl(category) }}
                 style={styles.iconImage}
@@ -236,7 +245,7 @@ const CategoryGrid = ({ categories, onPressCategory }) => {
               />
             ) : (
               <Icon
-                name={category.icon}
+                name={typeof category.icon === "string" && !category.icon.includes("http") ? category.icon : "tag"}
                 size={14}
                 color={getCategoryColor(category.name)}
               />
@@ -351,7 +360,7 @@ const CategoryGrid = ({ categories, onPressCategory }) => {
                       { backgroundColor: `${getCategoryColor(item.name)}15` },
                     ]}
                   >
-                    {/* Always attempt to render the CDN image in modal; fallback to vector icon on error */}
+                    {/* Always attempt to render the image from backend or CDN; fallback to vector icon on error */}
                     <Image
                       source={{ uri: getIconUrl(item) }}
                       style={styles.modalIconImage}
@@ -361,7 +370,7 @@ const CategoryGrid = ({ categories, onPressCategory }) => {
                     />
                     {imgError[item.name] && (
                       <Icon
-                        name={item.icon}
+                        name={typeof item.icon === "string" && !item.icon.includes("http") ? item.icon : "tag"}
                         size={18}
                         color={getCategoryColor(item.name)}
                         style={{ position: "absolute" }}

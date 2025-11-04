@@ -23,6 +23,13 @@ const CategorySchema = new mongoose.Schema(
     slug: { type: String, required: true, unique: true, trim: true },
     icon: { type: String },
     color: { type: String },
+    // category type enum: b2b, business, ecommerce
+    type: {
+      type: String,
+      enum: ["b2b", "business", "ecommerce"],
+      required: true,
+      default: "business",
+    },
     subcategories: { type: [SubcategorySchema], default: [] },
     // New recursive nodes tree (supports up to 5 levels logically)
     // Define a self-referential subdocument schema for robust nested IDs
