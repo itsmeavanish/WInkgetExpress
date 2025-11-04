@@ -1105,6 +1105,9 @@ const VendorStoreScreen = ({ route, navigation }) => {
   const renderPostModal = () => {
     if (!selectedPost) return null;
 
+    const vendorName = getVendorDisplayName();
+    const vendorProfilePic = getVendorProfileImage();
+
     return (
       <Modal
         visible={selectedPost !== null}
@@ -1112,58 +1115,129 @@ const VendorStoreScreen = ({ route, navigation }) => {
         animationType="fade"
         onRequestClose={() => setSelectedPost(null)}
       >
-        <View style={styles.modalOverlay}>
+        <View style={styles.instagramModalOverlay}>
           <Pressable
-            style={styles.modalOverlayPressable}
+            style={styles.instagramModalBackdrop}
             onPress={() => setSelectedPost(null)}
           />
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle} numberOfLines={2}>
-                {selectedPost.title}
-              </Text>
-              <TouchableOpacity
-                style={styles.modalCloseButton}
-                onPress={() => setSelectedPost(null)}
-                activeOpacity={0.7}
-              >
-                <Ionicons name="close" size={24} color="#1F2937" />
-              </TouchableOpacity>
-            </View>
+          <View style={styles.instagramModalContent}>
+            {/* Close Button */}
+            <TouchableOpacity
+              style={styles.instagramCloseButton}
+              onPress={() => setSelectedPost(null)}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="close" size={28} color="#FFFFFF" />
+            </TouchableOpacity>
 
-            <View style={styles.modalImageContainer}>
-              <Image
-                source={{ uri: selectedPost.image }}
-                style={styles.modalImage}
-                resizeMode="contain"
-                onError={() => {
-                  console.log("Error loading enlarged post image");
-                }}
-              />
-            </View>
-
-            <View style={styles.modalDetails}>
-              <Text style={styles.modalDescription}>
-                {selectedPost.description}
-              </Text>
-
-              <View style={styles.modalFooter}>
-                <View style={styles.modalStats}>
-                  <View style={styles.modalStatItem}>
-                    <Ionicons name="heart" size={18} color="#EF4444" />
-                    <Text style={styles.modalStatText}>
-                      {selectedPost.likes}
-                    </Text>
-                  </View>
-                  <View style={styles.modalStatItem}>
-                    <Ionicons name="chatbubble" size={18} color="#8B5CF6" />
-                    <Text style={styles.modalStatText}>
-                      {selectedPost.comments}
-                    </Text>
-                  </View>
+            <ScrollView
+              style={styles.instagramScrollView}
+              showsVerticalScrollIndicator={false}
+            >
+              {/* Header - Profile Section */}
+              <View style={styles.instagramHeader}>
+                <View style={styles.instagramProfileSection}>
+                  <Image
+                    source={{ uri: vendorProfilePic }}
+                    style={styles.instagramProfilePic}
+                  />
+                  <Text style={styles.instagramUsername}>{vendorName}</Text>
                 </View>
-                <Text style={styles.modalDate}>{selectedPost.date}</Text>
+                <TouchableOpacity>
+                  <Ionicons
+                    name="ellipsis-horizontal"
+                    size={24}
+                    color="#000000"
+                  />
+                </TouchableOpacity>
               </View>
+
+              {/* Post Image */}
+              <View style={styles.instagramImageContainer}>
+                <Image
+                  source={{ uri: selectedPost.image }}
+                  style={styles.instagramImage}
+                  resizeMode="cover"
+                  onError={() => {
+                    console.log("Error loading post image");
+                  }}
+                />
+              </View>
+
+              {/* Action Buttons */}
+              <View style={styles.instagramActions}>
+                <View style={styles.instagramActionLeft}>
+                  <TouchableOpacity style={styles.instagramActionButton}>
+                    <Ionicons name="heart-outline" size={28} color="#000000" />
+                  </TouchableOpacity>
+                  <TouchableOpacity style={styles.instagramActionButton}>
+                    <Ionicons
+                      name="chatbubble-outline"
+                      size={28}
+                      color="#000000"
+                    />
+                  </TouchableOpacity>
+                  <TouchableOpacity style={styles.instagramActionButton}>
+                    <Ionicons
+                      name="paper-plane-outline"
+                      size={28}
+                      color="#000000"
+                    />
+                  </TouchableOpacity>
+                </View>
+                <TouchableOpacity>
+                  <Ionicons name="bookmark-outline" size={28} color="#000000" />
+                </TouchableOpacity>
+              </View>
+
+              {/* Likes Count */}
+              <View style={styles.instagramLikesSection}>
+                <Text style={styles.instagramLikesText}>
+                  {selectedPost.likes || 0} likes
+                </Text>
+              </View>
+
+              {/* Caption */}
+              <View style={styles.instagramCaptionSection}>
+                <Text style={styles.instagramCaption}>
+                  <Text style={styles.instagramCaptionUsername}>
+                    {vendorName}
+                  </Text>{" "}
+                  {selectedPost.description || selectedPost.title}
+                </Text>
+              </View>
+
+              {/* Comments Count */}
+              {selectedPost.comments > 0 && (
+                <TouchableOpacity style={styles.instagramCommentsSection}>
+                  <Text style={styles.instagramCommentsText}>
+                    View all {selectedPost.comments} comments
+                  </Text>
+                </TouchableOpacity>
+              )}
+
+              {/* Date */}
+              <View style={styles.instagramDateSection}>
+                <Text style={styles.instagramDateText}>
+                  {selectedPost.date || "Recent"}
+                </Text>
+              </View>
+            </ScrollView>
+
+            {/* Add Comment Input - Fixed at bottom */}
+            <View style={styles.instagramCommentInputSection}>
+              <View style={styles.instagramCommentInputContainer}>
+                <Image
+                  source={{ uri: vendorProfilePic }}
+                  style={styles.instagramCommentInputAvatar}
+                />
+                <Text style={styles.instagramCommentInputPlaceholder}>
+                  Add a comment...
+                </Text>
+              </View>
+              <TouchableOpacity>
+                <Text style={styles.instagramPostButton}>Post</Text>
+              </TouchableOpacity>
             </View>
           </View>
         </View>
@@ -2600,114 +2674,171 @@ const styles = StyleSheet.create({
     textAlign: "center",
     lineHeight: 24,
   },
-  // Post Modal Styles
-  modalOverlay: {
+  // Instagram Post Modal Styles
+  instagramModalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.85)",
+    backgroundColor: "rgba(0, 0, 0, 0.9)",
     justifyContent: "center",
     alignItems: "center",
-    position: "relative",
   },
-  modalOverlayPressable: {
+  instagramModalBackdrop: {
     position: "absolute",
     top: 0,
     left: 0,
     right: 0,
     bottom: 0,
   },
-  modalContent: {
+  instagramModalContent: {
     backgroundColor: "#FFFFFF",
-    borderRadius: 20,
     width: "100%",
     maxWidth: 600,
-    maxHeight: "85%",
-    padding: 20,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.3,
-    shadowRadius: 20,
-    elevation: 10,
-    zIndex: 1,
+    maxHeight: "90%",
+    borderRadius: 0,
+    overflow: "hidden",
+    position: "relative",
   },
-  modalHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    marginBottom: 16,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: "#E5E7EB",
+  instagramScrollView: {
+    flexGrow: 0,
   },
-  modalTitle: {
-    flex: 1,
-    fontSize: 20,
-    fontWeight: "700",
-    color: "#1F2937",
-    marginRight: 12,
-    lineHeight: 26,
-  },
-  modalCloseButton: {
+  instagramCloseButton: {
+    position: "absolute",
+    top: 12,
+    right: 12,
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: "#F3F4F6",
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
     justifyContent: "center",
     alignItems: "center",
+    zIndex: 10,
   },
-  modalImageContainer: {
-    marginBottom: 16,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#F9FAFB",
-    borderRadius: 12,
-    overflow: "hidden",
-    width: 436,
-    height: 541,
-    marginLeft: -10,
-  },
-  modalImage: {
-    width: 436,
-    height: 541,
-    borderRadius: 12,
-    backgroundColor: "#F9FAFB",
-    marginLeft: -30,
-  },
-  modalDetails: {
-    paddingTop: 12,
-  },
-  modalDescription: {
-    fontSize: 15,
-    color: "#374151",
-    lineHeight: 22,
-    marginBottom: 16,
-  },
-  modalFooter: {
+  instagramHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: "#E5E7EB",
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: "#EFEFEF",
   },
-  modalStats: {
+  instagramProfileSection: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 20,
+    flex: 1,
   },
-  modalStatItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
+  instagramProfilePic: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    marginRight: 12,
+    borderWidth: 1,
+    borderColor: "#EFEFEF",
   },
-  modalStatText: {
+  instagramUsername: {
     fontSize: 14,
-    color: "#6B7280",
     fontWeight: "600",
+    color: "#000000",
   },
-  modalDate: {
-    fontSize: 13,
-    color: "#9CA3AF",
-    fontWeight: "500",
+  instagramImageContainer: {
+    width: "100%",
+    aspectRatio: 1,
+    backgroundColor: "#000000",
+  },
+  instagramImage: {
+    width: "100%",
+    height: "100%",
+  },
+  instagramActions: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: "#EFEFEF",
+  },
+  instagramActionLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 16,
+  },
+  instagramActionButton: {
+    padding: 4,
+  },
+  instagramLikesSection: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
+  instagramLikesText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#000000",
+  },
+  instagramCaptionSection: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    flexDirection: "row",
+    flexWrap: "wrap",
+  },
+  instagramCaption: {
+    fontSize: 14,
+    color: "#000000",
+    lineHeight: 20,
+  },
+  instagramCaptionUsername: {
+    fontWeight: "600",
+    color: "#000000",
+  },
+  instagramCommentsSection: {
+    paddingHorizontal: 16,
+    paddingVertical: 4,
+  },
+  instagramCommentsText: {
+    fontSize: 14,
+    color: "#8E8E8E",
+    fontWeight: "400",
+  },
+  instagramDateSection: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    paddingBottom: 16,
+  },
+  instagramDateText: {
+    fontSize: 12,
+    color: "#8E8E8E",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+  },
+  instagramCommentInputSection: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderTopWidth: 1,
+    borderTopColor: "#EFEFEF",
+  },
+  instagramCommentInputContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    flex: 1,
+    marginRight: 12,
+  },
+  instagramCommentInputAvatar: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    marginRight: 12,
+  },
+  instagramCommentInputPlaceholder: {
+    fontSize: 14,
+    color: "#8E8E8E",
+    flex: 1,
+  },
+  instagramPostButton: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#0095F6",
   },
 });
 
