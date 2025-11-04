@@ -67,6 +67,11 @@ export const API_ENDPOINTS = {
     LIST: "/business/vendors/public",
     BY_CATEGORY: "/business/vendors/category",
     DETAILS: "/business/vendors/public",
+    POSTS: {
+      CREATE: "/business/vendors/posts",
+      UPDATE: "/business/vendors/posts",
+      DELETE: "/business/vendors/posts",
+    },
   },
   CATEGORIES: {
     PUBLIC: "/business/categories/public",

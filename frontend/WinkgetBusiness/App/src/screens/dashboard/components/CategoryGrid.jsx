@@ -13,11 +13,13 @@ import {
   FlatList,
 } from "react-native";
 import Icon from "react-native-vector-icons/FontAwesome5";
+import { useCity } from "../../../context/CityContext";
 
 const { width } = Dimensions.get("window");
 const isTablet = width > 768;
 
 const CategoryGrid = ({ categories, onPressCategory }) => {
+  const { selectedCity } = useCity();
   const [showAll, setShowAll] = useState(false);
   const slideAnim = useRef(new Animated.Value(0)).current; // 0 hidden, 1 visible
   const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } =
@@ -96,7 +98,11 @@ const CategoryGrid = ({ categories, onPressCategory }) => {
 
   const getIconUrl = (category) => {
     // First check if category has an icon URL from backend (Cloudinary)
-    if (category.icon && (category.icon.startsWith("http://") || category.icon.startsWith("https://"))) {
+    if (
+      category.icon &&
+      (category.icon.startsWith("http://") ||
+        category.icon.startsWith("https://"))
+    ) {
       return category.icon;
     }
     // Fallback to iconUrl prop
@@ -232,9 +238,11 @@ const CategoryGrid = ({ categories, onPressCategory }) => {
             ]}
           >
             {/* Try to show image if we have a URL, otherwise fallback to icon */}
-            {((category.icon && (category.icon.startsWith("http://") || category.icon.startsWith("https://"))) || 
-              category.iconUrl || 
-              (imgLoaded[category.name] && !imgError[category.name])) ? (
+            {(category.icon &&
+              (category.icon.startsWith("http://") ||
+                category.icon.startsWith("https://"))) ||
+            category.iconUrl ||
+            (imgLoaded[category.name] && !imgError[category.name]) ? (
               <Image
                 source={{ uri: getIconUrl(category) }}
                 style={styles.iconImage}
@@ -245,7 +253,12 @@ const CategoryGrid = ({ categories, onPressCategory }) => {
               />
             ) : (
               <Icon
-                name={typeof category.icon === "string" && !category.icon.includes("http") ? category.icon : "tag"}
+                name={
+                  typeof category.icon === "string" &&
+                  !category.icon.includes("http")
+                    ? category.icon
+                    : "tag"
+                }
                 size={14}
                 color={getCategoryColor(category.name)}
               />
@@ -370,7 +383,12 @@ const CategoryGrid = ({ categories, onPressCategory }) => {
                     />
                     {imgError[item.name] && (
                       <Icon
-                        name={typeof item.icon === "string" && !item.icon.includes("http") ? item.icon : "tag"}
+                        name={
+                          typeof item.icon === "string" &&
+                          !item.icon.includes("http")
+                            ? item.icon
+                            : "tag"
+                        }
                         size={18}
                         color={getCategoryColor(item.name)}
                         style={{ position: "absolute" }}
@@ -434,7 +452,7 @@ const styles = StyleSheet.create({
   iconContainer: {
     width: 32,
     height: 32,
-    borderRadius:16,
+    borderRadius: 16,
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 6,
@@ -473,7 +491,7 @@ const styles = StyleSheet.create({
     top: "8%",
     // center popup modal
     backgroundColor: "#FFFFFF",
-    borderRadius:14,
+    borderRadius: 14,
     paddingTop: 12,
     paddingHorizontal: 8,
     maxHeight: "80%",

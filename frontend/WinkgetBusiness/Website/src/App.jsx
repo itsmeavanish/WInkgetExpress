@@ -18,6 +18,7 @@ import AdminAddVendor from "./pages/AdminAddVendor.jsx";
 import AdminAddProduct from "./pages/AdminAddProduct.jsx";
 import AdminCategories from "./pages/AdminCategories.jsx";
 import ContactExpress from "./pages/ContactExpress.jsx";
+import VendorPosts from "./pages/VendorPosts.jsx";
 import CategoryList from "./components/CategoryList.jsx";
 import BusinessList from "./components/BusinessList.jsx";
 import VendorDetail from "./components/VendorDetail.jsx";
@@ -95,6 +96,7 @@ export default function App() {
             <Route path="/inventory" element={<Inventory />} />
             <Route path="/billing" element={<Billing />} />
             <Route path="/profile" element={<Profile />} />
+            <Route path="/vendor/posts" element={<VendorPosts />} />
           </Route>
         </Route>
         <Route path="/login" element={<Login />} />

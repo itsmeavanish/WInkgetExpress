@@ -175,24 +175,27 @@ export async function getVendorsByCategory(category, filters = {}) {
 // Business Posts Management
 export async function addBusinessPost(postData, imageFile) {
   const formData = new FormData();
-  formData.append("title", postData.title);
-  if (postData.description) formData.append("description", postData.description);
-  if (imageFile) {
-    formData.append("image", imageFile);
-  } else if (postData.image) {
-    formData.append("image", postData.image);
+  formData.append("title", postData.title || "");
+  formData.append("description", postData.description || "");
+
+  if (!imageFile) {
+    throw new Error("Image is required");
   }
+  formData.append("image", imageFile);
 
   const token = localStorage.getItem("wb_token");
   const headers = token ? { Authorization: `Bearer ${token}` } : {};
   // Don't set Content-Type - let browser set it with boundary for FormData
 
-  const res = await fetch(`${API_BASE_URL}${endpoints.business.vendors}/posts`, {
-    method: "POST",
-    headers,
-    body: formData,
-    credentials: "include",
-  });
+  const res = await fetch(
+    `${API_BASE_URL}${endpoints.business.vendors}/posts`,
+    {
+      method: "POST",
+      headers,
+      body: formData,
+      credentials: "include",
+    }
+  );
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -205,24 +208,29 @@ export async function addBusinessPost(postData, imageFile) {
 
 export async function updateBusinessPost(postId, postData, imageFile) {
   const formData = new FormData();
-  if (postData.title) formData.append("title", postData.title);
-  if (postData.description !== undefined) formData.append("description", postData.description);
+  if (postData.title) {
+    formData.append("title", postData.title);
+  }
+  if (postData.description !== undefined) {
+    formData.append("description", postData.description || "");
+  }
   if (imageFile) {
     formData.append("image", imageFile);
-  } else if (postData.image) {
-    formData.append("image", postData.image);
   }
 
   const token = localStorage.getItem("wb_token");
   const headers = token ? { Authorization: `Bearer ${token}` } : {};
   // Don't set Content-Type - let browser set it with boundary for FormData
 
-  const res = await fetch(`${API_BASE_URL}${endpoints.business.vendors}/posts/${postId}`, {
-    method: "PUT",
-    headers,
-    body: formData,
-    credentials: "include",
-  });
+  const res = await fetch(
+    `${API_BASE_URL}${endpoints.business.vendors}/posts/${postId}`,
+    {
+      method: "PUT",
+      headers,
+      body: formData,
+      credentials: "include",
+    }
+  );
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
