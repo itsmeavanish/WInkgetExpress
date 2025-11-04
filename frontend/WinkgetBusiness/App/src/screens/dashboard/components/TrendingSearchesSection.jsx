@@ -23,7 +23,7 @@ const TrendingSearchesSection = ({ onPressSearch }) => {
     {
       id: 2,
       name: 'Jain Temples',
-      image: 'https://images.unsplash.com/photo-1603714228689-e1e78a1a2cd1?w=400',
+      image: 'https://res.cloudinary.com/drgaqivxg/image/upload/v1762241971/360_F_451476807_hG8jZ5heTYRwoM9f5HTxASwCzOJjBaBE_ua1ogh.jpg',
     },
     {
       id: 3,

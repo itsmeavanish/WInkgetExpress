@@ -100,7 +100,7 @@ const styles = StyleSheet.create({
   },
   locationText: {
     color: "#0056B3",
-    // fontWeight: "400",
+    fontWeight: "500",
     flex: 1,
     textAlign: "center",
     marginHorizontal: 4,

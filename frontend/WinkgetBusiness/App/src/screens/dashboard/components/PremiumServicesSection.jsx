@@ -58,7 +58,7 @@ const PremiumServicesSection = ({ onPressService }) => {
       id: 5,
       name: 'Premium Painting',
       description: 'Quality finishes',
-      image: 'https://images.unsplash.com/photo-1564257574806-e3c3e5d4c5a5?w=400',
+      image: 'https://res.cloudinary.com/drgaqivxg/image/upload/v1762242242/istockphoto-1015387276-612x612_o5hzh1.jpg',
       icon: 'brush',
       color: '#8B5CF6',
       badge: 'Premium',
