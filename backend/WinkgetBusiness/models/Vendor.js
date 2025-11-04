@@ -73,7 +73,14 @@ const vendorSchema = new mongoose.Schema(
     isApproved: { type: Boolean, default: false, index: true },
 
     // Media
-    businessPosts: [{ type: String }], // Shop images
+    businessPosts: [
+      {
+        title: { type: String, required: true, trim: true },
+        description: { type: String, trim: true },
+        image: { type: String, required: true },
+        createdAt: { type: Date, default: Date.now },
+      },
+    ],
     ownerPic: { type: String },
     profileBanner: { type: String },
     // Compliance

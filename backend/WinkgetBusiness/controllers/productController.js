@@ -132,15 +132,23 @@ const getProductById = async (req, res) => {
   }
 };
 
-// Create product (vendor can only create for self)
+// Create product (vendor can only create for self, admin can create for any vendor)
 const createProduct = async (req, res) => {
   try {
     const payload = { ...req.body };
-    const vendorRef =
-      req.user.role === "vendor" ? req.user.id : payload.vendorRef;
-
-    if (!vendorRef)
-      return res.status(400).json({ message: "vendorRef required" });
+    
+    // If vendor, use their own ID. If admin, require vendorRef in payload
+    let vendorRef;
+    if (req.user.role === "vendor") {
+      vendorRef = req.user.id;
+    } else if (req.user.role === "admin") {
+      vendorRef = payload.vendorRef;
+      if (!vendorRef) {
+        return res.status(400).json({ message: "vendorRef required for admin product creation" });
+      }
+    } else {
+      return res.status(403).json({ message: "Forbidden: Invalid role" });
+    }
 
     // Verify vendor exists and is approved
     const vendor = await Vendor.findById(vendorRef);

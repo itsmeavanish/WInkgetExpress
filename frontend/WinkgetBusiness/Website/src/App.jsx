@@ -14,6 +14,8 @@ import Login from "./pages/Login.jsx";
 import Signup from "./pages/Signup.jsx";
 import Home from "./pages/Home.jsx";
 import AdminVendors from "./pages/AdminVendors.jsx";
+import AdminAddVendor from "./pages/AdminAddVendor.jsx";
+import AdminAddProduct from "./pages/AdminAddProduct.jsx";
 import AdminCategories from "./pages/AdminCategories.jsx";
 import ContactExpress from "./pages/ContactExpress.jsx";
 import CategoryList from "./components/CategoryList.jsx";
@@ -103,6 +105,8 @@ export default function App() {
         <Route element={<AdminRoute />}>
           <Route element={<AppLayout />}>
             <Route path="/admin/vendors" element={<AdminVendors />} />
+            <Route path="/admin/add-vendors" element={<AdminAddVendor />} />
+            <Route path="/admin/add-product" element={<AdminAddProduct />} />
             <Route path="/admin/dashboard" element={<Dashboard />} />
             <Route path="/admin/categories" element={<AdminCategories />} />
             <Route path="/admin/contact" element={<ContactExpress />} />

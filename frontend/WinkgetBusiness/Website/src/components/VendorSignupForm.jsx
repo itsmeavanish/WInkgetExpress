@@ -1,6 +1,6 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { vendorSignup, vendorLogout } from '../services/vendorService'
-import { rawCategories } from '../utils/categories'
+import { getBusinessCategories } from '../services/categoryService'
 import { useApp } from '../context/AppContext'
 
 export default function VendorSignupForm({ onSuccess, onError }) {
@@ -43,6 +43,12 @@ export default function VendorSignupForm({ onSuccess, onError }) {
     
     // Business Information
     category: '',
+    categoryId: '',
+    subcategory: '',
+    subcategoryId: '',
+    secondarySubcategory: '',
+    secondarySubcategoryId: '',
+    nodePath: [], // Array of node IDs for recursive node selection
     websiteLink: '',
     
     // Social Links
@@ -65,6 +71,184 @@ export default function VendorSignupForm({ onSuccess, onError }) {
 
   const [loading, setLoading] = useState(false)
   const [errors, setErrors] = useState({})
+  const [businessCategories, setBusinessCategories] = useState([])
+  const [loadingCategories, setLoadingCategories] = useState(false)
+
+  // Fetch business categories on component mount
+  useEffect(() => {
+    const fetchCategories = async () => {
+      try {
+        setLoadingCategories(true)
+        const categories = await getBusinessCategories()
+        setBusinessCategories(categories)
+      } catch (error) {
+        console.error('Failed to fetch business categories:', error)
+        setErrors(prev => ({ ...prev, categories: 'Failed to load categories' }))
+      } finally {
+        setLoadingCategories(false)
+      }
+    }
+    fetchCategories()
+  }, [])
+
+  // Helper function to get selected category object
+  const getSelectedCategory = () => {
+    if (!formData.categoryId) return null
+    return businessCategories.find(cat => cat._id === formData.categoryId)
+  }
+
+  // Helper function to get selected subcategory object
+  const getSelectedSubcategory = () => {
+    const category = getSelectedCategory()
+    if (!category || !formData.subcategoryId) return null
+    return category.subcategories?.find(sub => sub._id === formData.subcategoryId)
+  }
+
+  // Helper function to find node by path
+  const findNodeByPath = (nodes, path) => {
+    if (!nodes || path.length === 0) return null
+    let current = nodes.find(n => String(n._id) === String(path[0]))
+    if (!current) return null
+    for (let i = 1; i < path.length; i++) {
+      if (!current.children) return null
+      current = current.children.find(n => String(n._id) === String(path[i]))
+      if (!current) return null
+    }
+    return current
+  }
+
+  // Helper function to get current node children for dropdown
+  const getCurrentNodeChildren = () => {
+    const category = getSelectedCategory()
+    if (!category || !category.nodes || formData.nodePath.length === 0) {
+      return category?.nodes || []
+    }
+    const node = findNodeByPath(category.nodes, formData.nodePath)
+    return node?.children || []
+  }
+
+  // Handle category selection change
+  const handleCategoryChange = (e) => {
+    const categoryId = e.target.value
+    const category = businessCategories.find(cat => cat._id === categoryId)
+    
+    setFormData(prev => ({
+      ...prev,
+      categoryId,
+      category: category?.name || '',
+      subcategory: '',
+      subcategoryId: '',
+      secondarySubcategory: '',
+      secondarySubcategoryId: '',
+      nodePath: []
+    }))
+  }
+
+  // Handle subcategory selection change
+  const handleSubcategoryChange = (e) => {
+    const subcategoryId = e.target.value
+    const category = getSelectedCategory()
+    const subcategory = category?.subcategories?.find(sub => sub._id === subcategoryId)
+    
+    setFormData(prev => ({
+      ...prev,
+      subcategoryId,
+      subcategory: subcategory?.name || '',
+      secondarySubcategory: '',
+      secondarySubcategoryId: '',
+      nodePath: []
+    }))
+  }
+
+  // Handle secondary subcategory selection change
+  const handleSecondarySubcategoryChange = (e) => {
+    const secondarySubcategoryId = e.target.value
+    const subcategory = getSelectedSubcategory()
+    const secondarySubcategory = subcategory?.secondarySubcategories?.find(
+      sec => sec._id === secondarySubcategoryId
+    )
+    
+    setFormData(prev => ({
+      ...prev,
+      secondarySubcategoryId,
+      secondarySubcategory: secondarySubcategory?.name || '',
+      nodePath: []
+    }))
+  }
+
+  // Handle node selection change (recursive)
+  const handleNodeChange = (level, nodeId) => {
+    const category = getSelectedCategory()
+    if (!category) return
+
+    // Build path up to this level
+    const newPath = formData.nodePath.slice(0, level)
+    if (nodeId) {
+      newPath.push(nodeId)
+    }
+
+    setFormData(prev => ({
+      ...prev,
+      nodePath: newPath
+    }))
+  }
+
+  // Render recursive node dropdowns
+  const renderNodeDropdowns = (nodes, level = 0, parentPath = []) => {
+    if (!nodes || nodes.length === 0) return null
+
+    const category = getSelectedCategory()
+    if (!category) return null
+
+    // Get the full path up to this level from formData
+    const pathUpToLevel = formData.nodePath.slice(0, level)
+    const currentNodeId = formData.nodePath[level] || ''
+
+    // Get the current node's children if a node is selected at this level
+    const getCurrentNodesForLevel = () => {
+      if (level === 0) {
+        return category.nodes || []
+      }
+      // Find the parent node based on path up to this level
+      const parentNode = findNodeByPath(category.nodes || [], pathUpToLevel)
+      return parentNode?.children || []
+    }
+
+    const currentNodes = getCurrentNodesForLevel()
+    if (!currentNodes || currentNodes.length === 0) return null
+
+    // Get selected node to check if it has children
+    const selectedNode = currentNodeId ? findNodeByPath(category.nodes || [], [...pathUpToLevel, currentNodeId]) : null
+
+    return (
+      <div key={`node-level-${level}`} className="mb-4">
+        <label className="block text-sm font-medium mb-1">
+          {level === 0 ? 'Category Node' : `Sub-node ${level}`}
+        </label>
+        <select
+          value={currentNodeId}
+          onChange={(e) => handleNodeChange(level, e.target.value)}
+          className="w-full rounded-md border px-3 py-2"
+        >
+          <option value="">Select {level === 0 ? 'Node' : `Sub-node ${level}`}</option>
+          {currentNodes.map(node => (
+            <option key={node._id} value={node._id}>
+              {node.name}
+            </option>
+          ))}
+        </select>
+        {selectedNode && selectedNode.children && selectedNode.children.length > 0 && (
+          <div className="mt-2 ml-4">
+            {renderNodeDropdowns(
+              selectedNode.children,
+              level + 1,
+              [...pathUpToLevel, currentNodeId]
+            )}
+          </div>
+        )}
+      </div>
+    )
+  }
 
   const validateStep = () => {
     const e = {}
@@ -147,7 +331,32 @@ export default function VendorSignupForm({ onSuccess, onError }) {
     setLoading(true)
     try {
       // Remove confirmPassword and empty fields from data
-      const { confirmPassword, ...signupData } = formData
+      const { confirmPassword, categoryId, subcategoryId, secondarySubcategoryId, nodePath, ...signupData } = formData
+      
+      // Build category string from selections
+      let categoryString = ''
+      if (formData.category) {
+        categoryString = formData.category
+        if (formData.subcategory) {
+          categoryString += ` > ${formData.subcategory}`
+        }
+        if (formData.secondarySubcategory) {
+          categoryString += ` > ${formData.secondarySubcategory}`
+        }
+        // Add node path if selected
+        if (formData.nodePath.length > 0) {
+          const category = getSelectedCategory()
+          const nodeNames = formData.nodePath.map((nodeId, index) => {
+            const path = formData.nodePath.slice(0, index + 1)
+            const node = findNodeByPath(category?.nodes || [], path)
+            return node?.name || ''
+          }).filter(Boolean)
+          if (nodeNames.length > 0) {
+            categoryString += ` > ${nodeNames.join(' > ')}`
+          }
+        }
+      }
+      signupData.category = categoryString
       
       // Clean up empty optional fields
       if (!signupData.gender || signupData.gender.trim() === '') {
@@ -199,9 +408,6 @@ export default function VendorSignupForm({ onSuccess, onError }) {
       setLoading(false)
     }
   }
-
-  // Extract main categories from rawCategories
-  const businessCategories = rawCategories.map(category => category.category)
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
@@ -384,21 +590,69 @@ export default function VendorSignupForm({ onSuccess, onError }) {
       {step === 3 && (
       <div className="bg-white p-6 rounded-lg border">
         <h3 className="text-lg font-semibold mb-4">Business Details</h3>
-        <div className="grid md:grid-cols-2 gap-4">
+        <div className="space-y-4">
+          {/* Category Selection */}
           <div>
-            <label className="block text-sm font-medium mb-1">Business Category</label>
-            <select
-              name="category"
-              value={formData.category}
-              onChange={handleChange}
-              className="w-full rounded-md border px-3 py-2"
-            >
-              <option value="">Select Category</option>
-              {businessCategories.map(cat => (
-                <option key={cat} value={cat}>{cat}</option>
-              ))}
-            </select>
+            <label className="block text-sm font-medium mb-1">Business Category *</label>
+            {loadingCategories ? (
+              <div className="w-full rounded-md border px-3 py-2 text-gray-500">Loading categories...</div>
+            ) : (
+              <select
+                value={formData.categoryId}
+                onChange={handleCategoryChange}
+                className="w-full rounded-md border px-3 py-2"
+              >
+                <option value="">Select Category</option>
+                {businessCategories.map(cat => (
+                  <option key={cat._id} value={cat._id}>{cat.name}</option>
+                ))}
+              </select>
+            )}
           </div>
+
+          {/* Subcategory Selection */}
+          {formData.categoryId && getSelectedCategory()?.subcategories?.length > 0 && (
+            <div>
+              <label className="block text-sm font-medium mb-1">Subcategory</label>
+              <select
+                value={formData.subcategoryId}
+                onChange={handleSubcategoryChange}
+                className="w-full rounded-md border px-3 py-2"
+              >
+                <option value="">Select Subcategory</option>
+                {getSelectedCategory()?.subcategories?.map(sub => (
+                  <option key={sub._id} value={sub._id}>{sub.name}</option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {/* Secondary Subcategory Selection */}
+          {formData.subcategoryId && getSelectedSubcategory()?.secondarySubcategories?.length > 0 && (
+            <div>
+              <label className="block text-sm font-medium mb-1">Secondary Subcategory</label>
+              <select
+                value={formData.secondarySubcategoryId}
+                onChange={handleSecondarySubcategoryChange}
+                className="w-full rounded-md border px-3 py-2"
+              >
+                <option value="">Select Secondary Subcategory</option>
+                {getSelectedSubcategory()?.secondarySubcategories?.map(sec => (
+                  <option key={sec._id} value={sec._id}>{sec.name}</option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {/* Node Selection (Recursive) */}
+          {formData.categoryId && getSelectedCategory()?.nodes && getSelectedCategory().nodes.length > 0 && (
+            <div className="border-t pt-4 mt-4">
+              {/* <h4 className="text-sm font-semibold mb-3">Category Nodes</h4> */}
+              {renderNodeDropdowns(getSelectedCategory().nodes)}
+            </div>
+          )}
+
+          {/* Website Link */}
           <div>
             <label className="block text-sm font-medium mb-1">Website Link</label>
             <input
@@ -410,20 +664,22 @@ export default function VendorSignupForm({ onSuccess, onError }) {
               placeholder="https://yourwebsite.com"
             />
           </div>
-        </div>
-        <div className="grid md:grid-cols-2 gap-4 mt-4">
-          <div>
-            <label className="block text-sm font-medium mb-1">GSTIN Number</label>
-            <input
-              value={gstinNumber}
-              onChange={(e) => setGstinNumber(e.target.value)}
-              className="w-full rounded-md border px-3 py-2"
-              placeholder="12ABCDE1234F1Z5"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium mb-1">Upload GSTIN Document</label>
-            <input type="file" accept="image/*,.pdf" onChange={(e) => setGstinDocFile(e.target.files?.[0] || null)} />
+
+          {/* GSTIN Information */}
+          <div className="grid md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium mb-1">GSTIN Number</label>
+              <input
+                value={gstinNumber}
+                onChange={(e) => setGstinNumber(e.target.value)}
+                className="w-full rounded-md border px-3 py-2"
+                placeholder="12ABCDE1234F1Z5"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Upload GSTIN Document</label>
+              <input type="file" accept="image/*,.pdf" onChange={(e) => setGstinDocFile(e.target.files?.[0] || null)} />
+            </div>
           </div>
         </div>
         <div className="flex justify-between mt-4">

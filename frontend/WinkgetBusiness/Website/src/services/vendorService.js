@@ -171,3 +171,70 @@ export async function getVendorsByCategory(category, filters = {}) {
     throw new Error(data.message || "Failed to fetch vendors by category");
   return data;
 }
+
+// Business Posts Management
+export async function addBusinessPost(postData, imageFile) {
+  const formData = new FormData();
+  formData.append("title", postData.title);
+  if (postData.description) formData.append("description", postData.description);
+  if (imageFile) {
+    formData.append("image", imageFile);
+  } else if (postData.image) {
+    formData.append("image", postData.image);
+  }
+
+  const token = localStorage.getItem("wb_token");
+  const headers = token ? { Authorization: `Bearer ${token}` } : {};
+  // Don't set Content-Type - let browser set it with boundary for FormData
+
+  const res = await fetch(`${API_BASE_URL}${endpoints.business.vendors}/posts`, {
+    method: "POST",
+    headers,
+    body: formData,
+    credentials: "include",
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.message || `Request failed (${res.status})`);
+    err.details = data.errors || data;
+    throw err;
+  }
+  return data;
+}
+
+export async function updateBusinessPost(postId, postData, imageFile) {
+  const formData = new FormData();
+  if (postData.title) formData.append("title", postData.title);
+  if (postData.description !== undefined) formData.append("description", postData.description);
+  if (imageFile) {
+    formData.append("image", imageFile);
+  } else if (postData.image) {
+    formData.append("image", postData.image);
+  }
+
+  const token = localStorage.getItem("wb_token");
+  const headers = token ? { Authorization: `Bearer ${token}` } : {};
+  // Don't set Content-Type - let browser set it with boundary for FormData
+
+  const res = await fetch(`${API_BASE_URL}${endpoints.business.vendors}/posts/${postId}`, {
+    method: "PUT",
+    headers,
+    body: formData,
+    credentials: "include",
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.message || `Request failed (${res.status})`);
+    err.details = data.errors || data;
+    throw err;
+  }
+  return data;
+}
+
+export async function deleteBusinessPost(postId) {
+  return request(`${endpoints.business.vendors}/posts/${postId}`, {
+    method: "DELETE",
+  });
+}

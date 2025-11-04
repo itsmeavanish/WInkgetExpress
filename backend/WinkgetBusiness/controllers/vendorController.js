@@ -1,5 +1,7 @@
 const Vendor = require("../models/Vendor");
 const Product = require("../models/Product");
+const bcrypt = require("bcryptjs");
+const { uploadBuffer } = require("../utils/cloudinary");
 
 // List vendors (with optional approved filter and search)
 const getVendors = async (req, res) => {
@@ -258,10 +260,190 @@ const rejectVendor = async (req, res) => {
 // Admin: Create vendor
 const createVendor = async (req, res) => {
   try {
-    const vendor = await Vendor.create(req.body);
+    console.log("🔍 Admin creating vendor - Request body keys:", Object.keys(req.body || {}));
+    console.log("🔍 Request files:", req.files ? Object.keys(req.files) : 'No files');
+    
+    // Parse JSON string fields from FormData
+    let businessAddress = req.body.businessAddress;
+    let ownerAddress = req.body.ownerAddress;
+    let socialLinks = req.body.socialLinks;
+    
+    // Parse JSON strings if they exist
+    try {
+      if (typeof businessAddress === 'string' && businessAddress.trim()) {
+        businessAddress = JSON.parse(businessAddress);
+      } else if (!businessAddress || (typeof businessAddress === 'object' && Object.keys(businessAddress).length === 0)) {
+        businessAddress = undefined;
+      }
+    } catch (e) {
+      console.warn('Failed to parse businessAddress:', e);
+      businessAddress = undefined;
+    }
+    
+    try {
+      if (typeof ownerAddress === 'string' && ownerAddress.trim()) {
+        ownerAddress = JSON.parse(ownerAddress);
+      } else if (!ownerAddress || (typeof ownerAddress === 'object' && Object.keys(ownerAddress).length === 0)) {
+        ownerAddress = undefined;
+      }
+    } catch (e) {
+      console.warn('Failed to parse ownerAddress:', e);
+      ownerAddress = undefined;
+    }
+    
+    try {
+      if (typeof socialLinks === 'string' && socialLinks.trim()) {
+        socialLinks = JSON.parse(socialLinks);
+      } else if (!socialLinks || (typeof socialLinks === 'object' && Object.keys(socialLinks).length === 0)) {
+        socialLinks = undefined;
+      }
+    } catch (e) {
+      console.warn('Failed to parse socialLinks:', e);
+      socialLinks = undefined;
+    }
+
+    // Extract form fields
+    const {
+      ownerName,
+      shopName,
+      aboutBusiness,
+      ownerEmail,
+      businessEmail,
+      businessContact,
+      registeredContact,
+      password,
+      dob,
+      gender,
+      category,
+      websiteLink,
+      gstinNumber,
+      isApproved,
+    } = req.body || {};
+
+    console.log("🔍 Extracted fields:", {
+      ownerName: ownerName ? 'present' : 'missing',
+      shopName: shopName ? 'present' : 'missing',
+      ownerEmail: ownerEmail ? 'present' : 'missing',
+      password: password ? 'present' : 'missing',
+    });
+
+    // Validate required fields
+    if (!ownerName || !ownerEmail || !password || !shopName) {
+      const missing = [];
+      if (!ownerName) missing.push('ownerName');
+      if (!ownerEmail) missing.push('ownerEmail');
+      if (!password) missing.push('password');
+      if (!shopName) missing.push('shopName');
+      
+      return res.status(400).json({
+        message: `Missing required fields: ${missing.join(', ')}`,
+        missingFields: missing,
+      });
+    }
+
+    // Check for existing vendor
+    const existingEmail = await Vendor.findOne({
+      $or: [
+        { ownerEmail },
+        { email: ownerEmail }, // Backward compatibility
+      ],
+    });
+
+    const existingShopName = await Vendor.findOne({
+      $or: [
+        { shopName },
+        { storeName: shopName }, // Backward compatibility
+      ],
+    });
+
+    if (existingEmail) {
+      return res.status(409).json({
+        message: "Email already in use",
+        field: "ownerEmail",
+        value: ownerEmail,
+      });
+    }
+
+    if (existingShopName) {
+      return res.status(409).json({
+        message: "Shop name already in use",
+        field: "shopName",
+        value: shopName,
+      });
+    }
+
+    // Hash password
+    const passwordHash = await bcrypt.hash(password, 12);
+
+    // Build vendor data
+    const vendorData = {
+      // New schema fields
+      ownerName,
+      shopName,
+      aboutBusiness: aboutBusiness || undefined,
+      ownerEmail,
+      businessEmail: businessEmail || undefined,
+      businessContact: businessContact || undefined,
+      registeredContact: registeredContact || undefined,
+      passwordHash,
+      dob: dob ? new Date(dob) : undefined,
+      gender: gender && gender.trim() ? gender : undefined,
+      businessAddress: businessAddress || undefined,
+      ownerAddress: ownerAddress || undefined,
+      category: category || undefined,
+      websiteLink: websiteLink || undefined,
+      socialLinks: socialLinks || undefined,
+      gstinNumber: gstinNumber || undefined,
+      role: "vendor",
+      // Admin creates vendors as approved by default
+      // Only set to false if explicitly 'false' or false, otherwise default to true
+      isApproved: isApproved === 'false' || isApproved === false ? false : true,
+      
+      // Backward compatibility fields
+      name: ownerName,
+      email: ownerEmail,
+      storeName: shopName,
+      websiteUrl: websiteLink,
+      approved: isApproved === 'false' || isApproved === false ? false : true,
+      briefInfo: aboutBusiness,
+    };
+
+    // Handle file uploads from multipart form-data (memory buffers via multer)
+    try {
+      if (req.files && req.files.ownerPic && req.files.ownerPic[0]) {
+        const up = await uploadBuffer(req.files.ownerPic[0].buffer, `owner_${Date.now()}`);
+        vendorData.ownerPic = up.secure_url || up.url;
+      } else if (req.file && req.file.fieldname === 'ownerPic') {
+        const up = await uploadBuffer(req.file.buffer, `owner_${Date.now()}`);
+        vendorData.ownerPic = up.secure_url || up.url;
+      }
+      if (req.files && req.files.profileBanner && req.files.profileBanner[0]) {
+        const up2 = await uploadBuffer(req.files.profileBanner[0].buffer, `banner_${Date.now()}`);
+        vendorData.profileBanner = up2.secure_url || up2.url;
+      }
+      if (req.files && req.files.gstinDoc && req.files.gstinDoc[0]) {
+        const up3 = await uploadBuffer(req.files.gstinDoc[0].buffer, `gst_${Date.now()}`);
+        vendorData.gstinDocUrl = up3.secure_url || up3.url;
+      }
+    } catch (uploadErr) {
+      console.error('Cloudinary upload failed:', uploadErr);
+      // proceed without blocking creation; admin can re-upload later
+    }
+
+    console.log("✅ Creating vendor with data:", {
+      ownerName: vendorData.ownerName,
+      shopName: vendorData.shopName,
+      ownerEmail: vendorData.ownerEmail,
+      isApproved: vendorData.isApproved,
+    });
+
+    const vendor = await Vendor.create(vendorData);
     const vendorResponse = vendor.toObject();
     delete vendorResponse.password;
     delete vendorResponse.passwordHash;
+    
+    console.log("✅ Vendor created successfully:", vendor._id);
+    
     res.status(201).json(vendorResponse);
   } catch (err) {
     console.error("Error creating vendor:", err);
@@ -275,7 +457,7 @@ const createVendor = async (req, res) => {
         .status(400)
         .json({ message: "Validation error", errors: err.errors });
     }
-    res.status(500).json({ message: "Server error" });
+    res.status(500).json({ message: "Server error", error: process.env.NODE_ENV === 'development' ? err.message : undefined });
   }
 };
 
@@ -471,6 +653,132 @@ const getVendorsByCategory = async (req, res) => {
   }
 };
 
+// Add business post
+const addBusinessPost = async (req, res) => {
+  try {
+    const { title, description } = req.body;
+    let imageUrl = req.body.image;
+
+    if (!title) {
+      return res.status(400).json({ message: "Title is required" });
+    }
+
+    // Handle image upload if file is provided
+    if (req.file && req.file.buffer) {
+      try {
+        const uploadResult = await uploadBuffer(
+          req.file.buffer,
+          `business_post_${Date.now()}`,
+          "winkget/vendors/posts"
+        );
+        imageUrl = uploadResult.secure_url || uploadResult.url;
+      } catch (uploadErr) {
+        console.error("Post image upload failed:", uploadErr);
+        return res.status(500).json({ message: "Failed to upload image" });
+      }
+    }
+
+    if (!imageUrl) {
+      return res.status(400).json({ message: "Image is required" });
+    }
+
+    const newPost = {
+      title,
+      description: description || "",
+      image: imageUrl,
+      createdAt: new Date(),
+    };
+
+    const vendor = await Vendor.findByIdAndUpdate(
+      req.user.id,
+      { $push: { businessPosts: newPost } },
+      { new: true }
+    ).select("-password -passwordHash");
+
+    if (!vendor) return res.status(404).json({ message: "Vendor not found" });
+
+    res.json(vendor);
+  } catch (err) {
+    console.error("Error adding business post:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+// Update business post
+const updateBusinessPost = async (req, res) => {
+  try {
+    const { postId } = req.params;
+    const { title, description } = req.body;
+    let imageUrl = req.body.image;
+
+    const vendor = await Vendor.findById(req.user.id);
+    if (!vendor) return res.status(404).json({ message: "Vendor not found" });
+
+    const postIndex = vendor.businessPosts.findIndex(
+      (post) => String(post._id) === String(postId)
+    );
+
+    if (postIndex === -1) {
+      return res.status(404).json({ message: "Post not found" });
+    }
+
+    // Handle image upload if file is provided
+    if (req.file && req.file.buffer) {
+      try {
+        const uploadResult = await uploadBuffer(
+          req.file.buffer,
+          `business_post_${Date.now()}`,
+          "winkget/vendors/posts"
+        );
+        imageUrl = uploadResult.secure_url || uploadResult.url;
+      } catch (uploadErr) {
+        console.error("Post image upload failed:", uploadErr);
+        return res.status(500).json({ message: "Failed to upload image" });
+      }
+    }
+
+    // Update post fields
+    if (title) vendor.businessPosts[postIndex].title = title;
+    if (description !== undefined) vendor.businessPosts[postIndex].description = description;
+    if (imageUrl) vendor.businessPosts[postIndex].image = imageUrl;
+
+    await vendor.save();
+
+    const updatedVendor = await Vendor.findById(req.user.id).select("-password -passwordHash");
+    res.json(updatedVendor);
+  } catch (err) {
+    console.error("Error updating business post:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+// Delete business post
+const deleteBusinessPost = async (req, res) => {
+  try {
+    const { postId } = req.params;
+
+    const vendor = await Vendor.findById(req.user.id);
+    if (!vendor) return res.status(404).json({ message: "Vendor not found" });
+
+    const postIndex = vendor.businessPosts.findIndex(
+      (post) => String(post._id) === String(postId)
+    );
+
+    if (postIndex === -1) {
+      return res.status(404).json({ message: "Post not found" });
+    }
+
+    vendor.businessPosts.splice(postIndex, 1);
+    await vendor.save();
+
+    const updatedVendor = await Vendor.findById(req.user.id).select("-password -passwordHash");
+    res.json(updatedVendor);
+  } catch (err) {
+    console.error("Error deleting business post:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
 module.exports = {
   getVendors,
   getVendorById,
@@ -485,4 +793,7 @@ module.exports = {
   deleteVendor,
   getVendorStats,
   getVendorsByCategory,
+  addBusinessPost,
+  updateBusinessPost,
+  deleteBusinessPost,
 };

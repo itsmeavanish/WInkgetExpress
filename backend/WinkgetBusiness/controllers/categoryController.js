@@ -1,4 +1,5 @@
 const Category = require("../models/Category");
+const { uploadBuffer } = require("../utils/cloudinary");
 
 function toSlug(text) {
   return text
@@ -12,7 +13,12 @@ function toSlug(text) {
 
 exports.listCategories = async (req, res) => {
   try {
-    const categories = await Category.find({}).sort({ createdAt: -1 });
+    const { type } = req.query;
+    const query = {};
+    if (type) {
+      query.type = type;
+    }
+    const categories = await Category.find(query).sort({ createdAt: -1 });
     res.json({ categories });
   } catch (err) {
     res.status(500).json({ message: "Failed to list categories" });
@@ -21,17 +27,35 @@ exports.listCategories = async (req, res) => {
 
 exports.createCategory = async (req, res) => {
   try {
-    const { name, icon, color } = req.body;
+    const { name, icon, color, type } = req.body;
     if (!name) return res.status(400).json({ message: "Name is required" });
     const slug = toSlug(name);
     const exists = await Category.findOne({ slug });
     if (exists)
       return res.status(409).json({ message: "Category already exists" });
+    
+    // Handle icon file upload
+    let iconUrl = icon; // Fallback to text icon if no file uploaded
+    if (req.file && req.file.buffer) {
+      try {
+        const uploadResult = await uploadBuffer(
+          req.file.buffer,
+          `category_icon_${Date.now()}`,
+          "winkget/categories/icons"
+        );
+        iconUrl = uploadResult.secure_url || uploadResult.url;
+      } catch (uploadErr) {
+        console.error("Icon upload failed:", uploadErr);
+        // Continue without blocking category creation
+      }
+    }
+    
     const category = await Category.create({
       name,
       slug,
-      icon,
+      icon: iconUrl,
       color,
+      type: type || "business", // Default to "business" if not provided
       createdBy: req.user?._id,
     });
     res.status(201).json(category);
@@ -164,11 +188,30 @@ exports.deleteNode = async (req, res) => {
 exports.updateCategory = async (req, res) => {
   try {
     const { id } = req.params;
-    const { name, icon, color } = req.body;
+    const { name, icon, color, type } = req.body;
     const update = {};
     if (name) (update.name = name), (update.slug = toSlug(name));
-    if (icon !== undefined) update.icon = icon;
     if (color !== undefined) update.color = color;
+    if (type !== undefined) update.type = type;
+    
+    // Handle icon file upload
+    if (req.file && req.file.buffer) {
+      try {
+        const uploadResult = await uploadBuffer(
+          req.file.buffer,
+          `category_icon_${Date.now()}`,
+          "winkget/categories/icons"
+        );
+        update.icon = uploadResult.secure_url || uploadResult.url;
+      } catch (uploadErr) {
+        console.error("Icon upload failed:", uploadErr);
+        // Continue with existing icon if upload fails
+      }
+    } else if (icon !== undefined) {
+      // If no file but icon text is provided, use it
+      update.icon = icon;
+    }
+    
     const category = await Category.findByIdAndUpdate(id, update, {
       new: true,
     });

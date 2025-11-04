@@ -1,5 +1,6 @@
 const express = require('express');
 const { verifyToken, requireRole } = require('../middleware/auth');
+const upload = require('../middleware/upload');
 const {
   getVendors,
   getVendorById,
@@ -13,7 +14,10 @@ const {
   updateVendor,
   deleteVendor,
   getVendorStats,
-  getVendorsByCategory
+  getVendorsByCategory,
+  addBusinessPost,
+  updateBusinessPost,
+  deleteBusinessPost
 } = require('../controllers/vendorController');
 
 const router = express.Router();
@@ -35,9 +39,23 @@ router.get('/stats', requireRole('vendor'), getVendorStats);
 router.post('/documents', requireRole('vendor'), uploadDocument);
 router.put('/images', requireRole('vendor'), updateBusinessImages);
 
+// Business posts management
+router.post('/posts', requireRole('vendor'), upload.single('image'), addBusinessPost);
+router.put('/posts/:postId', requireRole('vendor'), upload.single('image'), updateBusinessPost);
+router.delete('/posts/:postId', requireRole('vendor'), deleteBusinessPost);
+
 // Admin routes
 router.get('/', requireRole('admin'), getVendors);
-router.post('/', requireRole('admin'), createVendor);
+router.post(
+  '/',
+  requireRole('admin'),
+  upload.fields([
+    { name: 'ownerPic', maxCount: 1 },
+    { name: 'profileBanner', maxCount: 1 },
+    { name: 'gstinDoc', maxCount: 1 },
+  ]),
+  createVendor
+);
 router.get('/:id', requireRole('admin'), getVendorById);
 router.put('/:id', requireRole('admin'), updateVendor);
 router.delete('/:id', requireRole('admin'), deleteVendor);
