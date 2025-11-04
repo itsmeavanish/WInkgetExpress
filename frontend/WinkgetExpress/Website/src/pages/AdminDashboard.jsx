@@ -32,6 +32,8 @@ export default function AdminDashboard() {
   const [selectedDriverId, setSelectedDriverId] = useState("");
   const [selectedStatus, setSelectedStatus] = useState("pending");
   const [updating, setUpdating] = useState(false);
+  const [driverDetailsOpen, setDriverDetailsOpen] = useState(false);
+  const [selectedDriver, setSelectedDriver] = useState(null);
   const [deliverySuggestions, setDeliverySuggestions] = useState([]);
   const [suggesting, setSuggesting] = useState(false);
   const [pickupSuggestions, setPickupSuggestions] = useState([]);
@@ -363,6 +365,11 @@ export default function AdminDashboard() {
     loadApprovedAgents().catch(() => {});
   }
 
+  function openDriverDetails(driver) {
+    setSelectedDriver(driver);
+    setDriverDetailsOpen(true);
+  }
+
   async function updateStatus() {
     if (!selectedParcel) return;
     setUpdating(true);
@@ -439,7 +446,8 @@ export default function AdminDashboard() {
                   {parcels.map((p) => (
                     <div
                       key={p._id}
-                      className="border rounded p-3 hover:shadow-sm transition"
+                      onClick={() => openDetails(p)}
+                      className="border rounded p-3 hover:shadow-md transition cursor-pointer"
                     >
                       <div className="flex items-center justify-between mb-1">
                         <span className="text-sm font-semibold truncate">
@@ -458,25 +466,20 @@ export default function AdminDashboard() {
                         </span>
                       </div>
                       <div className="text-xs text-gray-600 space-y-1">
-                        <div>From: {p.pickup?.address}</div>
-                        <div>To: {p.delivery?.address}</div>
+                        <div>From: {p.pickup?.address || "N/A"}</div>
+                        <div>To: {p.delivery?.address || "N/A"}</div>
                         <div>
                           Receiver: {p.receiverName} • {p.receiverContact}
                         </div>
-                        <div>Vehicle: {p.vehicleType}</div>
+                        <div>Vehicle: {p.vehicleType || "N/A"}</div>
                         <div>
                           Fare: ₹{Number(p.fareEstimate || 0).toLocaleString()}
                         </div>
                         <div className="text-[11px] text-gray-500">
                           Created: {new Date(p.createdAt).toLocaleString()}
                         </div>
-                        <div className="pt-2">
-                          <button
-                            onClick={() => openDetails(p)}
-                            className="text-xs px-2 py-1 border rounded hover:bg-gray-50"
-                          >
-                            Details
-                          </button>
+                        <div className="pt-2 text-blue-600 text-xs font-medium">
+                          Click to view all details →
                         </div>
                       </div>
                     </div>
@@ -503,9 +506,10 @@ export default function AdminDashboard() {
                   {drivers.map((d) => (
                     <li
                       key={d._id}
-                      className="py-2 flex items-center justify-between"
+                      onClick={() => openDriverDetails(d)}
+                      className="py-2 flex items-center justify-between hover:bg-gray-50 cursor-pointer transition px-2 rounded"
                     >
-                      <div>
+                      <div className="flex-1">
                         <div className="font-medium">
                           {d.fullName} — {d.city}
                         </div>
@@ -518,17 +522,27 @@ export default function AdminDashboard() {
                             ? ` (${d.vehicleSubType})`
                             : ""} • {d.serviceType}
                         </div>
+                        <div className="text-xs text-blue-600 mt-1">
+                          Click to view all details →
+                        </div>
                       </div>
-                      {!d.approved ? (
-                        <button
-                          onClick={() => approve(d._id)}
-                          className="text-sm bg-green-600 text-white px-3 py-1 rounded"
-                        >
-                          Approve
-                        </button>
-                      ) : (
-                        <span className="text-sm text-green-700">Approved</span>
-                      )}
+                      <div className="flex items-center gap-2">
+                        {!d.approved ? (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              approve(d._id);
+                            }}
+                            className="text-sm bg-green-600 text-white px-3 py-1 rounded hover:bg-green-700"
+                          >
+                            Approve
+                          </button>
+                        ) : (
+                          <span className="text-sm text-green-700">
+                            Approved
+                          </span>
+                        )}
+                      </div>
                     </li>
                   ))}
                   {drivers.length === 0 && (
@@ -765,41 +779,180 @@ export default function AdminDashboard() {
                 Close
               </button>
             </div>
-            <div className="grid grid-cols-2 gap-3 text-sm">
-              <div>
-                <div className="text-gray-500">Package</div>
-                <div className="font-medium">
-                  {selectedParcel.package?.name || "Parcel"}
+            <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-2">
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <div>
+                  <div className="text-gray-500 text-xs mb-1">Package Name</div>
+                  <div className="font-medium">
+                    {selectedParcel.package?.name || "N/A"}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-gray-500 text-xs mb-1">Package Size</div>
+                  <div className="font-medium">
+                    {selectedParcel.package?.size || "N/A"}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-gray-500 text-xs mb-1">
+                    Package Weight
+                  </div>
+                  <div className="font-medium">
+                    {selectedParcel.package?.weight
+                      ? `${selectedParcel.package.weight} kg`
+                      : "N/A"}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-gray-500 text-xs mb-1">
+                    Fare Estimate
+                  </div>
+                  <div className="font-medium">
+                    ₹{Number(selectedParcel.fareEstimate || 0).toLocaleString()}
+                  </div>
+                </div>
+                <div className="col-span-2">
+                  <div className="text-gray-500 text-xs mb-1">
+                    Package Description
+                  </div>
+                  <div className="font-medium">
+                    {selectedParcel.package?.description || "N/A"}
+                  </div>
                 </div>
               </div>
-              <div>
-                <div className="text-gray-500">Fare</div>
-                <div className="font-medium">
-                  ₹{Number(selectedParcel.fareEstimate || 0).toLocaleString()}
+
+              <div className="border-t pt-3">
+                <h4 className="font-semibold text-sm mb-2">Pickup Details</h4>
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div className="col-span-2">
+                    <div className="text-gray-500 text-xs mb-1">Address</div>
+                    <div className="font-medium">
+                      {selectedParcel.pickup?.address ||
+                        selectedParcel.pickupAddress ||
+                        "N/A"}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-gray-500 text-xs mb-1">Latitude</div>
+                    <div className="font-medium">
+                      {selectedParcel.pickup?.lat || "N/A"}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-gray-500 text-xs mb-1">Longitude</div>
+                    <div className="font-medium">
+                      {selectedParcel.pickup?.lng || "N/A"}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-gray-500 text-xs mb-1">Pickup Hub</div>
+                    <div className="font-medium">
+                      {selectedParcel.pickupHub || "N/A"}
+                    </div>
+                  </div>
                 </div>
               </div>
-              <div className="col-span-2">
-                <div className="text-gray-500">From</div>
-                <div className="font-medium">
-                  {selectedParcel.pickup?.address}
+
+              <div className="border-t pt-3">
+                <h4 className="font-semibold text-sm mb-2">Delivery Details</h4>
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div className="col-span-2">
+                    <div className="text-gray-500 text-xs mb-1">Address</div>
+                    <div className="font-medium">
+                      {selectedParcel.delivery?.address ||
+                        selectedParcel.deliveryAddress ||
+                        "N/A"}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-gray-500 text-xs mb-1">Latitude</div>
+                    <div className="font-medium">
+                      {selectedParcel.delivery?.lat || "N/A"}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-gray-500 text-xs mb-1">Longitude</div>
+                    <div className="font-medium">
+                      {selectedParcel.delivery?.lng || "N/A"}
+                    </div>
+                  </div>
                 </div>
               </div>
-              <div className="col-span-2">
-                <div className="text-gray-500">To</div>
-                <div className="font-medium">
-                  {selectedParcel.delivery?.address}
+
+              <div className="border-t pt-3">
+                <h4 className="font-semibold text-sm mb-2">
+                  Receiver Information
+                </h4>
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div>
+                    <div className="text-gray-500 text-xs mb-1">Name</div>
+                    <div className="font-medium">
+                      {selectedParcel.receiverName || "N/A"}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-gray-500 text-xs mb-1">Contact</div>
+                    <div className="font-medium">
+                      {selectedParcel.receiverContact || "N/A"}
+                    </div>
+                  </div>
                 </div>
               </div>
-              <div>
-                <div className="text-gray-500">Receiver</div>
-                <div className="font-medium">
-                  {selectedParcel.receiverName} •{" "}
-                  {selectedParcel.receiverContact}
+
+              <div className="border-t pt-3">
+                <h4 className="font-semibold text-sm mb-2">
+                  Shipping Information
+                </h4>
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div>
+                    <div className="text-gray-500 text-xs mb-1">
+                      Vehicle Type
+                    </div>
+                    <div className="font-medium">
+                      {selectedParcel.vehicleType || "N/A"}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-gray-500 text-xs mb-1">Status</div>
+                    <div className="font-medium">
+                      <span
+                        className={`px-2 py-1 rounded text-xs ${
+                          selectedParcel.status === "delivered"
+                            ? "bg-green-100 text-green-800"
+                            : selectedParcel.status === "in_transit"
+                            ? "bg-yellow-100 text-yellow-800"
+                            : "bg-gray-100 text-gray-800"
+                        }`}
+                      >
+                        {selectedParcel.status || "pending"}
+                      </span>
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-gray-500 text-xs mb-1">
+                      Assigned Driver ID
+                    </div>
+                    <div className="font-medium">
+                      {selectedParcel.captainRef || "Unassigned"}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-gray-500 text-xs mb-1">Created At</div>
+                    <div className="font-medium text-xs">
+                      {new Date(selectedParcel.createdAt).toLocaleString()}
+                    </div>
+                  </div>
+                  {selectedParcel.updatedAt && (
+                    <div>
+                      <div className="text-gray-500 text-xs mb-1">
+                        Updated At
+                      </div>
+                      <div className="font-medium text-xs">
+                        {new Date(selectedParcel.updatedAt).toLocaleString()}
+                      </div>
+                    </div>
+                  )}
                 </div>
-              </div>
-              <div>
-                <div className="text-gray-500">Vehicle</div>
-                <div className="font-medium">{selectedParcel.vehicleType}</div>
               </div>
               <div className="col-span-2 border-t pt-3 mt-1">
                 <label className="block text-xs text-gray-600 mb-1">
@@ -850,6 +1003,189 @@ export default function AdminDashboard() {
               >
                 {updating ? "Updating..." : "Update Status"}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {driverDetailsOpen && selectedDriver && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30">
+          <div className="bg-white rounded shadow-xl w-full max-w-xl p-4">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="font-semibold">Driver Details</h3>
+              <button
+                onClick={() => setDriverDetailsOpen(false)}
+                className="text-sm text-gray-600 hover:text-gray-800"
+              >
+                Close
+              </button>
+            </div>
+            <div className="space-y-4 max-h-[70vh] overflow-y-auto pr-2">
+              <div className="border-b pb-3">
+                <h4 className="font-semibold text-sm mb-2">
+                  Personal Information
+                </h4>
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div>
+                    <div className="text-gray-500 text-xs mb-1">Full Name</div>
+                    <div className="font-medium">
+                      {selectedDriver.fullName || "N/A"}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-gray-500 text-xs mb-1">City</div>
+                    <div className="font-medium">
+                      {selectedDriver.city || "N/A"}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-gray-500 text-xs mb-1">Email</div>
+                    <div className="font-medium break-all">
+                      {selectedDriver.email || "N/A"}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-gray-500 text-xs mb-1">Phone</div>
+                    <div className="font-medium">
+                      {selectedDriver.phone || "N/A"}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="border-b pb-3">
+                <h4 className="font-semibold text-sm mb-2">
+                  Vehicle Information
+                </h4>
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div>
+                    <div className="text-gray-500 text-xs mb-1">
+                      Vehicle Type
+                    </div>
+                    <div className="font-medium">
+                      {selectedDriver.vehicleType || "N/A"}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-gray-500 text-xs mb-1">
+                      Vehicle Sub Type
+                    </div>
+                    <div className="font-medium">
+                      {selectedDriver.vehicleSubType || "N/A"}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-gray-500 text-xs mb-1">
+                      Service Type
+                    </div>
+                    <div className="font-medium">
+                      {selectedDriver.serviceType || "N/A"}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-gray-500 text-xs mb-1">
+                      Approval Status
+                    </div>
+                    <div className="font-medium">
+                      <span
+                        className={`px-2 py-1 rounded text-xs ${
+                          selectedDriver.approved
+                            ? "bg-green-100 text-green-800"
+                            : "bg-yellow-100 text-yellow-800"
+                        }`}
+                      >
+                        {selectedDriver.approved ? "Approved" : "Pending"}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {selectedDriver.address && (
+                <div className="border-b pb-3">
+                  <h4 className="font-semibold text-sm mb-2">Address</h4>
+                  <div className="text-sm">
+                    <div className="font-medium">{selectedDriver.address}</div>
+                  </div>
+                </div>
+              )}
+
+              {selectedDriver.licenseNumber && (
+                <div className="border-b pb-3">
+                  <h4 className="font-semibold text-sm mb-2">
+                    License Information
+                  </h4>
+                  <div className="grid grid-cols-2 gap-3 text-sm">
+                    <div>
+                      <div className="text-gray-500 text-xs mb-1">
+                        License Number
+                      </div>
+                      <div className="font-medium">
+                        {selectedDriver.licenseNumber || "N/A"}
+                      </div>
+                    </div>
+                    {selectedDriver.licenseExpiry && (
+                      <div>
+                        <div className="text-gray-500 text-xs mb-1">
+                          License Expiry
+                        </div>
+                        <div className="font-medium">
+                          {new Date(
+                            selectedDriver.licenseExpiry
+                          ).toLocaleDateString()}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <div className="border-b pb-3">
+                <h4 className="font-semibold text-sm mb-2">
+                  Account Information
+                </h4>
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div>
+                    <div className="text-gray-500 text-xs mb-1">Driver ID</div>
+                    <div className="font-medium text-xs break-all">
+                      {selectedDriver._id || "N/A"}
+                    </div>
+                  </div>
+                  {selectedDriver.createdAt && (
+                    <div>
+                      <div className="text-gray-500 text-xs mb-1">
+                        Joined Date
+                      </div>
+                      <div className="font-medium text-xs">
+                        {new Date(selectedDriver.createdAt).toLocaleString()}
+                      </div>
+                    </div>
+                  )}
+                  {selectedDriver.updatedAt && (
+                    <div>
+                      <div className="text-gray-500 text-xs mb-1">
+                        Last Updated
+                      </div>
+                      <div className="font-medium text-xs">
+                        {new Date(selectedDriver.updatedAt).toLocaleString()}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {!selectedDriver.approved && (
+                <div className="pt-3">
+                  <button
+                    onClick={async () => {
+                      await approve(selectedDriver._id);
+                      setDriverDetailsOpen(false);
+                    }}
+                    className="w-full bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700"
+                  >
+                    Approve Driver
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>

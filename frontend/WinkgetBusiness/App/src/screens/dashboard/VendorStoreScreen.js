@@ -16,11 +16,11 @@ import {
   Share,
   Platform,
 } from "react-native";
-import { Card, Title, Paragraph, Button } from 'react-native-paper';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
-import api, { API_ENDPOINTS } from '../../config/api';
-import { useFocusEffect } from '@react-navigation/native';
+import { Card, Title, Paragraph, Button } from "react-native-paper";
+import { LinearGradient } from "expo-linear-gradient";
+import { Ionicons } from "@expo/vector-icons";
+import api, { API_ENDPOINTS } from "../../config/api";
+import { useFocusEffect } from "@react-navigation/native";
 
 const VendorStoreScreen = ({ route, navigation }) => {
   const {
@@ -43,11 +43,15 @@ const VendorStoreScreen = ({ route, navigation }) => {
     loadVendorProducts();
   }, [vendorId]);
 
-  // Reset to Posts tab whenever this screen gains focus
+  // Reset to Posts tab and refresh vendor data whenever this screen gains focus
   useFocusEffect(
     React.useCallback(() => {
       setActiveTab("Posts");
-    }, [])
+      // Refresh vendor data to get latest business posts
+      if (vendorId) {
+        loadVendorDetails();
+      }
+    }, [vendorId])
   );
 
   const loadVendorDetails = async () => {
@@ -58,29 +62,67 @@ const VendorStoreScreen = ({ route, navigation }) => {
       const response = await api.get(
         `${API_ENDPOINTS.VENDORS.DETAILS}/${vendorId}`
       );
+
       // Support multiple response shapes from API layers
-      // 1) { vendor: {...} }
-      // 2) { data: { vendor: {...}, success: true } }
-      // 3) direct vendor object
+      // Axios wraps response in .data property
       let vendorData = null;
-      if (response && response.vendor) vendorData = response.vendor;
-      else if (response && response.data && response.data.vendor)
-        vendorData = response.data.vendor;
-      else if (
-        response &&
-        response.data &&
-        response.data.success &&
-        response.data.vendor
-      )
-        vendorData = response.data.vendor;
-      else vendorData = response;
+
+      // Handle axios response structure
+      if (response?.data) {
+        // Check if response.data is the vendor object directly
+        if (
+          response.data._id ||
+          response.data.shopName ||
+          response.data.storeName
+        ) {
+          vendorData = response.data;
+        }
+        // Check if response.data has a vendor property
+        else if (response.data.vendor) {
+          vendorData = response.data.vendor;
+        }
+        // Check if response.data has success and vendor
+        else if (response.data.success && response.data.vendor) {
+          vendorData = response.data.vendor;
+        }
+      }
+
+      // Fallback: check if response itself is the vendor
+      if (
+        !vendorData &&
+        (response?._id || response?.shopName || response?.storeName)
+      ) {
+        vendorData = response;
+      }
 
       if (vendorData) {
-        console.log("✅ Vendor data:", vendorData);
+        console.log("✅ Vendor data loaded successfully");
+        console.log(
+          "📸 Business Posts count:",
+          vendorData.businessPosts?.length || 0
+        );
+        console.log("📸 Business Posts:", vendorData.businessPosts);
+
+        // Ensure businessPosts is always an array
+        if (!Array.isArray(vendorData.businessPosts)) {
+          vendorData.businessPosts = [];
+        }
+
+        // Sort posts by createdAt (newest first)
+        vendorData.businessPosts.sort((a, b) => {
+          const dateA = a.createdAt ? new Date(a.createdAt) : new Date(0);
+          const dateB = b.createdAt ? new Date(b.createdAt) : new Date(0);
+          return dateB - dateA;
+        });
+
         setVendor(vendorData);
+      } else {
+        console.error("❌ No vendor data found in response");
+        Alert.alert("Error", "Failed to load vendor details");
       }
     } catch (error) {
       console.error("❌ Error loading vendor details:", error);
+      console.error("❌ Error response:", error.response?.data);
       Alert.alert("Error", "Failed to load vendor details");
     } finally {
       setLoading(false);
@@ -213,28 +255,28 @@ const VendorStoreScreen = ({ route, navigation }) => {
       const vendorCategory = getVendorCategory();
       const address = formatAddress();
       const website = vendor?.website || "";
-      
+
       // Create share message
       let shareMessage = `Check out ${vendorName}!\n\n`;
       shareMessage += `Category: ${vendorCategory}\n`;
-      
+
       if (address && address !== "No address provided") {
         shareMessage += `Location: ${address}\n`;
       }
-      
+
       if (vendor?.businessContact) {
         shareMessage += `Contact: ${vendor.businessContact}\n`;
       }
-      
+
       if (website) {
         shareMessage += `Website: ${website}\n`;
       }
-      
+
       shareMessage += `\nDiscover amazing products and services from ${vendorName}!`;
-      
+
       // Optional: Add a deep link if available
       const url = vendor?.website || `winkget://vendor/${vendorId}`;
-      
+
       // Configure share options based on platform
       const shareOptions = Platform.select({
         ios: {
@@ -242,14 +284,14 @@ const VendorStoreScreen = ({ route, navigation }) => {
           url: url,
         },
         android: {
-          message: shareMessage + (url ? `\n${url}` : ''),
+          message: shareMessage + (url ? `\n${url}` : ""),
           title: `Share ${vendorName}`,
           subject: `Check out ${vendorName}`,
         },
       });
-      
+
       const result = await Share.share(shareOptions);
-      
+
       if (result.action === Share.sharedAction) {
         if (result.activityType) {
           // Shared with activity type of result.activityType
@@ -907,37 +949,49 @@ const VendorStoreScreen = ({ route, navigation }) => {
   const renderVendorPosts = () => {
     // Use real posts from backend if available, otherwise show demo posts
     const realPosts = vendor?.businessPosts || [];
-    
+
+    console.log("📸 Rendering posts. Total posts:", realPosts.length);
+    console.log("📸 Posts data:", realPosts);
+
     // Transform backend posts to match the expected format
-    const formattedRealPosts = realPosts.map((post) => {
-      // Handle both new format (object with title, description, image) and old format (string)
-      if (typeof post === "string") {
+    const formattedRealPosts = realPosts
+      .filter(
+        (post) => post && (post.image || (typeof post === "string" && post))
+      )
+      .map((post) => {
+        // Handle both new format (object with title, description, image) and old format (string)
+        if (typeof post === "string") {
+          return {
+            id: `post-${Math.random()}`,
+            image: post,
+            title: "Business Post",
+            description: "",
+            date: "Recent",
+            likes: 0,
+            comments: 0,
+          };
+        }
+        // New format: { title, description, image, createdAt, _id }
         return {
-          id: `post-${Math.random()}`,
-          image: post,
-          title: "Business Post",
-          description: "",
-          date: "Recent",
-          likes: 0,
-          comments: 0,
+          id: post._id || `post-${Math.random()}`,
+          image: post.image || "",
+          title: post.title || "Business Post",
+          description: post.description || "",
+          date: post.createdAt
+            ? new Date(post.createdAt).toLocaleDateString("en-US", {
+                year: "numeric",
+                month: "short",
+                day: "numeric",
+              })
+            : "Recent",
+          likes: post.likes || 0,
+          comments: post.comments || 0,
         };
-      }
-      // New format: { title, description, image, createdAt, _id }
-      return {
-        id: post._id || `post-${Math.random()}`,
-        image: post.image || "",
-        title: post.title || "Business Post",
-        description: post.description || "",
-        date: post.createdAt
-          ? new Date(post.createdAt).toISOString().split("T")[0]
-          : "Recent",
-        likes: post.likes || 0,
-        comments: post.comments || 0,
-      };
-    });
+      });
 
     const demoPosts = getDemoPosts();
-    const postsToShow = formattedRealPosts.length > 0 ? formattedRealPosts : demoPosts;
+    const postsToShow =
+      formattedRealPosts.length > 0 ? formattedRealPosts : demoPosts;
     const isDemoMode = formattedRealPosts.length === 0;
 
     // Calculate square card size based on screen width
@@ -959,7 +1013,15 @@ const VendorStoreScreen = ({ route, navigation }) => {
           style={[styles.postCard, { width: cardSize, height: cardSize }]}
           activeOpacity={0.8}
           onPress={() => {
-            setSelectedPost({ ...post, title: postTitle, image: postImage, description: postDescription, date: postDate, likes: postLikes, comments: postComments });
+            setSelectedPost({
+              ...post,
+              title: postTitle,
+              image: postImage,
+              description: postDescription,
+              date: postDate,
+              likes: postLikes,
+              comments: postComments,
+            });
           }}
         >
           <Image
@@ -982,15 +1044,11 @@ const VendorStoreScreen = ({ route, navigation }) => {
                 <View style={styles.postCardStats}>
                   <View style={styles.postStat}>
                     <Ionicons name="heart" size={12} color="#FFFFFF" />
-                    <Text style={styles.postStatTextWhite}>
-                      {postLikes}
-                    </Text>
+                    <Text style={styles.postStatTextWhite}>{postLikes}</Text>
                   </View>
                   <View style={styles.postStat}>
                     <Ionicons name="chatbubble" size={12} color="#FFFFFF" />
-                    <Text style={styles.postStatTextWhite}>
-                      {postComments}
-                    </Text>
+                    <Text style={styles.postStatTextWhite}>{postComments}</Text>
                   </View>
                 </View>
                 <Text style={styles.postCardDate} numberOfLines={1}>
@@ -1018,16 +1076,28 @@ const VendorStoreScreen = ({ route, navigation }) => {
           )}
         </View>
 
-        <FlatList
-          data={postsToShow}
-          renderItem={renderPostCard}
-          keyExtractor={(item, index) => `post-${item.id || index}`}
-          numColumns={2}
-          scrollEnabled={false}
-          contentContainerStyle={styles.postsGrid}
-          columnWrapperStyle={styles.postsRow}
-          showsVerticalScrollIndicator={false}
-        />
+        {postsToShow.length > 0 ? (
+          <FlatList
+            data={postsToShow}
+            renderItem={renderPostCard}
+            keyExtractor={(item, index) => `post-${item.id || index}`}
+            numColumns={2}
+            scrollEnabled={false}
+            contentContainerStyle={styles.postsGrid}
+            columnWrapperStyle={styles.postsRow}
+            showsVerticalScrollIndicator={false}
+          />
+        ) : (
+          <View style={styles.noPostsContainer}>
+            <Ionicons name="images-outline" size={48} color="#D1D5DB" />
+            <Text style={styles.noPostsText}>
+              No business posts available yet
+            </Text>
+            <Text style={styles.noPostsSubtext}>
+              Check back later for updates from this vendor
+            </Text>
+          </View>
+        )}
       </View>
     );
   };
@@ -1076,7 +1146,7 @@ const VendorStoreScreen = ({ route, navigation }) => {
               <Text style={styles.modalDescription}>
                 {selectedPost.description}
               </Text>
-              
+
               <View style={styles.modalFooter}>
                 <View style={styles.modalStats}>
                   <View style={styles.modalStatItem}>
@@ -1262,107 +1332,111 @@ const VendorStoreScreen = ({ route, navigation }) => {
       >
         {/* Premium Header Design */}
         <View style={styles.headerContainer}>
-        {/* Status Bar Spacer */}
-        <View style={styles.statusBarSpacer} />
+          {/* Status Bar Spacer */}
+          <View style={styles.statusBarSpacer} />
 
-        {/* Top Navigation Bar */}
-        <View style={styles.topNavigationBar}>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => navigation.goBack()}
-            activeOpacity={0.7}
-          >
-            <Ionicons name="arrow-back" size={24} color="#8B5CF6" />
-          </TouchableOpacity>
-
-          <View style={styles.headerActions}>
+          {/* Top Navigation Bar */}
+          <View style={styles.topNavigationBar}>
             <TouchableOpacity
-              style={styles.headerActionButton}
-              onPress={handleShareVendor}
+              style={styles.backButton}
+              onPress={() => navigation.goBack()}
               activeOpacity={0.7}
             >
-              <Ionicons name="share-outline" size={20} color="#8B5CF6" />
+              <Ionicons name="arrow-back" size={24} color="#8B5CF6" />
             </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.headerActionButton}
-              onPress={() => Alert.alert("More", "More options coming soon")}
-              activeOpacity={0.7}
-            >
-              <Ionicons name="ellipsis-horizontal" size={20} color="#8B5CF6" />
-            </TouchableOpacity>
-          </View>
-        </View>
 
-        {/* Vendor Banner */}
-        <View style={styles.vendorBannerContainer}>
-          <Image
-            source={{ uri: getVendorBannerImage() }}
-            style={styles.vendorBanner}
-            resizeMode="cover"
-          />
-          <View style={styles.bannerOverlay} />
-        </View>
-
-        {/* Main Header Content */}
-        <View style={styles.mainHeaderContent}>
-          <View style={styles.vendorProfileSection}>
-            <View style={styles.vendorLogoContainer}>
-              {vendor?.businessProfilePic ? (
-                <Image
-                  source={{ uri: vendor.businessProfilePic }}
-                  style={styles.vendorLogo}
+            <View style={styles.headerActions}>
+              <TouchableOpacity
+                style={styles.headerActionButton}
+                onPress={handleShareVendor}
+                activeOpacity={0.7}
+              >
+                <Ionicons name="share-outline" size={20} color="#8B5CF6" />
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.headerActionButton}
+                onPress={() => Alert.alert("More", "More options coming soon")}
+                activeOpacity={0.7}
+              >
+                <Ionicons
+                  name="ellipsis-horizontal"
+                  size={20}
+                  color="#8B5CF6"
                 />
-              ) : (
-                // Demo profile image per vendor (varies by category for now)
-                <Image
-                  source={{ uri: getVendorProfileImage() }}
-                  style={styles.vendorLogo}
-                />
-              )}
-              <View style={styles.onlineIndicator} />
+              </TouchableOpacity>
             </View>
+          </View>
 
-            <View style={styles.vendorDetails}>
-              <Text style={styles.vendorTitle} numberOfLines={3}>
-                {getVendorDisplayName()}
-              </Text>
+          {/* Vendor Banner */}
+          <View style={styles.vendorBannerContainer}>
+            <Image
+              source={{ uri: getVendorBannerImage() }}
+              style={styles.vendorBanner}
+              resizeMode="cover"
+            />
+            <View style={styles.bannerOverlay} />
+          </View>
 
-              <View style={styles.ratingAndStatusContainer}>
-                <View style={styles.ratingContainer}>
-                  <Ionicons name="star" size={14} color="#F59E0B" />
-                  <Text style={styles.ratingText}>
-                    Rating : {getVendorRating()}
-                  </Text>
-                </View>
-                <View style={styles.statusBadge}>
-                  <Text style={styles.statusText}>Active</Text>
+          {/* Main Header Content */}
+          <View style={styles.mainHeaderContent}>
+            <View style={styles.vendorProfileSection}>
+              <View style={styles.vendorLogoContainer}>
+                {vendor?.businessProfilePic ? (
+                  <Image
+                    source={{ uri: vendor.businessProfilePic }}
+                    style={styles.vendorLogo}
+                  />
+                ) : (
+                  // Demo profile image per vendor (varies by category for now)
+                  <Image
+                    source={{ uri: getVendorProfileImage() }}
+                    style={styles.vendorLogo}
+                  />
+                )}
+                <View style={styles.onlineIndicator} />
+              </View>
+
+              <View style={styles.vendorDetails}>
+                <Text style={styles.vendorTitle} numberOfLines={3}>
+                  {getVendorDisplayName()}
+                </Text>
+
+                <View style={styles.ratingAndStatusContainer}>
+                  <View style={styles.ratingContainer}>
+                    <Ionicons name="star" size={14} color="#F59E0B" />
+                    <Text style={styles.ratingText}>
+                      Rating : {getVendorRating()}
+                    </Text>
+                  </View>
+                  <View style={styles.statusBadge}>
+                    <Text style={styles.statusText}>Active</Text>
+                  </View>
                 </View>
               </View>
             </View>
           </View>
-        </View>
 
-        {/* Location and Quick Info */}
-        <View style={styles.locationAndInfoContainer}>
-          <View style={styles.locationContainer}>
-            <Ionicons name="location" size={16} color="#6B7280" />
-            <Text style={styles.locationText} numberOfLines={2}>
-              {formatAddress()}
-            </Text>
-          </View>
-
-          <View style={styles.quickInfoContainer}>
-            <View style={styles.quickInfoItem}>
-              <Ionicons name="time" size={14} color="#6B7280" />
-              <Text style={styles.quickInfoText}>24/7</Text>
+          {/* Location and Quick Info */}
+          <View style={styles.locationAndInfoContainer}>
+            <View style={styles.locationContainer}>
+              <Ionicons name="location" size={16} color="#6B7280" />
+              <Text style={styles.locationText} numberOfLines={2}>
+                {formatAddress()}
+              </Text>
             </View>
-            <View style={styles.quickInfoItem}>
-              <Ionicons name="checkmark-circle" size={14} color="#10B981" />
-              <Text style={styles.quickInfoText}>Verified</Text>
+
+            <View style={styles.quickInfoContainer}>
+              <View style={styles.quickInfoItem}>
+                <Ionicons name="time" size={14} color="#6B7280" />
+                <Text style={styles.quickInfoText}>24/7</Text>
+              </View>
+              <View style={styles.quickInfoItem}>
+                <Ionicons name="checkmark-circle" size={14} color="#10B981" />
+                <Text style={styles.quickInfoText}>Verified</Text>
+              </View>
             </View>
           </View>
         </View>
-      </View>
         {/* Visual Separator */}
         <View style={styles.headerSeparator} />
 
@@ -1830,12 +1904,12 @@ const styles = StyleSheet.create({
     justifyContent: "space-around",
     paddingHorizontal: 20,
     paddingVertical: 5,
-    backgroundColor: '#FBFBFF',
+    backgroundColor: "#FBFBFF",
     borderBottomWidth: 1,
-    borderBottomColor: '#F3F4F6',
+    borderBottomColor: "#F3F4F6",
   },
   contactActionButton: {
-    alignItems: 'center',
+    alignItems: "center",
     paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: 8,
@@ -1845,9 +1919,9 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#EEF2FF',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: "#EEF2FF",
+    justifyContent: "center",
+    alignItems: "center",
     marginBottom: 4,
     borderWidth: 1,
     borderColor: "#E8EDF8",
@@ -2236,6 +2310,28 @@ const styles = StyleSheet.create({
     textShadowColor: "rgba(0, 0, 0, 0.5)",
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 2,
+  },
+  noPostsContainer: {
+    paddingVertical: 48,
+    paddingHorizontal: 24,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#F8FAFC",
+    borderRadius: 12,
+    marginHorizontal: 16,
+    marginTop: 8,
+  },
+  noPostsText: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#374151",
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  noPostsSubtext: {
+    fontSize: 14,
+    color: "#6B7280",
+    textAlign: "center",
   },
   // About/Services Section Styles
   aboutServicesContainer: {

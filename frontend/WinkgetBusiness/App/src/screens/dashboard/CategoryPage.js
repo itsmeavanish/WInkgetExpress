@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -6,14 +6,21 @@ import {
   ScrollView,
   TouchableOpacity,
   Image,
+  ActivityIndicator,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import Icon from "react-native-vector-icons/FontAwesome5";
 import { FadeInView, FadeInUpView } from "./components/animations";
+import api, { API_ENDPOINTS } from "../../config/api";
 
 const CategoryPage = ({ navigation }) => {
-  // Previous categories first, then additional categories (same as CategoryGrid)
+  const [categories, setCategories] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [imgError, setImgError] = useState({});
+  const [headerImgError, setHeaderImgError] = useState(false);
+
+  // Fallback categories if API fails
   const previousCategories = [
     {
       name: "Electronics",
@@ -228,19 +235,90 @@ const CategoryPage = ({ navigation }) => {
     },
   ];
 
-  const categories = [...previousCategories, ...additionalCategories];
-
-  const [imgError, setImgError] = useState({});
+  const fallbackCategories = [...previousCategories, ...additionalCategories];
 
   const ICON_CDN_BASE =
     "https://cdn.jsdelivr.net/gh/prateek2111/business-icons-cdn@main/icons/";
 
   // Header icon (category heading icon) - falls back to Ionicons if image fails
-  const [headerImgError, setHeaderImgError] = useState(false);
   const HEADER_ICON_URL =
     "https://cdn.jsdelivr.net/gh/prateek2111/business-icons-cdn@main/icons/market-segment.png";
 
+  useEffect(() => {
+    loadCategories();
+  }, []);
+
+  const loadCategories = async () => {
+    try {
+      setLoading(true);
+      // Fetch business categories from backend
+      const response = await api.get(API_ENDPOINTS.CATEGORIES.PUBLIC, {
+        params: { type: "business" },
+      });
+
+      if (response.data && response.data.categories) {
+        // Map backend categories to frontend format
+        const backendCategories = response.data.categories.map((cat) => ({
+          _id: cat._id,
+          name: cat.name,
+          slug: cat.slug,
+          icon: cat.icon, // Cloudinary URL from backend
+          iconUrl: cat.icon, // For compatibility
+          color: cat.color || getCategoryColor(cat.name),
+          type: cat.type,
+          description: cat.description || `${cat.name} services and businesses`,
+          count: cat.count || 0,
+        }));
+
+        setCategories(backendCategories);
+      }
+    } catch (error) {
+      console.error("Failed to load categories from API:", error);
+      // Fallback to hardcoded categories if API fails
+      setCategories(fallbackCategories);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getCategoryColor = (categoryName) => {
+    const colorMap = {
+      Electronics: "#06B6D4",
+      Fashion: "#EC4899",
+      "Home & Furniture": "#10B981",
+      "Beauty & Personal Care": "#F59E0B",
+      "Grocery & Essentials": "#10B981",
+      Contractor: "#3B82F6",
+      "Placement Service": "#8B5CF6",
+      "Event Organisers": "#F59E0B",
+      Restaurants: "#EF4444",
+      "Real Estate": "#10B981",
+      "Home Decor": "#F97316",
+      Automobile: "#6366F1",
+      "Software & Website": "#06B6D4",
+      "Tour & Travels": "#84CC16",
+      Hotel: "#EC4899",
+      "Packers & Movers": "#6B7280",
+      Electricians: "#F59E0B",
+      Plumbers: "#3B82F6",
+      "Education & Training": "#8B5CF6",
+      "Beauty & Wellness": "#EC4899",
+      "Medical & Healthcare": "#EF4444",
+      "Pet Services": "#F59E0B",
+      Photography: "#6366F1",
+    };
+    return colorMap[categoryName] || "#3B82F6";
+  };
+
   const getIconUrl = (category) => {
+    // First check if category has an icon URL from backend (Cloudinary)
+    if (
+      category.icon &&
+      (category.icon.startsWith("http://") ||
+        category.icon.startsWith("https://"))
+    ) {
+      return category.icon;
+    }
     if (category.iconUrl) return category.iconUrl;
     // fallback: try to build a filename-safe slug from name
     const slug = category.name
@@ -320,7 +398,8 @@ const CategoryPage = ({ navigation }) => {
           </View>
           <Text style={styles.headerTitle}>Categories</Text>
           <Text style={styles.headerSubtitle}>
-            Explore all {categories.length} business categories
+            Explore all {loading ? "..." : categories.length} business
+            categories
           </Text>
         </View>
       </LinearGradient>
@@ -333,11 +412,18 @@ const CategoryPage = ({ navigation }) => {
           <Text style={styles.sectionTitle}>Browse by Category</Text>
         </FadeInView>
 
-        <View style={styles.categoriesList}>
-          {categories.map((category, index) =>
-            renderCategoryCard(category, index)
-          )}
-        </View>
+        {loading ? (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color="#0056B3" />
+            <Text style={styles.loadingText}>Loading categories...</Text>
+          </View>
+        ) : (
+          <View style={styles.categoriesList}>
+            {categories.map((category, index) =>
+              renderCategoryCard(category, index)
+            )}
+          </View>
+        )}
       </ScrollView>
     </View>
   );
@@ -469,6 +555,18 @@ const styles = StyleSheet.create({
     color: "#3B82F6",
     fontWeight: "600",
     fontFamily: "Inter",
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingVertical: 60,
+  },
+  loadingText: {
+    marginTop: 12,
+    fontSize: 16,
+    color: "#6B7280",
+    fontWeight: "500",
   },
 });
 

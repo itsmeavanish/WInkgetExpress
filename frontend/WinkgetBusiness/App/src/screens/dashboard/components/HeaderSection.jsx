@@ -1,9 +1,11 @@
-import React from "react";
+import React, { useState } from "react";
 import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import SearchBar from "./SearchBar";
 import { useAuth } from "../../../context/AuthContext";
+import { useCity } from "../../../context/CityContext";
+import CitySelectionModal from "./CitySelectionModal";
 
 const HeaderSection = ({
   searchValue,
@@ -13,9 +15,17 @@ const HeaderSection = ({
   onNotificationPress,
 }) => {
   const { user } = useAuth();
-  const addressText = (user?.address && String(user.address).trim().length > 0)
-    ? String(user.address)
-    : "Select your location";
+  const { selectedCity } = useCity();
+  const [modalVisible, setModalVisible] = useState(false);
+
+  const addressText =
+    selectedCity === "All"
+      ? "All Cities"
+      : selectedCity ||
+        (user?.address && String(user.address).trim().length > 0
+          ? String(user.address)
+          : "Select your location");
+
   return (
     // Use a neutral (white) background instead of the blue gradient
     <View style={[styles.headerGradient, styles.headerPlain]}>
@@ -24,9 +34,16 @@ const HeaderSection = ({
         <View style={styles.topRowNew}>
           <Text style={styles.brandTitleSmall}>Winkget</Text>
 
-          <TouchableOpacity style={styles.locationBox} activeOpacity={0.85}>
+          <TouchableOpacity
+            style={styles.locationBox}
+            activeOpacity={0.85}
+            onPress={() => setModalVisible(true)}
+          >
             <Ionicons name="location-outline" size={18} color="#0056B3" />
-            <Text style={styles.locationText}>{addressText}</Text>
+            <Text style={styles.locationText} numberOfLines={1}>
+              {addressText}
+            </Text>
+            <Ionicons name="chevron-down" size={16} color="#0056B3" />
           </TouchableOpacity>
         </View>
 
@@ -36,6 +53,11 @@ const HeaderSection = ({
           onSearchPress={onSearchPress}
         />
       </View>
+
+      <CitySelectionModal
+        visible={modalVisible}
+        onClose={() => setModalVisible(false)}
+      />
     </View>
   );
 };
@@ -81,6 +103,7 @@ const styles = StyleSheet.create({
     // fontWeight: "400",
     flex: 1,
     textAlign: "center",
+    marginHorizontal: 4,
   },
   iconCircle: {
     width: 40,

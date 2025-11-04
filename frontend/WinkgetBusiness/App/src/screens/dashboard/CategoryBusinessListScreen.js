@@ -21,6 +21,7 @@ import {
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import api, { API_ENDPOINTS } from "../../config/api";
+import { useCity } from "../../context/CityContext";
 
 const CategoryBusinessListScreen = ({ route, navigation }) => {
   const { category } = route.params;
@@ -29,17 +30,29 @@ const CategoryBusinessListScreen = ({ route, navigation }) => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const { selectedCity } = useCity();
 
   useEffect(() => {
     loadBusinesses();
-  }, [category]);
+  }, [category, selectedCity]);
 
   useEffect(() => {
-    // Filter businesses based on search query
-    if (searchQuery.trim() === "") {
-      setFilteredBusinesses(businesses);
-    } else {
-      const filtered = businesses.filter((business) => {
+    // Filter businesses based on search query and city
+    let filtered = businesses;
+
+    // First filter by city if selected (skip if "All" is selected)
+    if (selectedCity && selectedCity !== "All") {
+      filtered = businesses.filter((business) => {
+        const vendorCity = business.businessAddress?.city;
+        return (
+          vendorCity && vendorCity.toLowerCase() === selectedCity.toLowerCase()
+        );
+      });
+    }
+
+    // Then filter by search query
+    if (searchQuery.trim() !== "") {
+      filtered = filtered.filter((business) => {
         const businessName = (
           business.shopName ||
           business.storeName ||
@@ -50,9 +63,10 @@ const CategoryBusinessListScreen = ({ route, navigation }) => {
         const query = searchQuery.toLowerCase();
         return businessName.includes(query) || ownerName.includes(query);
       });
-      setFilteredBusinesses(filtered);
     }
-  }, [searchQuery, businesses]);
+
+    setFilteredBusinesses(filtered);
+  }, [searchQuery, businesses, selectedCity]);
 
   const loadBusinesses = async () => {
     try {
@@ -540,7 +554,6 @@ const styles = StyleSheet.create({
     backgroundColor: "#F3F4F6",
     justifyContent: "center",
     alignItems: "center",
-    
   },
   cardInfo: {
     flex: 1,

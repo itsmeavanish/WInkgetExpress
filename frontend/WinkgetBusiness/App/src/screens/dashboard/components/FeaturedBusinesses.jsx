@@ -14,16 +14,18 @@ import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import { FadeInUpView } from "./animations";
 import api, { API_ENDPOINTS } from "../../../config/api";
+import { useCity } from "../../../context/CityContext";
 
 const FeaturedBusinesses = ({ onPressItem, onPressViewAll }) => {
   const [featuredVendors, setFeaturedVendors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState("All");
+  const { selectedCity } = useCity();
 
   useEffect(() => {
     loadFeaturedVendors();
-  }, []);
+  }, [selectedCity]);
 
   const loadFeaturedVendors = async (isRefresh = false) => {
     try {
@@ -69,12 +71,36 @@ const FeaturedBusinesses = ({ onPressItem, onPressViewAll }) => {
         }
       }
 
+      // Filter vendors by selected city if city is selected (skip if "All" is selected)
+      let filteredVendors = allVendors;
+      if (selectedCity && selectedCity !== "All") {
+        filteredVendors = allVendors.filter((vendor) => {
+          const vendorCity = vendor.businessAddress?.city;
+          return (
+            vendorCity &&
+            vendorCity.toLowerCase() === selectedCity.toLowerCase()
+          );
+        });
+      }
+
       // If no vendors from API, use sample data
-      if (allVendors.length === 0) {
-        setFeaturedVendors(getSampleVendors());
+      if (filteredVendors.length === 0 && allVendors.length === 0) {
+        const sampleVendors = getSampleVendors();
+        // Filter sample vendors by city if city is selected (skip if "All" is selected)
+        const filteredSamples =
+          selectedCity && selectedCity !== "All"
+            ? sampleVendors.filter((vendor) => {
+                const vendorCity = vendor.businessAddress?.city;
+                return (
+                  vendorCity &&
+                  vendorCity.toLowerCase() === selectedCity.toLowerCase()
+                );
+              })
+            : sampleVendors;
+        setFeaturedVendors(filteredSamples);
       } else {
         // Shuffle and take top 12 vendors
-        const shuffled = allVendors.sort(() => 0.5 - Math.random());
+        const shuffled = filteredVendors.sort(() => 0.5 - Math.random());
         setFeaturedVendors(shuffled.slice(0, 12));
       }
     } catch (error) {
@@ -88,8 +114,12 @@ const FeaturedBusinesses = ({ onPressItem, onPressViewAll }) => {
   };
 
   const filterVendorsByCategory = (vendors, category) => {
-    if (category === "All") return vendors;
-    return vendors.filter((vendor) => vendor.category === category);
+    let filtered = vendors;
+    if (category !== "All") {
+      filtered = vendors.filter((vendor) => vendor.category === category);
+    }
+    // Additional city filter is already applied in loadFeaturedVendors
+    return filtered;
   };
 
   const handleRefresh = () => {
@@ -278,8 +308,6 @@ const FeaturedBusinesses = ({ onPressItem, onPressViewAll }) => {
                 </Text>
               </View>
             </View>
-
-            
           </View>
         </LinearGradient>
       </TouchableOpacity>
