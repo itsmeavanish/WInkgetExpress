@@ -26,10 +26,11 @@
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
       "permissions": [
-        "ACCESS_FINE_LOCATION",
-        "ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.ACCESS_FINE_LOCATION"
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.RECORD_AUDIO"
       ],
       "package": "com.akash_gupta05.App",
       "windowSoftInputMode": "adjustResize"
@@ -73,7 +74,7 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "8510e4a1-ba1d-4435-b72c-958bf774a3e9"
+        "projectId": "29d05fd1-e933-430e-9ab7-f4adcee98e7d"
       }
     },
     "owner": "a.p_singh_27"

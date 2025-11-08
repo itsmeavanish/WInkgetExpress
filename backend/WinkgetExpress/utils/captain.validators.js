@@ -4,11 +4,11 @@
 function getValidServicesForVehicle(vehicleType) {
   switch (vehicleType) {
     case 'bike':
-      return ['local_parcel', 'bike_ride'];
+      return ['Local Parcel', 'Bike Ride'];
     case 'truck':
-      return ['intra_truck', 'all_india_parcel', 'packers_movers'];
+      return ['Truck Booking', 'All India Parcel', 'Packers Movers'];
     case 'cab':
-      return ['cab_booking'];
+      return ['Cab Booking'];
     default:
       return [];
   }

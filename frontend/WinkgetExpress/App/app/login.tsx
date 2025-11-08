@@ -47,6 +47,7 @@ export default function LoginScreen() {
       source={require('../assets/images/homebg.png')} 
       style={styles.backgroundImage}
       resizeMode="cover"
+      imageStyle={styles.backgroundImageStyle}
     >
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
         <KeyboardAvoidingView
@@ -123,6 +124,7 @@ export default function LoginScreen() {
 
 const styles = StyleSheet.create({
   backgroundImage: { flex: 1 },
+  backgroundImageStyle: { opacity: 0.45 },
   safeArea: { flex: 1, backgroundColor: "transparent" },
   container: { 
     flex: 1, 

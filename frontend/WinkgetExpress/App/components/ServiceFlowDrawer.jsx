@@ -93,7 +93,7 @@ const TRUCK_VEHICLES = [
         vehicleWidthFt: 3,
         baseFare: 100,
         perKmRate: 8,
-        icon: "🚚",
+        iconSource: require('../assets/icons/e_loader.png'),
         examples: ["Euler HiLoad", "Mahindra Treo Zor"],
         useCases: ["Light parcels", "Last-mile delivery"],
         color: "#0D9488",
@@ -108,7 +108,7 @@ const TRUCK_VEHICLES = [
         vehicleWidthFt: 3.5,
         baseFare: 150,
         perKmRate: 10,
-        icon: "🛺",
+        iconSource: require('../assets/icons/tempu.png'),
         examples: ["Piaggio Ape", "Bajaj Maxima"],
         useCases: ["Retail supply", "Local vendors"],
         color: "#1E3A8A",
@@ -123,7 +123,7 @@ const TRUCK_VEHICLES = [
         vehicleWidthFt: 4.5,
         baseFare: 250,
         perKmRate: 14,
-        icon: "🚐",
+        iconSource: require('../assets/icons/tataAce.png'),
         examples: ["Tata Ace", "Ashok Leyland Dost"],
         useCases: ["Furniture shifting", "Business deliveries"],
         color: Colors.accent,
@@ -138,7 +138,7 @@ const TRUCK_VEHICLES = [
         vehicleWidthFt: 5,
         baseFare: 400,
         perKmRate: 18,
-        icon: "🛻",
+        iconSource: require('../assets/icons/boleroPickup.png'),
         examples: ["Mahindra Bolero Pickup"],
         useCases: ["Construction material", "Bulk movement"],
         color: "#7C3AED",
@@ -155,7 +155,7 @@ const CAB_TYPES = [
         seats: 4,
         baseFare: 40,
         perKmRate: 10,
-        icon: '🚕',
+        iconSource: require('../assets/icons/miniCar.png'),
     },
     {
         id: 'sedan',
@@ -164,7 +164,7 @@ const CAB_TYPES = [
         seats: 4,
         baseFare: 60,
         perKmRate: 12,
-        icon: '🚗',
+        iconSource: require('../assets/icons/Sedan.png'),
     },
     {
         id: 'suv',
@@ -173,7 +173,7 @@ const CAB_TYPES = [
         seats: 6,
         baseFare: 90,
         perKmRate: 15,
-        icon: '🚙',
+        iconSource: require('../assets/icons/SuvCar.png'),
     },
     {
         id: 'premium',
@@ -182,7 +182,7 @@ const CAB_TYPES = [
         seats: 4,
         baseFare: 120,
         perKmRate: 20,
-        icon: '🚘',
+        iconSource: require('../assets/icons/PremiumCar.png'),
     }
 ];
 
@@ -1235,7 +1235,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                                 setTruckStep(1);
                             }}
                         >
-                            <Text style={styles.compactVehicleIcon}>{vehicle.icon}</Text>
+                            <Image source={vehicle.iconSource} style={styles.compactVehicleIcon} resizeMode="contain" />
                             
                             <View style={styles.compactVehicleContent}>
                                 <Text style={[
@@ -1320,7 +1320,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                             style={[styles.compactVehicleCard, selectedCabType?.id === cab.id ? styles.compactVehicleCardActive : null]}
                             onPress={() => { setSelectedCabType(cab); setStep(2); }}
                         >
-                            <Text style={styles.compactVehicleIcon}>{cab.icon}</Text>
+                            <Image source={cab.iconSource} style={styles.compactVehicleIcon} resizeMode="contain" />
                             <View style={styles.compactVehicleContent}>
                                 <Text style={[styles.compactVehicleName, selectedCabType?.id === cab.id ? styles.compactVehicleNameActive : null]}>
                                     {cab.name}
@@ -2516,11 +2516,33 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                     </View>
                 )}
 
+                {/* Selected Cab Summary (similar to selected truck) */}
+                {service === 'cab' && selectedCabType && (
+                    <View style={styles.reviewBox}>
+                        <Text style={styles.sectionTitle}>Selected Cab</Text>
+                        <View style={styles.selectedVehicleReview}>
+                            <Image source={selectedCabType.iconSource} style={styles.selectedVehicleIconLarge} resizeMode="contain" />
+                            <View style={styles.selectedVehicleDetails}>
+                                <Text style={styles.selectedVehicleNameLarge}>{selectedCabType.name}</Text>
+                                <Text style={styles.selectedVehicleCapacityLarge}>
+                                    Seats: {selectedCabType.seats} | Base: ₹{selectedCabType.baseFare} + ₹{selectedCabType.perKmRate}/km
+                                </Text>
+                            </View>
+                            <TouchableOpacity 
+                                style={styles.changeVehicleBtn} 
+                                onPress={() => { setStep(1); }}
+                            >
+                                <Text style={styles.changeVehicleBtnText}>Change</Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                )}
+
                 {service === 'truck' && selectedTruckVehicle && (
                     <View style={styles.reviewBox}>
                         <Text style={styles.sectionTitle}>Selected Vehicle</Text>
                         <View style={styles.selectedVehicleReview}>
-                            <Text style={styles.selectedVehicleIconLarge}>{selectedTruckVehicle.icon}</Text>
+                            <Image source={selectedTruckVehicle.iconSource} style={styles.selectedVehicleIconLarge} resizeMode="contain" />
                             <View style={styles.selectedVehicleDetails}>
                                 <Text style={styles.selectedVehicleNameLarge}>{selectedTruckVehicle.name}</Text>
                                 <Text style={styles.selectedVehicleCapacityLarge}>
@@ -2622,8 +2644,33 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                 <View style={styles.reviewBox}>
                     <Text style={styles.sectionTitle}>Read before Booking</Text>
                     <View style={styles.bulletRow}><View style={styles.bulletDot} /><Text style={styles.bulletText}>Fare doesn't include labour charges for loading & unloading</Text></View>
-                    <View style={styles.bulletRow}><View style={styles.bulletDot} /><Text style={styles.bulletText}>Fare includes 70 mins free loading/unloading time.</Text></View>
-                    <View style={styles.bulletRow}><View style={styles.bulletDot} /><Text style={styles.bulletText}>₹ 3.5/min for additional loading/unloading time.</Text></View>
+                    
+                    {/* Show time badge only for truck booking */}
+                    {service === 'truck' && (
+                        <View style={styles.timeBadgeContainer}>
+                            <View style={styles.timeBadge}>
+                                <View style={styles.timeBadgeHeader}>
+                                    <Ionicons name="time-outline" size={18} color={Colors.primary} />
+                                    <Text style={styles.timeBadgeTitle}>Fare includes :</Text>
+                                </View>
+                                <View style={styles.timeBadgeDetails}>
+                                    <View style={styles.timeBadgeItem}>
+                                        <Text style={styles.timeBadgeLabel}>Loading & Unloading</Text>
+                                        <Text style={styles.timeBadgeValue}>30 min</Text>
+                                    </View>
+                                    <View style={styles.timeBadgeDivider} />
+                                    <View style={styles.timeBadgeItem}>
+                                        <Text style={styles.timeBadgeLabel}>Waiting Time</Text>
+                                        <Text style={styles.timeBadgeValue}>20 min</Text>
+                                    </View>
+                                </View>
+                            </View>
+                        </View>
+                    )}
+                    
+                    {service === 'truck' && (
+                        <View style={styles.bulletRow}><View style={styles.bulletDot} /><Text style={styles.bulletText}>₹ 3.5/min for additional loading/unloading time.</Text></View>
+                    )}
                     <View style={styles.bulletRow}><View style={styles.bulletDot} /><Text style={styles.bulletText}>Fare may change if route or location changes.</Text></View>
                     <View style={styles.bulletRow}><View style={styles.bulletDot} /><Text style={styles.bulletText}>Parking charges to be paid by customer.</Text></View>
                     <View style={styles.bulletRow}><View style={styles.bulletDot} /><Text style={styles.bulletText}>Fare includes toll and permit charges, if any.</Text></View>
@@ -2892,7 +2939,11 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                                 setStep(1);
                                 setPackersStep(0);
                             }
-                        } else if (service === 'bike' || service === 'cab') {
+                        } else if (service === 'cab') {
+                            // Go back to cab type selection step
+                            setStep(1);
+                        } else if (service === 'bike') {
+                            // Bike goes directly to service selection (no intermediate step)
                             setStep(0);
                         } else if (service === 'truck') {
                             setStep(1); // Go back to receiver details step
@@ -2928,9 +2979,13 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                                         onPress={() => {
                                             setService(s.key);
                                             setAutoCalculateFare(true);
-                                            if (s.key === 'bike' || s.key === 'cab') {
-                                                // For bike and cab, go directly to review
+                                            if (s.key === 'bike') {
+                                                // For bike, go directly to review
                                                 setStep(2);
+                                            } else if (s.key === 'cab') {
+                                                // For cab, go to cab type selection first
+                                                setStep(1);
+                                                setCabStep(0);
                                             } else if (s.key === 'truck') {
                                                 // For truck, go to vehicle selection
                                                 setStep(1);
@@ -3875,7 +3930,8 @@ const styles = StyleSheet.create({
         padding: Spacing.md 
     },
     selectedVehicleIconLarge: { 
-        fontSize: 40, 
+        width: 60,
+        height: 60,
         marginRight: Spacing.lg 
     },
     selectedVehicleDetails: { 
@@ -4910,10 +4966,9 @@ const styles = StyleSheet.create({
         elevation: 6
     },
     compactVehicleIcon: {
-        fontSize: 36,
-        fontWeight: 'bold',
+        width: 48,
+        height: 48,
         marginRight: Spacing.md,
-        textAlign: 'center'
     },
     compactVehicleContent: {
         flex: 1
@@ -5183,30 +5238,37 @@ const styles = StyleSheet.create({
     weightUnitSelector: {
         flexDirection: 'row',
         gap: Spacing.xs,
-        borderWidth: 1,
-        borderColor: '#D0E5FF', // lighter border shade
-        borderRadius: 8,
-        overflow: 'hidden'
+        borderRadius: 12,
+        padding: 4,
+        backgroundColor: '#E2E8F0',
+        alignSelf: 'flex-start'
     },
     weightUnitButton: {
         paddingHorizontal: Spacing.md,
-        paddingVertical: Spacing.sm,
-        backgroundColor: '#fff',
-        minHeight: 48,
+        paddingVertical: 8,
+        backgroundColor: 'transparent',
+        minHeight: 40,
+        minWidth: 64,
         justifyContent: 'center',
-        alignItems: 'center'
+        alignItems: 'center',
+        borderRadius: 10
     },
     weightUnitButtonActive: {
-        backgroundColor: '#EAF7EF',
-        borderColor: Colors.primary
+        backgroundColor: Colors.primary,
+        shadowColor: Colors.primary,
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.25,
+        shadowRadius: 6,
+        elevation: 4
     },
     weightUnitText: {
-        fontSize: 14,
-        fontWeight: '500',
-        color: Colors.text
+        fontSize: 13,
+        fontWeight: '600',
+        color: Colors.primary
     },
     weightUnitTextActive: {
-        color: Colors.primary
+        color: '#fff',
+        fontWeight: '700'
     },
     // Phone Input with +91 Prefix
     phoneInputContainer: {
@@ -5236,6 +5298,58 @@ const styles = StyleSheet.create({
         fontSize: 17,
         color: Colors.text,
         minHeight: 48
+    },
+    // Time Badge Styles
+    timeBadgeContainer: {
+        marginVertical: Spacing.sm
+    },
+    timeBadge: {
+        backgroundColor: '#F0FDF4',
+        borderWidth: 2,
+        borderColor: Colors.primary,
+        borderRadius: Radius.md,
+        padding: Spacing.md,
+        marginBottom: Spacing.xs
+    },
+    timeBadgeHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: Spacing.sm,
+        marginBottom: Spacing.sm
+    },
+    timeBadgeTitle: {
+        fontSize: 14,
+        fontWeight: '700',
+        color: Colors.primary
+    },
+    timeBadgeDetails: {
+        flexDirection: 'row',
+        justifyContent: 'space-around',
+        alignItems: 'center',
+        paddingTop: Spacing.sm,
+        borderTopWidth: 1,
+        borderTopColor: '#D1FAE5'
+    },
+    timeBadgeItem: {
+        alignItems: 'center',
+        flex: 1
+    },
+    timeBadgeLabel: {
+        fontSize: 12,
+        color: Colors.mutedText,
+        fontWeight: '600',
+        marginBottom: 4
+    },
+    timeBadgeValue: {
+        fontSize: 16,
+        fontWeight: '800',
+        color: Colors.primary
+    },
+    timeBadgeDivider: {
+        width: 1,
+        height: 40,
+        backgroundColor: '#D1FAE5',
+        marginHorizontal: Spacing.sm
     }
 });
 

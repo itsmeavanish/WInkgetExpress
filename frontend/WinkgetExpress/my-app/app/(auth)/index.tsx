@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import * as SecureStore from "expo-secure-store";
+import { Feather } from "@expo/vector-icons";
 
 // ✅ Real imports — make sure paths are correct for your project
 import { useAuth } from "@/context/AuthContext";
@@ -48,30 +49,52 @@ const Radius = {
 
 type VehicleType = "bike" | "truck" | "cab";
 type ServiceType =
-  | "local_parcel"
-  | "intra_truck"
-  | "all_india_parcel"
-  | "cab_booking"
-  | "bike_ride"
-  | "packers_movers";
+  | "Local Parcel"
+  | "Truck Booking"
+  | "All India Parcel"
+  | "Cab Booking"
+  | "Bike Ride"
+  | "Packers Movers";
 
 const VALID_SERVICES: Record<VehicleType, ServiceType[]> = {
-  bike: ["local_parcel", "bike_ride"],
-  truck: ["intra_truck", "all_india_parcel", "packers_movers"],
-  cab: ["cab_booking"],
+  bike: ["Local Parcel", "Bike Ride"],
+  truck: ["Truck Booking", "All India Parcel", "Packers Movers"],
+  cab: ["Cab Booking"],
 };
+
+// Truck vehicle types matching ServiceFlowDrawer
+const TRUCK_VEHICLES = [
+  { id: "e_loader", name: "E Loader" },
+  { id: "tempo_loader", name: "Tempo Loader" },
+  { id: "tata_ace", name: "Tata Ace" },
+  { id: "bolero_pickup", name: "Bolero Pickup" },
+];
+
+// Cab types matching ServiceFlowDrawer
+const CAB_TYPES = [
+  { id: "mini_cab", name: "Mini" },
+  { id: "sedan", name: "Sedan" },
+  { id: "suv", name: "SUV" },
+  { id: "premium", name: "Premium" },
+];
 
 const getVehicleSubTypes = (vehicleType: VehicleType): string[] => {
   switch (vehicleType) {
     case "bike":
-      return ["bike_standard"];
+      return ["Bike Standard"];
     case "cab":
-      return ["cab_sedan", "cab_suv", "cab_hatchback"];
+      return CAB_TYPES.map((cab) => cab.name === "Mini" ? "Mini Cab" : cab.name);
     case "truck":
-      return ["truck_3wheeler", "truck_mini_van", "truck_pickup", "truck_full_size"];
+      return TRUCK_VEHICLES.map((truck) => truck.name);
     default:
       return [];
   }
+};
+
+// Helper function to get display name for vehicle subtype
+const getVehicleSubTypeName = (vehicleType: VehicleType, subTypeId: string): string => {
+  // subTypeId is now already in the format "Tempo Loader", "Mini Cab", etc.
+  return subTypeId;
 };
 
 export default function CaptainAuthScreen() {
@@ -298,7 +321,7 @@ export default function CaptainAuthScreen() {
                     style={styles.eyeButton}
                     onPress={() => setShowPassword(!showPassword)}
                   >
-                    <Text style={styles.eyeIcon}>{showPassword ? "👁️" : "🙈"}</Text>
+                    <Feather name={showPassword ? "eye" : "eye-off"} size={20} color={Colors.mutedText} />
                   </TouchableOpacity>
                 </View>
                 <TouchableOpacity
@@ -397,7 +420,7 @@ export default function CaptainAuthScreen() {
                           vehicleSubType === sub ? styles.optionTextActive : styles.optionText
                         }
                       >
-                        {sub.split("_").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ")}
+                        {getVehicleSubTypeName(vehicleType, sub)}
                       </Text>
                     </TouchableOpacity>
                   ))}
@@ -443,7 +466,7 @@ export default function CaptainAuthScreen() {
                     style={styles.eyeButton}
                     onPress={() => setShowPassword(!showPassword)}
                   >
-                    <Text style={styles.eyeIcon}>{showPassword ? "👁️" : "🙈"}</Text>
+                    <Feather name={showPassword ? "eye" : "eye-off"} size={20} color={Colors.mutedText} />
                   </TouchableOpacity>
                 </View>
                 <TouchableOpacity
@@ -511,7 +534,6 @@ const styles = StyleSheet.create({
   },
   passwordInput: { flex: 1, padding: Spacing.md, fontSize: 16, color: Colors.text },
   eyeButton: { padding: Spacing.md, justifyContent: "center", alignItems: "center" },
-  eyeIcon: { fontSize: 22, color: Colors.mutedText },
   toggleContainer: {
     flexDirection: "row",
     marginBottom: Spacing.xl,

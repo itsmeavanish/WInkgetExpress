@@ -107,8 +107,14 @@ export default function EarningsScreen() {
       setLoading(true);
 
       const [balanceResponse, tripsResponse] = await Promise.all([
-        captainTripApi.getWalletBalance(),
-        captainTripApi.getAllTrips(),
+        captainTripApi.getWalletBalance().catch(err => {
+          console.error('Error fetching wallet balance:', err);
+          return { data: null };
+        }),
+        captainTripApi.getAllTrips().catch(err => {
+          console.error('Error fetching trips:', err);
+          return { data: { data: [] } };
+        }),
       ]);
 
       const calculatedEarnings = {
@@ -119,12 +125,9 @@ export default function EarningsScreen() {
         total: 0,
       };
 
-      if (
-        tripsResponse.data &&
-        tripsResponse.data.data &&
-        Array.isArray(tripsResponse.data.data)
-      ) {
-        const actualTrips = tripsResponse.data.data;
+      const tripsData = tripsResponse?.data?.data || tripsResponse?.data || [];
+      if (Array.isArray(tripsData) && tripsData.length > 0) {
+        const actualTrips = tripsData;
         setTrips(actualTrips); // Save trips for the list
 
         const startOfToday = getStartDate('today');
@@ -157,12 +160,16 @@ export default function EarningsScreen() {
         setEarnings(calculatedEarnings);
       } else {
         setEarnings(calculatedEarnings);
+        setTrips([]);
       }
 
-      if (balanceResponse.data) {
+      if (balanceResponse?.data) {
         const balanceData = balanceResponse.data.data || balanceResponse.data;
         setWalletBalance(balanceData.balance || 0);
         setTransfersLeft(balanceData.transfersLeft || 0);
+      } else {
+        setWalletBalance(0);
+        setTransfersLeft(3);
       }
     } catch (error) {
       console.error('Error fetching dashboard data:', error);
@@ -229,8 +236,8 @@ export default function EarningsScreen() {
   if (loading && !isRefreshing) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={Colors.primary} />
-        <Text style={styles.loadingText}>Loading earnings...</Text>
+        <ActivityIndicator size="large" color={Colors.blue} />
+        <Text style={styles.loadingText}>Loading...</Text>
       </View>
     );
   }
@@ -677,8 +684,7 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     marginTop: 10,
-    fontSize: 16,
-    color: Colors.text,
-    textAlign: 'center',
+    fontSize: 17,
+    color: Colors.blue,
   },
 });
