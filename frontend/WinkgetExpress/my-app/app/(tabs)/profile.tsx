@@ -3,10 +3,9 @@ import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
-  Pressable,
-  Alert,
-  ActivityIndicator,
+  ScrollView,
+  Pressable,
+  ActivityIndicator,
   Image,
   Modal,
 } from 'react-native';
@@ -17,6 +16,7 @@ import { useRouter } from 'expo-router';
 import { captainTripApi, captainTripApiUploadDocument, clearCaptainApiToken } from '../../lib/api';
 import * as SecureStore from 'expo-secure-store';
 import { Feather } from '@expo/vector-icons';
+import CustomAlert from '@/components/CustomAlert';
 
 /* -------------------- THEME -------------------- */
 const THEME = {
@@ -76,11 +76,22 @@ export default function ProfileScreen() {
     insurance: '',
     driver_vehicle_photo: '',
   });
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [alertState, setAlertState] = useState<{
+    visible: boolean;
+    title: string;
+    message?: string;
+    type?: 'info' | 'warning' | 'error' | 'success';
+    buttons?: Array<{ text: string; onPress?: () => void; style?: 'default' | 'cancel' | 'destructive' }>;
+  }>({
+    visible: false,
+    title: '',
+    type: 'info',
+  });
 
-  useEffect(() => {
-    fetchProfileData();
-  }, []);
+  useEffect(() => {
+    fetchProfileData();
+  }, []);
 
   const fetchProfileData = async () => {
     try {
@@ -125,11 +136,16 @@ export default function ProfileScreen() {
 
   const pickAndUpload = async (type: keyof typeof docUrls) => {
     try {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (permission.status !== 'granted') {
-        Alert.alert('Permission required', 'Please allow photo access to upload documents');
-        return;
-      }
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (permission.status !== 'granted') {
+        setAlertState({
+          visible: true,
+          title: 'Permission required',
+          message: 'Please allow photo access to upload documents',
+          type: 'warning',
+        });
+        return;
+      }
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ImagePicker.MediaTypeOptions.Images,
         base64: true,
@@ -141,39 +157,60 @@ export default function ProfileScreen() {
       // ✅ FIXED: Added template literal (backticks ``) to create a valid string
       const dataUri = `data:${asset.mimeType || 'image/jpeg'};base64,${asset.base64}`;
 
-      const res = await captainTripApiUploadDocument(type, dataUri);
-      if (res?.data?.url) {
-        setDocUrls(prev => ({ ...prev, [type]: res.data.url }));
-        Alert.alert('Success', 'Document uploaded successfully');
-      } else {
-        Alert.alert('Error', 'Upload failed');
-      }
-    } catch (e: any) {
-      Alert.alert('Error', e?.message || 'Upload failed');
-    }
+      const res = await captainTripApiUploadDocument(type, dataUri);
+      if (res?.data?.url) {
+        setDocUrls(prev => ({ ...prev, [type]: res.data.url }));
+        setAlertState({
+          visible: true,
+          title: 'Success',
+          message: 'Document uploaded successfully',
+          type: 'success',
+        });
+      } else {
+        setAlertState({
+          visible: true,
+          title: 'Error',
+          message: 'Upload failed',
+          type: 'error',
+        });
+      }
+    } catch (e: any) {
+      setAlertState({
+        visible: true,
+        title: 'Error',
+        message: e?.message || 'Upload failed',
+        type: 'error',
+      });
+    }
   };
 
-  const handleLogout = async () => {
-    Alert.alert('Logout', 'Are you sure you want to logout?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Logout',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await SecureStore.deleteItemAsync('captainToken');
-            await SecureStore.deleteItemAsync('captainProfile');
-            clearCaptainApiToken();
-          } catch (e) {
-            console.warn('Error clearing SecureStore:', e);
-          }
+  const handleLogout = async () => {
+    setAlertState({
+      visible: true,
+      title: 'Logout',
+      message: 'Are you sure you want to logout?',
+      type: 'warning',
+      buttons: [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Logout',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await SecureStore.deleteItemAsync('captainToken');
+              await SecureStore.deleteItemAsync('captainProfile');
+              clearCaptainApiToken();
+            } catch (e) {
+              console.warn('Error clearing SecureStore:', e);
+            }
 
-          await logout();
-          router.replace('/(auth)');
-        },
-      },
-    ]);
-  };
+            await logout();
+            router.replace('/(auth)');
+          },
+        },
+      ],
+    });
+  };
 
   // Document data structure for mapping
   const documents = [
@@ -184,14 +221,14 @@ export default function ProfileScreen() {
     { key: 'driver_vehicle_photo', name: 'Driver with Vehicle', desc: 'Clear photo of you with vehicle' },
   ];
 
-  if (loading) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={THEME.primary} />
-        <Text style={styles.loadingText}>Loading profile...</Text>
-      </View>
-    );
-  }
+  if (loading) {
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color={THEME.primary} />
+        <Text style={styles.loadingText}>Loading...</Text>
+      </View>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -331,10 +368,20 @@ export default function ProfileScreen() {
               <Image source={{ uri: previewUrl }} style={styles.previewImage} resizeMode="contain" />
        )}
           </View>
-        </View>
-      </Modal>
-    </SafeAreaView>
-  );
+        </View>
+      </Modal>
+
+      {/* Custom Alert */}
+      <CustomAlert
+        visible={alertState.visible}
+        title={alertState.title}
+        message={alertState.message}
+        type={alertState.type}
+        buttons={alertState.buttons}
+        onClose={() => setAlertState({ ...alertState, visible: false })}
+      />
+    </SafeAreaView>
+  );
 }
 
 const styles = StyleSheet.create({

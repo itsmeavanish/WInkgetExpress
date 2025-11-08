@@ -5,7 +5,6 @@ import {
   StyleSheet,
   ScrollView,
   Pressable,
-  Alert,
   RefreshControl,
   Dimensions,
   ActivityIndicator,
@@ -35,16 +34,17 @@ import {
   emitLocationUpdate,
   getSocket,
 } from "../../lib/socket";
+import CustomAlert from "@/components/CustomAlert";
 
 const { width, height } = Dimensions.get("window");
 
 // --- THEME ---
 const newPrimaryColor = "#007AFF";
-const newAccentColor = "#D1FAE5";
-const newGradient = ["#007AFF", "#007AFF"];
-const successColor = "#16A34A";
+const newAccentColor = "#E3F2FD";
+const newGradient = ["#007AFF", "#0051D5"];
+const successColor = "#10B981";
 const errorColor = "#EF4444";
-const warningColor = "#FBBF24";
+const warningColor = "#F59E0B";
 
 /* -------------------------
    Notification Handler
@@ -110,6 +110,19 @@ export default function CaptainHome() {
   const [newTripToast, setNewTripToast] = useState<any | null>(null);
   const [activeTrips, setActiveTrips] = useState<number>(0);
   const [otp, setOtp] = useState<string>("");
+  const [driverVehiclePhoto, setDriverVehiclePhoto] = useState<string | null>(null);
+  const [vehicleType, setVehicleType] = useState<string>("");
+  const [alertState, setAlertState] = useState<{
+    visible: boolean;
+    title: string;
+    message?: string;
+    type?: 'info' | 'warning' | 'error' | 'success';
+    buttons?: Array<{ text: string; onPress?: () => void; style?: 'default' | 'cancel' | 'destructive' }>;
+  }>({
+    visible: false,
+    title: '',
+    type: 'info',
+  });
 
   // refs
   const isRefreshingRef = useRef(false);
@@ -245,10 +258,12 @@ export default function CaptainHome() {
     } catch (error: any) {
       console.error("[ERROR] fetchNearbyTrips:", error);
       if (String(error?.message || "").includes("Network Error")) {
-        Alert.alert(
-          "Connection Error",
-          "Unable to connect to server. Please check your internet connection and try again."
-        );
+        setAlertState({
+          visible: true,
+          title: "Connection Error",
+          message: "Unable to connect to server. Please check your internet connection and try again.",
+          type: 'error',
+        });
       }
       setAvailableTrips([]);
       setAvailableTripsCount(0);
@@ -294,22 +309,29 @@ export default function CaptainHome() {
 
       const googleMapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${startLat},${startLng}&destination=${destLat},${destLng}&travelmode=driving`;
 
-      Alert.alert(
-        `Maps to ${leg === "pickup" ? "Pickup" : "Destination"}`,
-        `Open navigation to: ${destAddress || leg}`,
-        [
+      setAlertState({
+        visible: true,
+        title: `Maps to ${leg === "pickup" ? "Pickup" : "Destination"}`,
+        message: `Open navigation to: ${destAddress || leg}`,
+        type: 'info',
+        buttons: [
           { text: "Cancel", style: "cancel" },
           {
             text: "Open in Google Maps",
             onPress: () => {
               Linking.openURL(googleMapsUrl).catch((err) => {
                 console.error("Error opening Google Maps:", err);
-                Alert.alert("Error", "Could not open Google Maps");
+                setAlertState({
+                  visible: true,
+                  title: "Error",
+                  message: "Could not open Google Maps",
+                  type: 'error',
+                });
               });
             },
           },
-        ]
-      );
+        ],
+      });
     },
     [currentLocation]
   );
@@ -348,7 +370,12 @@ export default function CaptainHome() {
         handleTripAcceptance(currentTrip);
       } catch (error) {
         console.error("[ERROR] handleAcceptTrip:", error);
-        Alert.alert("Error", "Could not accept trip. Please try again.");
+        setAlertState({
+          visible: true,
+          title: "Error",
+          message: "Could not accept trip. Please try again.",
+          type: 'error',
+        });
         throw error;
       }
     },
@@ -367,13 +394,20 @@ export default function CaptainHome() {
 
         // We update the local state to show the OTP input
         setCurrentTrip((prev) => ({ ...prev, status: "reached_pickup" }));
-        Alert.alert(
-          "Success",
-          "Arrived at pickup. Please collect OTP from customer to start the trip."
-        );
+        setAlertState({
+          visible: true,
+          title: "Success",
+          message: "Arrived at pickup. Please collect OTP from customer to start the trip.",
+          type: 'success',
+        });
       } catch (error) {
         console.error("[ERROR] handleReachedPickup:", error);
-        Alert.alert("Error", "Could not update status. Please try again.");
+        setAlertState({
+          visible: true,
+          title: "Error",
+          message: "Could not update status. Please try again.",
+          type: 'error',
+        });
         throw error;
       }
     },
@@ -386,7 +420,12 @@ export default function CaptainHome() {
       if (!currentTrip) return;
 
       if (!otp || otp.length < 4) {
-        Alert.alert("Invalid OTP", "Please enter a valid 4-digit OTP.");
+        setAlertState({
+          visible: true,
+          title: "Invalid OTP",
+          message: "Please enter a valid 4-digit OTP.",
+          type: 'error',
+        });
         return;
       }
       console.log(`[DEBUG] Verifying PICKUP OTP: ${otp} for trip ${tripId}`);
@@ -404,16 +443,23 @@ export default function CaptainHome() {
         // On success, update local state
         setCurrentTrip((prev) => ({ ...prev, status: "in_transit" }));
         setOtp(""); // Clear OTP input
-        Alert.alert(
-          "Trip Started",
-          "You can now navigate to the destination."
-        );
+        setAlertState({
+          visible: true,
+          title: "Trip Started",
+          message: "You can now navigate to the destination.",
+          type: 'success',
+        });
       } catch (error: any) {
         console.error("[ERROR] handleStartTrip (Verify Pickup OTP):", error);
         const errorMsg =
           error?.response?.data?.message ||
           "Could not start trip. Please check OTP and try again.";
-        Alert.alert("Error", errorMsg);
+        setAlertState({
+          visible: true,
+          title: "Error",
+          message: errorMsg,
+          type: 'error',
+        });
         throw error; // Keep modal open
       }
     },
@@ -439,7 +485,12 @@ export default function CaptainHome() {
         const tripType = currentTrip.type || "transport";
         await captainTripApi.reachedDestination(tripId, tripType);
 
-        Alert.alert("Trip Completed!", "Great job! Your earnings have been updated.");
+        setAlertState({
+          visible: true,
+          title: "Trip Completed!",
+          message: "Great job! Your earnings have been updated.",
+          type: 'success',
+        });
 
         await fetchCaptainStats();
         setTripModalVisible(false);
@@ -450,7 +501,12 @@ export default function CaptainHome() {
         const errorMsg =
           error?.response?.data?.message ||
           "Could not complete trip. Please try again.";
-        Alert.alert("Error", errorMsg);
+        setAlertState({
+          visible: true,
+          title: "Error",
+          message: errorMsg,
+          type: 'error',
+        });
         throw error;
       }
     },
@@ -473,7 +529,12 @@ export default function CaptainHome() {
       console.log("[DEBUG] handleOnlineToggle:", value);
       setIsOnline(value);
       if (value) {
-        Alert.alert("🚀 You're Online!", "You can now receive trip requests.");
+        setAlertState({
+          visible: true,
+          title: "You're Online!",
+          message: "You can now receive trip requests.",
+          type: 'success',
+        });
         await fetchNearbyTrips();
         const s = getSocket();
         if (s && currentLocation) {
@@ -483,7 +544,12 @@ export default function CaptainHome() {
       } else {
         setAvailableTrips([]);
         setSelectedTrip(null);
-        Alert.alert("📴 You're Offline", "You won't receive new trip requests.");
+        setAlertState({
+          visible: true,
+          title: "You're Offline",
+          message: "You won't receive new trip requests.",
+          type: 'info',
+        });
       }
     },
     [fetchNearbyTrips, currentLocation]
@@ -539,9 +605,31 @@ export default function CaptainHome() {
             }
           }, 500);
         }
+        // Fetch driver vehicle photo and vehicle type
+        if (profile?.data?.driverVehiclePhotoUrl) {
+          setDriverVehiclePhoto(profile.data.driverVehiclePhotoUrl);
+        } else {
+          // Try to fetch from profile again if not available
+          setTimeout(async () => {
+            try {
+              const p2 = await captainTripApi.getProfile();
+              if (p2?.data?.driverVehiclePhotoUrl) {
+                setDriverVehiclePhoto(p2.data.driverVehiclePhotoUrl);
+              }
+            } catch (e) {
+              console.warn("[WARN] retry driver photo failed", e);
+            }
+          }, 500);
+        }
+        if (profile?.data?.vehicleType) {
+          setVehicleType(profile.data.vehicleType);
+        } else if (captain?.vehicleType) {
+          setVehicleType(captain.vehicleType);
+        }
       } catch (e) {
         console.warn("[WARN] getProfile failed:", e);
         if (captain?.city) setCity(captain.city);
+        if (captain?.vehicleType) setVehicleType(captain.vehicleType);
       }
 
       await requestLocationPermission();
@@ -626,7 +714,12 @@ export default function CaptainHome() {
             const tripId = data?.tripId;
             if (!tripId) return;
             if (currentTrip && currentTrip.id === tripId) {
-              Alert.alert("Trip Cancelled", "The user has cancelled this trip.");
+              setAlertState({
+                visible: true,
+                title: "Trip Cancelled",
+                message: "The user has cancelled this trip.",
+                type: 'warning',
+              });
               setTripModalVisible(false);
               setCurrentTrip(null);
             }
@@ -866,37 +959,36 @@ export default function CaptainHome() {
       >
         <View style={styles.headerTop}>
           <View style={styles.leftHeader}>
-            <View style={styles.avatarOuter}>
-              <View style={styles.avatarInner}>
-                <Feather name="user" size={20} color={newPrimaryColor} />
-              </View>
+            <View>
+              <TouchableOpacity onPress={() => router.push("/profile")}>
+                <Text style={styles.greeting}>Hey {captain?.name || "Captain"} ✨</Text>
+              </TouchableOpacity>
+              <Text style={styles.greetingSub}>
+                {(vehicleType || captain?.vehicleType || "Vehicle").toUpperCase()} •{" "}
+                {city || "Fetching Location..."}
+              </Text>
             </View>
-            <Text style={styles.captainLabel}>Captain</Text>
           </View>
           <View style={styles.rightHeader}>
-            {/* UPDATED: Refresh Button Added */}
+            {/* Driver with Vehicle Photo */}
+            <View style={styles.avatarOuter}>
+              {driverVehiclePhoto ? (
+                <Image 
+                  source={{ uri: driverVehiclePhoto }} 
+                  style={styles.avatarImage}
+                  resizeMode="cover"
+                />
+              ) : (
+                <View style={styles.avatarInner}>
+                  <Feather name="user" size={20} color={newPrimaryColor} />
+                </View>
+              )}
+            </View>
+            {/* Refresh Button */}
             <TouchableOpacity onPress={onRefresh} style={styles.headerRefreshBtn}>
               <Feather name="refresh-cw" size={20} color="#FFFFFF" />
             </TouchableOpacity>
-
-            <View style={styles.notification}>
-              <Feather name="bell" size={20} color="#FFFFFF" />
-              <View style={styles.badge}>
-                <Text style={styles.badgeText}>1</Text>
-              </View>
-            </View>
-            <View style={styles.profileCircle}>
-              <Feather name="user" size={18} color="#FFFFFF" />
-            </View>
           </View>
-        </View>
-
-        <View>
-          <Text style={styles.greeting}>Hey {captain?.name || "Captain"} ✨</Text>
-          <Text style={styles.greetingSub}>
-            {(captain?.vehicleType || "Vehicle").toUpperCase()} •{" "}
-            {city || "Fetching Location..."}
-          </Text>
         </View>
       </LinearGradient>
 
@@ -913,29 +1005,18 @@ export default function CaptainHome() {
       >
         {/* --- Earnings card --- */}
         <View style={styles.card}>
-          <View style={styles.rowBetween}>
+          <View style={styles.earningsRow}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.smallMuted}>Today's Earnings</Text>
+              <Text style={styles.smallMuted}>Earnings</Text>
               <Text style={styles.amount}>₹{earnings}</Text>
-              {/* UPDATED: Removed "· active" */}
               <Text style={styles.tinyMuted}> {todayTrips} rides</Text>
             </View>
-            <View style={styles.iconBox}>
-              <Feather name="wallet" size={22} color={newPrimaryColor} />
-            </View>
-          </View>
-          <View style={styles.actionRow}>
             <TouchableOpacity
-              style={styles.outlineBtn}
+              style={styles.earningsButton}
               onPress={() => router.push("/earnings")}
             >
-              <Text style={styles.outlineBtnText}>View Payouts</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.primaryBtn}
-              onPress={() => router.push("/earnings")}
-            >
-              <Text style={styles.primaryBtnText}>Earning Details</Text>
+              <Text style={styles.inrSymbol}>₹</Text>
+              <Text style={styles.earningsButtonText}>Earnings</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -1051,11 +1132,17 @@ export default function CaptainHome() {
               </View>
 
               <View style={styles.actionRow}>
-                <TouchableOpacity style={[styles.actionWhite]}>
-                  <Text style={styles.callText}>Call Rider</Text>
+                <TouchableOpacity 
+                  style={[styles.actionButton, styles.actionCancel]}
+                  onPress={() => {
+                    setAvailableTrips((prev) => prev.filter((t) => t.id !== mostRecentTrip.id));
+                    setAvailableTripsCount((prev) => Math.max(0, prev - 1));
+                  }}
+                >
+                  <Text style={styles.cancelText}>Cancel</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={[styles.actionWhite]}
+                  style={[styles.actionButton, styles.actionAccept]}
                   onPress={() => {
                     handleTripPress(mostRecentTrip);
                   }}
@@ -1076,39 +1163,27 @@ export default function CaptainHome() {
           )}
         </View>
 
-        {/* --- Stats Grid (IMPROVED) --- */}
+        {/* --- Stats Grid (2 items: Trips & Ratings) --- */}
         <View style={styles.card}>
           <View style={styles.grid}>
-            {/* Item 1: Rating */}
+            {/* Item 1: Trips */}
             <View style={styles.gridItem}>
               <View style={styles.gridItemInner}>
-                <Feather name="star" size={22} color={warningColor} />
-                <Text style={styles.gridValue}>{rating || 0}</Text>
-                <Text style={styles.gridLabel}>Rating</Text>
-              </View>
-            </View>
-            {/* Item 2: Acceptance */}
-            <View style={styles.gridItem}>
-              <View style={styles.gridItemInner}>
-                <Feather name="check-circle" size={22} color={successColor} />
-                <Text style={styles.gridValue}>92%</Text>
-                <Text style={styles.gridLabel}>Acceptance</Text>
-              </View>
-            </View>
-            {/* Item 3: Trips */}
-            <View style={styles.gridItem}>
-              <View style={styles.gridItemInner}>
-                <Feather name="map" size={22} color={newPrimaryColor} />
+                <View style={[styles.gridIconContainer, { backgroundColor: '#E3F2FD' }]}>
+                  <Feather name="map" size={20} color={newPrimaryColor} />
+                </View>
                 <Text style={styles.gridValue}>{todayTrips}</Text>
                 <Text style={styles.gridLabel}>Trips</Text>
               </View>
             </View>
-            {/* Item 4: Cancellation */}
+            {/* Item 2: Rating */}
             <View style={styles.gridItem}>
               <View style={styles.gridItemInner}>
-                <Feather name="x-circle" size={22} color={errorColor} />
-                <Text style={styles.gridValue}>3%</Text>
-                <Text style={styles.gridLabel}>Cancellation</Text>
+                <View style={[styles.gridIconContainer, { backgroundColor: '#FEF3C7' }]}>
+                  <Feather name="star" size={20} color={warningColor} />
+                </View>
+                <Text style={styles.gridValue}>{rating || 0}</Text>
+                <Text style={styles.gridLabel}>Rating</Text>
               </View>
             </View>
           </View>
@@ -1367,6 +1442,16 @@ export default function CaptainHome() {
           </Text>
         </Pressable>
       )}
+
+      {/* Custom Alert */}
+      <CustomAlert
+        visible={alertState.visible}
+        title={alertState.title}
+        message={alertState.message}
+        type={alertState.type}
+        buttons={alertState.buttons}
+        onClose={() => setAlertState({ ...alertState, visible: false })}
+      />
     </View>
   );
 }
@@ -1402,65 +1487,38 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   leftHeader: {
-    flexDirection: "row",
-    alignItems: "center",
+    flex: 1,
+    justifyContent: "center",
   },
   avatarOuter: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     backgroundColor: "rgba(255,255,255,0.3)",
     justifyContent: "center",
     alignItems: "center",
+    overflow: "hidden",
+    marginRight: 12,
   },
   avatarInner: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     backgroundColor: "#FFFFFF",
     justifyContent: "center",
     alignItems: "center",
   },
-  captainLabel: {
-    marginLeft: 8,
-    fontSize: 17,
-    fontWeight: "700", // Increased
-    color: "#FFFFFF", // Fixed
+  avatarImage: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
   },
   rightHeader: {
     flexDirection: "row",
     alignItems: "center",
   },
   headerRefreshBtn: {
-    marginRight: 16,
-  },
-  notification: {
-    position: "relative",
-    marginRight: 12,
-  },
-  badge: {
-    position: "absolute",
-    top: -5,
-    right: -5,
-    backgroundColor: "#EF4444",
-    borderRadius: 8,
-    width: 16,
-    height: 16,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  badgeText: {
-    color: "#FFFFFF",
-    fontSize: 10,
-    fontWeight: "bold",
-  },
-  profileCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "rgba(255,255,255,0.5)",
-    justifyContent: "center",
-    alignItems: "center",
+    padding: 8,
   },
   greeting: {
     fontSize: 26,
@@ -1493,6 +1551,12 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
   },
+  earningsRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 12,
+  },
   smallMuted: {
     fontSize: 13,
     color: "#6B7280",
@@ -1515,33 +1579,22 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
-  actionRow: {
+  earningsButton: {
     flexDirection: "row",
-    marginTop: 16,
-    gap: 12,
-  },
-  outlineBtn: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: "#D1D5DB",
     alignItems: "center",
-  },
-  outlineBtnText: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: "#374151",
-  },
-  primaryBtn: {
-    flex: 1,
-    paddingVertical: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
     borderRadius: 8,
     backgroundColor: newPrimaryColor,
-    alignItems: "center",
+    gap: 6,
   },
-  primaryBtnText: {
-    fontSize: 15,
+  inrSymbol: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#FFFFFF",
+  },
+  earningsButtonText: {
+    fontSize: 14,
     fontWeight: "700",
     color: "#FFFFFF",
   },
@@ -1628,20 +1681,30 @@ const styles = StyleSheet.create({
     color: newAccentColor,
     marginTop: -4,
   },
-  actionWhite: {
+  actionButton: {
     flex: 1,
-    paddingVertical: 12,
-    borderRadius: 8,
-    backgroundColor: "#FFFFFF",
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+    borderRadius: 10,
     alignItems: "center",
+    justifyContent: "center",
   },
-  callText: {
-    fontSize: 15,
+  actionCancel: {
+    backgroundColor: "rgba(255, 255, 255, 0.2)",
+    borderWidth: 1.5,
+    borderColor: "#FFFFFF",
+    marginRight: 10,
+  },
+  actionAccept: {
+    backgroundColor: "#FFFFFF",
+  },
+  cancelText: {
+    fontSize: 16,
     fontWeight: "700",
-    color: newPrimaryColor,
+    color: "#FFFFFF",
   },
   acceptText: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: "700",
     color: newPrimaryColor,
   },
@@ -1658,34 +1721,43 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
 
-  // --- NEW GRID STYLES ---
+  // --- NEW GRID STYLES (2 items) ---
   grid: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    margin: -6, // Negative margin for gutters
+    gap: 10,
   },
   gridItem: {
-    width: "50%",
-    padding: 6, // Gutter padding
+    flex: 1,
   },
   gridItemInner: {
-    backgroundColor: "#F9FAFB", // Use page bg for subtle card effect
-    borderRadius: 8,
-    padding: 12,
+    backgroundColor: "#F9FAFB",
+    borderRadius: 10,
+    padding: 14,
     alignItems: "center",
     justifyContent: "center",
-    minHeight: 100, // Consistent height
+    minHeight: 90,
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+  },
+  gridIconContainer: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 6,
   },
   gridLabel: {
-    fontSize: 13,
+    fontSize: 12,
     color: "#6B7280",
     marginTop: 4,
+    fontWeight: "600",
   },
   gridValue: {
     fontSize: 22,
     fontWeight: "bold",
     color: "#1F2937",
-    marginTop: 8,
+    marginTop: 2,
   },
   // --- END NEW GRID STYLES ---
 
