@@ -4,7 +4,7 @@ const {
   listNearbyTrips,
   acceptTrip,
   reachedPickup,
-  verifyOtp,
+  verifyTripOtp,
   reachedDestination,
   resendOtp
 } = require('../controllers/captain.trip.controller');
@@ -24,7 +24,7 @@ router.post('/:type/:id/accept', acceptTrip);
 router.post('/:type/:id/reached-pickup', reachedPickup);
 
 // POST /api/v1/captain/trips/:type/:id/verify-otp
-router.post('/:type/:id/verify-otp', verifyOtp);
+router.post('/:type/:id/verify-otp', verifyTripOtp);
 
 // POST /api/v1/captain/trips/:type/:id/reached-destination
 router.post('/:type/:id/reached-destination', reachedDestination);
