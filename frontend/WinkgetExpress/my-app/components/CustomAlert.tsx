@@ -97,7 +97,9 @@ export default function CustomAlert({
   };
 
   const config = getTypeConfig();
-  const defaultButtons = buttons || [
+  
+  // Always ensure buttons have text
+  const defaultButtons = [
     {
       text: 'OK',
       onPress: onClose,
@@ -105,8 +107,25 @@ export default function CustomAlert({
     },
   ];
 
-  // Ensure success alerts always have OK button
-  const finalButtons = type === 'success' && !buttons ? defaultButtons : (buttons || defaultButtons);
+  // Process buttons - ensure all have text
+  let processedButtons = buttons || defaultButtons;
+  
+  // Filter out buttons without text and ensure at least one button exists
+  processedButtons = processedButtons.filter(btn => btn && btn.text && btn.text.trim() !== '');
+  
+  // If no valid buttons, use default
+  if (processedButtons.length === 0) {
+    processedButtons = defaultButtons;
+  }
+  
+  // Ensure all buttons have proper text
+  processedButtons = processedButtons.map(btn => ({
+    ...btn,
+    text: btn.text || 'OK',
+  }));
+
+  // Final buttons to use
+  const finalButtons = processedButtons;
 
   if (!visible) return null;
 
@@ -154,41 +173,46 @@ export default function CustomAlert({
 
             {message && <Text style={styles.message}>{message}</Text>}
 
-            <View
-              style={
-                finalButtons.length === 1
-                  ? styles.singleButtonContainer
-                  : styles.buttonContainer
-              }
-            >
-              {finalButtons.map((btn, index) => (
-                <TouchableOpacity
-                  key={index}
-                  style={[
-                    styles.button,
-                    btn.style === 'cancel' && styles.cancelButton,
-                    btn.style === 'destructive' && styles.destructiveButton,
-                    finalButtons.length > 1 && index < finalButtons.length - 1 && styles.buttonMarginRight,
-                  ]}
-                  onPress={() => {
-                    if (btn.onPress) {
-                      btn.onPress();
-                    }
-                    onClose();
-                  }}
-                >
-                  <Text
-                    style={[
-                      styles.buttonText,
-                      btn.style === 'cancel' && styles.cancelButtonText,
-                      btn.style === 'destructive' && styles.destructiveButtonText,
-                    ]}
-                  >
-                    {btn.text}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
+            {finalButtons && finalButtons.length > 0 && (
+              <View
+                style={
+                  finalButtons.length === 1
+                    ? styles.singleButtonContainer
+                    : styles.buttonContainer
+                }
+              >
+                {finalButtons.map((btn, index) => {
+                  const buttonText = btn?.text?.trim() || 'OK';
+                  return (
+                    <TouchableOpacity
+                      key={index}
+                      style={[
+                        styles.button,
+                        btn.style === 'cancel' && styles.cancelButton,
+                        btn.style === 'destructive' && styles.destructiveButton,
+                        finalButtons.length > 1 && index < finalButtons.length - 1 && styles.buttonMarginRight,
+                      ]}
+                      onPress={() => {
+                        if (btn.onPress) {
+                          btn.onPress();
+                        }
+                        onClose();
+                      }}
+                    >
+                      <Text
+                        style={[
+                          styles.buttonText,
+                          btn.style === 'cancel' && styles.cancelButtonText,
+                          btn.style === 'destructive' && styles.destructiveButtonText,
+                        ]}
+                      >
+                        {buttonText}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            )}
           </View>
         </Animated.View>
       </Animated.View>
@@ -259,13 +283,14 @@ const styles = StyleSheet.create({
   },
   button: {
     flex: 1,
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    borderRadius: 8,
+    paddingVertical: 14,
+    paddingHorizontal: 24,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: newPrimaryColor,
-    minWidth: 90,
+    minWidth: 100,
+    minHeight: 44,
   },
   cancelButton: {
     backgroundColor: '#F3F4F6',
@@ -281,7 +306,8 @@ const styles = StyleSheet.create({
   buttonText: {
     color: '#FFFFFF',
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: '700',
+    textAlign: 'center',
   },
   cancelButtonText: {
     color: '#374151',

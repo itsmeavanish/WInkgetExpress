@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -14,8 +14,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { MapPin, Circle, CalendarDays } from 'lucide-react-native';
 // Restore original imports
 import { useAuth } from '@/context/AuthContext';
+import { useNavbar } from '@/context/NavbarContext';
 import { captainTripApi } from '../../lib/api';
 import AlertBox from '@/components/ui/AlertBox';
+import LoadingSpinner from '@/components/LoadingSpinner';
 
 // Define a type for the filter periods
 type Period = 'today' | 'week' | 'month' | 'year' | 'total';
@@ -42,20 +44,22 @@ const Colors = {
 // Define a basic interface for a Trip
 interface Trip {
   _id: string;
-  passengerName: string; // Or passengerId
+  passengerName?: string; // Or passengerId
   createdAt: string; // ISO date string
   fare: number;
-  pickupLocation: {
-    address: string;
+  pickupLocation?: {
+    address?: string;
   };
-  dropoffLocation: {
-    address: string;
+  dropoffLocation?: {
+    address?: string;
   };
   status: 'COMPLETED' | 'CANCELLED' | 'delivered' | 'accepted' | string;
 }
 
 export default function EarningsScreen() {
   const { captain } = useAuth();
+  const { setNavbarVisible } = useNavbar();
+  const lastScrollY = useRef(0);
   const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [earnings, setEarnings] = useState({
@@ -106,16 +110,26 @@ export default function EarningsScreen() {
     try {
       setLoading(true);
 
-      const [balanceResponse, tripsResponse] = await Promise.all([
-        captainTripApi.getWalletBalance().catch(err => {
-          console.error('Error fetching wallet balance:', err);
-          return { data: null };
-        }),
-        captainTripApi.getAllTrips().catch(err => {
-          console.error('Error fetching trips:', err);
-          return { data: { data: [] } };
-        }),
-      ]);
+      let balanceResponse: any = null;
+      let tripsResponse: any = null;
+
+      // Fetch wallet balance
+      try {
+        balanceResponse = await captainTripApi.getWalletBalance();
+        console.log('[EARNINGS] Wallet balance response:', balanceResponse);
+      } catch (err: any) {
+        console.error('[EARNINGS] Error fetching wallet balance:', err?.response?.data || err?.message || err);
+        balanceResponse = { data: null };
+      }
+
+      // Fetch trips
+      try {
+        tripsResponse = await captainTripApi.getAllTrips();
+        console.log('[EARNINGS] Trips response:', tripsResponse);
+      } catch (err: any) {
+        console.error('[EARNINGS] Error fetching trips:', err?.response?.data || err?.message || err);
+        tripsResponse = { data: null };
+      }
 
       const calculatedEarnings = {
         today: 0,
@@ -125,54 +139,91 @@ export default function EarningsScreen() {
         total: 0,
       };
 
-      const tripsData = tripsResponse?.data?.data || tripsResponse?.data || [];
+      // Parse trips data - handle different response structures
+      let tripsData: any[] = [];
+      
+      if (tripsResponse?.data) {
+        // Try different possible response structures
+        if (Array.isArray(tripsResponse.data)) {
+          tripsData = tripsResponse.data;
+        } else if (Array.isArray(tripsResponse.data.data)) {
+          tripsData = tripsResponse.data.data;
+        } else if (Array.isArray(tripsResponse.data.trips)) {
+          tripsData = tripsResponse.data.trips;
+        } else if (tripsResponse.data.results && Array.isArray(tripsResponse.data.results)) {
+          tripsData = tripsResponse.data.results;
+        }
+      }
+
+      console.log('[EARNINGS] Parsed trips data:', tripsData.length, 'trips');
+
       if (Array.isArray(tripsData) && tripsData.length > 0) {
-        const actualTrips = tripsData;
-        setTrips(actualTrips); // Save trips for the list
+        // Normalize trip data structure
+        const normalizedTrips = tripsData.map((trip: any) => ({
+          _id: trip._id || trip.id || trip.tripId || '',
+          createdAt: trip.createdAt || trip.created_at || trip.date || new Date().toISOString(),
+          fare: trip.fare || trip.fareEstimate || trip.amount || 0,
+          pickupLocation: trip.pickupLocation || trip.pickup || { address: trip.pickupAddress || 'Unknown' },
+          dropoffLocation: trip.dropoffLocation || trip.delivery || trip.dropoff || { address: trip.dropoffAddress || 'Unknown' },
+          status: trip.status || 'unknown',
+        }));
+
+        setTrips(normalizedTrips);
 
         const startOfToday = getStartDate('today');
         const startOfWeek = getStartDate('week');
         const startOfMonth = getStartDate('month');
         const startOfYear = getStartDate('year');
 
-        const completedTrips = actualTrips.filter(
-          (trip: Trip) =>
-            trip.status === 'delivered' || trip.status === 'COMPLETED'
+        const completedTrips = normalizedTrips.filter(
+          (trip: any) =>
+            trip.status === 'delivered' || 
+            trip.status === 'COMPLETED' ||
+            trip.status === 'completed'
         );
 
+        console.log('[EARNINGS] Completed trips:', completedTrips.length);
+
         for (const trip of completedTrips) {
-          const tripDate = new Date(trip.createdAt);
-          const fare = trip.fare || 0;
-          calculatedEarnings.total += fare;
-          if (tripDate >= startOfYear) {
-            calculatedEarnings.year += fare;
-            if (tripDate >= startOfMonth) {
-              calculatedEarnings.month += fare;
-              if (tripDate >= startOfWeek) {
-                calculatedEarnings.week += fare;
-                if (tripDate >= startOfToday) {
-                  calculatedEarnings.today += fare;
+          try {
+            const tripDate = new Date(trip.createdAt);
+            const fare = Number(trip.fare) || 0;
+            calculatedEarnings.total += fare;
+            if (tripDate >= startOfYear) {
+              calculatedEarnings.year += fare;
+              if (tripDate >= startOfMonth) {
+                calculatedEarnings.month += fare;
+                if (tripDate >= startOfWeek) {
+                  calculatedEarnings.week += fare;
+                  if (tripDate >= startOfToday) {
+                    calculatedEarnings.today += fare;
+                  }
                 }
               }
             }
+          } catch (e) {
+            console.warn('[EARNINGS] Error processing trip:', e, trip);
           }
         }
         setEarnings(calculatedEarnings);
       } else {
+        console.log('[EARNINGS] No trips found or invalid data structure');
         setEarnings(calculatedEarnings);
         setTrips([]);
       }
 
+      // Parse wallet balance
       if (balanceResponse?.data) {
         const balanceData = balanceResponse.data.data || balanceResponse.data;
-        setWalletBalance(balanceData.balance || 0);
-        setTransfersLeft(balanceData.transfersLeft || 0);
+        setWalletBalance(Number(balanceData.balance) || 0);
+        setTransfersLeft(Number(balanceData.transfersLeft) || 3);
+        console.log('[EARNINGS] Wallet balance:', balanceData.balance);
       } else {
         setWalletBalance(0);
         setTransfersLeft(3);
       }
-    } catch (error) {
-      console.error('Error fetching dashboard data:', error);
+    } catch (error: any) {
+      console.error('[EARNINGS] Error fetching dashboard data:', error?.response?.data || error?.message || error);
       setEarnings({ today: 0, week: 0, month: 0, year: 0, total: 0 });
       setWalletBalance(0);
       setTransfersLeft(3);
@@ -236,8 +287,7 @@ export default function EarningsScreen() {
   if (loading && !isRefreshing) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={Colors.blue} />
-        <Text style={styles.loadingText}>Loading...</Text>
+        <LoadingSpinner />
       </View>
     );
   }
@@ -264,16 +314,28 @@ export default function EarningsScreen() {
             colors={[Colors.primary]}
           />
         }
+        onScroll={(event) => {
+          const currentScrollY = event.nativeEvent.contentOffset.y;
+          if (currentScrollY < 10) {
+            setNavbarVisible(true);
+          } else if (currentScrollY > lastScrollY.current) {
+            setNavbarVisible(false);
+          } else if (currentScrollY < lastScrollY.current) {
+            setNavbarVisible(true);
+          }
+          lastScrollY.current = currentScrollY;
+        }}
+        scrollEventThrottle={16}
       >
         {/* --- Top Stats Grid --- */}
         <View style={styles.topStatsGrid}>
           {/* Removed Wallet Card, this is now the only card */}
-          <View style={[styles.statCard, { borderLeftColor: Colors.blue, backgroundColor: Colors.blue + '0D' }]}>
+          <View style={[styles.statCard, { borderLeftColor: Colors.teal, backgroundColor: '#F0FDFA' }]}>
             <View style={styles.statCardRow}>
               <Text style={styles.statCardEmojiIcon}>📈</Text>
               <View style={styles.statCardContent}>
                 <Text style={styles.statCardTitle}>Total All-Time Earnings</Text>
-                <Text style={[styles.statCardAmount, { color: Colors.blue }]}>
+                <Text style={[styles.statCardAmount, { color: Colors.teal }]}>
                   ₹{earnings.total.toFixed(2)}
                 </Text>
               </View>
@@ -285,7 +347,7 @@ export default function EarningsScreen() {
         <View
           style={[
             styles.summaryCard,
-            { borderLeftColor: Colors.blue }, // Changed to blue like home page
+            { borderLeftColor: Colors.indigo }, // Indigo accent
             showFilter && styles.summaryCardOpen,
           ]}
         >
@@ -330,7 +392,7 @@ export default function EarningsScreen() {
             </View>
           </View>
           <View style={styles.summaryContent}>
-            <Text style={[styles.summaryAmount, { color: Colors.blue }]}>
+            <Text style={[styles.summaryAmount, { color: Colors.indigo }]}>
               ₹{displayedEarning}
             </Text>
             <Text style={styles.summarySubtext}>
@@ -375,21 +437,21 @@ export default function EarningsScreen() {
                   <View style={styles.tripTimelineGutter}>
                     <Circle
                       size={16}
-                      color={Colors.blue}
-                      fill={Colors.blue}
+                      color={Colors.primary}
+                      fill={Colors.primary}
                     />
                     <View style={styles.tripTimelineConnector} />
                     <MapPin size={16} color={Colors.mutedText} strokeWidth={2.5} />
                   </View>
                   <View style={styles.tripContent}>
                     <Text style={styles.tripAddress} numberOfLines={1}>
-                      {trip.pickupLocation?.address || 'Unknown Pickup'}
+                      {trip.pickupLocation?.address || trip.pickup?.address || 'Unknown Pickup'}
                     </Text>
                     <Text
                       style={[styles.tripAddress, styles.tripAddressDropoff]}
                       numberOfLines={1}
                     >
-                      {trip.dropoffLocation?.address || 'Unknown Dropoff'}
+                      {trip.dropoffLocation?.address || trip.dropoff?.address || trip.delivery?.address || 'Unknown Dropoff'}
                     </Text>
                   </View>
                 </View>
@@ -419,7 +481,7 @@ const styles = StyleSheet.create({
     paddingTop: 20,
     paddingHorizontal: 20,
     paddingBottom: 20,
-    backgroundColor: Colors.blue,
+    backgroundColor: Colors.indigo,
     minHeight: 120,
   },
   bannerTitle: {
@@ -685,6 +747,6 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: 10,
     fontSize: 17,
-    color: Colors.blue,
+    color: "#007AFF",
   },
 });

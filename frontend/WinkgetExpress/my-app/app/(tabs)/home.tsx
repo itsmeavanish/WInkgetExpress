@@ -28,6 +28,7 @@ import * as Notifications from "expo-notifications";
 import { Colors } from "@/constants/colors";
 import { captainTripApi, setCaptainApiToken } from "../../lib/api";
 import { useAuth } from "@/context/AuthContext";
+import { useNavbar } from "@/context/NavbarContext";
 import {
   connectSocket,
   setupSocketListeners,
@@ -35,16 +36,20 @@ import {
   getSocket,
 } from "../../lib/socket";
 import CustomAlert from "@/components/CustomAlert";
+import LoadingSpinner from "@/components/LoadingSpinner";
 
 const { width, height } = Dimensions.get("window");
 
 // --- THEME ---
-const newPrimaryColor = "#007AFF";
-const newAccentColor = "#E3F2FD";
+const newPrimaryColor = "#007AFF"; // Keep blue for primary actions
+const newAccentColor = "#E0F2FE"; // Lighter blue accent
 const newGradient = ["#007AFF", "#0051D5"];
-const successColor = "#10B981";
-const errorColor = "#EF4444";
-const warningColor = "#F59E0B";
+const successColor = "#10B981"; // Emerald green
+const errorColor = "#EF4444"; // Red
+const warningColor = "#F59E0B"; // Amber
+const tealColor = "#14B8A6"; // Teal for variety
+const purpleColor = "#8B5CF6"; // Purple for variety
+const indigoColor = "#6366F1"; // Indigo for variety
 
 /* -------------------------
    Notification Handler
@@ -112,6 +117,9 @@ export default function CaptainHome() {
   const [otp, setOtp] = useState<string>("");
   const [driverVehiclePhoto, setDriverVehiclePhoto] = useState<string | null>(null);
   const [vehicleType, setVehicleType] = useState<string>("");
+  const { setNavbarVisible } = useNavbar();
+  const scrollY = useRef(0);
+  const lastScrollY = useRef(0);
   const [alertState, setAlertState] = useState<{
     visible: boolean;
     title: string;
@@ -945,8 +953,7 @@ export default function CaptainHome() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={newPrimaryColor} />
-        <Text style={styles.loadingText}>Loading...</Text>
+        <LoadingSpinner />
       </View>
     );
   }
@@ -1009,14 +1016,33 @@ export default function CaptainHome() {
             tintColor={newPrimaryColor}
           />
         }
+        onScroll={(event) => {
+          const currentScrollY = event.nativeEvent.contentOffset.y;
+          scrollY.current = currentScrollY;
+          
+          // Show navbar when scrolling up, hide when scrolling down
+          if (currentScrollY < 10) {
+            // At top, always show
+            setNavbarVisible(true);
+          } else if (currentScrollY > lastScrollY.current) {
+            // Scrolling down
+            setNavbarVisible(false);
+          } else if (currentScrollY < lastScrollY.current) {
+            // Scrolling up
+            setNavbarVisible(true);
+          }
+          
+          lastScrollY.current = currentScrollY;
+        }}
+        scrollEventThrottle={16}
       >
         {/* --- Earnings card --- */}
-        <View style={styles.card}>
+        <View style={styles.earningsCard}>
           <View style={styles.earningsRow}>
-            <View style={{ flex: 1 }}>
+            <View style={{ flex: 1, marginRight: 8 }}>
               <Text style={styles.smallMuted}>Earnings</Text>
               <Text style={styles.amount}>₹{earnings}</Text>
-              <Text style={styles.tinyMuted}> {todayTrips} rides</Text>
+              <Text style={styles.tinyMuted}>{todayTrips} rides</Text>
             </View>
             <TouchableOpacity
               style={styles.earningsButton}
@@ -1176,7 +1202,7 @@ export default function CaptainHome() {
             {/* Item 1: Trips */}
             <View style={styles.gridItem}>
               <View style={styles.gridItemInner}>
-                <View style={[styles.gridIconContainer, { backgroundColor: '#E3F2FD' }]}>
+                <View style={[styles.gridIconContainer, { backgroundColor: '#E0F2FE' }]}>
                   <Feather name="map" size={20} color={newPrimaryColor} />
                 </View>
                 <Text style={styles.gridValue}>{todayTrips}</Text>
@@ -1558,25 +1584,38 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
   },
+  earningsCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 12,
+    padding: 12,
+    marginHorizontal: 16,
+    marginTop: 16,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 3,
+  },
   earningsRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    gap: 12,
   },
   smallMuted: {
-    fontSize: 13,
+    fontSize: 12,
     color: "#6B7280",
+    marginBottom: 2,
   },
   amount: {
-    fontSize: 30,
+    fontSize: 28,
     fontWeight: "bold",
     color: "#1F2937",
-    marginVertical: 4,
+    marginVertical: 2,
   },
   tinyMuted: {
-    fontSize: 13,
+    fontSize: 12,
     color: "#6B7280",
+    marginTop: 2,
   },
   iconBox: {
     width: 48,
@@ -1589,19 +1628,19 @@ const styles = StyleSheet.create({
   earningsButton: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 10,
-    paddingHorizontal: 16,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
     borderRadius: 8,
-    backgroundColor: newPrimaryColor,
-    gap: 6,
+    backgroundColor: successColor,
+    gap: 4,
   },
   inrSymbol: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: "700",
     color: "#FFFFFF",
   },
   earningsButtonText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "700",
     color: "#FFFFFF",
   },

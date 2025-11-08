@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -14,10 +14,12 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '@/context/AuthContext';
+import { useNavbar } from '@/context/NavbarContext';
 import { useRouter } from 'expo-router';
 import { captainTripApi, captainTripApiUploadDocument, clearCaptainApiToken } from '../../lib/api';
 import * as SecureStore from 'expo-secure-store';
 import { Feather } from '@expo/vector-icons';
+import LoadingSpinner from '@/components/LoadingSpinner';
 
 /* -------------------- THEME -------------------- */
 const THEME = {
@@ -85,14 +87,35 @@ const serviceDescriptions: { [key: string]: string } = {
 
 export default function ProfileScreen() {
   const { captain, logout } = useAuth();
+  const { setNavbarVisible } = useNavbar();
+  const lastScrollY = useRef(0);
   const router = useRouter();
   const [loading, setLoading] = useState(true);
-  const [profileData, setProfileData] = useState({
-    name: '',
-    vehicleType: '',
-    city: '',
-    phone: '',
-    rating: 0
+  const [profileData, setProfileData] = useState({
+    name: '',
+    vehicleType: '',
+    city: '',
+    phone: '',
+    rating: 0
+  });
+  const [docUrls, setDocUrls] = useState({
+    driving_license: '',
+    aadhar_card: '',
+    vehicle_registration: '',
+    insurance: '',
+    driver_vehicle_photo: '',
+  });
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [alertState, setAlertState] = useState<{
+    visible: boolean;
+    title: string;
+    message?: string;
+    type?: 'info' | 'warning' | 'error' | 'success';
+    buttons?: Array<{ text: string; onPress?: () => void; style?: 'default' | 'cancel' | 'destructive' }>;
+  }>({
+    visible: false,
+    title: '',
+    type: 'info',
   });
   const [docUrls, setDocUrls] = useState({
     driving_license: '',
@@ -288,14 +311,13 @@ export default function ProfileScreen() {
     { key: 'driver_vehicle_photo', name: 'Driver with Vehicle', desc: 'Clear photo of you with vehicle' },
   ];
 
-  if (loading) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={THEME.primary} />
-        <Text style={styles.loadingText}>Loading profile...</Text>
-      </View>
-    );
-  }
+  if (loading) {
+    return (
+      <View style={styles.loadingContainer}>
+        <LoadingSpinner />
+      </View>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -313,7 +335,21 @@ export default function ProfileScreen() {
         </View>
       </View>
 
-      <ScrollView style={styles.content}>
+      <ScrollView 
+        style={styles.content}
+        onScroll={(event) => {
+          const currentScrollY = event.nativeEvent.contentOffset.y;
+          if (currentScrollY < 10) {
+            setNavbarVisible(true);
+          } else if (currentScrollY > lastScrollY.current) {
+            setNavbarVisible(false);
+          } else if (currentScrollY < lastScrollY.current) {
+            setNavbarVisible(true);
+          }
+          lastScrollY.current = currentScrollY;
+        }}
+        scrollEventThrottle={16}
+      >
         {/* Personal Information */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Personal Information</Text>
