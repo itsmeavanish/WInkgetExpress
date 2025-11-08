@@ -209,6 +209,8 @@ export default function CaptainHome() {
         radius: 10,
       });
       console.log("[DEBUG] fetchNearbyTrips: raw response", response?.data);
+      console.log("[DEBUG] fetchNearbyTrips: trips array", response?.data?.trips);
+      console.log("[DEBUG] fetchNearbyTrips: trips count", response?.data?.trips?.length);
 
       const safeTrips = (response.data?.trips || [])
         .filter((trip: any) => {
@@ -254,7 +256,12 @@ export default function CaptainHome() {
         return tb - ta;
       });
 
-      console.log("[DEBUG] fetchNearbyTrips: pendingTrips count", sorted.length);
+      console.log("[DEBUG] fetchNearbyTrips: after filtering, pendingTrips count", sorted.length);
+      console.log("[DEBUG] fetchNearbyTrips: trip types breakdown", {
+        transport: sorted.filter((t: any) => t.type === 'transport').length,
+        parcel: sorted.filter((t: any) => t.type === 'parcel').length,
+        packers: sorted.filter((t: any) => t.type === 'packers').length,
+      });
       setAvailableTrips(sorted);
       setAvailableTripsCount(sorted.length);
 

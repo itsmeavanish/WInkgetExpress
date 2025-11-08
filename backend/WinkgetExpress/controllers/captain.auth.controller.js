@@ -232,11 +232,80 @@ const getProfile = async (req, res) => {
   }
 };
 
+const updateProfile = async (req, res) => {
+  try {
+    const captain = req.captain;
+    const { servicesOffered, city, name } = req.body;
+
+    // Build update object
+    const updateData = {};
+    
+    // Update services offered if provided
+    if (servicesOffered !== undefined) {
+      // Validate services based on vehicle type
+      if (!validateServicesForVehicle(captain.vehicleType, servicesOffered)) {
+        return res.status(400).json({ 
+          message: 'Invalid services for vehicle type',
+          validServices: getValidServicesForVehicle(captain.vehicleType)
+        });
+      }
+      updateData.servicesOffered = servicesOffered;
+    }
+
+    // Update city if provided
+    if (city !== undefined) {
+      updateData.city = city;
+    }
+
+    // Update name if provided
+    if (name !== undefined) {
+      updateData.name = name;
+    }
+
+    // Update captain
+    const updatedCaptain = await Captain.findByIdAndUpdate(
+      captain._id,
+      updateData,
+      { new: true, runValidators: true }
+    );
+
+    if (!updatedCaptain) {
+      return res.status(404).json({ message: 'Captain not found' });
+    }
+
+    res.json({
+      success: true,
+      message: 'Profile updated successfully',
+      data: {
+        id: updatedCaptain._id,
+        name: updatedCaptain.name,
+        city: updatedCaptain.city,
+        phone: updatedCaptain.phone,
+        vehicleType: updatedCaptain.vehicleType,
+        vehicleSubType: updatedCaptain.vehicleSubType,
+        servicesOffered: updatedCaptain.servicesOffered,
+        isActive: updatedCaptain.isActive,
+        isApproved: updatedCaptain.isApproved,
+        rating: updatedCaptain.rating,
+        totalTrips: updatedCaptain.totalTrips
+      }
+    });
+  } catch (error) {
+    console.error('Update profile error:', error);
+    res.status(500).json({ 
+      success: false,
+      message: 'Internal server error',
+      error: error.message 
+    });
+  }
+};
+
 module.exports = {
   signupCaptain,
   requestOtp,
   verifyOtpAndLogin,
   loginWithPassword,
-  getProfile
+  getProfile,
+  updateProfile
 };
 

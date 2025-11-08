@@ -5,9 +5,11 @@ import {
   StyleSheet,
   ScrollView,
   Pressable,
+  Alert,
   ActivityIndicator,
   Image,
   Modal,
+  Switch,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
@@ -17,7 +19,6 @@ import { useRouter } from 'expo-router';
 import { captainTripApi, captainTripApiUploadDocument, clearCaptainApiToken } from '../../lib/api';
 import * as SecureStore from 'expo-secure-store';
 import { Feather } from '@expo/vector-icons';
-import CustomAlert from '@/components/CustomAlert';
 import LoadingSpinner from '@/components/LoadingSpinner';
 
 /* -------------------- THEME -------------------- */
@@ -53,11 +54,35 @@ const docIconMap: { [key: string]: React.ComponentProps<typeof Feather>['name'] 
 
 // Define color mapping for document icons
 const docColorMap: { [key: string]: string } = {
-  driving_license: THEME.blue,
-  aadhar_card: THEME.purple,
-  vehicle_registration: THEME.orange,
-  insurance: THEME.danger,
-  driver_vehicle_photo: THEME.textDark,
+  driving_license: THEME.blue,
+  aadhar_card: THEME.purple,
+  vehicle_registration: THEME.orange,
+  insurance: THEME.danger,
+  driver_vehicle_photo: THEME.textDark,
+};
+
+// Get valid services for each vehicle type
+const getValidServicesForVehicle = (vehicleType: string): string[] => {
+  switch (vehicleType?.toLowerCase()) {
+    case 'bike':
+      return ['Bike Ride', 'Local Parcel'];
+    case 'truck':
+      return ['Truck Booking', 'All India Parcel', 'Packers Movers'];
+    case 'cab':
+      return ['Cab Booking'];
+    default:
+      return [];
+  }
+};
+
+// Service descriptions
+const serviceDescriptions: { [key: string]: string } = {
+  'Bike Ride': 'Accept bike ride bookings',
+  'Local Parcel': 'Deliver local parcels',
+  'Truck Booking': 'Accept truck booking requests',
+  'All India Parcel': 'Deliver parcels across India',
+  'Packers Movers': 'Provide packers and movers services',
+  'Cab Booking': 'Accept cab ride bookings',
 };
 
 export default function ProfileScreen() {
@@ -92,64 +117,146 @@ export default function ProfileScreen() {
     title: '',
     type: 'info',
   });
+  const [docUrls, setDocUrls] = useState({
+    driving_license: '',
+    aadhar_card: '',
+    vehicle_registration: '',
+    insurance: '',
+    driver_vehicle_photo: '',
+  });
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [servicesOffered, setServicesOffered] = useState<string[]>([]);
+  const [updatingServices, setUpdatingServices] = useState(false);
 
-  useEffect(() => {
-    fetchProfileData();
-  }, []);
+  useEffect(() => {
+    fetchProfileData();
+  }, []);
 
-  const fetchProfileData = async () => {
-    try {
-      setLoading(true);
-      const response = await captainTripApi.getProfile();
-      const stats = await captainTripApi.getCaptainStats();
-      if (response.data) {
-        setProfileData({
-          name: response.data.name || captain?.name || 'N/A',
-          vehicleType: response.data.vehicleType || captain?.vehicleType || 'N/A',
-          city: response.data.city || captain?.city || 'N/A',
-          phone: response.data.phone || captain?.phone || 'N/A',
-          rating: (stats?.data?.rating ?? response.data.rating ?? 0)
-        });
-        setDocUrls({
-          driving_license: response.data.drivingLicenseUrl || '',
-          aadhar_card: response.data.aadharCardUrl || '',
-          vehicle_registration: response.data.vehicleRegistrationUrl || '',
-          insurance: response.data.insuranceUrl || '',
-          driver_vehicle_photo: response.data.driverVehiclePhotoUrl || '',
-        });
-      }
-    } catch (error) {
-      console.error('Error fetching profile:', error);
-      setProfileData({
-        name: captain?.name || 'N/A',
-        vehicleType: captain?.vehicleType || 'N/A',
-        city: captain?.city || 'N/A',
-        phone: captain?.phone || 'N/A',
-        rating: 0
-      });
-      setTimeout(async () => {
-        try {
-          const r2 = await captainTripApi.getProfile();
-          if (r2?.data?.city) setProfileData(prev => ({ ...prev, city: r2.data.city }));
-        } catch { }
-      }, 500);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const fetchProfileData = async (showLoading: boolean = true) => {
+    try {
+      if (showLoading) {
+        setLoading(true);
+      }
+      const response = await captainTripApi.getProfile();
+      const stats = await captainTripApi.getCaptainStats();
+      if (response.data) {
+        setProfileData({
+          name: response.data.name || captain?.name || 'N/A',
+          vehicleType: response.data.vehicleType || (captain as any)?.vehicleType || 'N/A',
+          city: response.data.city || (captain as any)?.city || 'N/A',
+          phone: response.data.phone || (captain as any)?.phone || 'N/A',
+          rating: (stats?.data?.rating ?? response.data.rating ?? 0)
+        });
+        setDocUrls({
+          driving_license: response.data.drivingLicenseUrl || '',
+          aadhar_card: response.data.aadharCardUrl || '',
+          vehicle_registration: response.data.vehicleRegistrationUrl || '',
+          insurance: response.data.insuranceUrl || '',
+          driver_vehicle_photo: response.data.driverVehiclePhotoUrl || '',
+        });
+        // Set services offered - ensure it's an array and sync with backend
+        const backendServices = Array.isArray(response.data.servicesOffered) 
+          ? response.data.servicesOffered 
+          : [];
+        setServicesOffered(backendServices);
+        console.log('[Profile] Loaded services from backend:', backendServices);
+      }
+    } catch (error) {
+      console.error('Error fetching profile:', error);
+      setProfileData({
+        name: captain?.name || 'N/A',
+        vehicleType: (captain as any)?.vehicleType || 'N/A',
+        city: (captain as any)?.city || 'N/A',
+        phone: (captain as any)?.phone || 'N/A',
+        rating: 0
+      });
+      // Try to get services from stored profile
+      let fallbackServices: string[] = [];
+      try {
+        const storedProfile = await SecureStore.getItemAsync('captainProfile');
+        if (storedProfile) {
+          const parsed = JSON.parse(storedProfile);
+          if (Array.isArray(parsed.servicesOffered)) {
+            fallbackServices = parsed.servicesOffered;
+          }
+        }
+      } catch (e) {
+        console.warn('Could not load services from stored profile:', e);
+      }
+      setServicesOffered(fallbackServices);
+      setTimeout(async () => {
+        try {
+          const r2 = await captainTripApi.getProfile();
+          if (r2?.data) {
+            if (r2.data.city) setProfileData(prev => ({ ...prev, city: r2.data.city }));
+            if (Array.isArray(r2.data.servicesOffered)) {
+              setServicesOffered(r2.data.servicesOffered);
+              console.log('[Profile] Retry loaded services:', r2.data.servicesOffered);
+            }
+          }
+        } catch { }
+      }, 500);
+    } finally {
+      if (showLoading) {
+        setLoading(false);
+      }
+    }
+  };
+
+  const handleServiceToggle = async (service: string, enabled: boolean) => {
+    try {
+      setUpdatingServices(true);
+      const newServices = enabled
+        ? [...servicesOffered, service]
+        : servicesOffered.filter(s => s !== service);
+
+      console.log('[Profile] Updating services:', { service, enabled, newServices });
+
+      const response = await captainTripApi.updateProfile({
+        servicesOffered: newServices
+      });
+
+      if (response.data?.success) {
+        // Use the services from the backend response to ensure sync
+        const updatedServices = response.data?.data?.servicesOffered || newServices;
+        setServicesOffered(updatedServices);
+        
+        // Update stored profile if it exists
+        try {
+          const storedProfile = await SecureStore.getItemAsync('captainProfile');
+          if (storedProfile) {
+            const parsed = JSON.parse(storedProfile);
+            parsed.servicesOffered = updatedServices;
+            await SecureStore.setItemAsync('captainProfile', JSON.stringify(parsed));
+          }
+        } catch (e) {
+          console.warn('Could not update stored profile:', e);
+        }
+        
+        console.log('[Profile] Services updated successfully:', updatedServices);
+        Alert.alert('Success', 'Services updated successfully');
+        
+        // Refresh profile data to ensure everything is in sync (without showing loading spinner)
+        await fetchProfileData(false);
+      } else {
+        Alert.alert('Error', response.data?.message || 'Failed to update services');
+      }
+    } catch (error: any) {
+      console.error('Error updating services:', error);
+      const errorMessage = error?.response?.data?.message || error?.message || 'Failed to update services';
+      Alert.alert('Error', errorMessage);
+    } finally {
+      setUpdatingServices(false);
+    }
+  };
 
   const pickAndUpload = async (type: keyof typeof docUrls) => {
     try {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (permission.status !== 'granted') {
-        setAlertState({
-          visible: true,
-          title: 'Permission required',
-          message: 'Please allow photo access to upload documents',
-          type: 'warning',
-        });
-        return;
-      }
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (permission.status !== 'granted') {
+        Alert.alert('Permission required', 'Please allow photo access to upload documents');
+        return;
+      }
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ImagePicker.MediaTypeOptions.Images,
         base64: true,
@@ -161,60 +268,39 @@ export default function ProfileScreen() {
       // ✅ FIXED: Added template literal (backticks ``) to create a valid string
       const dataUri = `data:${asset.mimeType || 'image/jpeg'};base64,${asset.base64}`;
 
-      const res = await captainTripApiUploadDocument(type, dataUri);
-      if (res?.data?.url) {
-        setDocUrls(prev => ({ ...prev, [type]: res.data.url }));
-        setAlertState({
-          visible: true,
-          title: 'Success',
-          message: 'Document uploaded successfully',
-          type: 'success',
-        });
-      } else {
-        setAlertState({
-          visible: true,
-          title: 'Error',
-          message: 'Upload failed',
-          type: 'error',
-        });
-      }
-    } catch (e: any) {
-      setAlertState({
-        visible: true,
-        title: 'Error',
-        message: e?.message || 'Upload failed',
-        type: 'error',
-      });
-    }
+      const res = await captainTripApiUploadDocument(type, dataUri);
+      if (res?.data?.url) {
+        setDocUrls(prev => ({ ...prev, [type]: res.data.url }));
+        Alert.alert('Success', 'Document uploaded successfully');
+      } else {
+        Alert.alert('Error', 'Upload failed');
+      }
+    } catch (e: any) {
+      Alert.alert('Error', e?.message || 'Upload failed');
+    }
   };
 
-  const handleLogout = async () => {
-    setAlertState({
-      visible: true,
-      title: 'Logout',
-      message: 'Are you sure you want to logout?',
-      type: 'warning',
-      buttons: [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Logout',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await SecureStore.deleteItemAsync('captainToken');
-              await SecureStore.deleteItemAsync('captainProfile');
-              clearCaptainApiToken();
-            } catch (e) {
-              console.warn('Error clearing SecureStore:', e);
-            }
+  const handleLogout = async () => {
+    Alert.alert('Logout', 'Are you sure you want to logout?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Logout',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await SecureStore.deleteItemAsync('captainToken');
+            await SecureStore.deleteItemAsync('captainProfile');
+            clearCaptainApiToken();
+          } catch (e) {
+            console.warn('Error clearing SecureStore:', e);
+          }
 
-            await logout();
-            router.replace('/(auth)');
-          },
-        },
-      ],
-    });
-  };
+          await logout();
+          router.replace('/(auth)');
+        },
+      },
+    ]);
+  };
 
   // Document data structure for mapping
   const documents = [
@@ -286,7 +372,7 @@ export default function ProfileScreen() {
               </View>
               <View style={styles.infoContent}>
                 <Text style={styles.infoLabel}>Vehicle Type</Text>
-                <Text style={styles.infoValue}>{(profileData?.vehicleType || captain?.vehicleType || 'N/A')?.toUpperCase()}</Text>
+                <Text style={styles.infoValue}>{(profileData?.vehicleType || (captain as any)?.vehicleType || 'N/A')?.toUpperCase()}</Text>
               </View>
           </View>
 
@@ -314,9 +400,43 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        {/* Document Verification */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Document Verification</Text>
+        {/* Services Offered */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Services Offered</Text>
+          <View style={styles.card}>
+            <Text style={styles.servicesDescription}>
+              Toggle services to control which trips you receive. Only enabled services will appear in your trip list.
+            </Text>
+            <View style={styles.servicesList}>
+              {getValidServicesForVehicle(profileData.vehicleType || (captain as any)?.vehicleType || '').map((service) => {
+                const isEnabled = servicesOffered.includes(service);
+                return (
+                  <View key={service} style={styles.serviceItem}>
+                    <View style={styles.serviceInfo}>
+                      <Text style={styles.serviceName}>{service}</Text>
+                      <Text style={styles.serviceDesc}>{serviceDescriptions[service] || ''}</Text>
+                    </View>
+                    <Switch
+                      value={isEnabled}
+                      onValueChange={(enabled) => handleServiceToggle(service, enabled)}
+                      disabled={updatingServices}
+                      trackColor={{ false: THEME.border, true: THEME.primary + '80' }}
+                      thumbColor={isEnabled ? THEME.primary : THEME.textMuted}
+                      ios_backgroundColor={THEME.border}
+                    />
+                  </View>
+                );
+              })}
+            </View>
+            {getValidServicesForVehicle(profileData.vehicleType || (captain as any)?.vehicleType || '').length === 0 && (
+              <Text style={styles.noServicesText}>No services available for your vehicle type</Text>
+            )}
+          </View>
+        </View>
+
+        {/* Document Verification */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Document Verification</Text>
           <View style={styles.card}>
             <View style={styles.verificationHeader}>
               <Text style={styles.verificationLabel}>Registration Status</Text>
@@ -385,20 +505,10 @@ export default function ProfileScreen() {
               <Image source={{ uri: previewUrl }} style={styles.previewImage} resizeMode="contain" />
        )}
           </View>
-        </View>
-      </Modal>
-
-      {/* Custom Alert */}
-      <CustomAlert
-        visible={alertState.visible}
-        title={alertState.title}
-        message={alertState.message}
-        type={alertState.type}
-        buttons={alertState.buttons}
-        onClose={() => setAlertState({ ...alertState, visible: false })}
-      />
-    </SafeAreaView>
-  );
+        </View>
+      </Modal>
+    </SafeAreaView>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -677,9 +787,49 @@ color: THEME.white,
   	backgroundColor: THEME.background,
   },
   loadingText: {
-  	marginTop: 10,
-  	fontSize: 17,
-  	color: "#007AFF",
-  	textAlign: 'center',
+    marginTop: 10,
+    fontSize: 16,
+    color: THEME.textMuted,
+    textAlign: 'center',
+  },
+  servicesDescription: {
+    fontSize: 14,
+    color: THEME.textMuted,
+    marginBottom: 16,
+    lineHeight: 20,
+  },
+  servicesList: {
+    gap: 12,
+  },
+  serviceItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 12,
+    backgroundColor: THEME.background,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: THEME.border,
+  },
+  serviceInfo: {
+    flex: 1,
+    marginRight: 12,
+  },
+  serviceName: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: THEME.text,
+    marginBottom: 4,
+  },
+  serviceDesc: {
+    fontSize: 13,
+    color: THEME.textMuted,
+  },
+  noServicesText: {
+    fontSize: 14,
+    color: THEME.textMuted,
+    textAlign: 'center',
+    fontStyle: 'italic',
+    paddingVertical: 16,
   },
 });
