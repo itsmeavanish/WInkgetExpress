@@ -579,7 +579,7 @@ export default function CaptainHome() {
       console.log("[DEBUG] initializeCaptain: start");
       if (!captain) {
         console.log("[DEBUG] initializeCaptain: no captain - redirect to auth");
-        router.replace("/(app)/(auth)");
+        router.replace("/(auth)");
         return;
       }
 

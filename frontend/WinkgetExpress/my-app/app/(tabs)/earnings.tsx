@@ -160,13 +160,18 @@ export default function EarningsScreen() {
       if (Array.isArray(tripsData) && tripsData.length > 0) {
         // Normalize trip data structure
         const normalizedTrips = tripsData.map((trip: any) => ({
-          _id: trip._id || trip.id || trip.tripId || '',
-          createdAt: trip.createdAt || trip.created_at || trip.date || new Date().toISOString(),
-          fare: trip.fare || trip.fareEstimate || trip.amount || 0,
-          pickupLocation: trip.pickupLocation || trip.pickup || { address: trip.pickupAddress || 'Unknown' },
-          dropoffLocation: trip.dropoffLocation || trip.delivery || trip.dropoff || { address: trip.dropoffAddress || 'Unknown' },
-          status: trip.status || 'unknown',
-        }));
+  _id: trip._id || trip.id || '',
+  createdAt: trip.createdAt || new Date().toISOString(),
+  fare: Number(trip.fareEstimate || 0),
+  pickupLocation: {
+    address: trip.pickup?.address || 'Unknown Pickup',
+  },
+  dropoffLocation: {
+    address: trip.delivery?.address || 'Unknown Dropoff',
+  },
+  status: trip.status || 'unknown',
+}));
+console.log('[EARNINGS] Normalized trips:', normalizedTrips.length, 'trips');
 
         setTrips(normalizedTrips);
 

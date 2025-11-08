@@ -117,14 +117,7 @@ export default function ProfileScreen() {
     title: '',
     type: 'info',
   });
-  const [docUrls, setDocUrls] = useState({
-    driving_license: '',
-    aadhar_card: '',
-    vehicle_registration: '',
-    insurance: '',
-    driver_vehicle_photo: '',
-  });
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+
   const [servicesOffered, setServicesOffered] = useState<string[]>([]);
   const [updatingServices, setUpdatingServices] = useState(false);
 
