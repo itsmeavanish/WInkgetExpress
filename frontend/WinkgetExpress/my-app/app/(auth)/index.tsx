@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import * as SecureStore from "expo-secure-store";
+import { Feather } from "@expo/vector-icons";
 
 // ✅ Real imports — make sure paths are correct for your project
 import { useAuth } from "@/context/AuthContext";
@@ -320,7 +321,7 @@ export default function CaptainAuthScreen() {
                     style={styles.eyeButton}
                     onPress={() => setShowPassword(!showPassword)}
                   >
-                    <Text style={styles.eyeIcon}>{showPassword ? "👁️" : "🙈"}</Text>
+                    <Feather name={showPassword ? "eye" : "eye-off"} size={20} color={Colors.mutedText} />
                   </TouchableOpacity>
                 </View>
                 <TouchableOpacity
@@ -465,7 +466,7 @@ export default function CaptainAuthScreen() {
                     style={styles.eyeButton}
                     onPress={() => setShowPassword(!showPassword)}
                   >
-                    <Text style={styles.eyeIcon}>{showPassword ? "👁️" : "🙈"}</Text>
+                    <Feather name={showPassword ? "eye" : "eye-off"} size={20} color={Colors.mutedText} />
                   </TouchableOpacity>
                 </View>
                 <TouchableOpacity
@@ -533,7 +534,6 @@ const styles = StyleSheet.create({
   },
   passwordInput: { flex: 1, padding: Spacing.md, fontSize: 16, color: Colors.text },
   eyeButton: { padding: Spacing.md, justifyContent: "center", alignItems: "center" },
-  eyeIcon: { fontSize: 22, color: Colors.mutedText },
   toggleContainer: {
     flexDirection: "row",
     marginBottom: Spacing.xl,

@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@/context/AuthContext';
 import { captainTripApi } from '../../lib/api';
 import { Feather } from '@expo/vector-icons';
+import { Image } from 'react-native';
 
 /* -------------------- THEME -------------------- */
 const THEME = {
@@ -55,6 +56,7 @@ export default function HelpScreen() {
   const { captain } = useAuth();
   const [profileData, setProfileData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [driverVehiclePhoto, setDriverVehiclePhoto] = useState<string | null>(null);
   // ✅ POLISH: Add state for the search bar
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -64,6 +66,9 @@ export default function HelpScreen() {
         const response = await captainTripApi.getProfile();
         if (response?.data) {
           setProfileData(response.data);
+          if (response.data.driverVehiclePhotoUrl) {
+            setDriverVehiclePhoto(response.data.driverVehiclePhotoUrl);
+          }
         }
       } catch (error) {
         console.warn('Failed to fetch profile:', error);
@@ -104,7 +109,8 @@ export default function HelpScreen() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={THEME.primary} />
+        <ActivityIndicator size="large" color={THEME.blue} />
+        <Text style={styles.loadingText}>Loading...</Text>
       </View>
     );
   }
@@ -132,7 +138,15 @@ export default function HelpScreen() {
         <View style={styles.profileCard}>
           <View style={styles.profileLeft}>
             <View style={styles.profileAvatar}>
-              <Text style={styles.profileInitial}>{(profileData?.name || captain?.name || 'C')?.[0] || 'C'}</Text>
+              {driverVehiclePhoto ? (
+                <Image 
+                  source={{ uri: driverVehiclePhoto }} 
+                  style={styles.profileAvatarImage}
+                  resizeMode="cover"
+                />
+              ) : (
+                <Text style={styles.profileInitial}>{(profileData?.name || captain?.name || 'C')?.[0] || 'C'}</Text>
+              )}
             </View>
             <View style={styles.profileInfo}>
               <Text style={styles.profileName}>{profileData?.name || captain?.name || 'Captain'}</Text>
@@ -140,17 +154,21 @@ export default function HelpScreen() {
           </View>
           <View style={styles.profileRight}>
             <View style={styles.profileDetailRow}>
-              <Feather name="phone" size={14} color={THEME.textMuted} />
-              <Text style={styles.contactNumber}>{profileData?.phone || captain?.phone || 'N/A'}</Text>
-            </View>
-            <View style={styles.profileVehicleRow}>
+              <Feather name="truck" size={14} color={THEME.textMuted} />
               <Text style={styles.profileDetails}>
                 {(profileData?.vehicleType || 'UNKNOWN')?.toUpperCase()}
               </Text>
             </View>
-            <Text style={styles.profileCity}>
-              {profileData?.city || 'Unknown'}
-            </Text>
+            <View style={styles.profileDetailRow}>
+              <Feather name="map-pin" size={14} color={THEME.textMuted} />
+              <Text style={styles.profileCity}>
+                {profileData?.city || 'Unknown'}
+              </Text>
+            </View>
+            <View style={styles.profileDetailRow}>
+              <Feather name="phone" size={14} color={THEME.textMuted} />
+              <Text style={styles.contactNumber}>{profileData?.phone || captain?.phone || 'N/A'}</Text>
+            </View>
           </View>
         </View>
 
@@ -174,27 +192,36 @@ export default function HelpScreen() {
           <Text style={styles.faqsSubtitle}>Find answers to common questions</Text>
 
           <View style={styles.faqsList}>
-            {faqCategories.map((faq, index) => {
-              const iconName = faqIconMap[faq.title] || 'help-circle';
-              const iconColor = faqColorMap[faq.title] || THEME.primary;
-              return (
-                <Pressable 
-                  key={index} 
-                  style={styles.faqCard}
-                  // ✅ POLISH: Added placeholder onPress
-                  onPress={() => console.log('Navigate to FAQ:', faq.title)}
-                >
-                  <View style={[styles.faqIconContainer, { backgroundColor: iconColor + '1A' }]}>
-                    <Feather name={iconName} size={22} color={iconColor} />
-                  </View>
-                  <View style={styles.faqContent}>
-                    <Text style={styles.faqTitle}>{faq.title}</Text>
-                    <Text style={styles.faqDescription}>{faq.description}</Text>
-                  </View>
-                  <Feather name="chevron-right" size={22} color={THEME.textMuted} />
-                </Pressable>
-              )
-            })}
+            {faqCategories
+              .filter((faq) => {
+                if (!searchQuery.trim()) return true;
+                const query = searchQuery.toLowerCase();
+                return (
+                  faq.title.toLowerCase().includes(query) ||
+                  faq.description.toLowerCase().includes(query)
+                );
+              })
+              .map((faq, index) => {
+                const iconName = faqIconMap[faq.title] || 'help-circle';
+                const iconColor = faqColorMap[faq.title] || THEME.primary;
+                return (
+                  <Pressable 
+                    key={index} 
+                    style={styles.faqCard}
+                    // ✅ POLISH: Added placeholder onPress
+                    onPress={() => console.log('Navigate to FAQ:', faq.title)}
+                  >
+                    <View style={[styles.faqIconContainer, { backgroundColor: iconColor + '1A' }]}>
+                      <Feather name={iconName} size={22} color={iconColor} />
+                    </View>
+                    <View style={styles.faqContent}>
+                      <Text style={styles.faqTitle}>{faq.title}</Text>
+                      <Text style={styles.faqDescription}>{faq.description}</Text>
+                    </View>
+                    <Feather name="chevron-right" size={22} color={THEME.textMuted} />
+                  </Pressable>
+                )
+              })}
           </View>
         </View>
       </ScrollView>
@@ -218,6 +245,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: THEME.background,
+  },
+  loadingText: {
+    marginTop: 10,
+    fontSize: 17,
+    color: THEME.blue,
   },
   header: {
     flexDirection: 'row',
@@ -282,6 +314,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 16,
+    overflow: 'hidden',
+  },
+  profileAvatarImage: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
   },
   profileInitial: {
     fontSize: 28,
@@ -311,9 +349,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginBottom: 6,
-  },
-  profileVehicleRow: {
     marginBottom: 6,
   },
   profileCity: {
