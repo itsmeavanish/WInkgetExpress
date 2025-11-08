@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from "react";
 import { Stack, useRouter, useSegments } from "expo-router";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { AuthProvider, useAuth } from "../context/AuthContext";
+import { NavbarProvider } from "../context/NavbarContext";
 import { StatusBar } from "expo-status-bar";
 import { View, ActivityIndicator, StyleSheet } from "react-native";
 import { DarkTheme, DefaultTheme, ThemeProvider } from "@react-navigation/native";
@@ -82,10 +83,12 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <AuthProvider>
-        <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
-          <CaptainNavigationHandler />
-          <StatusBar style="auto" />
-        </ThemeProvider>
+        <NavbarProvider>
+          <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
+            <CaptainNavigationHandler />
+            <StatusBar style="auto" />
+          </ThemeProvider>
+        </NavbarProvider>
       </AuthProvider>
     </GestureHandlerRootView>
   );

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -11,9 +11,11 @@ import {
 // Use react-native-safe-area-context for better edge control
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@/context/AuthContext';
+import { useNavbar } from '@/context/NavbarContext';
 import { captainTripApi } from '../../lib/api';
 import { Feather } from '@expo/vector-icons';
 import { Image } from 'react-native';
+import LoadingSpinner from '@/components/LoadingSpinner';
 
 /* -------------------- THEME -------------------- */
 const THEME = {
@@ -54,6 +56,8 @@ const faqColorMap: { [key: string]: string } = {
 
 export default function HelpScreen() {
   const { captain } = useAuth();
+  const { setNavbarVisible } = useNavbar();
+  const lastScrollY = useRef(0);
   const [profileData, setProfileData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [driverVehiclePhoto, setDriverVehiclePhoto] = useState<string | null>(null);
@@ -109,8 +113,7 @@ export default function HelpScreen() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={THEME.blue} />
-        <Text style={styles.loadingText}>Loading...</Text>
+        <LoadingSpinner />
       </View>
     );
   }
@@ -133,7 +136,21 @@ export default function HelpScreen() {
       </View>
 
       {/* ✅ POLISH: Moved ScrollView here to only scroll content, not the header */}
-      <ScrollView style={styles.scrollContainer}>
+      <ScrollView 
+        style={styles.scrollContainer}
+        onScroll={(event) => {
+          const currentScrollY = event.nativeEvent.contentOffset.y;
+          if (currentScrollY < 10) {
+            setNavbarVisible(true);
+          } else if (currentScrollY > lastScrollY.current) {
+            setNavbarVisible(false);
+          } else if (currentScrollY < lastScrollY.current) {
+            setNavbarVisible(true);
+          }
+          lastScrollY.current = currentScrollY;
+        }}
+        scrollEventThrottle={16}
+      >
         {/* User Profile Card */}
         <View style={styles.profileCard}>
           <View style={styles.profileLeft}>
@@ -249,7 +266,7 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: 10,
     fontSize: 17,
-    color: THEME.blue,
+    color: "#007AFF",
   },
   header: {
     flexDirection: 'row',

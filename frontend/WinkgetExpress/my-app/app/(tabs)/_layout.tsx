@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from "react";
+import React, { useEffect } from "react";
 import { Tabs } from "expo-router";
 import { View, StyleSheet, Animated } from "react-native";
 import { Colors } from "@/constants/theme";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { HapticTab } from "@/components/haptic-tab";
+import { useNavbar } from "@/context/NavbarContext";
 
 // Lucide Icons
 import { Home, Wallet, HelpCircle, User } from "lucide-react-native";
@@ -11,23 +12,18 @@ import { Home, Wallet, HelpCircle, User } from "lucide-react-native";
 export default function TabLayout() {
   const colorScheme = useColorScheme();
   const themeColors = Colors[colorScheme ?? "light"];
-  const [isVisible, setIsVisible] = useState(true);
+  const { isVisible } = useNavbar();
   const translateY = React.useRef(new Animated.Value(0)).current;
 
-  // Listen to scroll events from context if available
+  // Update animation when visibility changes
   useEffect(() => {
-    // This will be controlled by scroll position in each tab
-  }, []);
-
-  const updateVisibility = (visible: boolean) => {
-    setIsVisible(visible);
     Animated.spring(translateY, {
-      toValue: visible ? 0 : 100,
+      toValue: isVisible ? 0 : 100,
       useNativeDriver: true,
       tension: 50,
       friction: 7,
     }).start();
-  };
+  }, [isVisible]);
 
   return (
     <Tabs
@@ -49,7 +45,8 @@ export default function TabLayout() {
         tabBarLabelStyle: {
           fontSize: 12,
           fontWeight: "600",
-          marginBottom: 4,
+          marginTop: 6,
+          marginBottom: 0,
         },
       }}
     >
@@ -115,31 +112,34 @@ export default function TabLayout() {
 const styles = StyleSheet.create({
   tabBarBase: {
     position: "absolute",
-    bottom: 20,
-    left: 20,
-    right: 20,
+    bottom: 0,
+    left: 0,
+    right: 0,
     elevation: 10,
-    borderRadius: 24,
-    height: 72,
+    borderRadius: 0,
+    height: 70,
     paddingBottom: 8,
     paddingTop: 8,
-    paddingHorizontal: 8,
-    shadowOpacity: 0.12,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
+    paddingHorizontal: 12,
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: -2 },
+    borderTopWidth: 1,
+    borderTopColor: "#E5E7EB",
   },
   iconContainer: {
     justifyContent: "center",
     alignItems: "center",
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    marginBottom: 2,
   },
   activeTab: {
     backgroundColor: "#007AFF",
     shadowColor: "#007AFF",
-    shadowOpacity: 0.3,
-    shadowRadius: 6,
-    elevation: 6,
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    elevation: 4,
   },
 });

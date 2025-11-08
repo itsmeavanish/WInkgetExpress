@@ -1,22 +1,24 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
+  View,
+  Text,
+  StyleSheet,
   ScrollView,
   Pressable,
   ActivityIndicator,
-  Image,
-  Modal,
+  Image,
+  Modal,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '@/context/AuthContext';
+import { useNavbar } from '@/context/NavbarContext';
 import { useRouter } from 'expo-router';
 import { captainTripApi, captainTripApiUploadDocument, clearCaptainApiToken } from '../../lib/api';
 import * as SecureStore from 'expo-secure-store';
 import { Feather } from '@expo/vector-icons';
 import CustomAlert from '@/components/CustomAlert';
+import LoadingSpinner from '@/components/LoadingSpinner';
 
 /* -------------------- THEME -------------------- */
 const THEME = {
@@ -59,9 +61,11 @@ const docColorMap: { [key: string]: string } = {
 };
 
 export default function ProfileScreen() {
-  const { captain, logout } = useAuth();
-  const router = useRouter();
-  const [loading, setLoading] = useState(true);
+  const { captain, logout } = useAuth();
+  const { setNavbarVisible } = useNavbar();
+  const lastScrollY = useRef(0);
+  const router = useRouter();
+  const [loading, setLoading] = useState(true);
   const [profileData, setProfileData] = useState({
     name: '',
     vehicleType: '',
@@ -224,8 +228,7 @@ export default function ProfileScreen() {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={THEME.primary} />
-        <Text style={styles.loadingText}>Loading...</Text>
+        <LoadingSpinner />
       </View>
     );
   }
@@ -246,7 +249,21 @@ export default function ProfileScreen() {
         </View>
       </View>
 
-      <ScrollView style={styles.content}>
+      <ScrollView 
+        style={styles.content}
+        onScroll={(event) => {
+          const currentScrollY = event.nativeEvent.contentOffset.y;
+          if (currentScrollY < 10) {
+            setNavbarVisible(true);
+          } else if (currentScrollY > lastScrollY.current) {
+            setNavbarVisible(false);
+          } else if (currentScrollY < lastScrollY.current) {
+            setNavbarVisible(true);
+          }
+          lastScrollY.current = currentScrollY;
+        }}
+        scrollEventThrottle={16}
+      >
         {/* Personal Information */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Personal Information</Text>
@@ -659,10 +676,10 @@ color: THEME.white,
   	alignItems: 'center',
   	backgroundColor: THEME.background,
   },
-  loadingText: {
-  	marginTop: 10,
-  	fontSize: 16,
-  	color: THEME.textMuted,
-  	textAlign: 'center',
-  },
+  loadingText: {
+  	marginTop: 10,
+  	fontSize: 17,
+  	color: "#007AFF",
+  	textAlign: 'center',
+  },
 });
