@@ -125,6 +125,7 @@ const verifyTripOtp = async (req, res) => {
 /* ---------------------------
    Reached Destination (Complete Trip)
 ---------------------------- */
+
 const reachedDestination = async (req, res) => {
   try {
     const { id, type } = req.params;
@@ -300,9 +301,6 @@ const listNearbyTrips = async (req, res) => {
     });
   }
 };
-
-
-
 
 const resendOtp = async (req, res) => {
   try {
