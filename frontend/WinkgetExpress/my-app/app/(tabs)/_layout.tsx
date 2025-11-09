@@ -8,6 +8,8 @@ import { useNavbar } from "@/context/NavbarContext";
 
 // Lucide Icons
 import { Home, Wallet, HelpCircle, User } from "lucide-react-native";
+import { setCaptainApiToken } from "@/lib/api";
+import { useAuth } from "@/context/AuthContext";
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
@@ -15,6 +17,18 @@ export default function TabLayout() {
   const { isVisible } = useNavbar();
   const translateY = React.useRef(new Animated.Value(0)).current;
 
+  const { token, loading } = useAuth();
+
+  useEffect(() => {
+    if (!loading) {
+      if (token) {
+        console.log('[AUTH] Token restored and applied ✅');
+        setCaptainApiToken(token);
+      } else {
+        console.log('[AUTH] No token found ❌');
+      }
+    }
+  }, [token, loading]);
   // Update animation when visibility changes
   useEffect(() => {
     Animated.spring(translateY, {

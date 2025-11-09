@@ -9,7 +9,7 @@ const {
   resendOtp
 } = require('../controllers/captain.trip.controller');
 
-const Trip=require('../models/Trip.model');
+const {Trip}=require('../models/Trip.model');
 const router = express.Router();
 
 // Apply authentication middleware to all routes
@@ -32,7 +32,9 @@ router.post('/:type/:id/reached-destination', reachedDestination);
 
 // POST /api/v1/captain/trips/:type/:id/resend-otp
 router.post('/:type/:id/resend-otp', resendOtp);
+
 // 🧩 Get all trips of the logged-in captain
+
 router.get('/all-trips', async (req, res) => {
   try {
     const captainId = req?.captain?._id;

@@ -36,7 +36,9 @@ import {
   getSocket,
 } from "../../lib/socket";
 import CustomAlert from "@/components/CustomAlert";
-import LoadingSpinner from "@/components/LoadingSpinner";
+import LoadingSpinner from "@/components/LoadingSpinner"; 
+
+ type Period = 'today' | 'week' | 'month' | 'year' | 'total';
 
 const { width, height } = Dimensions.get("window");
 
@@ -102,6 +104,14 @@ const calculateDistanceKm = (lat1: number, lng1: number, lat2: number, lng2: num
   return R * c;
 };
 
+
+const getStartOfToday = (): Date => {
+  const now = new Date();
+  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+  local.setHours(0, 0, 0, 0);
+  return local;
+};
+
 /* -------------------------
    Page Component
    ------------------------ */
@@ -120,7 +130,8 @@ export default function CaptainHome() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [earnings, setEarnings] = useState<number>(0);
-  const [todayTrips, setTodayTrips] = useState<number>(0);
+const [todayTrips, setTodayTrips] = useState<number>(0);
+const [trips, setTrips] = useState<any[]>([]);
   const [rating, setRating] = useState<number>(0);
   const [availableTripsCount, setAvailableTripsCount] = useState<number>(0);
   const [selectedTrip, setSelectedTrip] = useState<any | null>(null);
@@ -145,6 +156,7 @@ export default function CaptainHome() {
     title: '',
     type: 'info',
   });
+
 
   // refs
   const isRefreshingRef = useRef(false);
@@ -193,6 +205,45 @@ const fetchCaptainStats = useCallback(async () => {
     setActiveTrips(0);
   }
 }, []);
+
+
+const fetchTodaysEarnings = useCallback(async () => {
+  try {
+    const response = await captainTripApi.getAllTrips();
+    const tripsData =
+      response?.data?.trips ||
+      response?.data?.data ||
+      response?.data?.results ||
+      [];
+
+    if (!Array.isArray(tripsData)) return;
+
+    const todayStart = getStartOfToday();
+    const completedStatuses = ['completed', 'delivered', 'success', 'done'];
+
+    const todayTripsList = tripsData.filter((trip: any) => {
+      const status = (trip.status || '').toLowerCase();
+      if (!completedStatuses.includes(status)) return false;
+      const tripDate = new Date(trip.createdAt);
+      return tripDate >= todayStart;
+    });
+
+    const totalEarnings = todayTripsList.reduce(
+      (sum, trip) => sum + (Number(trip.fare || trip.fareEstimate || 0) * 0.7),
+      0
+    );
+
+    setTrips(todayTripsList);
+    setTodayTrips(todayTripsList.length);
+    setEarnings(totalEarnings);
+    console.log('[EARNINGS] Today:', totalEarnings, 'Trips:', todayTripsList.length);
+  } catch (err) {
+    console.error('[EARNINGS] Error fetching today earnings:', err);
+    setEarnings(0);
+    setTodayTrips(0);
+  }
+}, []);
+
   /* -------------------------
      Request location permission & get location
      ------------------------ */
@@ -326,7 +377,8 @@ const fetchCaptainStats = useCallback(async () => {
     setRefreshing(true);
     console.log("[DEBUG] onRefresh: started");
     try {
-      await Promise.allSettled([fetchNearbyTrips(), fetchCaptainStats()]);
+      await Promise.allSettled([fetchNearbyTrips(), fetchCaptainStats(), fetchTodaysEarnings()]);
+
     } catch (error) {
       console.error("[ERROR] onRefresh:", error);
     } finally {
@@ -334,7 +386,7 @@ const fetchCaptainStats = useCallback(async () => {
       isRefreshingRef.current = false;
       console.log("[DEBUG] onRefresh: finished");
     }
-  }, [fetchNearbyTrips, fetchCaptainStats]);
+  }, [fetchNearbyTrips, fetchCaptainStats, fetchTodaysEarnings]);
 
   /* -------------------------
      Open route in Google Maps
@@ -408,6 +460,8 @@ const fetchCaptainStats = useCallback(async () => {
         console.log("[DEBUG] handleAcceptTrip: accepted on server", tripId);
 
         await fetchCaptainStats();
+        await fetchTodaysEarnings();
+
 
         setCurrentTrip((prev) => ({ ...prev, status: "accepted" }));
 
@@ -1072,9 +1126,8 @@ const fetchCaptainStats = useCallback(async () => {
         <View style={styles.earningsCard}>
           <View style={styles.earningsRow}>
             <View style={{ flex: 1, marginRight: 8 }}>
-              <Text style={styles.smallMuted}>Earnings</Text>
-              <Text style={styles.amount}>₹{earnings}</Text>
-              <Text style={styles.tinyMuted}>{todayTrips} rides</Text>
+              <Text style={styles.title}>See Earnings</Text>
+
             </View>
             <TouchableOpacity
               style={styles.earningsButton}

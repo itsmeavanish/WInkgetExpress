@@ -175,7 +175,7 @@ const getStartDate = (period: Period): Date => {
   _id: trip._id || trip.id || '',
   createdAt: trip.createdAt || new Date().toISOString(),
   updatedAt: trip.updatedAt || trip.createdAt || new Date().toISOString(),
-  fare: Number(trip.fareEstimate || 0),
+  fare: Number(trip.fare || trip.fareEstimate || 0),
   pickupLocation: {
     address: trip.pickup?.address || 'Unknown Pickup',
   },
@@ -201,27 +201,31 @@ const getStartDate = (period: Period): Date => {
         );
 
 
-        for (const trip of completedTrips) {
-          try {
-            const tripDate = new Date(trip.createdAt);
-            const fare = Number(trip.fare) || 0;
-            calculatedEarnings.total += fare;
-            if (tripDate >= startOfYear) {
-              calculatedEarnings.year += fare;
-              if (tripDate >= startOfMonth) {
-                calculatedEarnings.month += fare;
-                if (tripDate >= startOfWeek) {
-                  calculatedEarnings.week += fare;
-                  if (tripDate >= startOfToday) {
-                    calculatedEarnings.today += fare;
-                  }
-                }
-              }
-            }
-          } catch (e) {
-            console.warn('[EARNINGS] Error processing trip:', e, trip);
+       for (const trip of completedTrips) {
+  try {
+    const tripDateUTC = new Date(trip.createdAt);
+    const localTripDate = new Date(tripDateUTC.getTime() - tripDateUTC.getTimezoneOffset() * 60000);
+    const fare = Number(trip.fare) || 0;
+
+    calculatedEarnings.total += fare;
+
+    if (localTripDate >= startOfYear) {
+      calculatedEarnings.year += fare;
+      if (localTripDate >= startOfMonth) {
+        calculatedEarnings.month += fare;
+        if (localTripDate >= startOfWeek) {
+          calculatedEarnings.week += fare;
+          if (localTripDate >= startOfToday) {
+            calculatedEarnings.today += fare;
           }
         }
+      }
+    }
+  } catch (e) {
+    console.warn('[EARNINGS] Error processing trip:', e, trip);
+  }
+}
+
         setEarnings(calculatedEarnings);
       } else {
         console.log('[EARNINGS] No trips found or invalid data structure');
@@ -324,8 +328,8 @@ const filteredTrips = useMemo(() => {
       </View>
     );
   }
-
-  const displayedEarning = (earnings[filterPeriod] || 0).toFixed(2);
+console.log('Filtered Trips:', earnings);
+  const displayedEarning = (earnings[filterPeriod] || 0);
   const periodLabel = getPeriodLabel(filterPeriod);
   const filterOptions: Period[] = ['today', 'week', 'month', 'year', 'total'];
 

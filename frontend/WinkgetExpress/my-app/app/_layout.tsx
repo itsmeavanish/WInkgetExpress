@@ -8,6 +8,7 @@ import { View, ActivityIndicator, StyleSheet } from "react-native";
 import { DarkTheme, DefaultTheme, ThemeProvider } from "@react-navigation/native";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { Colors } from "@/constants/colors";
+import { setCaptainApiToken } from "@/lib/api";
 
 function LoadingScreen() {
   return (
@@ -18,11 +19,23 @@ function LoadingScreen() {
 }
 
 function CaptainNavigationHandler() {
-  const { isAuthenticated, loading } = useAuth();
+  const { isAuthenticated, loading,token } = useAuth();
   const router = useRouter();
   const segments = useSegments();
   const hasNavigated = useRef(false);
 
+
+
+  useEffect(() => {
+    if (!loading) {
+      if (token) {
+        console.log('[AUTH] Token restored and applied ✅');
+        setCaptainApiToken(token);
+      } else {
+        console.log('[AUTH] No token found ❌');
+      }
+    }
+  }, [token, loading]);
   useEffect(() => {
     if (loading) return;
 

@@ -27,7 +27,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [captain, setCaptain] = useState<CaptainData | null>(null);
   const [loading, setLoading] = useState(true);
-
+  
   // Check persisted login state
   useEffect(() => {
     const loadAuthState = async () => {
