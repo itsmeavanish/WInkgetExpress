@@ -89,6 +89,20 @@ const validateCoordinate = (lat: any, lng: any) => {
 };
 
 /* -------------------------
+   Calculate Distance (Haversine formula)
+   ------------------------ */
+const calculateDistanceKm = (lat1: number, lng1: number, lat2: number, lng2: number): number => {
+  const R = 6371; // Earth's radius in km
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLng = (lng2 - lng1) * Math.PI / 180;
+  const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+            Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+            Math.sin(dLng/2) * Math.sin(dLng/2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  return R * c;
+};
+
+/* -------------------------
    Page Component
    ------------------------ */
 export default function CaptainHome() {
@@ -1149,36 +1163,47 @@ const fetchCaptainStats = useCallback(async () => {
                   "Destination"}
               </Text>
 
-              <View style={styles.row}>
-                <View style={styles.infoInline}>
-                  <Feather name="map-pin" size={14} color={newAccentColor} />
-                  <Text style={styles.infoText}>
-                    {mostRecentTrip.distanceKm
-                      ? `${mostRecentTrip.distanceKm} km`
-                      : mostRecentTrip.estimatedDistance
-                      ? `${
-                        mostRecentTrip.estimatedDistance.toFixed?.(1) ?? "—"
-                      } km`
-                      : "— km"}
-                  </Text>
-                </View>
-                <View style={styles.infoInline}>
-                  <Feather name="clock" size={14} color={newAccentColor} />
-                  <Text style={styles.infoText}>
-                    ETA {mostRecentTrip.eta || "6"} min
-                  </Text>
-                </View>
-              </View>
-
               <View style={styles.priceRow}>
-                <View />
-                <View style={{ alignItems: "flex-end" }}>
+                <View style={styles.priceLeft}>
                   <Text style={styles.priceText}>
                     ₹{mostRecentTrip.fareEstimate || 0}
                   </Text>
-                  <Text style={styles.rideId}>
+                  <Text style={styles.rideId} numberOfLines={1} ellipsizeMode="tail">
                     {mostRecentTrip.id || "RD-0000"}
                   </Text>
+                </View>
+                <View style={styles.priceRight}>
+                  <View style={styles.infoColumn}>
+                    <View style={styles.infoInline}>
+                      <Feather name="map-pin" size={12} color={newAccentColor} />
+                      <Text style={styles.infoTextSmall}>
+                        {(() => {
+                          if (currentLocation && mostRecentTrip?.pickup?.lat && mostRecentTrip?.pickup?.lng) {
+                            const distance = calculateDistanceKm(
+                              currentLocation.lat,
+                              currentLocation.lng,
+                              mostRecentTrip.pickup.lat,
+                              mostRecentTrip.pickup.lng
+                            );
+                            return `${distance.toFixed(1)} km`;
+                          }
+                          if (mostRecentTrip.distanceKm) {
+                            return `${Number(mostRecentTrip.distanceKm).toFixed(1)} km`;
+                          }
+                          if (mostRecentTrip.estimatedDistance) {
+                            return `${Number(mostRecentTrip.estimatedDistance).toFixed(1)} km`;
+                          }
+                          return "— km";
+                        })()}
+                      </Text>
+                    </View>
+                    <View style={styles.infoInline}>
+                      <Feather name="clock" size={12} color={newAccentColor} />
+                      <Text style={styles.infoTextSmall}>
+                        ETA {mostRecentTrip.eta || "6"} min
+                      </Text>
+                    </View>
+                  </View>
                 </View>
               </View>
 
@@ -1691,33 +1716,36 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   rideCard: {
-    borderRadius: 12,
-    padding: 16,
+    borderRadius: 16,
+    padding: 20,
     marginHorizontal: 16,
     marginTop: 16,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
-    shadowRadius: 6,
-    elevation: 5,
+    shadowRadius: 8,
+    elevation: 6,
   },
   rideTag: {
     fontSize: 12,
-    fontWeight: "600",
+    fontWeight: "700",
     color: newAccentColor,
-    marginBottom: 8,
+    marginBottom: 10,
+    letterSpacing: 0.5,
   },
   rideTitle: {
-    fontSize: 17,
+    fontSize: 18,
     fontWeight: "bold",
     color: "#FFFFFF",
-    lineHeight: 22,
+    lineHeight: 24,
+    marginBottom: 4,
   },
   row: {
     flexDirection: "row",
     alignItems: "center",
-    marginTop: 12,
-    gap: 16,
+    marginTop: 14,
+    gap: 20,
+    flexWrap: "wrap",
   },
   infoInline: {
     flexDirection: "row",
@@ -1732,35 +1760,69 @@ const styles = StyleSheet.create({
   priceRow: {
     flexDirection: "row",
     justifyContent: "space-between",
+    alignItems: "flex-start",
+    marginTop: 16,
+    marginBottom: 4,
+  },
+  priceLeft: {
+    flex: 1,
+    justifyContent: "flex-start",
+    marginRight: 16,
+  },
+  priceRight: {
     alignItems: "flex-end",
-    marginTop: 12,
+    justifyContent: "flex-start",
+    minWidth: 100,
   },
   priceText: {
-    fontSize: 30,
+    fontSize: 36,
     fontWeight: "bold",
     color: "#FFFFFF",
+    lineHeight: 42,
+    marginBottom: 6,
   },
   rideId: {
-    fontSize: 12,
+    fontSize: 11,
     color: newAccentColor,
-    marginTop: -4,
+    opacity: 0.85,
+    maxWidth: 200,
+  },
+  infoColumn: {
+    gap: 8,
+    alignItems: "flex-end",
+  },
+  infoTextSmall: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: "#FFFFFF",
+    opacity: 0.95,
+  },
+  actionRow: {
+    flexDirection: "row",
+    gap: 12,
+    marginTop: 16,
   },
   actionButton: {
     flex: 1,
-    paddingVertical: 14,
+    paddingVertical: 16,
     paddingHorizontal: 20,
-    borderRadius: 10,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
+    minHeight: 52,
   },
   actionCancel: {
     backgroundColor: "rgba(255, 255, 255, 0.2)",
     borderWidth: 1.5,
-    borderColor: "#FFFFFF",
-    marginRight: 10,
+    borderColor: "rgba(255, 255, 255, 0.5)",
   },
   actionAccept: {
     backgroundColor: "#FFFFFF",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
   },
   cancelText: {
     fontSize: 16,

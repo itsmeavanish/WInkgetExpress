@@ -20,6 +20,7 @@ import { captainTripApi, captainTripApiUploadDocument, clearCaptainApiToken } fr
 import * as SecureStore from 'expo-secure-store';
 import { Feather } from '@expo/vector-icons';
 import LoadingSpinner from '@/components/LoadingSpinner';
+import CustomAlert from '@/components/CustomAlert';
 
 /* -------------------- THEME -------------------- */
 const THEME = {
@@ -196,11 +197,19 @@ export default function ProfileScreen() {
   };
 
   const handleServiceToggle = async (service: string, enabled: boolean) => {
+    // Capture previous state for potential revert
+    const previousServices = [...servicesOffered];
+    
+    // Optimistic update - immediately update UI to prevent jerking
+    const newServices = enabled
+      ? [...servicesOffered, service]
+      : servicesOffered.filter(s => s !== service);
+    
+    // Update state immediately for smooth toggle
+    setServicesOffered(newServices);
+    
     try {
       setUpdatingServices(true);
-      const newServices = enabled
-        ? [...servicesOffered, service]
-        : servicesOffered.filter(s => s !== service);
 
       console.log('[Profile] Updating services:', { service, enabled, newServices });
 
@@ -226,17 +235,38 @@ export default function ProfileScreen() {
         }
         
         console.log('[Profile] Services updated successfully:', updatedServices);
-        Alert.alert('Success', 'Services updated successfully');
+        setAlertState({
+          visible: true,
+          title: enabled ? 'Service Enabled' : 'Service Disabled',
+          message: enabled 
+            ? `${service} has been enabled. You will now receive ${service.toLowerCase()} trip requests.`
+            : `${service} has been disabled. You will no longer receive ${service.toLowerCase()} trip requests.`,
+          type: enabled ? 'success' : 'warning',
+        });
         
         // Refresh profile data to ensure everything is in sync (without showing loading spinner)
         await fetchProfileData(false);
       } else {
-        Alert.alert('Error', response.data?.message || 'Failed to update services');
+        // Revert on error
+        setServicesOffered(previousServices);
+        setAlertState({
+          visible: true,
+          title: 'Update Failed',
+          message: response.data?.message || `Unable to ${enabled ? 'enable' : 'disable'} ${service}. Please try again.`,
+          type: 'error',
+        });
       }
     } catch (error: any) {
+      // Revert on error
+      setServicesOffered(previousServices);
       console.error('Error updating services:', error);
-      const errorMessage = error?.response?.data?.message || error?.message || 'Failed to update services';
-      Alert.alert('Error', errorMessage);
+      const errorMessage = error?.response?.data?.message || error?.message || `Unable to ${enabled ? 'enable' : 'disable'} ${service}. Please check your connection and try again.`;
+      setAlertState({
+        visible: true,
+        title: 'Update Failed',
+        message: errorMessage,
+        type: 'error',
+      });
     } finally {
       setUpdatingServices(false);
     }
@@ -412,9 +442,12 @@ export default function ProfileScreen() {
                       value={isEnabled}
                       onValueChange={(enabled) => handleServiceToggle(service, enabled)}
                       disabled={updatingServices}
-                      trackColor={{ false: THEME.border, true: THEME.primary + '80' }}
-                      thumbColor={isEnabled ? THEME.primary : THEME.textMuted}
-                      ios_backgroundColor={THEME.border}
+                      trackColor={{ 
+                        false: THEME.danger + '40', 
+                        true: THEME.primary + '80' 
+                      }}
+                      thumbColor={isEnabled ? THEME.primary : THEME.danger}
+                      ios_backgroundColor={isEnabled ? THEME.primary + '40' : THEME.danger + '40'}
                     />
                   </View>
                 );
@@ -486,21 +519,31 @@ export default function ProfileScreen() {
         <Text style={styles.version}>Version 1.0.0 (Captain)</Text>
       </ScrollView>
 
-      {/* Image Preview Modal (unchanged) */}
-      <Modal visible={!!previewUrl} transparent animationType="fade" onRequestClose={() => setPreviewUrl(null)}>
-     <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <Pressable style={styles.modalClose} onPress={() => setPreviewUrl(null)}>
-              <Feather name="x" size={20} color={THEME.text} />
-            </Pressable>
-            {previewUrl && (
-              <Image source={{ uri: previewUrl }} style={styles.previewImage} resizeMode="contain" />
-       )}
-          </View>
-        </View>
-      </Modal>
-    </SafeAreaView>
-  );
+      {/* Image Preview Modal (unchanged) */}
+      <Modal visible={!!previewUrl} transparent animationType="fade" onRequestClose={() => setPreviewUrl(null)}>
+     <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <Pressable style={styles.modalClose} onPress={() => setPreviewUrl(null)}>
+              <Feather name="x" size={20} color={THEME.text} />
+            </Pressable>
+            {previewUrl && (
+              <Image source={{ uri: previewUrl }} style={styles.previewImage} resizeMode="contain" />
+       )}
+          </View>
+        </View>
+      </Modal>
+
+      {/* Custom Alert */}
+      <CustomAlert
+        visible={alertState.visible}
+        title={alertState.title}
+        message={alertState.message}
+        type={alertState.type}
+        buttons={alertState.buttons}
+        onClose={() => setAlertState({ ...alertState, visible: false })}
+      />
+    </SafeAreaView>
+  );
 }
 
 const styles = StyleSheet.create({
