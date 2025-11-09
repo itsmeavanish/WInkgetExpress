@@ -141,26 +141,54 @@ export default function CaptainHome() {
   /* -------------------------
      Fetch captain stats
      ------------------------ */
-  const fetchCaptainStats = useCallback(async () => {
-    try {
-      console.log("[DEBUG] fetchCaptainStats: starting");
-      const response = await captainTripApi.getCaptainStats();
-      console.log("[DEBUG] fetchCaptainStats: response", response);
-      if (response?.data) {
-        setEarnings(response.data.earnings || 0);
-        setTodayTrips(response.data.todayTrips || 0);
-        setRating(
-          typeof response.data.rating === "number" ? response.data.rating : 0
-        );
-        if (typeof response.data.activeTrips === "number")
-          setActiveTrips(response.data.activeTrips);
-      }
-      console.log("[DEBUG] fetchCaptainStats: finished");
-    } catch (error) {
-      console.error("[ERROR] fetchCaptainStats:", error);
-    }
-  }, []);
+const fetchCaptainStats = useCallback(async () => {
+  try {
+    console.log("[DEBUG] fetchCaptainStats: starting");
+    const response = await captainTripApi.getCaptainStats();
+    console.log("[DEBUG] fetchCaptainStats: response", response);
 
+    if (!response?.data) return;
+
+    // Some backends wrap stats inside .data or .stats
+    const stats = response.data.data || response.data.stats || response.data;
+
+    // Use fallback values safely
+    const todayEarnings =
+      stats.todayEarnings ??
+      stats.earningsToday ??
+      stats.earnings ??
+      stats.totalEarnings ??
+      0;
+
+    const tripsToday =
+      stats.todayTrips ?? stats.tripsToday ?? stats.totalTrips ?? 0;
+
+    const driverRating =
+      typeof stats.rating === "number"
+        ? stats.rating
+        : Number(stats.averageRating || 0);
+
+    const active = stats.activeTrips ?? stats.currentTrips ?? 0;
+
+    setEarnings(todayEarnings);
+    setTodayTrips(tripsToday);
+    setRating(driverRating);
+    setActiveTrips(active);
+
+    console.log("[DEBUG] Stats Updated:", {
+      todayEarnings,
+      tripsToday,
+      driverRating,
+      active,
+    });
+  } catch (error) {
+    console.error("[ERROR] fetchCaptainStats:", error);
+    setEarnings(0);
+    setTodayTrips(0);
+    setRating(0);
+    setActiveTrips(0);
+  }
+}, []);
   /* -------------------------
      Request location permission & get location
      ------------------------ */
@@ -579,7 +607,7 @@ export default function CaptainHome() {
       console.log("[DEBUG] initializeCaptain: start");
       if (!captain) {
         console.log("[DEBUG] initializeCaptain: no captain - redirect to auth");
-        router.replace("/(app)/(auth)");
+        router.replace("/(auth)");
         return;
       }
 
