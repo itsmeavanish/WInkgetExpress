@@ -117,7 +117,6 @@ export default function ProfileScreen() {
     title: '',
     type: 'info',
   });
-
   const [servicesOffered, setServicesOffered] = useState<string[]>([]);
   const [updatingServices, setUpdatingServices] = useState(false);
 
