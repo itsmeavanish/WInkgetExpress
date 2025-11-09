@@ -78,29 +78,42 @@ export default function EarningsScreen() {
   const [showFilter, setShowFilter] = useState(false);
 
   // Helper to get start date for filtering
-  const getStartDate = (period: Period): Date => {
-    const start = new Date();
-    start.setHours(0, 0, 0, 0);
+ // --- Accurate Date Range Helper --- //
+const getStartDate = (period: Period): Date => {
+  const now = new Date();
+  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000); // ensure local
+  const start = new Date(local);
 
-    switch (period) {
-      case 'today':
-        break;
-      case 'week':
-        const day = start.getDay();
-        const diff = start.getDate() - day + (day === 0 ? -6 : 1);
-        start.setDate(diff);
-        break;
-      case 'month':
-        start.setDate(1);
-        break;
-      case 'year':
-        start.setMonth(0, 1);
-        break;
-      case 'total':
-        return new Date(0);
+  switch (period) {
+    case 'today':
+      start.setHours(0, 0, 0, 0);
+      break;
+
+    case 'week': {
+      const day = start.getDay(); // Sunday = 0
+      const diff = start.getDate() - day + (day === 0 ? -6 : 1); // Monday start
+      start.setDate(diff);
+      start.setHours(0, 0, 0, 0);
+      break;
     }
-    return start;
-  };
+
+    case 'month':
+      start.setDate(1);
+      start.setHours(0, 0, 0, 0);
+      break;
+
+    case 'year':
+      start.setMonth(0, 1);
+      start.setHours(0, 0, 0, 0);
+      break;
+
+    case 'total':
+      return new Date(0);
+  }
+
+  return start;
+};
+
 
   useEffect(() => {
     fetchDashboardData();
@@ -116,7 +129,6 @@ export default function EarningsScreen() {
       // Fetch wallet balance
       try {
         balanceResponse = await captainTripApi.getWalletBalance();
-        console.log('[EARNINGS] Wallet balance response:', balanceResponse);
       } catch (err: any) {
         console.error('[EARNINGS] Error fetching wallet balance:', err?.response?.data || err?.message || err);
         balanceResponse = { data: null };
@@ -150,18 +162,19 @@ export default function EarningsScreen() {
           tripsData = tripsResponse.data.data;
         } else if (Array.isArray(tripsResponse.data.trips)) {
           tripsData = tripsResponse.data.trips;
+          console.log('[EARNINGS] Using tripsResponse.data.trips with length:', tripsData);
         } else if (tripsResponse.data.results && Array.isArray(tripsResponse.data.results)) {
           tripsData = tripsResponse.data.results;
         }
       }
 
-      console.log('[EARNINGS] Parsed trips data:', tripsData.length, 'trips');
 
       if (Array.isArray(tripsData) && tripsData.length > 0) {
         // Normalize trip data structure
         const normalizedTrips = tripsData.map((trip: any) => ({
   _id: trip._id || trip.id || '',
   createdAt: trip.createdAt || new Date().toISOString(),
+  updatedAt: trip.updatedAt || trip.createdAt || new Date().toISOString(),
   fare: Number(trip.fareEstimate || 0),
   pickupLocation: {
     address: trip.pickup?.address || 'Unknown Pickup',
@@ -171,7 +184,7 @@ export default function EarningsScreen() {
   },
   status: trip.status || 'unknown',
 }));
-console.log('[EARNINGS] Normalized trips:', normalizedTrips.length, 'trips');
+
 
         setTrips(normalizedTrips);
 
@@ -187,7 +200,6 @@ console.log('[EARNINGS] Normalized trips:', normalizedTrips.length, 'trips');
             trip.status === 'completed'
         );
 
-        console.log('[EARNINGS] Completed trips:', completedTrips.length);
 
         for (const trip of completedTrips) {
           try {
@@ -222,7 +234,6 @@ console.log('[EARNINGS] Normalized trips:', normalizedTrips.length, 'trips');
         const balanceData = balanceResponse.data.data || balanceResponse.data;
         setWalletBalance(Number(balanceData.balance) || 0);
         setTransfersLeft(Number(balanceData.transfersLeft) || 3);
-        console.log('[EARNINGS] Wallet balance:', balanceData.balance);
       } else {
         setWalletBalance(0);
         setTransfersLeft(3);
@@ -244,22 +255,39 @@ console.log('[EARNINGS] Normalized trips:', normalizedTrips.length, 'trips');
     fetchDashboardData();
   };
 
-  const filteredTrips = useMemo(() => {
-    if (!trips || trips.length === 0) return [];
-    const startDate = getStartDate(filterPeriod);
-    const now = new Date();
-    const isCompleted = (status: string) =>
-      status === 'delivered' || status === 'COMPLETED';
-    if (filterPeriod === 'total') {
-      return trips.filter((trip) => isCompleted(trip.status));
-    }
-    return trips.filter((trip: Trip) => {
-      const tripDate = new Date(trip.createdAt);
-      return (
-        tripDate >= startDate && tripDate <= now && isCompleted(trip.status)
-      );
-    });
-  }, [trips, filterPeriod]);
+const filteredTrips = useMemo(() => {
+  if (!trips?.length) return [];
+
+  const toLocal = (iso: string) => {
+    const d = new Date(iso);
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+  };
+
+  const now = new Date();
+  const startDate = getStartDate(filterPeriod);
+  const completedStatuses = ['delivered', 'completed', 'success', 'done'];
+
+  const filtered = trips.filter((trip) => {
+    const status = (trip.status || '').toLowerCase();
+    if (!completedStatuses.includes(status)) return false;
+
+    // Use updatedAt for completed trips, fallback to createdAt
+    const dateField = trip.updatedAt || trip.createdAt;
+    const tripDate = toLocal(dateField);
+
+    if (filterPeriod === 'total') return true;
+
+    return tripDate >= startDate && tripDate <= now;
+  });
+
+  // Sort most recent first
+  return filtered.sort(
+    (a, b) =>
+      new Date(b.updatedAt || b.createdAt).getTime() -
+      new Date(a.updatedAt || a.createdAt).getTime()
+  );
+}, [trips, filterPeriod]);
+
 
   // Helper to format labels
   const getPeriodLabel = (period: Period): string => {
