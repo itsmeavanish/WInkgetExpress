@@ -145,37 +145,27 @@ const fetchCaptainStats = useCallback(async () => {
   try {
     console.log("[DEBUG] fetchCaptainStats: starting");
     const response = await captainTripApi.getCaptainStats();
-    console.log("[DEBUG] fetchCaptainStats: response", response);
+    console.log("[DEBUG] fetchCaptainStats: response", response?.data);
 
-    if (!response?.data) return;
+    // ✅ Adjust to match backend structure
+    const stats = response?.data?.data;
+    if (!stats) {
+      console.warn("[WARN] No stats data returned from server");
+      return;
+    }
 
-    // Some backends wrap stats inside .data or .stats
-    const stats = response.data.data || response.data.stats || response.data;
+    const todayEarnings = Number(stats.todayEarnings || 0);
+    const tripsToday = Number(stats.todayTrips || 0);
+    const driverRating = Number(stats.rating || 0);
+    const active = Number(stats.activeTrips || 0);
 
-    // Use fallback values safely
-    const todayEarnings =
-      stats.todayEarnings ??
-      stats.earningsToday ??
-      stats.earnings ??
-      stats.totalEarnings ??
-      0;
-
-    const tripsToday =
-      stats.todayTrips ?? stats.tripsToday ?? stats.totalTrips ?? 0;
-
-    const driverRating =
-      typeof stats.rating === "number"
-        ? stats.rating
-        : Number(stats.averageRating || 0);
-
-    const active = stats.activeTrips ?? stats.currentTrips ?? 0;
-
+    // ✅ Set frontend state
     setEarnings(todayEarnings);
     setTodayTrips(tripsToday);
     setRating(driverRating);
     setActiveTrips(active);
 
-    console.log("[DEBUG] Stats Updated:", {
+    console.log("[INFO] Stats Updated:", {
       todayEarnings,
       tripsToday,
       driverRating,

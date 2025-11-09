@@ -18,7 +18,7 @@ const startOfToday = () =>
 const startOfWeek = () =>
   getLocalStart((d) => {
     const day = d.getDay(); // Sunday = 0
-    const diff = d.getDate() - day + (day === 0 ? -6 : 1); // Monday as week start
+    const diff = d.getDate() - day + (day === 0 ? -6 : 1); // Monday as start
     d.setDate(diff);
     d.setHours(0, 0, 0, 0);
     return d;
@@ -32,89 +32,113 @@ const startOfMonth = () =>
   });
 
 /* ------------------------------
-   💰 COMPUTE RANGE HELPER
+   💰 RANGE COMPUTATION HELPER
 --------------------------------*/
 async function computeRange(captainId, fromDate) {
   const match = {
     captainId,
-    createdAt: { $gte: fromDate },
     status: 'completed',
     paymentStatus: 'success',
+    createdAt: { $gte: fromDate },
   };
 
   const trips = await Trip.find(match).select('fare createdAt');
-  console.log(`Found trips:`, trips);
-  // 70% share to captain
-  const totalEarnings = trips.reduce((sum, t) => sum + (t.fare || 0) * 0.7, 0);
+  const totalEarnings = trips.reduce((sum, t) => sum + (t.fare || 0), 0); // 100% base
 
-  return { tripsCompleted: trips.length, earnings: totalEarnings };
+  // If captain gets 70%
+  const netEarnings = totalEarnings * 0.7;
+
+  return {
+    tripsCompleted: trips.length,
+    earnings: netEarnings,
+  };
 }
 
 /* ------------------------------
    📊 GET STATS (Dashboard API)
 --------------------------------*/
+
 exports.getStats = async (req, res) => {
   try {
-    const captainId = req.captain._id;
+    const captainId = req?.captain?._id || req.params.captainId;
+    if (!captainId) {
+      return res.status(400).json({ success: false, message: 'Captain ID is required' });
+    }
 
-    // Parallel execution for speed
-    const [today, week, month] = await Promise.all([
-      computeRange(captainId, startOfToday()),
-      computeRange(captainId, startOfWeek()),
-      computeRange(captainId, startOfMonth()),
-    ]);
+    // --- Set local start of today ---
+    const now = new Date();
+    const startOfToday = new Date(now.setHours(0, 0, 0, 0));
 
-    const stats = {
-      todayEarnings:
-        typeof req.captain.todayEarnings === 'number'
-          ? req.captain.todayEarnings
-          : today.earnings,
-      todayTrips:
-        typeof req.captain.todayTrips === 'number'
-          ? req.captain.todayTrips
-          : today.tripsCompleted,
-      weekEarnings: week.earnings,
-      monthEarnings: month.earnings,
-      rating: req.captain.rating || 0,
-      activeTrips: req.captain.activeTrips || 0,
-    };
+    // --- Fetch only today’s completed + paid trips ---
+    const trips = await Trip.find({
+      captainId,
+      status: 'completed',
+      paymentStatus: 'success',
+      createdAt: { $gte: startOfToday },
+    }).select('fare createdAt');
 
-    res.status(200).json({ data: stats });
-  } catch (e) {
-    console.error('❌ getStats error:', e);
-    res
-      .status(500)
-      .json({ data: { todayEarnings: 0, todayTrips: 0, rating: req.captain?.rating || 0 } });
+    // --- Calculate today’s earnings ---
+    const todayEarnings = trips.reduce((sum, trip) => sum + (trip.fare || 0) * 0.7, 0);
+    const todayTrips = trips.length;
+
+    // --- Optional: rating & activeTrips (dummy / fetched elsewhere) ---
+    const rating = req?.captain?.rating || 0;
+    const activeTrips = req?.captain?.activeTrips || 0;
+
+    res.status(200).json({
+      success: true,
+      data: {
+        todayEarnings: Number(todayEarnings.toFixed(2)),
+        todayTrips,
+        rating,
+        activeTrips,
+      },
+    });
+  } catch (error) {
+    console.error('❌ getStats (today earnings) error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Internal server error',
+      data: {
+        todayEarnings: 0,
+        todayTrips: 0,
+        rating: req?.captain?.rating || 0,
+      },
+    });
   }
 };
-
 /* ------------------------------
    💵 GET EARNINGS (Detailed View)
 --------------------------------*/
 exports.getEarnings = async (req, res) => {
   try {
-    const captainId = req.captain._id;
+    const captainId = req?.captain?._id;
+    if (!captainId) {
+      return res.status(400).json({ error: 'Captain ID not found in request' });
+    }
 
-    const [today, week, month, totalTrips] = await Promise.all([
+    const [today, week, month, allTrips] = await Promise.all([
       computeRange(captainId, startOfToday()),
       computeRange(captainId, startOfWeek()),
       computeRange(captainId, startOfMonth()),
       Trip.find({ captainId, status: 'completed', paymentStatus: 'success' }).select('fare'),
     ]);
 
-    const total = totalTrips.reduce((s, t) => s + (t.fare || 0) * 0.7, 0);
+    const totalEarnings = allTrips.reduce((sum, t) => sum + (t.fare || 0), 0) * 0.7;
 
     res.status(200).json({
+      success: true,
       data: {
         today: today.earnings,
         week: week.earnings,
         month: month.earnings,
-        total,
+        total: totalEarnings,
       },
     });
   } catch (e) {
     console.error('❌ getEarnings error:', e);
     res.status(500).json({
+      success: false,
       data: { today: 0, week: 0, month: 0, total: 0 },
     });
   }
@@ -125,7 +149,10 @@ exports.getEarnings = async (req, res) => {
 --------------------------------*/
 exports.getTransactions = async (req, res) => {
   try {
-    const captainId = req.captain._id;
+    const captainId = req?.captain?._id;
+    if (!captainId) {
+      return res.status(400).json({ error: 'Captain ID not found in request' });
+    }
 
     const trips = await Trip.find({
       captainId,
@@ -142,10 +169,10 @@ exports.getTransactions = async (req, res) => {
       date: t.createdAt,
     }));
 
-    res.status(200).json({ data: txns });
+    res.status(200).json({ success: true, data: txns });
   } catch (e) {
     console.error('❌ getTransactions error:', e);
-    res.status(500).json({ data: [] });
+    res.status(500).json({ success: false, data: [] });
   }
 };
 
@@ -154,24 +181,30 @@ exports.getTransactions = async (req, res) => {
 --------------------------------*/
 exports.getWalletBalance = async (req, res) => {
   try {
-    const captainId = req.captain._id;
+    const captainId = req?.captain?._id;
+    if (!captainId) {
+      return res.status(400).json({ error: 'Captain ID not found in request' });
+    }
+
     const trips = await Trip.find({
       captainId,
       status: 'completed',
       paymentStatus: 'success',
     }).select('fare');
 
-    const balance = trips.reduce((sum, t) => sum + (t.fare || 0) * 0.7, 0);
+    const totalBalance = trips.reduce((sum, t) => sum + (t.fare || 0), 0) * 0.7;
 
     res.status(200).json({
+      success: true,
       data: {
-        balance,
+        balance: totalBalance,
         transfersLeft: 3,
       },
     });
   } catch (e) {
     console.error('❌ getWalletBalance error:', e);
     res.status(500).json({
+      success: false,
       data: { balance: 0, transfersLeft: 3 },
     });
   }
