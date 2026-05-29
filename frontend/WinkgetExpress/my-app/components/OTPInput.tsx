@@ -17,7 +17,7 @@ export default function OTPInput({
   onChangeText,
   length = 6,
 }: OTPInputProps) {
-  const inputs = useRef<Array<TextInput | null>>([]);
+  const inputs = useRef<(TextInput | null)[]>([]);
   const digits = value.split('').concat(Array(length - value.length).fill(''));
 
   const handleChange = (text: string, index: number) => {

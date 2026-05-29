@@ -38,6 +38,8 @@ import CustomAlert from "@/components/CustomAlert";
 import LoadingSpinner from "@/components/LoadingSpinner"; 
 import Map from "../../components/Map";
 
+import Svg, { Circle as SvgCircle, Path, Line as SvgLine } from "react-native-svg";
+
 const { width, height } = Dimensions.get("window");
 
 // Coords validation helper
@@ -78,8 +80,6 @@ const getStartOfToday = (): Date => {
   local.setHours(0, 0, 0, 0);
   return local;
 };
-
-import Svg, { Circle as SvgCircle, Path, Line as SvgLine } from "react-native-svg";
 
 NotificationService.setupNotificationHandler();
 
@@ -157,7 +157,7 @@ export default function CaptainHome() {
     title: string;
     message?: string;
     type?: 'info' | 'warning' | 'error' | 'success';
-    buttons?: Array<{ text: string; onPress?: () => void; style?: 'default' | 'cancel' | 'destructive' }>;
+    buttons?: { text: string; onPress?: () => void; style?: 'default' | 'cancel' | 'destructive' }[];
   }>({
     visible: false,
     title: '',
@@ -668,8 +668,8 @@ export default function CaptainHome() {
             setAvailableTrips((prev) => prev.filter((t) => t.id !== tripId));
             setAvailableTripsCount((prev) => Math.max(0, prev - 1));
             fetchCaptainStats();
-          },
-        });
+          }
+});
 
         socketInstance.on?.("stats:updated", (data: any) => {
           if (data.todayTrips !== undefined) setTodayTrips(data.todayTrips);
@@ -2268,4 +2268,648 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#FFFFFF',
   },
+
+  scrollContent: {
+    paddingBottom: 100,
+  },
+  gradientHeader: {
+    paddingTop: 50,
+    paddingHorizontal: 20,
+    paddingBottom: 80,
+    borderBottomLeftRadius: 40,
+    borderBottomRightRadius: 40,
+    overflow: 'hidden',
+  },
+  headerTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  profileBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  avatarCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.3)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  avatarText: {
+    color: '#FFF',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  greetingText: {
+    color: 'rgba(255,255,255,0.7)',
+    fontSize: 11,
+    marginBottom: 4,
+  },
+  captainNameText: {
+    color: '#FFF',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  statusBadgeSmall: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    gap: 6,
+  },
+  statusOnline: {
+    backgroundColor: 'rgba(39, 174, 96, 0.2)',
+  },
+  statusOffline: {
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  statusDotSmall: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  statusDotOnline: {
+    backgroundColor: '#27AE60',
+  },
+  statusDotOffline: {
+    backgroundColor: 'rgba(255, 255, 255, 0.5)',
+  },
+  statusTextSmall: {
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  statusTextOnline: {
+    color: '#FFF',
+  },
+  statusTextOffline: {
+    color: 'rgba(255, 255, 255, 0.8)',
+  },
+  notificationBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  notificationDot: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#38BDF8',
+  },
+  walletCard: {
+    backgroundColor: 'rgba(15, 23, 42, 0.55)',
+    borderRadius: 16,
+    padding: 16,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  walletLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  walletIconBox: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: 'rgba(56, 189, 248, 0.2)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  walletLabel: {
+    color: 'rgba(255, 255, 255, 0.7)',
+    fontSize: 11,
+    marginBottom: 4,
+  },
+  walletBalance: {
+    color: '#FFF',
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  cashoutBtn: {
+    backgroundColor: '#FFF',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+  },
+  cashoutBtnText: {
+    color: '#2563EB',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  heroEarningsCard: {
+    backgroundColor: '#FFF',
+    borderRadius: 24,
+    padding: 20,
+    marginHorizontal: 20,
+    marginTop: -60,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.1,
+    shadowRadius: 20,
+    elevation: 8,
+  },
+  heroEarningsTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  heroEarningsLabel: {
+    color: '#64748B',
+    fontSize: 12,
+  },
+  heroEarningsVal: {
+    fontSize: 30,
+    fontWeight: '700',
+    color: '#0F172A',
+    marginTop: 4,
+  },
+  detailsBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  detailsBtnText: {
+    color: '#2563EB',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  heroStatsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 16,
+    gap: 12,
+  },
+  statVal: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  statLabel: {
+    fontSize: 10,
+    color: '#64748B',
+    marginTop: 4,
+  },
+  targetProgressContainer: {
+    marginTop: 16,
+  },
+  targetProgressLabels: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+  },
+  targetLabel: {
+    fontSize: 11,
+    color: '#64748B',
+  },
+  targetPct: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#0F172A',
+  },
+  progressBarBg: {
+    height: 8,
+    backgroundColor: '#F1F5F9',
+    borderRadius: 4,
+    overflow: 'hidden',
+  },
+  progressBarFill: {
+    height: '100%',
+    borderRadius: 4,
+  },
+  ctaContainer: {
+    paddingHorizontal: 20,
+    marginTop: 20,
+  },
+  goOnlineBtn: {
+    width: '100%',
+    shadowColor: '#2563EB',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.3,
+    shadowRadius: 16,
+    elevation: 8,
+  },
+  goOnlineGradient: {
+    paddingVertical: 20,
+    borderRadius: 16,
+    alignItems: 'center',
+  },
+  goOnlineText: {
+    color: '#FFF',
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  onlineMapCard: {
+    backgroundColor: '#FFF',
+    borderRadius: 24,
+    overflow: 'hidden',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.1,
+    shadowRadius: 20,
+    elevation: 8,
+  },
+  onlineMapArea: {
+    height: 240,
+    position: 'relative',
+  },
+  radarOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.1)',
+  },
+  radarCenterCircle: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: '#2563EB',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#2563EB',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.5,
+    shadowRadius: 20,
+    elevation: 10,
+  },
+  onlineMapFooter: {
+    padding: 16,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  onlineMapFooterTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#0F172A',
+  },
+  onlineMapFooterSub: {
+    fontSize: 12,
+    color: '#64748B',
+    marginTop: 4,
+  },
+  onlineActionsRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  simulateBtn: {
+    backgroundColor: '#DBEAFE',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 16,
+  },
+  simulateBtnText: {
+    color: '#2563EB',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  goOfflineBtn: {
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 16,
+  },
+  goOfflineBtnText: {
+    color: '#0F172A',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  widgetsGrid: {
+    flexDirection: 'row',
+    paddingHorizontal: 20,
+    marginTop: 20,
+    gap: 12,
+  },
+  widgetCard: {
+    flex: 1,
+    backgroundColor: '#FFF',
+    borderRadius: 16,
+    padding: 12,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  widgetLabel: {
+    fontSize: 10,
+    color: '#64748B',
+    marginTop: 8,
+  },
+  widgetVal: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0F172A',
+    marginTop: 4,
+  },
+  incentiveBanner: {
+    paddingHorizontal: 20,
+    marginTop: 20,
+  },
+  incentiveGradient: {
+    padding: 20,
+    borderRadius: 24,
+    overflow: 'hidden',
+  },
+  incentiveLabel: {
+    color: 'rgba(255,255,255,0.9)',
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  incentiveTitle: {
+    color: '#FFF',
+    fontSize: 20,
+    fontWeight: '700',
+    marginTop: 4,
+  },
+  incentiveSub: {
+    color: 'rgba(255,255,255,0.9)',
+    fontSize: 12,
+    marginTop: 4,
+  },
+  incentiveProgressBg: {
+    height: 6,
+    backgroundColor: 'rgba(255,255,255,0.25)',
+    borderRadius: 3,
+    marginTop: 12,
+    overflow: 'hidden',
+  },
+  incentiveProgressFill: {
+    height: '100%',
+    backgroundColor: '#FFF',
+    borderRadius: 3,
+  },
+  hotspotsContainer: {
+    paddingHorizontal: 20,
+    marginTop: 24,
+  },
+  hotspotsHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  hotspotsTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#0F172A',
+  },
+  hotspotsZone: {
+    fontSize: 12,
+    color: '#64748B',
+  },
+  hotspotCard: {
+    backgroundColor: '#FFF',
+    borderRadius: 16,
+    padding: 14,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  hotspotLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  hotspotIconBox: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: '#DBEAFE',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  hotspotName: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#0F172A',
+  },
+  hotspotRides: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  hotspotSurgeBadge: {
+    backgroundColor: 'rgba(217, 119, 6, 0.15)',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 16,
+  },
+  hotspotSurgeText: {
+    color: '#D97706',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  requestModalOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    justifyContent: 'flex-end',
+    zIndex: 100,
+  },
+  requestModalCard: {
+    backgroundColor: '#FFF',
+    borderTopLeftRadius: 40,
+    borderTopRightRadius: 40,
+    padding: 20,
+    paddingBottom: 40,
+  },
+  requestModalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  surgeBadge: {
+    backgroundColor: 'rgba(217, 119, 6, 0.15)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 16,
+  },
+  surgeBadgeText: {
+    color: '#D97706',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  closeBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#F1F5F9',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  requestModalUserRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  requestModalUserLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  userAvatarCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#DBEAFE',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  userAvatarText: {
+    color: '#2563EB',
+    fontWeight: '600',
+    fontSize: 16,
+  },
+  userNameText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#0F172A',
+  },
+  userRatingText: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  requestModalFare: {
+    alignItems: 'flex-end',
+  },
+  fareLabel: {
+    fontSize: 10,
+    color: '#64748B',
+  },
+  fareAmount: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: '#2563EB',
+  },
+  requestModalLocations: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 16,
+    padding: 16,
+    flexDirection: 'row',
+    gap: 12,
+  },
+  locationTimeline: {
+    alignItems: 'center',
+    paddingTop: 6,
+  },
+  locationDotPickup: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#2563EB',
+  },
+  locationLine: {
+    width: 1,
+    flex: 1,
+    backgroundColor: '#CBD5E1',
+    marginVertical: 6,
+  },
+  locationDotDrop: {
+    width: 10,
+    height: 10,
+    backgroundColor: '#38BDF8',
+    borderRadius: 2,
+  },
+  locationTexts: {
+    flex: 1,
+    gap: 12,
+  },
+  locationItem: {
+  },
+  locationLabel: {
+    fontSize: 10,
+    color: '#64748B',
+  },
+  locationValue: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#0F172A',
+    marginTop: 2,
+  },
+  requestModalStats: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 12,
+  },
+  requestModalStatBox: {
+    flex: 1,
+    backgroundColor: '#F8FAFC',
+    borderRadius: 12,
+    paddingVertical: 10,
+    alignItems: 'center',
+  },
+  requestModalStatVal: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  requestModalStatLabel: {
+    fontSize: 10,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  requestModalActions: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 20,
+  },
+  requestModalDeclineBtn: {
+    flex: 1,
+    backgroundColor: '#F8FAFC',
+    borderRadius: 16,
+    paddingVertical: 16,
+    alignItems: 'center',
+  },
+  requestModalDeclineText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#0F172A',
+  },
+  requestModalAcceptBtn: {
+    flex: 2,
+    shadowColor: '#2563EB',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 10,
+    elevation: 6,
+  },
+  requestModalAcceptGradient: {
+    paddingVertical: 16,
+    borderRadius: 16,
+    alignItems: 'center',
+  },
+  requestModalAcceptText: {
+    color: '#FFF',
+    fontSize: 14,
+    fontWeight: '600',
+  }
+
 });

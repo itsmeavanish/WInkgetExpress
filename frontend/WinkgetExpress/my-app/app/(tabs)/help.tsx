@@ -10,7 +10,7 @@ import {
   Modal,
   Animated,
   Dimensions,
-} from 'react-native';
+ Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '@/context/AuthContext';
@@ -18,7 +18,6 @@ import { useNavbar } from '@/context/NavbarContext';
 import { useRouter } from 'expo-router';
 import { captainTripApi } from '../../lib/api';
 import { Feather } from '@expo/vector-icons';
-import { Image } from 'react-native';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import { Colors, Spacing, Radius } from '../../constants/colors';
 
@@ -669,9 +668,6 @@ const styles = StyleSheet.create({
   searchBarActive: {
     borderColor: Colors.primary,
     shadowColor: Colors.primary,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
   },
   searchInput: {
     flex: 1,
@@ -709,10 +705,6 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: Colors.border,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
   },
   faqIconContainer: {
     width: 44,
@@ -761,10 +753,6 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: Colors.border,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 12,
-    elevation: 8,
   },
   modalHeader: {
     flexDirection: 'row',
@@ -829,14 +817,222 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: Colors.primary,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 3,
   },
   modalButtonText: {
     fontSize: 15,
     fontWeight: '700',
     color: Colors.white,
+
   },
+  topBar: {
+    paddingHorizontal: 20,
+    paddingTop: 60,
+    paddingBottom: 20,
+    backgroundColor: '#0F172A',
+  },
+  topBarTitle: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  topBarSubtitle: {
+    fontSize: 14,
+    color: 'rgba(255,255,255,0.7)',
+    marginTop: 4,
+  },
+  scrollContent: {
+    flex: 1,
+    backgroundColor: '#F8FAFC',
+    paddingBottom: 40,
+  },
+  heroCard: {
+    margin: 20,
+    padding: 20,
+    borderRadius: 24,
+    position: 'relative',
+    overflow: 'hidden',
+    shadowColor: '#0F172A',
+  },
+  heroBgCircle: {
+    position: 'absolute',
+    right: -32,
+    top: -32,
+    width: 128,
+    height: 128,
+    borderRadius: 64,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+  },
+  heroGreeting: {
+    color: 'rgba(255,255,255,0.9)',
+    fontSize: 12,
+  },
+  heroTitle: {
+    color: '#FFF',
+    fontSize: 20,
+    fontWeight: '700',
+    marginTop: 4,
+    lineHeight: 28,
+  },
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFF',
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    marginTop: 16,
+    gap: 8,
+  },
+  actionTilesRow: {
+    flexDirection: 'row',
+    paddingHorizontal: 20,
+    gap: 12,
+  },
+  actionTile: {
+    flex: 1,
+    backgroundColor: '#FFF',
+    borderRadius: 16,
+    padding: 16,
+    alignItems: 'center',
+    shadowColor: '#0F172A',
+  },
+  actionIconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 16,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  actionTileText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#0F172A',
+  },
+  aiBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFF',
+    marginHorizontal: 20,
+    marginTop: 20,
+    padding: 20,
+    borderRadius: 24,
+    shadowColor: '#0F172A',
+  },
+  aiIconBox: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  aiTextCol: {
+    flex: 1,
+    marginLeft: 16,
+  },
+  aiTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#0F172A',
+  },
+  aiSub: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  sectionTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#0F172A',
+    marginBottom: 12,
+  },
+  faqsCard: {
+    backgroundColor: '#FFF',
+    borderRadius: 24,
+    shadowColor: '#0F172A',
+  },
+  faqRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 16,
+  },
+  faqBorder: {
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  faqText: {
+    fontSize: 14,
+    color: '#0F172A',
+  },
+  gridSection: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    paddingHorizontal: 20,
+    marginTop: 24,
+    gap: 12,
+  },
+  gridTile: {
+    width: '48%',
+    backgroundColor: '#FFF',
+    borderRadius: 16,
+    padding: 16,
+    shadowColor: '#0F172A',
+  },
+  gridTileTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#0F172A',
+    marginTop: 12,
+  },
+  gridTileSub: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  ticketsSection: {
+    paddingHorizontal: 20,
+    marginTop: 24,
+    marginBottom: 40,
+  },
+  ticketsCard: {
+    backgroundColor: '#FFF',
+    borderRadius: 24,
+    padding: 20,
+    shadowColor: '#0F172A',
+  },
+  ticketsHeader: {
+    fontSize: 12,
+    color: '#64748B',
+    marginBottom: 12,
+  },
+  ticketItem: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 16,
+    padding: 12,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  ticketTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#0F172A',
+  },
+  ticketSub: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  ticketBadge: {
+    backgroundColor: 'rgba(217, 119, 6, 0.15)',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  ticketBadgeText: {
+    color: '#D97706',
+    fontSize: 10,
+    fontWeight: '600',
+  }
 });

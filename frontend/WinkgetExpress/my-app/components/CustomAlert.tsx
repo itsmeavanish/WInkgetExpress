@@ -16,11 +16,11 @@ interface CustomAlertProps {
   title: string;
   message?: string;
   type?: AlertType;
-  buttons?: Array<{
+  buttons?: {
     text: string;
     onPress?: () => void;
     style?: 'default' | 'cancel' | 'destructive';
-  }>;
+  }[];
   onClose: () => void;
 }
 
