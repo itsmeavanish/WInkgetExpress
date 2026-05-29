@@ -24,6 +24,13 @@ const STATUS_CONFIG = {
     bgColor: '#E6F3FF',
     description: 'Captain assigned and ready'
   },
+  reached_pickup: { 
+    label: 'Arrived', 
+    color: '#6366F1', 
+    icon: '📍',
+    bgColor: '#EEF2FF',
+    description: 'Captain has arrived at pickup'
+  },
   in_transit: { 
     label: 'In Transit', 
     color: '#2A5EE4', 

@@ -170,8 +170,12 @@ const loginWithPassword = async (req, res) => {
     if (!captain) {
       return res.status(400).json({ message: 'Invalid credentials' });
     }
+    const hash = captain.passwordHash || captain.password;
+    if (!hash) {
+      return res.status(400).json({ message: 'Password hash not found for account' });
+    }
 
-    const isValidPassword = await bcrypt.compare(password, captain.passwordHash);
+    const isValidPassword = await bcrypt.compare(password, hash);
     if (!isValidPassword) {
       return res.status(400).json({ message: 'Invalid credentials' });
     }

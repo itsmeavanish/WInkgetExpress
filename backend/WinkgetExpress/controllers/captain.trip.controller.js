@@ -3,7 +3,7 @@ const Parcel = require('../models/Parcel');
 const PackersMove = require('../models/PackersMove');
 const { Trip } = require('../models/Trip.model');
 const { generateOtp, hashOtp, verifyOtp } = require('../utils/otp.helpers');
-const Agent = require('../models/Agent');
+const { Captain } = require('../models/Captain.model');
 const { getIO } = require('../utils/socket');
 /*corrected*/
 
@@ -43,8 +43,12 @@ const acceptTrip = async (req, res) => {
     const pickupOtp = "1234";
     const dropOtp = "5678";
 
-    // ✅ Update the trip's existing otp field
+    // ✅ Update the trip's existing otp field and set boolean acceptance flags
+    const booleanFlags = type === 'transport'
+      ? { rideAccepted: true }
+      : { accepted: true };
     await Model.findByIdAndUpdate(id, {
+      ...booleanFlags,
       otp: {
         code: pickupOtp, // single field for now
         expiresAt: new Date(Date.now() + 30 * 60 * 1000), // 30 min expiry
@@ -53,8 +57,8 @@ const acceptTrip = async (req, res) => {
       },
     });
 
-    // ✅ Increment agent's active trips
-    await Agent.findByIdAndUpdate(
+    // ✅ Increment captain's active trips (Captain model has the stats fields)
+    await Captain.findByIdAndUpdate(
       captain._id,
       { $inc: { activeTrips: 1 } },
       { new: true }
@@ -63,10 +67,37 @@ const acceptTrip = async (req, res) => {
     console.log(`[ACCEPT] Trip ${id} accepted by captain ${captain._id}`);
     console.log(`[ACCEPT] Pickup OTP: ${pickupOtp}, Drop OTP: ${dropOtp}`);
 
+    const updatedTrip = await Model.findById(id);
+
+    // Notify user via sockets immediately
+    const io = getIO();
+    if (io) {
+      const captainData = {
+        _id: captain._id,
+        fullName: captain.fullName || captain.name,
+        name: captain.name,
+        phone: captain.phone,
+        vehicleType: captain.vehicleType,
+        vehicleNumber: captain.vehicleNumber,
+        driverVehiclePhotoUrl: captain.driverVehiclePhotoUrl
+      };
+      
+      const payload = {
+        ride: {
+          ...updatedTrip.toObject(),
+          captainRef: captainData
+        }
+      };
+
+      io.to(`ride:${id}`).emit('ride-accepted', payload);
+      io.to(`ride:${id}`).emit('ride-updated', payload);
+      console.log(`[ACCEPT-SOCKET] Emitted ride-accepted/updated to ride:${id}`);
+    }
+
     return res.json({
       success: true,
       message: "Trip accepted successfully",
-      trip,
+      trip: updatedTrip,
       otps: { pickup: pickupOtp, drop: dropOtp },
     });
   } catch (error) {
@@ -94,6 +125,13 @@ const reachedPickup = async (req, res) => {
     );
     if (!trip) return res.status(404).json({ success: false, message: 'Trip not found or invalid.' });
 
+    // Notify user via sockets
+    const io = getIO();
+    if (io) {
+      io.to(`ride:${id}`).emit('ride-updated', { ride: trip });
+      console.log(`[REACHED-PICKUP-SOCKET] Emitted ride-updated to ride:${id}`);
+    }
+
     res.json({ success: true, message: 'Reached pickup point', trip });
   } catch (error) {
     console.error('reachedPickup error:', error);
@@ -115,7 +153,16 @@ const verifyTripOtp = async (req, res) => {
     if (!trip) return res.status(404).json({ success: false, message: 'Trip not found' });
 
     // ✅ Temporarily skip actual OTP validation for testing
-    await Model.findByIdAndUpdate(id, { status: 'in_transit' });
+    // Use correct transit status: 'in_progress' for transport, 'in_transit' for parcel/packers
+    const transitStatus = type === 'transport' ? 'in_progress' : 'in_transit';
+    const updatedTrip = await Model.findByIdAndUpdate(id, { status: transitStatus }, { new: true });
+
+    // Notify user via sockets
+    const io = getIO();
+    if (io) {
+      io.to(`ride:${id}`).emit('ride-updated', { ride: updatedTrip });
+      console.log(`[VERIFY-OTP-SOCKET] Emitted ride-updated to ride:${id}`);
+    }
 
     res.json({
       success: true,
@@ -142,9 +189,12 @@ const reachedDestination = async (req, res) => {
 
     console.log(`[DEBUG] Completing trip via reachedDestination for ${id}`);
 
+    // Use correct completion status: 'completed' for transport, 'delivered' for parcel/packers
+    const completionStatus = type === 'transport' ? 'completed' : 'delivered';
+    const activeStatus = type === 'transport' ? 'in_progress' : 'in_transit';
     const trip = await Model.findOneAndUpdate(
-      { _id: id, captainRef: captain._id, status: { $in: ['in_transit', 'accepted'] } },
-      { status: 'delivered' },
+      { _id: id, captainRef: captain._id, status: { $in: [activeStatus, 'accepted'] } },
+      { status: completionStatus },
       { new: true }
     );
 
@@ -156,11 +206,18 @@ const reachedDestination = async (req, res) => {
     const fare = Number(trip.fareEstimate || 0);
     const earnings = Math.round(fare * 0.7);
 
-    await Agent.findByIdAndUpdate(captain._id, {
+    await Captain.findByIdAndUpdate(captain._id, {
       $inc: { activeTrips: -1, todayTrips: 1, todayEarnings: earnings }
     });
 
     console.log(`[DEBUG] Trip ${id} marked as delivered`);
+
+    // Notify user via sockets immediately
+    const io = getIO();
+    if (io) {
+      io.to(`ride:${id}`).emit('ride-updated', { ride: trip });
+      console.log(`[REACHED-DESTINATION-SOCKET] Emitted ride-updated to ride:${id}`);
+    }
 
     res.json({
       success: true,

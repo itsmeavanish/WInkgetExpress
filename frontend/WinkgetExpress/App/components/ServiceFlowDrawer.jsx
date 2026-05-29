@@ -12,6 +12,7 @@ import { estimatePackers, createPackersBooking } from '../services/packersServic
 import { estimateFareKm, haversineKm } from '../utils/fareCalculator';
 import { estimateTransport, createTransport, getTransportById, cancelTransport } from '../services/transportService';
 import { requestPackersMovers } from '../services/api';
+import { getSocket } from '../services/socket';
 import { Ionicons } from '@expo/vector-icons';
 import Slider from '@react-native-community/slider';
 
@@ -296,7 +297,18 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
     const [waitingForCaptain, setWaitingForCaptain] = useState(false);
     const [pendingTransportId, setPendingTransportId] = useState(null);
     const pollingRef = useRef(null);
+    const socketListenerRef = useRef(null);
     const [restrictedVisible, setRestrictedVisible] = useState(false);
+
+    const cleanupSocketListener = (rideId) => {
+        const targetId = rideId || pendingTransportId;
+        const socket = getSocket();
+        if (socket && socketListenerRef.current && targetId) {
+            socket.off('ride-accepted', socketListenerRef.current);
+            socketListenerRef.current = null;
+            console.log(`[Socket-Cleanup] Removed ride-accepted socket listener for ride:${targetId}`);
+        }
+    };
 
     const cancelPendingRide = async () => {
         if (!pendingTransportId) return;
@@ -306,6 +318,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                 clearInterval(pollingRef.current);
                 pollingRef.current = null;
             }
+            cleanupSocketListener();
             await cancelTransport(pendingTransportId);
             setWaitingForCaptain(false);
             setPendingTransportId(null);
@@ -1522,13 +1535,42 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                 if (created?._id) {
                     setPendingTransportId(created._id);
                     setWaitingForCaptain(true);
-                    // begin polling for acceptance
+
+                    // Set up real-time WebSocket listener
+                    const socket = getSocket();
+                    if (socket) {
+                        socket.emit('user:subscribe-ride', { rideId: created._id });
+                        console.log(`[Socket] Subscribed to ride room: ride:${created._id}`);
+
+                        const handleAcceptedRealTime = (payload) => {
+                            if (payload?.ride?._id === created._id) {
+                                console.log('[Socket] Ride accepted in real-time!', payload);
+                                cleanupSocketListener(created._id);
+                                if (pollingRef.current) {
+                                    clearInterval(pollingRef.current);
+                                    pollingRef.current = null;
+                                }
+                                setWaitingForCaptain(false);
+                                onSuccess && onSuccess({ type: 'transport', id: created._id });
+                                if (onAddressEdit) { try { onAddressEdit('delivery', { lat: null, lng: null, address: '' }); } catch (_) {} }
+                                contextRef.current.delivery = null;
+                                setAddressUpdateTrigger(prev => prev + 1);
+                                close();
+                            }
+                        };
+
+                        socketListenerRef.current = handleAcceptedRealTime;
+                        socket.on('ride-accepted', handleAcceptedRealTime);
+                    }
+
+                    // begin polling for acceptance as fallback
                     if (pollingRef.current) clearInterval(pollingRef.current);
                     pollingRef.current = setInterval(async () => {
                         try {
                             const ride = await getTransportById(created._id);
                             const status = ride?.status || ride?.data?.status;
                             if (status && (status === 'accepted' || status === 'assigned' || status === 'ongoing' || status === 'started')) {
+                                cleanupSocketListener(created._id);
                                 clearInterval(pollingRef.current);
                                 pollingRef.current = null;
                                 setWaitingForCaptain(false);

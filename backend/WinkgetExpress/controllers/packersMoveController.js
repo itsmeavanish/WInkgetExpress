@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const PackersMove = require('../models/PackersMove');
+const { notifyCaptainsNewPackers } = require('../utils/notificationService');
 
 function haversineKm(a, b) {
   const toRad = (d) => (d * Math.PI) / 180;
@@ -56,6 +57,21 @@ async function create(req, res) {
       status: 'pending',
       accepted: false,
     });
+    
+    // Notify captains of the new packers move request
+    notifyCaptainsNewPackers(doc._id.toString(), {
+      pickup: doc.pickup,
+      delivery: doc.delivery,
+      receiverName: doc.receiverName,
+      receiverContact: doc.receiverContact,
+      receiverAddress: doc.receiverAddress,
+      selectedItems: doc.selectedItems,
+      fareEstimate: doc.fareEstimate,
+      distanceKm: doc.distanceKm,
+      status: doc.status,
+      userRef: doc.userRef
+    });
+
     return res.status(201).json(doc);
   } catch (err) {
     return res.status(500).json({ message: 'Server error' });

@@ -1,16 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
   TextInput,
-  Pressable,
+  TouchableOpacity,
   StyleSheet,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
+import { ArrowLeft } from 'lucide-react-native';
 import { captainAuthApi, setCaptainApiToken } from '../../lib/api';
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from '../../lib/secureStore';
 import { connectSocket } from '../../lib/socket';
+import { Colors, Spacing, Radius } from '../../constants/colors';
 
 export default function VerifyOtpScreen() {
   const router = useRouter();
@@ -19,6 +22,9 @@ export default function VerifyOtpScreen() {
   const [loading, setLoading] = useState(false);
   const [resendTimer, setResendTimer] = useState(30);
   const [canResend, setCanResend] = useState(false);
+  const [activeInput, setActiveInput] = useState<number | null>(null);
+
+  const inputRefs = useRef<Array<TextInput | null>>([]);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -36,12 +42,20 @@ export default function VerifyOtpScreen() {
 
   const handleOtpChange = (value: string, index: number) => {
     const newOtp = [...otp];
-    newOtp[index] = value;
+    // Keep only last character to support replacement
+    const char = value.substring(value.length - 1);
+    newOtp[index] = char;
     setOtp(newOtp);
 
     // Auto-focus next input
-    if (value && index < 5) {
-      // Focus next input (you'd need refs for this)
+    if (char && index < 5) {
+      inputRefs.current[index + 1]?.focus();
+    }
+  };
+
+  const handleKeyPress = (e: any, index: number) => {
+    if (e.nativeEvent.key === 'Backspace' && !otp[index] && index > 0) {
+      inputRefs.current[index - 1]?.focus();
     }
   };
 
@@ -55,7 +69,7 @@ export default function VerifyOtpScreen() {
     setLoading(true);
     try {
       const response = await captainAuthApi.verifyOtp({
-        phone,
+        phone: phone || '',
         otp: otpString,
       });
 
@@ -71,7 +85,7 @@ export default function VerifyOtpScreen() {
       await connectSocket(token);
 
       Alert.alert('Success', 'OTP verified successfully!', [
-        { text: 'OK', onPress: () => router.replace('/(app)/(tabs)/home') }
+        { text: 'OK', onPress: () => router.replace('/(tabs)/home') }
       ]);
     } catch (error: any) {
       Alert.alert('Error', error.response?.data?.message || 'OTP verification failed');
@@ -85,7 +99,7 @@ export default function VerifyOtpScreen() {
 
     setLoading(true);
     try {
-      await captainAuthApi.requestOtp({ phone });
+      await captainAuthApi.requestOtp({ phone: phone || '' });
       setResendTimer(30);
       setCanResend(false);
       Alert.alert('Success', 'OTP resent to your phone');
@@ -99,10 +113,11 @@ export default function VerifyOtpScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Pressable style={styles.backButton} onPress={() => router.back()}>
-          <Text style={styles.backButtonText}>← Back</Text>
-        </Pressable>
-        <Text style={styles.title}>Verify your number</Text>
+        <TouchableOpacity style={styles.backButton} onPress={() => router.back()} activeOpacity={0.7}>
+          <ArrowLeft size={24} color={Colors.white} />
+          <Text style={styles.backButtonText}>Back</Text>
+        </TouchableOpacity>
+        <Text style={styles.title}>Verification Code</Text>
         <Text style={styles.subtitle}>
           Enter the 6-digit code sent to +91 {phone}
         </Text>
@@ -112,9 +127,17 @@ export default function VerifyOtpScreen() {
         {otp.map((digit, index) => (
           <TextInput
             key={index}
-            style={styles.otpInput}
+            ref={ref => { inputRefs.current[index] = ref; }}
+            style={[
+              styles.otpInput,
+              activeInput === index && styles.otpInputActive,
+              digit !== '' && styles.otpInputFilled,
+            ]}
             value={digit}
             onChangeText={(value) => handleOtpChange(value, index)}
+            onKeyPress={(e) => handleKeyPress(e, index)}
+            onFocus={() => setActiveInput(index)}
+            onBlur={() => setActiveInput(null)}
             keyboardType="numeric"
             maxLength={1}
             textAlign="center"
@@ -124,25 +147,28 @@ export default function VerifyOtpScreen() {
 
       <View style={styles.resendContainer}>
         {canResend ? (
-          <Pressable onPress={handleResendOtp} disabled={loading}>
+          <TouchableOpacity onPress={handleResendOtp} disabled={loading} activeOpacity={0.7}>
             <Text style={styles.resendText}>Resend OTP</Text>
-          </Pressable>
+          </TouchableOpacity>
         ) : (
           <Text style={styles.timerText}>
-            Resend OTP in {resendTimer}s
+            Resend code in <Text style={styles.timerCount}>{resendTimer}s</Text>
           </Text>
         )}
       </View>
 
-      <Pressable
+      <TouchableOpacity
         style={[styles.verifyButton, loading && styles.verifyButtonDisabled]}
         onPress={handleVerifyOtp}
         disabled={loading}
+        activeOpacity={0.8}
       >
-        <Text style={styles.verifyButtonText}>
-          {loading ? 'Verifying...' : 'Verify'}
-        </Text>
-      </Pressable>
+        {loading ? (
+          <ActivityIndicator color={Colors.white} />
+        ) : (
+          <Text style={styles.verifyButtonText}>Verify & Continue</Text>
+        )}
+      </TouchableOpacity>
     </View>
   );
 }
@@ -150,74 +176,100 @@ export default function VerifyOtpScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#1a1a1a',
-    padding: 20,
+    backgroundColor: Colors.background,
+    padding: Spacing.lg,
   },
   header: {
     paddingTop: 60,
     marginBottom: 40,
   },
   backButton: {
-    marginBottom: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 24,
+    gap: 8,
   },
   backButtonText: {
-    color: '#86CB92',
+    color: Colors.white,
     fontSize: 16,
     fontWeight: '600',
   },
   title: {
-    fontSize: 24,
+    fontSize: 28,
     fontWeight: 'bold',
-    color: '#fff',
+    color: Colors.text,
     marginBottom: 8,
   },
   subtitle: {
     fontSize: 16,
-    color: '#999',
+    color: Colors.mutedText,
+    lineHeight: 22,
   },
   otpContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: 30,
-    paddingHorizontal: 20,
+    marginBottom: 40,
+    gap: 8,
   },
   otpInput: {
-    width: 45,
-    height: 45,
-    backgroundColor: '#333',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#555',
-    color: '#fff',
-    fontSize: 18,
+    flex: 1,
+    height: 60,
+    backgroundColor: Colors.card,
+    borderRadius: Radius.md,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    color: Colors.text,
+    fontSize: 22,
     fontWeight: 'bold',
+  },
+  otpInputActive: {
+    borderColor: Colors.primary,
+    shadowColor: Colors.primary,
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.2,
+    shadowRadius: 6,
+  },
+  otpInputFilled: {
+    borderColor: Colors.primary,
+    backgroundColor: Colors.primaryLight,
   },
   resendContainer: {
     alignItems: 'center',
-    marginBottom: 30,
+    marginBottom: 40,
   },
   resendText: {
-    color: '#86CB92',
+    color: Colors.primary,
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   timerText: {
-    color: '#999',
-    fontSize: 16,
+    color: Colors.mutedText,
+    fontSize: 15,
+    fontWeight: '500',
+  },
+  timerCount: {
+    color: Colors.primary,
+    fontWeight: '700',
   },
   verifyButton: {
-    backgroundColor: '#86CB92',
-    borderRadius: 8,
-    paddingVertical: 16,
+    backgroundColor: Colors.primary,
+    borderRadius: Radius.md,
+    height: 56,
     alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: Colors.primary,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 6,
+    elevation: 5,
   },
   verifyButtonDisabled: {
     opacity: 0.6,
   },
   verifyButtonText: {
-    color: '#000',
+    color: Colors.white,
     fontSize: 16,
-    fontWeight: 'bold',
+    fontWeight: '700',
   },
 });
 

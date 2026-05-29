@@ -13,29 +13,48 @@ const PORT = process.env.PORT || 5000;
 const SERVER_IP = process.env.SERVER_IP || "localhost"; // Bind to all interfaces for emulator access
 
 // Configure CORS to allow credentials
-const corsOrigins = process.env.CORS_ORIGIN
+const corsOrigins = (process.env.CORS_ORIGIN
   ? process.env.CORS_ORIGIN.split(",")
   : [
-      "http://localhost:5173",
+      "http://localhost:8081",
       "http://localhost:3000",
       "http://localhost:3001",
       "https://winkget-express-interns-work-56nb.vercel.app",
       "https://winkget-express-interns-work.vercel.app",
-      // 'http://10.0.2.2:5000', // Android emulator
-      "http://172.20.33.200:5000", // Android emulator
+      "http://172.20.33.200:5000",
+      "http://10.0.2.2:3000",
+    ])
+  .map((origin) => origin.trim())
+  .filter(Boolean);
 
-      "http://10.0.2.2:3000", // Android emulator dev server
-      "*",
-    ];
-app.use(
-  cors({
-    origin: corsOrigins,
-    credentials: true,
-    methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
-    exposedHeaders: ["Set-Cookie"],
-  })
-);
+const isAllowedOrigin = (origin) => {
+  if (!origin) return true;
+
+  if (corsOrigins.includes(origin)) {
+    return true;
+  }
+
+  return /^http:\/\/(localhost|127\.0\.0\.1|10\.0\.2\.2|192\.168\.\d+\.\d+):\d+$/.test(
+    origin
+  );
+};
+
+const corsOptions = {
+  origin(origin, callback) {
+    if (isAllowedOrigin(origin)) {
+      return callback(null, true);
+    }
+
+    return callback(new Error(`CORS blocked for origin: ${origin}`));
+  },
+  credentials: true,
+  methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
+  exposedHeaders: ["Set-Cookie"],
+};
+
+app.use(cors(corsOptions));
+app.options("*", cors(corsOptions));
 // Increase body size limit for image uploads (50MB)
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
@@ -138,6 +157,10 @@ const io = new Server(http, {
   cors: { origin: process.env.SOCKET_CORS_ORIGIN || "*" },
 });
 setIO(io);
+
+// Initialize Captain Sockets namespace
+const { initCaptainSockets } = require("./WinkgetExpress/sockets/captain.socket");
+initCaptainSockets(io);
 
 io.on("connection", (socket) => {
   console.log("Client connected:", socket.id);

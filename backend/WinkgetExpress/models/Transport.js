@@ -21,7 +21,7 @@ const transportSchema = new mongoose.Schema(
 		serviceName: { type: String, trim: true },
 		captainRef: { type: mongoose.Schema.Types.ObjectId, ref: 'Captain', default: null },
 		rideAccepted: { type: Boolean, default: false },
-		status: { type: String, enum: ['pending', 'accepted', 'in_progress', 'completed', 'cancelled'], default: 'pending' },
+		status: { type: String, enum: ['pending', 'accepted', 'reached_pickup', 'in_progress', 'completed', 'cancelled'], default: 'pending' },
 		paymentStatus: { type: String, enum: ['unpaid', 'paid', 'refunded'], default: 'unpaid' },
 		completionOtp: { type: String },
 		rejectionReason: { type: String },

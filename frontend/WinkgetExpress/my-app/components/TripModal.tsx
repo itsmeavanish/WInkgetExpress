@@ -38,11 +38,11 @@ interface TripModalProps {
   visible: boolean;
   trip: Trip | null;
   onClose: () => void;
-  onAcceptTrip: (tripId: string) => void;
-  onStartTrip: (tripId: string) => void;
-  onReachedPickup: (tripId: string) => void;
-  onNavigateToDestination: (trip: Trip) => void;
-  onCompleteTrip: (tripId: string) => void;
+  onAcceptTrip: (tripId: string) => any;
+  onStartTrip: (tripId: string) => any;
+  onReachedPickup: (tripId: string) => any;
+  onNavigateToDestination: (trip: Trip) => any;
+  onCompleteTrip: (tripId: string) => any;
 }
 
 export default function TripModal({
@@ -128,19 +128,15 @@ export default function TripModal({
 
     // Check if reached pickup location
     if (tripStatus === 'started' && isWithinRange(trip.pickup.lat, trip.pickup.lng)) {
-      if (tripStatus !== 'reached_pickup') {
-        setTripStatus('reached_pickup');
-        Alert.alert('📍 Reached Pickup!', 'You have arrived at the pickup location.');
-      }
+      setTripStatus('reached_pickup');
+      Alert.alert('📍 Reached Pickup!', 'You have arrived at the pickup location.');
     }
 
     // Check if reached destination
     if (tripStatus === 'navigating' && isWithinRange(trip.delivery.lat, trip.delivery.lng)) {
-      if (tripStatus !== 'completed') {
-        setTripStatus('completed');
-        Alert.alert('🎉 Trip Complete!', 'You have reached the destination.');
-        handleCompleteTrip();
-      }
+      setTripStatus('completed');
+      Alert.alert('🎉 Trip Complete!', 'You have reached the destination.');
+      handleCompleteTrip();
     }
   }, [currentLocation, trip, tripStatus]);
 

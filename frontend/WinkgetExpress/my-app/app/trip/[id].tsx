@@ -10,7 +10,7 @@ import {
   TextInput,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import MapView, { Marker, Polyline } from 'react-native-maps';
+import Map from '../../components/Map';
 import * as Location from 'expo-location';
 import { captainTripApi } from '../../lib/api';
 import { emitTripAccepted, emitTripCompleted, getSocket } from '../../lib/socket';
@@ -354,34 +354,12 @@ export default function TripDetailScreen() {
         </View>
 
         <View style={styles.mapContainer}>
-          <MapView
+          <Map
+            pickup={trip.pickup.coords}
+            drop={trip.drop.coords}
+            currentLocation={currentLocation}
             style={styles.map}
-            initialRegion={{
-              latitude: trip.pickup.coords.lat,
-              longitude: trip.pickup.coords.lng,
-              latitudeDelta: 0.01,
-              longitudeDelta: 0.01,
-            }}
-            showsUserLocation
-          >
-            <Marker
-              coordinate={trip.pickup.coords}
-              title="Pickup"
-              pinColor="#4CAF50"
-            />
-            <Marker
-              coordinate={trip.drop.coords}
-              title="Drop"
-              pinColor="#F44336"
-            />
-            {currentLocation && (
-              <Marker
-                coordinate={currentLocation}
-                title="Your Location"
-                pinColor="#86CB92"
-              />
-            )}
-          </MapView>
+          />
         </View>
 
         <View style={styles.tripInfo}>

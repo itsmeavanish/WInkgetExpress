@@ -1,5 +1,5 @@
 import axios from 'axios';
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from './secureStore';
 import { API_CONFIG } from '../config/api';
 
 

@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Spacing, Radius } from '../constants/colors';
 import { Ionicons } from '@expo/vector-icons';
 import { getParcelTracking, verifyOtp, confirmPayment, getCaptainById } from '../services/parcelService';
+import { getSocket } from '../services/socket';
 
 const STATUS_CONFIG = {
   pending: {
@@ -20,6 +21,13 @@ const STATUS_CONFIG = {
     icon: '✅',
     bgColor: '#E6F3FF',
     description: 'Captain assigned and ready'
+  },
+  reached_pickup: {
+    label: 'Arrived',
+    color: '#6366F1',
+    icon: '📍',
+    bgColor: '#EEF2FF',
+    description: 'Captain has arrived at pickup'
   },
   in_transit: {
     label: 'In Transit',
@@ -104,12 +112,35 @@ export default function ParcelTrackingScreen() {
     }
     fetchData();
 
-    // Set up polling for real-time updates
+    // Set up polling for real-time updates as fallback
     const interval = setInterval(() => {
       fetchData();
     }, 10000);
 
-    return () => clearInterval(interval);
+    // Set up socket listeners
+    const socket = getSocket();
+    let acceptedHandler;
+    let updateHandler;
+    if (socket) {
+      acceptedHandler = (payload) => {
+        if (payload?.ride?._id === id) fetchData();
+      };
+      updateHandler = (payload) => {
+        if (payload?.ride?._id === id) fetchData();
+      };
+      socket.emit('user:subscribe-ride', { rideId: id });
+      socket.on('ride-accepted', acceptedHandler);
+      socket.on('ride-updated', updateHandler);
+      console.log(`[Socket] Registered real-time listeners for parcel: ${id}`);
+    }
+
+    return () => {
+      clearInterval(interval);
+      if (socket) {
+        socket.off('ride-accepted', acceptedHandler);
+        socket.off('ride-updated', updateHandler);
+      }
+    };
   }, [id]);
 
   const onRefresh = async () => {

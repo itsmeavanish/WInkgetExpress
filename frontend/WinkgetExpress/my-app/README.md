@@ -16,6 +16,16 @@ This is an [Expo](https://expo.dev) project created with [`create-expo-app`](htt
    npx expo start
    ```
 
+3. Run the DriveSmart web UI for the Captain WebView
+
+   ```bash
+   cd captain-web
+   npm install
+   npm run dev
+   ```
+
+   If needed, set `EXPO_PUBLIC_CAPTAIN_WEB_URL` in `.env` to the dev server URL.
+
 In the output, you'll find options to open the app in a
 
 - [development build](https://docs.expo.dev/develop/development-builds/introduction/)

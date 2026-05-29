@@ -11,8 +11,8 @@ import {
   Animated,
   Dimensions,
 } from 'react-native';
-// Use react-native-safe-area-context for better edge control
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '@/context/AuthContext';
 import { useNavbar } from '@/context/NavbarContext';
 import { useRouter } from 'expo-router';
@@ -20,26 +20,28 @@ import { captainTripApi } from '../../lib/api';
 import { Feather } from '@expo/vector-icons';
 import { Image } from 'react-native';
 import LoadingSpinner from '@/components/LoadingSpinner';
+import { Colors, Spacing, Radius } from '../../constants/colors';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
-/* -------------------- THEME -------------------- */
+/* -------------------- THEME MAPPINGS -------------------- */
 const THEME = {
-  primary: '#10B981',
-  accent: '#ECFDF5',
-  textDark: '#065F46',
-  text: '#1F2937',
-  textMuted: '#6B7280',
-  background: '#F9FAFB',
-  border: '#E5E7EB',
-  white: '#FFFFFF',
-  danger: '#DC2626',
-  blue: '#2563EB', // The blue you requested
-  purple: '#7C3AED',
-  orange: '#F59E0B',
+  primary: Colors.primary,
+  accent: Colors.primaryLight,
+  textDark: Colors.text,
+  text: Colors.text,
+  textMuted: Colors.mutedText,
+  background: Colors.background,
+  border: Colors.border,
+  white: Colors.white,
+  card: Colors.card,
+  danger: Colors.danger,
+  blue: Colors.primary,
+  purple: '#818CF8',
+  orange: Colors.gold,
+  success: Colors.success,
 };
 
-// Define icon mapping (no changes)
 const faqIconMap: { [key: string]: React.ComponentProps<typeof Feather>['name'] } = {
   'General FAQs': 'help-circle',
   'App Issues': 'smartphone',
@@ -49,16 +51,14 @@ const faqIconMap: { [key: string]: React.ComponentProps<typeof Feather>['name'] 
   'Contact Support': 'message-square',
 };
 
-// Define color mapping (no changes)
 const faqColorMap: { [key: string]: string } = {
   'General FAQs': THEME.blue,
   'App Issues': THEME.danger,
-  'Earnings & Payments': THEME.primary,
+  'Earnings & Payments': THEME.success,
   'Trip Management': THEME.orange,
-  'Profile & Documents': THEME.textDark,
-  'Contact Support': THEME.purple,
+  'Profile & Documents': THEME.purple,
+  'Contact Support': THEME.primary,
 };
-
 
 export default function HelpScreen() {
   const { captain } = useAuth();
@@ -68,8 +68,8 @@ export default function HelpScreen() {
   const [profileData, setProfileData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [driverVehiclePhoto, setDriverVehiclePhoto] = useState<string | null>(null);
-  // ✅ POLISH: Add state for the search bar
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
   const [selectedFaq, setSelectedFaq] = useState<string | null>(null);
   const modalScale = useRef(new Animated.Value(0)).current;
   const modalOpacity = useRef(new Animated.Value(0)).current;
@@ -120,7 +120,6 @@ export default function HelpScreen() {
     },
   ];
 
-  // FAQ content for each category
   const faqContent: { [key: string]: { title: string; items: string[] } } = {
     'General FAQs': {
       title: 'General FAQs',
@@ -226,7 +225,6 @@ export default function HelpScreen() {
     },
   };
 
-  // Handle modal open/close with animations
   useEffect(() => {
     if (selectedFaq) {
       Animated.parallel([
@@ -275,23 +273,36 @@ export default function HelpScreen() {
   }
 
   return (
-    // ✅ POLISH: Use SafeAreaView to handle status bar with the new blue header
-    // Use edges to only apply top inset padding, background color handles the rest.
-    <SafeAreaView style={styles.container} edges={['top']}>
-      {/* ✅ FIX: Fixed Header (the "Blue Tab") */}
-      <View style={styles.header}>
-        <Text style={styles.title}>Help & Support</Text>
-        <Pressable 
-          style={styles.ticketButton}
-          // ✅ POLISH: Added placeholder onPress
-          onPress={() => console.log('Navigate to My Tickets')}
-        >
-          <Feather name="message-square" size={16} color={THEME.white} />
-          <Text style={styles.ticketText}>My Tickets</Text>
-        </Pressable>
-      </View>
+    <View style={styles.container}>
+      {/* Premium Header Gradient */}
+      <LinearGradient
+        colors={['#1E1B4B', '#090D1A']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 0, y: 1 }}
+        style={styles.headerGradient}
+      >
+        <View style={styles.headerTop}>
+          <Pressable 
+            style={styles.backButton} 
+            onPress={() => router.back()}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <Feather name="arrow-left" size={20} color={Colors.white} />
+          </Pressable>
+          <View style={styles.leftHeader}>
+            <Text style={styles.title}>Help & Support</Text>
+            <Text style={styles.subtitle}>Get 24/7 partner support</Text>
+          </View>
+          <Pressable 
+            style={styles.ticketButton}
+            onPress={() => console.log('Navigate to My Tickets')}
+          >
+            <Feather name="message-square" size={16} color={Colors.white} />
+            <Text style={styles.ticketText}>My Tickets</Text>
+          </Pressable>
+        </View>
+      </LinearGradient>
 
-      {/* ✅ POLISH: Moved ScrollView here to only scroll content, not the header */}
       <ScrollView 
         style={styles.scrollContainer}
         onScroll={(event) => {
@@ -306,6 +317,7 @@ export default function HelpScreen() {
           lastScrollY.current = currentScrollY;
         }}
         scrollEventThrottle={16}
+        showsVerticalScrollIndicator={false}
       >
         {/* User Profile Card */}
         <View style={styles.profileCard}>
@@ -317,7 +329,9 @@ export default function HelpScreen() {
                 resizeMode="cover"
               />
             ) : (
-              <Text style={styles.profileInitial}>{(profileData?.name || captain?.name || 'C')?.[0] || 'C'}</Text>
+              <View style={styles.avatarInner}>
+                <Feather name="user" size={24} color={Colors.primary} />
+              </View>
             )}
           </View>
           <View style={styles.profileContent}>
@@ -326,43 +340,44 @@ export default function HelpScreen() {
             </Pressable>
             <View style={styles.profileDetailsRow}>
               <View style={styles.profileDetailItem}>
-                <Feather name="truck" size={14} color={THEME.textMuted} />
+                <Feather name="truck" size={14} color={Colors.mutedText} />
                 <Text style={styles.profileDetails}>
                   {(profileData?.vehicleType || 'UNKNOWN')?.toUpperCase()}
                 </Text>
               </View>
               <View style={styles.profileDetailItem}>
-                <Feather name="map-pin" size={14} color={THEME.textMuted} />
-                <Text style={styles.profileCity}>
+                <Feather name="map-pin" size={14} color={Colors.mutedText} />
+                <Text style={styles.profileDetails}>
                   {profileData?.city || 'Unknown'}
                 </Text>
               </View>
               <View style={styles.profileDetailItem}>
-                <Feather name="phone" size={14} color={THEME.textMuted} />
-                <Text style={styles.contactNumber}>{profileData?.phone || captain?.phone || 'N/A'}</Text>
+                <Feather name="phone" size={14} color={Colors.mutedText} />
+                <Text style={styles.contactNumber}>{profileData?.phone || (captain as any)?.phone || captain?.email || 'N/A'}</Text>
               </View>
             </View>
           </View>
         </View>
 
-        {/* Search Bar */}
-        <View style={styles.searchBar}>
-          <Feather name="search" size={20} color={THEME.textMuted} />
+        {/* Search Bar with active focus styling */}
+        <View style={[styles.searchBar, searchFocused && styles.searchBarActive]}>
+          <Feather name="search" size={20} color={searchFocused ? Colors.primary : Colors.mutedText} />
           <TextInput
-            // ✅ POLISH: Renamed style to 'searchInput' and applied state
             style={styles.searchInput}
-            placeholder="Search your queries"
-            placeholderTextColor={THEME.textMuted}
+            placeholder="Search your queries..."
+            placeholderTextColor={Colors.mutedText}
             value={searchQuery}
             onChangeText={setSearchQuery}
             autoCorrect={false}
+            onFocus={() => setSearchFocused(true)}
+            onBlur={() => setSearchFocused(false)}
           />
         </View>
 
         {/* FAQs Section */}
         <View style={styles.faqsSection}>
-          <Text style={styles.faqsTitle}>FAQs</Text>
-          <Text style={styles.faqsSubtitle}>Find answers to common questions</Text>
+          <Text style={styles.faqsTitle}>Frequently Asked Questions</Text>
+          <Text style={styles.faqsSubtitle}>Find instant answers to your issues</Text>
 
           <View style={styles.faqsList}>
             {faqCategories
@@ -376,21 +391,21 @@ export default function HelpScreen() {
               })
               .map((faq, index) => {
                 const iconName = faqIconMap[faq.title] || 'help-circle';
-                const iconColor = faqColorMap[faq.title] || THEME.primary;
+                const iconColor = faqColorMap[faq.title] || Colors.primary;
                 return (
                   <Pressable 
                     key={index} 
                     style={styles.faqCard}
                     onPress={() => openFaqModal(faq.title)}
                   >
-                    <View style={[styles.faqIconContainer, { backgroundColor: iconColor + '1A' }]}>
-                      <Feather name={iconName} size={22} color={iconColor} />
+                    <View style={[styles.faqIconContainer, { backgroundColor: iconColor + '12' }]}>
+                      <Feather name={iconName} size={20} color={iconColor} />
                     </View>
                     <View style={styles.faqContent}>
-                      <Text style={styles.faqTitle}>{faq.title}</Text>
+                      <Text style={styles.faqCardTitle}>{faq.title}</Text>
                       <Text style={styles.faqDescription}>{faq.description}</Text>
                     </View>
-                    <Feather name="chevron-right" size={22} color={THEME.textMuted} />
+                    <Feather name="chevron-right" size={20} color={Colors.mutedText} />
                   </Pressable>
                 )
               })}
@@ -430,14 +445,14 @@ export default function HelpScreen() {
                       styles.modalIconContainer,
                       {
                         backgroundColor:
-                          (faqColorMap[selectedFaq] || THEME.primary) + '1A',
+                          (faqColorMap[selectedFaq] || Colors.primary) + '12',
                       },
                     ]}
                   >
                     <Feather
                       name={faqIconMap[selectedFaq] || 'help-circle'}
-                      size={28}
-                      color={faqColorMap[selectedFaq] || THEME.primary}
+                      size={24}
+                      color={faqColorMap[selectedFaq] || Colors.primary}
                     />
                   </View>
                   <Text style={styles.modalTitle}>
@@ -447,7 +462,7 @@ export default function HelpScreen() {
                     style={styles.modalCloseButton}
                     onPress={closeFaqModal}
                   >
-                    <Feather name="x" size={24} color={THEME.textMuted} />
+                    <Feather name="x" size={22} color={Colors.mutedText} />
                   </Pressable>
                 </View>
 
@@ -457,12 +472,10 @@ export default function HelpScreen() {
                 >
                   <View style={styles.modalBody}>
                     {faqContent[selectedFaq].items.map((item, idx) => {
-                      // Check if it's a question (odd indices after filtering empty strings)
                       const isQuestion =
                         item.trim() !== '' &&
                         (idx === 0 ||
                           faqContent[selectedFaq].items[idx - 1] === '');
-                      const isAnswer = !isQuestion && item.trim() !== '';
 
                       if (item.trim() === '') {
                         return <View key={idx} style={styles.modalSpacer} />;
@@ -489,7 +502,7 @@ export default function HelpScreen() {
                     styles.modalButton,
                     {
                       backgroundColor:
-                        faqColorMap[selectedFaq] || THEME.primary,
+                        faqColorMap[selectedFaq] || Colors.primary,
                     },
                   ]}
                   onPress={closeFaqModal}
@@ -501,205 +514,210 @@ export default function HelpScreen() {
           </Animated.View>
         </Animated.View>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    // ✅ FIX: Set base background to blue for the header/status bar area
-    backgroundColor: THEME.blue,
+    backgroundColor: Colors.background,
   },
-  // ✅ POLISH: Added a separate scroll container for the content
   scrollContainer: {
     flex: 1,
-    backgroundColor: THEME.background,
+    backgroundColor: Colors.background,
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: THEME.background,
+    backgroundColor: Colors.background,
   },
-  loadingText: {
-    marginTop: 10,
-    fontSize: 17,
-    color: "#007AFF",
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+  headerGradient: {
+    paddingTop: 64,
     paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 20,
-    backgroundColor: THEME.blue,
-    minHeight: 120,
+    paddingBottom: 24,
+    borderBottomWidth: 1.5,
+    borderColor: Colors.border,
+  },
+  headerTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  backButton: {
+    marginRight: 14,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1.2,
+    borderColor: 'rgba(255, 255, 255, 0.12)',
+  },
+  leftHeader: {
+    flex: 1,
   },
   title: {
-    fontSize: 28,
-    fontWeight: '800',
-    // ✅ FIX: Changed text to white to be visible on blue
-    color: THEME.white,
+    fontSize: 26,
+    fontWeight: 'bold',
+    color: Colors.text,
+  },
+  subtitle: {
+    fontSize: 14,
+    color: Colors.mutedText,
+    marginTop: 4,
+    fontWeight: '500',
   },
   ticketButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    // ✅ FIX: Changed to an "outline" style button for better contrast
-    backgroundColor: 'transparent',
-    borderWidth: 1,
-    borderColor: THEME.white,
+    backgroundColor: Colors.card,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
     paddingHorizontal: 16,
     paddingVertical: 10,
-    borderRadius: 12,
+    borderRadius: Radius.md,
     gap: 8,
   },
   ticketText: {
     fontSize: 14,
-    fontWeight: '600',
-    color: THEME.white,
+    fontWeight: '700',
+    color: Colors.white,
   },
   profileCard: {
     flexDirection: 'row',
-    backgroundColor: THEME.white,
-    marginHorizontal: 20,
-    marginTop: 24,
-    marginBottom: 24,
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: THEME.border,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 3,
+    backgroundColor: Colors.card,
+    marginHorizontal: 16,
+    marginTop: 20,
+    marginBottom: 20,
+    padding: 18,
+    borderRadius: Radius.lg,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 4,
     alignItems: 'center',
   },
   profileAvatar: {
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: THEME.blue,
+    backgroundColor: Colors.primaryLight,
+    borderWidth: 1.5,
+    borderColor: Colors.primary,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 16,
     overflow: 'hidden',
   },
   profileAvatarImage: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+    width: '100%',
+    height: '100%',
   },
-  profileInitial: {
-    fontSize: 28,
-    fontWeight: '600',
-    color: THEME.white,
-  },
-  profileContent: {
-    flex: 1,
+  avatarInner: {
+    width: '100%',
+    height: '100%',
+    backgroundColor: Colors.card,
     justifyContent: 'center',
     alignItems: 'center',
   },
+  profileContent: {
+    flex: 1,
+  },
   profileName: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: THEME.text,
-    marginBottom: 12,
-    textAlign: 'center',
+    fontSize: 18,
+    fontWeight: '800',
+    color: Colors.text,
+    marginBottom: 8,
   },
   profileDetailsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 16,
-    alignItems: 'center',
+    flexDirection: 'column',
+    gap: 6,
   },
   profileDetailItem: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    flex: 1,
-    minWidth: 100,
   },
   profileDetails: {
     fontSize: 13,
-    color: THEME.textMuted,
-    fontWeight: '500',
-  },
-  profileCity: {
-    fontSize: 13,
-    color: THEME.textMuted,
-    fontWeight: '500',
+    color: Colors.mutedText,
+    fontWeight: '600',
   },
   contactNumber: {
     fontSize: 13,
-    color: THEME.text,
-    fontWeight: '500',
+    color: Colors.mutedText,
+    fontWeight: '600',
   },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: THEME.white,
-    marginHorizontal: 20,
+    backgroundColor: Colors.card,
+    marginHorizontal: 16,
     paddingHorizontal: 16,
-    borderRadius: 16,
+    borderRadius: Radius.md,
     marginBottom: 24,
-    borderWidth: 1,
-    borderColor: THEME.border,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 3,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
     gap: 12,
   },
-  // ✅ POLISH: Renamed from 'searchPlaceholder' for clarity
+  searchBarActive: {
+    borderColor: Colors.primary,
+    shadowColor: Colors.primary,
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+  },
   searchInput: {
     flex: 1,
-    paddingVertical: 16,
-    fontSize: 16,
-    // ✅ POLISH: Set text color for what the user types
-    color: THEME.text,
+    paddingVertical: 14,
+    fontSize: 15,
+    color: Colors.text,
   },
   faqsSection: {
     flex: 1,
-    paddingHorizontal: 20,
-    paddingBottom: 40,
+    paddingHorizontal: 16,
+    paddingBottom: 120,
   },
   faqsTitle: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: THEME.text,
+    fontSize: 16,
+    fontWeight: '800',
+    color: Colors.mutedText,
     marginBottom: 4,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   faqsSubtitle: {
-    fontSize: 16,
-    color: THEME.textMuted,
-    marginBottom: 20,
+    fontSize: 14,
+    color: Colors.mutedText,
+    marginBottom: 16,
   },
   faqsList: {
-    flex: 1,
+    gap: 12,
   },
   faqCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: THEME.white,
+    backgroundColor: Colors.card,
     padding: 16,
-    borderRadius: 16,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: THEME.border,
-    shadowColor: "#000",
+    borderRadius: Radius.lg,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
+    shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 3,
   },
   faqIconContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 16,
@@ -707,21 +725,21 @@ const styles = StyleSheet.create({
   faqContent: {
     flex: 1,
   },
-  faqTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: THEME.text,
+  faqCardTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: Colors.text,
     marginBottom: 4,
   },
   faqDescription: {
-    fontSize: 14,
-    color: THEME.textMuted,
+    fontSize: 13,
+    color: Colors.mutedText,
   },
   modalOverlay: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: 'rgba(9, 13, 26, 0.85)',
   },
   modalBackdrop: {
     position: 'absolute',
@@ -731,15 +749,17 @@ const styles = StyleSheet.create({
     bottom: 0,
   },
   modalContainer: {
-    width: SCREEN_WIDTH * 0.9,
+    width: SCREEN_WIDTH * 0.92,
     maxWidth: 500,
     maxHeight: '80%',
     zIndex: 1000,
   },
   modalContent: {
-    backgroundColor: THEME.white,
-    borderRadius: 20,
+    backgroundColor: Colors.card,
+    borderRadius: Radius.lg,
     overflow: 'hidden',
+    borderWidth: 1.5,
+    borderColor: Colors.border,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
@@ -749,68 +769,74 @@ const styles = StyleSheet.create({
   modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: THEME.border,
-    backgroundColor: THEME.background,
+    padding: 18,
+    borderBottomWidth: 1.5,
+    borderBottomColor: Colors.border,
+    backgroundColor: Colors.background,
   },
   modalIconContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
   },
   modalTitle: {
     flex: 1,
-    fontSize: 20,
-    fontWeight: '700',
-    color: THEME.text,
+    fontSize: 18,
+    fontWeight: '800',
+    color: Colors.text,
   },
   modalCloseButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: THEME.background,
+    backgroundColor: Colors.card,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
   },
   modalScrollView: {
-    maxHeight: 400,
+    maxHeight: 380,
   },
   modalBody: {
-    padding: 20,
+    padding: 18,
   },
   modalQuestion: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: THEME.text,
+    fontSize: 15,
+    fontWeight: '800',
+    color: Colors.text,
     marginBottom: 8,
     marginTop: 12,
-    lineHeight: 24,
+    lineHeight: 22,
   },
   modalAnswer: {
-    fontSize: 15,
-    color: THEME.textMuted,
-    lineHeight: 22,
+    fontSize: 14,
+    color: Colors.mutedText,
+    lineHeight: 20,
     marginBottom: 16,
   },
   modalSpacer: {
-    height: 8,
+    height: 12,
   },
   modalButton: {
-    paddingVertical: 16,
-    paddingHorizontal: 24,
-    borderRadius: 12,
-    margin: 20,
+    paddingVertical: 14,
+    borderRadius: Radius.md,
+    margin: 18,
     marginTop: 0,
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: Colors.primary,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 3,
   },
   modalButtonText: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
-    color: THEME.white,
+    color: Colors.white,
   },
 });

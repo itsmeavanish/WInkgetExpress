@@ -81,33 +81,44 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     (async () => {
       try {
-        const storedToken = await AsyncStorage.getItem("token");
+        let storedToken = await AsyncStorage.getItem("token");
         const storedRole = await AsyncStorage.getItem("role");
         const storedUser = await AsyncStorage.getItem("user");
 
-        if (storedToken && storedRole && storedUser) {
-          setToken(storedToken);
+        if (storedToken === "null" || storedToken === "undefined") {
+          storedToken = null;
+        }
+
+        // Try to recover token from secureStore if not in AsyncStorage
+        let finalToken = storedToken;
+        if (!finalToken) {
+          finalToken = await getToken();
+        }
+
+        if (finalToken && storedRole && storedUser) {
+          setToken(finalToken);
           setRole(storedRole as Role);
           const parsed = JSON.parse(storedUser);
           if (storedRole === "captain") setCaptain(parsed);
           else setUser(parsed);
         } else {
-          // Try to get profile if token exists but no stored data
-          if (storedToken) {
-            try {
-              const me = await getProfile();
-              if (me) {
-                setUser(me);
-                setRole("user");
-              }
-            } catch (err) {
-              console.warn("Profile fetch failed, clearing token", err);
-              await deleteToken();
-            }
-          }
+          // If token doesn't exist or is invalid, clear storage to force re-login
+          console.log("No valid session found during restore. Clearing auth state.");
+          await deleteToken();
+          await AsyncStorage.removeItem("token");
+          await AsyncStorage.removeItem("role");
+          await AsyncStorage.removeItem("user");
+          setUser(null);
+          setCaptain(null);
+          setRole(null);
+          setToken(null);
         }
       } catch (err) {
         console.warn("Auth restore failed", err);
+        setUser(null);
+        setCaptain(null);
+        setRole(null);
+        setToken(null);
       } finally {
         setLoading(false);
       }
@@ -175,9 +186,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const u = await apiLogin(email, password); // <-- returns only user
           setUser(u);
           setRole("user");
-          // Token is saved inside loginUser already
-          const t = await AsyncStorage.getItem("token");
-          setToken(t || null);
+          // Token is saved inside loginUser already in SecureStore
+          const t = await getToken();
+          console.log('[AuthContext] Login successful. Retrieved token:', t ? (t.substring(0, 15) + '...') : 'null');
+          if (t && t !== 'null' && t !== 'undefined') {
+            setToken(t);
+            await AsyncStorage.setItem("token", t);
+          } else {
+            console.warn('[AuthContext] No valid token found after login!');
+            setToken(null);
+          }
           await AsyncStorage.setItem("role", "user");
           await AsyncStorage.setItem("user", JSON.stringify(u));
           return u;
@@ -193,8 +211,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const u = await apiLogin(email, password); // <-- returns user
           setUser(u);
           setRole("user");
-          const t = await AsyncStorage.getItem("token");
-          setToken(t || null);
+          const t = await getToken();
+          console.log('[AuthContext] Registration successful. Retrieved token:', t ? (t.substring(0, 15) + '...') : 'null');
+          if (t && t !== 'null' && t !== 'undefined') {
+            setToken(t);
+            await AsyncStorage.setItem("token", t);
+          } else {
+            console.warn('[AuthContext] No valid token found after registration!');
+            setToken(null);
+          }
           await AsyncStorage.setItem("role", "user");
           await AsyncStorage.setItem("user", JSON.stringify(u));
           return u;
@@ -296,6 +321,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         try {
           await apiLogout();
         } catch {}
+        await deleteToken();
         await AsyncStorage.removeItem("token");
         await AsyncStorage.removeItem("role");
         await AsyncStorage.removeItem("user");

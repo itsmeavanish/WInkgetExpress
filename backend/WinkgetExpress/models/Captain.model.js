@@ -40,7 +40,9 @@ const captainSchema = new Schema({
   },
   passwordHash: {
     type: String,
-    required: true,
+  },
+  password: {
+    type: String,
   },
   vehicleType: {
     type: String,

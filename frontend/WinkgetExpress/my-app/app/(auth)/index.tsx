@@ -13,39 +13,14 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
-import * as SecureStore from "expo-secure-store";
-import { Feather } from "@expo/vector-icons";
+import * as SecureStore from "../../lib/secureStore";
+import { Bike, Car, Truck, Eye, EyeOff, User, MapPin, CreditCard, Hash, Phone, Key } from "lucide-react-native";
 
 // ✅ Real imports — make sure paths are correct for your project
 import { useAuth } from "@/context/AuthContext";
 import { captainAuthApi, setCaptainApiToken } from "../../lib/api";
 import { connectSocket } from "../../lib/socket";
-
-// --- Constants for consistent styling ---
-const Colors = {
-  background: "#F4F7FC",
-  card: "#FFFFFF",
-  text: "#1A1A1A",
-  mutedText: "#6C757D",
-  primary: "#007AFF",
-  border: "#E0E0E0",
-  danger: "#DC3545",
-  success: "#28A745",
-  textOnPrimary: "#FFFFFF",
-};
-
-const Spacing = {
-  xs: 4,
-  sm: 8,
-  md: 16,
-  lg: 24,
-  xl: 32,
-};
-
-const Radius = {
-  sm: 8,
-  md: 16,
-};
+import { Colors, Spacing, Radius } from "../../constants/colors";
 
 type VehicleType = "bike" | "truck" | "cab";
 type ServiceType =
@@ -91,10 +66,58 @@ const getVehicleSubTypes = (vehicleType: VehicleType): string[] => {
   }
 };
 
-// Helper function to get display name for vehicle subtype
 const getVehicleSubTypeName = (vehicleType: VehicleType, subTypeId: string): string => {
-  // subTypeId is now already in the format "Tempo Loader", "Mini Cab", etc.
   return subTypeId;
+};
+
+interface PremiumInputProps {
+  icon: React.ReactNode;
+  placeholder: string;
+  value: string;
+  onChangeText: (text: string) => void;
+  keyboardType?: any;
+  secureTextEntry?: boolean;
+  autoCapitalize?: any;
+  rightElement?: React.ReactNode;
+}
+
+const PremiumInput: React.FC<PremiumInputProps> = ({
+  icon,
+  placeholder,
+  value,
+  onChangeText,
+  keyboardType = "default",
+  secureTextEntry = false,
+  autoCapitalize = "none",
+  rightElement,
+}) => {
+  const [isFocused, setIsFocused] = useState(false);
+
+  return (
+    <View
+      style={[
+        styles.inputContainer,
+        isFocused && styles.inputContainerActive,
+      ]}
+    >
+      {React.cloneElement(icon as React.ReactElement<any>, {
+        color: isFocused ? Colors.primary : Colors.mutedText,
+      })}
+      <TextInput
+        style={styles.input}
+        placeholder={placeholder}
+        placeholderTextColor={Colors.mutedText}
+        keyboardType={keyboardType}
+        secureTextEntry={secureTextEntry}
+        autoCapitalize={autoCapitalize}
+        value={value}
+        onChangeText={onChangeText}
+        onFocus={() => setIsFocused(true)}
+        onBlur={() => setIsFocused(false)}
+      />
+      {rightElement}
+    </View>
+  );
 };
 
 export default function CaptainAuthScreen() {
@@ -114,7 +137,6 @@ export default function CaptainAuthScreen() {
   // Signup fields
   const [name, setName] = useState("");
   const [city, setCity] = useState("");
-  // ADDED: State for license and vehicle number
   const [licenseNumber, setLicenseNumber] = useState("");
   const [vehicleNumber, setVehicleNumber] = useState("");
   const [vehicleType, setVehicleType] = useState<VehicleType>("bike");
@@ -167,7 +189,6 @@ export default function CaptainAuthScreen() {
   };
 
   const handleSignup = async () => {
-    // MODIFIED: Added validation for new fields
     if (
       !name ||
       !phone ||
@@ -187,7 +208,6 @@ export default function CaptainAuthScreen() {
     setSuccess("");
 
     try {
-      // MODIFIED: Added new fields to the signup payload
       const response = await captainAuthApi.signup({
         fullName: name,
         phone,
@@ -201,7 +221,7 @@ export default function CaptainAuthScreen() {
       });
 
       const token = response.data.token;
-      const captainData = response.data.captain; // Backend returns 'agent', not 'captain'
+      const captainData = response.data.captain;
 
       await SecureStore.setItemAsync("captainToken", token);
       setCaptainApiToken(token);
@@ -253,7 +273,6 @@ export default function CaptainAuthScreen() {
     setPassword("");
     setName("");
     setCity("");
-    // ADDED: Reset new fields on form toggle
     setLicenseNumber("");
     setVehicleNumber("");
     setVehicleType("bike");
@@ -261,223 +280,295 @@ export default function CaptainAuthScreen() {
     setServicesOffered([]);
   };
 
+  const renderVehicleIcon = (type: VehicleType, isSelected: boolean) => {
+    const size = 26;
+    const color = isSelected ? Colors.white : Colors.mutedText;
+    switch (type) {
+      case "bike":
+        return <Bike size={size} color={color} />;
+      case "cab":
+        return <Car size={size} color={color} />;
+      case "truck":
+        return <Truck size={size} color={color} />;
+    }
+  };
+
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={styles.container}
       >
         <ScrollView
           style={styles.scrollView}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
+          keyboardShouldPersistTaps="always"
         >
           <View style={styles.card}>
-            <Text style={styles.title}>Welcome, Captain 👋</Text>
-            <Text style={styles.subtitle}>
-              {isLogin ? "Sign in to your account" : "Create your captain account"}
-            </Text>
+            {/* Header Brand */}
+            <View style={styles.brandContainer}>
+              <View style={styles.logoBadge}>
+                <Truck size={36} color={Colors.white} />
+              </View>
+              <Text style={styles.title}>Winkget Express</Text>
+              <Text style={styles.subtitle}>
+                {isLogin ? "Captain Sign In" : "Partner Registration"}
+              </Text>
+            </View>
 
-            {error ? <Text style={styles.error}>{error}</Text> : null}
-            {success ? <Text style={styles.success}>{success}</Text> : null}
+            {error ? (
+              <View style={styles.errorBanner}>
+                <Text style={styles.errorText}>{error}</Text>
+              </View>
+            ) : null}
+            {success ? (
+              <View style={styles.successBanner}>
+                <Text style={styles.successText}>{success}</Text>
+              </View>
+            ) : null}
 
-            {/* Toggle Buttons */}
+            {/* Premium Slidable-like Pill Toggle */}
             <View style={styles.toggleContainer}>
               <TouchableOpacity
                 style={[styles.toggleBtn, isLogin && styles.activeBtn]}
                 onPress={() => toggleForm(true)}
+                activeOpacity={0.8}
               >
-                <Text style={[styles.toggleText, isLogin && styles.activeText]}>Login</Text>
+                <Text style={[styles.toggleText, isLogin && styles.activeText]}>Sign In</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.toggleBtn, !isLogin && styles.activeBtn]}
                 onPress={() => toggleForm(false)}
+                activeOpacity={0.8}
               >
-                <Text style={[styles.toggleText, !isLogin && styles.activeText]}>Signup</Text>
+                <Text style={[styles.toggleText, !isLogin && styles.activeText]}>Register</Text>
               </TouchableOpacity>
             </View>
 
             {isLogin ? (
               <>
-                <TextInput
-                  style={styles.input}
+                {/* Phone Input */}
+                <PremiumInput
+                  key="login-phone"
+                  icon={<Phone size={20} />}
                   placeholder="Phone Number"
-                  placeholderTextColor={Colors.mutedText}
                   keyboardType="phone-pad"
                   value={phone}
                   onChangeText={setPhone}
                 />
-                <View style={styles.passwordContainer}>
-                  <TextInput
-                    style={styles.passwordInput}
-                    placeholder="Password"
-                    placeholderTextColor={Colors.mutedText}
-                    secureTextEntry={!showPassword}
-                    value={password}
-                    onChangeText={setPassword}
-                  />
-                  <TouchableOpacity
-                    style={styles.eyeButton}
-                    onPress={() => setShowPassword(!showPassword)}
-                  >
-                    <Feather name={showPassword ? "eye" : "eye-off"} size={20} color={Colors.mutedText} />
-                  </TouchableOpacity>
-                </View>
+
+                {/* Password Input */}
+                <PremiumInput
+                  key="login-password"
+                  icon={<Key size={20} />}
+                  placeholder="Password"
+                  secureTextEntry={!showPassword}
+                  value={password}
+                  onChangeText={setPassword}
+                  rightElement={
+                    <TouchableOpacity
+                      style={styles.eyeButton}
+                      onPress={() => setShowPassword(!showPassword)}
+                    >
+                      {showPassword ? (
+                        <EyeOff size={20} color={Colors.mutedText} />
+                      ) : (
+                        <Eye size={20} color={Colors.mutedText} />
+                      )}
+                    </TouchableOpacity>
+                  }
+                />
+
+                {/* Action Buttons */}
                 <TouchableOpacity
                   style={styles.btnSecondary}
                   disabled={loading}
                   onPress={handleRequestOtp}
+                  activeOpacity={0.7}
                 >
                   <Text style={styles.btnSecondaryText}>Login with OTP</Text>
                 </TouchableOpacity>
+
                 <TouchableOpacity
                   style={styles.btnPrimary}
                   onPress={handleLogin}
                   disabled={loading}
+                  activeOpacity={0.8}
                 >
                   {loading ? (
-                    <ActivityIndicator color={Colors.textOnPrimary} />
+                    <ActivityIndicator color={Colors.white} />
                   ) : (
-                    <Text style={styles.btnText}>Sign In</Text>
+                    <Text style={styles.btnText}>Sign In as Captain</Text>
                   )}
                 </TouchableOpacity>
               </>
             ) : (
               <>
-                <TextInput
-                  style={styles.input}
+                {/* Signup Phone */}
+                <PremiumInput
+                  key="signup-phone"
+                  icon={<Phone size={20} />}
                   placeholder="Phone Number"
-                  placeholderTextColor={Colors.mutedText}
                   keyboardType="phone-pad"
                   value={phone}
                   onChangeText={setPhone}
                 />
-                <TextInput
-                  style={styles.input}
+
+                {/* Full Name */}
+                <PremiumInput
+                  key="signup-name"
+                  icon={<User size={20} />}
                   placeholder="Full Name"
-                  placeholderTextColor={Colors.mutedText}
                   value={name}
                   onChangeText={setName}
                 />
-                <TextInput
-                  style={styles.input}
-                  placeholder="City"
-                  placeholderTextColor={Colors.mutedText}
+
+                {/* City */}
+                <PremiumInput
+                  key="signup-city"
+                  icon={<MapPin size={20} />}
+                  placeholder="Operating City"
                   value={city}
                   onChangeText={setCity}
                 />
 
-                {/* ADDED: New input fields for license and vehicle number */}
-                <TextInput
-                  style={styles.input}
-                  placeholder="License Number"
-                  placeholderTextColor={Colors.mutedText}
+                {/* License Number */}
+                <PremiumInput
+                  key="signup-license"
+                  icon={<CreditCard size={20} />}
+                  placeholder="Driving License Number"
                   value={licenseNumber}
                   onChangeText={setLicenseNumber}
                   autoCapitalize="characters"
                 />
-                <TextInput
-                  style={styles.input}
-                  placeholder="Vehicle Number"
-                  placeholderTextColor={Colors.mutedText}
+
+                {/* Vehicle Number */}
+                <PremiumInput
+                  key="signup-vehicle"
+                  icon={<Hash size={20} />}
+                  placeholder="Vehicle Plate Number (e.g. KA-01-EF-1234)"
                   value={vehicleNumber}
                   onChangeText={setVehicleNumber}
                   autoCapitalize="characters"
                 />
 
-                <Text style={styles.label}>Vehicle Type</Text>
-                <View style={styles.optionRow}>
-                  {(["bike", "truck", "cab"] as VehicleType[]).map((type) => (
-                    <TouchableOpacity
-                      key={type}
-                      style={[styles.option, vehicleType === type && styles.optionActive]}
-                      onPress={() => {
-                        setVehicleType(type);
-                        setServicesOffered([]);
-                        setVehicleSubType("");
-                      }}
-                    >
-                      <Text
-                        style={vehicleType === type ? styles.optionTextActive : styles.optionText}
+                {/* Vehicle Type Card Selector */}
+                <Text style={styles.label}>Choose Vehicle Segment</Text>
+                <View style={styles.vehicleGrid}>
+                  {(["bike", "cab", "truck"] as VehicleType[]).map((type) => {
+                    const isSelected = vehicleType === type;
+                    return (
+                      <TouchableOpacity
+                        key={type}
+                        style={[
+                          styles.vehicleCard,
+                          isSelected && styles.vehicleCardActive,
+                        ]}
+                        onPress={() => {
+                          setVehicleType(type);
+                          setServicesOffered([]);
+                          setVehicleSubType("");
+                        }}
+                        activeOpacity={0.8}
                       >
-                        {type.charAt(0).toUpperCase() + type.slice(1)}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
+                        {renderVehicleIcon(type, isSelected)}
+                        <Text
+                          style={[
+                            styles.vehicleCardText,
+                            isSelected && styles.vehicleCardTextActive,
+                          ]}
+                        >
+                          {type === "bike" ? "2-Wheeler" : type === "cab" ? "Cab / Car" : "Freight Truck"}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
                 </View>
 
-                <Text style={styles.label}>Vehicle Sub Type</Text>
+                {/* Vehicle Subtype Option Row */}
+                <Text style={styles.label}>Vehicle Model Subtype</Text>
                 <View style={styles.optionRow}>
-                  {getVehicleSubTypes(vehicleType).map((sub) => (
-                    <TouchableOpacity
-                      key={sub}
-                      style={[styles.option, vehicleSubType === sub && styles.optionActive]}
-                      onPress={() => setVehicleSubType(sub)}
-                    >
-                      <Text
-                        style={
-                          vehicleSubType === sub ? styles.optionTextActive : styles.optionText
-                        }
+                  {getVehicleSubTypes(vehicleType).map((sub) => {
+                    const isSelected = vehicleSubType === sub;
+                    return (
+                      <TouchableOpacity
+                        key={sub}
+                        style={[styles.pillOption, isSelected && styles.pillOptionActive]}
+                        onPress={() => setVehicleSubType(sub)}
+                        activeOpacity={0.8}
                       >
-                        {getVehicleSubTypeName(vehicleType, sub)}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
+                        <Text
+                          style={
+                            isSelected ? styles.pillOptionTextActive : styles.pillOptionText
+                          }
+                        >
+                          {getVehicleSubTypeName(vehicleType, sub)}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
                 </View>
 
-                <Text style={styles.label}>Services Offered</Text>
+                {/* Services Offered Selectors */}
+                <Text style={styles.label}>Select Services to Deliver</Text>
                 <View style={styles.optionRow}>
-                  {VALID_SERVICES[vehicleType].map((service) => (
-                    <TouchableOpacity
-                      key={service}
-                      style={[
-                        styles.option,
-                        servicesOffered.includes(service) && styles.optionActive,
-                      ]}
-                      onPress={() => handleServiceToggle(service)}
-                    >
-                      <Text
-                        style={
-                          servicesOffered.includes(service)
-                            ? styles.optionTextActive
-                            : styles.optionText
-                        }
+                  {VALID_SERVICES[vehicleType].map((service) => {
+                    const isSelected = servicesOffered.includes(service);
+                    return (
+                      <TouchableOpacity
+                        key={service}
+                        style={[
+                          styles.pillOption,
+                          isSelected && styles.pillOptionActive,
+                        ]}
+                        onPress={() => handleServiceToggle(service)}
+                        activeOpacity={0.8}
                       >
-                        {service
-                          .split("_")
-                          .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-                          .join(" ")}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
+                        <Text
+                          style={
+                            isSelected ? styles.pillOptionTextActive : styles.pillOptionText
+                          }
+                        >
+                          {service}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
                 </View>
 
-                <View style={styles.passwordContainer}>
-                  <TextInput
-                    style={styles.passwordInput}
-                    placeholder="Password"
-                    placeholderTextColor={Colors.mutedText}
-                    secureTextEntry={!showPassword}
-                    value={password}
-                    onChangeText={setPassword}
-                  />
-                  <TouchableOpacity
-                    style={styles.eyeButton}
-                    onPress={() => setShowPassword(!showPassword)}
-                  >
-                    <Feather name={showPassword ? "eye" : "eye-off"} size={20} color={Colors.mutedText} />
-                  </TouchableOpacity>
-                </View>
+                {/* Password Input */}
+                <PremiumInput
+                  key="signup-password"
+                  icon={<Key size={20} />}
+                  placeholder="Create Password"
+                  secureTextEntry={!showPassword}
+                  value={password}
+                  onChangeText={setPassword}
+                  rightElement={
+                    <TouchableOpacity
+                      style={styles.eyeButton}
+                      onPress={() => setShowPassword(!showPassword)}
+                    >
+                      {showPassword ? (
+                        <EyeOff size={20} color={Colors.mutedText} />
+                      ) : (
+                        <Eye size={20} color={Colors.mutedText} />
+                      )}
+                    </TouchableOpacity>
+                  }
+                />
+
                 <TouchableOpacity
                   style={styles.btnPrimary}
                   onPress={handleSignup}
                   disabled={loading}
+                  activeOpacity={0.8}
                 >
                   {loading ? (
-                    <ActivityIndicator color={Colors.textOnPrimary} />
+                    <ActivityIndicator color={Colors.white} />
                   ) : (
-                    <Text style={styles.btnText}>Create Account</Text>
+                    <Text style={styles.btnText}>Register Partner Account</Text>
                   )}
                 </TouchableOpacity>
               </>
@@ -489,60 +580,117 @@ export default function CaptainAuthScreen() {
   );
 }
 
-// --- Styles (no changes) ---
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: Colors.background },
-  container: { flex: 1 },
-  scrollView: { flex: 1 },
-  scrollContent: { flexGrow: 1, justifyContent: "center", padding: Spacing.md },
+  safeArea: {
+    flex: 1,
+    backgroundColor: Colors.background,
+  },
+  container: {
+    flex: 1,
+  },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    padding: Spacing.md,
+  },
   card: {
     backgroundColor: Colors.card,
-    borderRadius: Radius.md,
+    borderRadius: Radius.lg,
     padding: Spacing.lg,
     width: "100%",
-    maxWidth: 420,
+    maxWidth: 440,
     alignSelf: "center",
     marginVertical: Spacing.lg,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    elevation: 5,
-  },
-  title: { fontSize: 28, fontWeight: "bold", color: Colors.text, textAlign: "center", marginBottom: Spacing.sm },
-  subtitle: { fontSize: 16, color: Colors.mutedText, textAlign: "center", marginBottom: Spacing.xl },
-  error: { color: Colors.danger, textAlign: "center", marginBottom: Spacing.md, fontSize: 14, fontWeight: "500" },
-  success: { color: Colors.success, textAlign: "center", marginBottom: Spacing.md, fontSize: 14, fontWeight: "500" },
-  input: {
     borderWidth: 1,
     borderColor: Colors.border,
-    borderRadius: Radius.sm,
-    padding: Spacing.md,
-    fontSize: 16,
-    marginBottom: Spacing.md,
-    backgroundColor: "#FFF",
-    color: Colors.text,
+    shadowColor: Colors.shadow,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.3,
+    shadowRadius: 16,
+    elevation: 8,
   },
-  passwordContainer: {
-    flexDirection: "row",
+  brandContainer: {
     alignItems: "center",
+    marginBottom: Spacing.xl,
+  },
+  logoBadge: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: Colors.primary,
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: Spacing.sm,
+    shadowColor: Colors.primary,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.4,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  title: {
+    fontSize: 26,
+    fontWeight: "bold",
+    color: Colors.text,
+    textAlign: "center",
+    letterSpacing: 0.5,
+  },
+  subtitle: {
+    fontSize: 15,
+    color: Colors.mutedText,
+    textAlign: "center",
+    marginTop: 4,
+    fontWeight: "500",
+  },
+  errorBanner: {
+    backgroundColor: "rgba(239, 68, 68, 0.15)",
+    borderColor: Colors.danger,
     borderWidth: 1,
-    borderColor: Colors.border,
     borderRadius: Radius.sm,
-    backgroundColor: "#FFF",
+    padding: Spacing.sm,
     marginBottom: Spacing.md,
   },
-  passwordInput: { flex: 1, padding: Spacing.md, fontSize: 16, color: Colors.text },
-  eyeButton: { padding: Spacing.md, justifyContent: "center", alignItems: "center" },
+  errorText: {
+    color: Colors.danger,
+    textAlign: "center",
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  successBanner: {
+    backgroundColor: "rgba(16, 185, 129, 0.15)",
+    borderColor: Colors.success,
+    borderWidth: 1,
+    borderRadius: Radius.sm,
+    padding: Spacing.sm,
+    marginBottom: Spacing.md,
+  },
+  successText: {
+    color: Colors.success,
+    textAlign: "center",
+    fontSize: 14,
+    fontWeight: "600",
+  },
   toggleContainer: {
     flexDirection: "row",
     marginBottom: Spacing.xl,
-    borderRadius: Radius.sm,
+    borderRadius: Radius.md,
     backgroundColor: Colors.background,
-    padding: Spacing.xs,
+    padding: 4,
+    borderWidth: 1,
+    borderColor: Colors.border,
   },
-  toggleBtn: { flex: 1, padding: Spacing.sm, alignItems: "center", borderRadius: Radius.sm },
-  toggleText: { color: Colors.mutedText, fontWeight: "600", fontSize: 14 },
+  toggleBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    alignItems: "center",
+    borderRadius: Radius.sm,
+  },
+  toggleText: {
+    color: Colors.mutedText,
+    fontWeight: "600",
+    fontSize: 14,
+  },
   activeBtn: {
     backgroundColor: Colors.primary,
     shadowColor: Colors.primary,
@@ -551,40 +699,141 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 3,
   },
-  activeText: { color: Colors.textOnPrimary, fontWeight: "700", fontSize: 14 },
-  label: { marginTop: Spacing.sm, marginBottom: Spacing.sm, fontWeight: "600", color: Colors.mutedText, fontSize: 14 },
-  optionRow: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.sm, marginBottom: Spacing.md },
-  option: {
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radius.sm,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
+  activeText: {
+    color: Colors.white,
+    fontWeight: "700",
+    fontSize: 14,
   },
-  optionActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
-  optionText: { color: Colors.mutedText, fontSize: 14, fontWeight: "500" },
-  optionTextActive: { color: Colors.textOnPrimary, fontSize: 14, fontWeight: "600" },
+  inputContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: Colors.background,
+    borderRadius: Radius.md,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    paddingHorizontal: Spacing.md,
+    marginBottom: Spacing.md,
+    height: 58,
+  },
+  inputContainerActive: {
+    borderColor: Colors.primary,
+  },
+  input: {
+    flex: 1,
+    marginLeft: Spacing.sm,
+    fontSize: 15,
+    color: Colors.text,
+    height: "100%",
+  },
+  passwordInput: {
+    flex: 1,
+    marginLeft: Spacing.sm,
+    fontSize: 15,
+    color: Colors.text,
+    height: "100%",
+  },
+  eyeButton: {
+    padding: Spacing.xs,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  label: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: Colors.mutedText,
+    marginTop: Spacing.md,
+    marginBottom: Spacing.sm,
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+  },
+  vehicleGrid: {
+    flexDirection: "row",
+    gap: Spacing.sm,
+    marginBottom: Spacing.md,
+  },
+  vehicleCard: {
+    flex: 1,
+    backgroundColor: Colors.background,
+    borderRadius: Radius.md,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    paddingVertical: Spacing.md,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  vehicleCardActive: {
+    borderColor: Colors.primary,
+    backgroundColor: Colors.primaryLight,
+  },
+  vehicleCardText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: Colors.mutedText,
+    marginTop: Spacing.xs,
+  },
+  vehicleCardTextActive: {
+    color: Colors.white,
+    fontWeight: "700",
+  },
+  optionRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: Spacing.xs,
+    marginBottom: Spacing.md,
+  },
+  pillOption: {
+    backgroundColor: Colors.background,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    borderRadius: Radius.xl,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+  },
+  pillOptionActive: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  pillOptionText: {
+    color: Colors.mutedText,
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  pillOptionTextActive: {
+    color: Colors.white,
+    fontSize: 13,
+    fontWeight: "700",
+  },
   btnPrimary: {
     backgroundColor: Colors.primary,
-    borderRadius: Radius.sm,
-    padding: Spacing.md,
+    borderRadius: Radius.md,
+    height: 56,
     alignItems: "center",
-    marginTop: Spacing.sm,
+    justifyContent: "center",
+    marginTop: Spacing.md,
     shadowColor: Colors.primary,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
-    shadowRadius: 5,
-    elevation: 6,
+    shadowRadius: 6,
+    elevation: 5,
   },
-  btnText: { color: Colors.textOnPrimary, fontWeight: "600", fontSize: 16 },
+  btnText: {
+    color: Colors.white,
+    fontWeight: "700",
+    fontSize: 16,
+  },
   btnSecondary: {
     backgroundColor: "transparent",
-    borderRadius: Radius.sm,
-    padding: Spacing.md,
+    borderRadius: Radius.md,
+    height: 52,
     alignItems: "center",
+    justifyContent: "center",
     marginVertical: Spacing.xs,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: Colors.border,
   },
-  btnSecondaryText: { color: Colors.primary, fontWeight: "600", fontSize: 16 },
+  btnSecondaryText: {
+    color: Colors.primary,
+    fontWeight: "700",
+    fontSize: 15,
+  },
 });

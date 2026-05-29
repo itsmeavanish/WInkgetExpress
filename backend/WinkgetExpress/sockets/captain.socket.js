@@ -34,6 +34,16 @@ function initCaptainSockets(io) {
     // Join captain-specific room
     socket.join(`captain_${captainId}`);
 
+    // Join vehicle-specific room
+    if (captain && captain.vehicleType) {
+      socket.join(`vehicle_${captain.vehicleType}`);
+      console.log(`Captain ${captainId} joined vehicle room: vehicle_${captain.vehicleType}`);
+    }
+
+    // Join available captains room
+    socket.join('available_captains');
+    console.log(`Captain ${captainId} joined room: available_captains`);
+
     // Update captain’s socket ID & active status
     await Captain.findByIdAndUpdate(captainId, {
       socketId: socket.id,
@@ -57,15 +67,26 @@ function initCaptainSockets(io) {
 
     // 🚘 Trip accepted
     socket.on('tripAccepted', (tripId) => {
-      io.of('/user').to(`trip_${tripId}`).emit('trip:accepted', {
-        tripId,
-        captain: {
-          id: captainId,
-          name: captain.name,
-          phone: captain.phone,
-          vehicleType: captain.vehicleType
+      const payload = {
+        ride: {
+          _id: tripId,
+          status: 'accepted',
+          captainRef: {
+            _id: captainId,
+            fullName: captain.fullName || captain.name,
+            name: captain.name,
+            phone: captain.phone,
+            vehicleType: captain.vehicleType,
+            vehicleNumber: captain.vehicleNumber,
+            driverVehiclePhotoUrl: captain.driverVehiclePhotoUrl
+          }
         }
-      });
+      };
+
+      // Notify user via root namespace
+      io.to(`ride:${tripId}`).emit('ride-accepted', payload);
+      io.to(`ride:${tripId}`).emit('ride-updated', payload);
+      console.log(`[Socket] tripAccepted: Emitted ride-accepted/updated to ride:${tripId}`);
 
       // Notify all other captains
       captainNamespace.emit('trip:cancelled', { tripId });
@@ -73,10 +94,16 @@ function initCaptainSockets(io) {
 
     // ✅ Trip completed
     socket.on('tripCompleted', (tripId) => {
-      io.of('/user').to(`trip_${tripId}`).emit('trip:completed', {
-        tripId,
-        captainId
-      });
+      const payload = {
+        ride: {
+          _id: tripId,
+          status: 'delivered'
+        }
+      };
+      
+      // Notify user via root namespace
+      io.to(`ride:${tripId}`).emit('ride-updated', payload);
+      console.log(`[Socket] tripCompleted: Emitted ride-updated to ride:${tripId}`);
     });
 
     // ✅ Handle reconnect
