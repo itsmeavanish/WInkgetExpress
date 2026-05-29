@@ -24,7 +24,7 @@ export default function VerifyOtpScreen() {
   const [canResend, setCanResend] = useState(false);
   const [activeInput, setActiveInput] = useState<number | null>(null);
 
-  const inputRefs = useRef<Array<TextInput | null>>([]);
+  const inputRefs = useRef<(TextInput | null)[]>([]);
 
   useEffect(() => {
     const timer = setInterval(() => {
