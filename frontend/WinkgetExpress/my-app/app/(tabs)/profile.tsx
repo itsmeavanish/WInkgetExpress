@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import {
+import { TouchableOpacity, TextInput,
   View,
   Text,
   StyleSheet,
@@ -318,268 +318,194 @@ export default function ProfileScreen() {
 
   if (loading) {
     return (
-      <View style={styles.loadingContainer}>
-        <LoadingSpinner />
-      </View>
-    );
-  }
-
-  // Count verified documents
-  const verifiedCount = Object.values(docUrls).filter(url => !!url).length;
-  const isFullyVerified = verifiedCount === documents.length;
-
-  return (
     <View style={styles.container}>
-      {/* Premium Header Gradient */}
-      <LinearGradient
-        colors={['#1A73E8', '#0B3C9B']} // Premium Vibrant Blue to Deep Corporate Navy
-        start={{ x: 0, y: 0 }}
-        end={{ x: 0, y: 1 }}
-        style={[styles.headerGradient, { borderBottomWidth: 0.8, borderColor: 'rgba(255,255,255,0.1)' }]}
-      >
-        <View style={styles.headerTop}>
-          <View style={styles.leftHeader}>
-            <View style={styles.eliteBadgeRow}>
-              <View style={styles.verifiedCaptainBadge}>
-                <Feather name="shield" size={10} color="#FFFFFF" />
-                <Text style={styles.verifiedCaptainText}>VERIFIED CAPTAIN</Text>
-              </View>
-              <View style={styles.goldMemberBadge}>
-                <Feather name="award" size={10} color="#FFFFFF" />
-                <Text style={styles.goldMemberText}>GOLD MEMBER</Text>
-              </View>
-            </View>
-            <Text style={[styles.title, { fontFamily: Fonts.serif, color: '#FFFFFF', fontSize: 26 }]}>
-              {profileData?.name || captain?.name || 'Captain'}
-            </Text>
-            <Text style={[styles.subtitle, { color: 'rgba(255, 255, 255, 0.7)', fontFamily: Fonts.sans }]}>Winkget Express Elite Partner</Text>
-          </View>
-          <View style={styles.rightHeader}>
-            <View style={[styles.ratingBadge, { backgroundColor: 'rgba(255, 255, 255, 0.15)', borderColor: 'rgba(255, 255, 255, 0.25)', borderWidth: 1 }]}>
-              <Feather name="star" size={12} color="#FFFFFF" fill="#FFFFFF" />
-              <Text style={[styles.ratingValue, { color: '#FFFFFF', fontFamily: Fonts.sans }]}>
-                {profileData.rating.toFixed(1)}
-              </Text>
-            </View>
-          </View>
-        </View>
-      </LinearGradient>
-
-      <ScrollView 
-        style={styles.content}
-        contentContainerStyle={styles.scrollContent}
-        onScroll={(event) => {
-          const currentScrollY = event.nativeEvent.contentOffset.y;
-          if (currentScrollY < 10) {
-            setNavbarVisible(true);
-          } else if (currentScrollY > lastScrollY.current) {
-            setNavbarVisible(false);
-          } else if (currentScrollY < lastScrollY.current) {
-            setNavbarVisible(true);
-          }
-          lastScrollY.current = currentScrollY;
-        }}
-        scrollEventThrottle={16}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Personal Information Card */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Personal Information</Text>
-          <View style={styles.card}>
-            <View style={[styles.infoRow, styles.infoRowDivider]}>
-              <View style={[styles.infoIconContainer, { backgroundColor: 'rgba(99, 102, 241, 0.12)' }]}>
-                <Feather name="user" size={20} color={THEME.primary} />
-              </View>
-              <View style={styles.infoContent}>
-                <Text style={styles.infoLabel}>Name</Text>
-                <Text style={styles.infoValue}>{profileData?.name || captain?.name || 'N/A'}</Text>
-              </View>
-            </View>
-
-            <View style={[styles.infoRow, styles.infoRowDivider]}>
-              <View style={[styles.infoIconContainer, { backgroundColor: 'rgba(245, 158, 11, 0.12)' }]}>
-                <Feather name="truck" size={20} color={THEME.orange} />
-              </View>
-              <View style={styles.infoContent}>
-                <Text style={styles.infoLabel}>Vehicle Type</Text>
-                <Text style={styles.infoValue}>{(profileData?.vehicleType || (captain as any)?.vehicleType || 'N/A')?.toUpperCase()}</Text>
-              </View>
-            </View>
-
-            <View style={[styles.infoRow, styles.infoRowDivider]}>
-              <View style={[styles.infoIconContainer, { backgroundColor: 'rgba(16, 185, 129, 0.12)' }]}>
-                <Feather name="phone" size={20} color={THEME.success} />
-              </View>
-              <View style={styles.infoContent}>
-                <Text style={styles.infoLabel}>Phone</Text>
-                <Text style={styles.infoValue}>{profileData.phone}</Text>
-              </View>
-            </View>
-
-            <View style={styles.infoRow}>
-              <View style={[styles.infoIconContainer, { backgroundColor: 'rgba(129, 140, 248, 0.12)' }]}>
-                <Feather name="map-pin" size={20} color={THEME.purple} />
-              </View>
-              <View style={styles.infoContent}>
-                <Text style={styles.infoLabel}>City</Text>
-                <Text style={styles.infoValue}>{profileData.city}</Text>
-              </View>
-            </View>
-          </View>
-        </View>
-
-        {/* Services Offered */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Services Offered</Text>
-          <View style={styles.card}>
-            <Text style={styles.servicesDescription}>
-              Toggle services to control which trips you receive. Only enabled services will appear in your trip list.
-            </Text>
-            <View style={styles.servicesList}>
-              {getValidServicesForVehicle(profileData.vehicleType || (captain as any)?.vehicleType || '').map((service) => {
-                const isEnabled = servicesOffered.includes(service);
-                return (
-                  <View key={service} style={styles.serviceItem}>
-                    <View style={styles.serviceInfo}>
-                      <Text style={styles.serviceName}>{service}</Text>
-                      <Text style={styles.serviceDesc}>{serviceDescriptions[service] || ''}</Text>
-                    </View>
-                    <Switch
-                      value={isEnabled}
-                      onValueChange={(enabled) => handleServiceToggle(service, enabled)}
-                      disabled={updatingServices}
-                      trackColor={{ 
-                        false: 'rgba(239, 68, 68, 0.2)', 
-                        true: 'rgba(16, 185, 129, 0.4)' 
-                      }}
-                      thumbColor={isEnabled ? THEME.success : THEME.danger}
-                      ios_backgroundColor={isEnabled ? 'rgba(16, 185, 129, 0.2)' : 'rgba(239, 68, 68, 0.2)'}
-                    />
-                  </View>
-                );
-              })}
-            </View>
-            {getValidServicesForVehicle(profileData.vehicleType || (captain as any)?.vehicleType || '').length === 0 && (
-              <Text style={styles.noServicesText}>No services available for your vehicle type</Text>
-            )}
-          </View>
-        </View>
-
-        {/* Document Verification */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Document Verification</Text>
-          <View style={styles.card}>
-            <View style={styles.verificationHeader}>
-              <Text style={styles.verificationLabel}>Registration Status</Text>
-              <View style={isFullyVerified ? styles.verifiedBadge : styles.pendingBadge}>
-                <Text style={isFullyVerified ? styles.verifiedText : styles.pendingText}>
-                  {isFullyVerified ? 'VERIFIED' : `${verifiedCount}/${documents.length} UPLOADED`}
-                </Text>
-              </View>
-            </View>
-            <Text style={styles.verificationMessage}>
-              {isFullyVerified 
-                ? 'Your account is fully verified. You are ready to accept trips!'
-                : 'Upload all required documents to start accepting customer orders.'
-              }
-            </Text>
-
-            <View style={styles.documentList}>
-              {documents.map((doc) => {
-                const key = doc.key as keyof typeof docUrls;
-                const url = docUrls[key];
-                const iconName = docIconMap[key] || 'file';
-                const iconColor = docColorMap[key] || THEME.textMuted; 
-                const isUploaded = !!url;
-
-                return (
-                  <View key={key} style={styles.documentItem}>
-                    <View style={[styles.docIconWrapper, { backgroundColor: iconColor + '15' }]}>
-                      <Feather name={iconName} size={18} color={iconColor} />
-                    </View>
-                    <View style={styles.documentInfo}>
-                      <Text style={styles.documentName}>{doc.name}</Text>
-                      <Text style={styles.documentDesc}>{doc.desc}</Text>
-                      {isUploaded && (
-                        <View style={styles.uploadedBadge}>
-                          <Feather name="check-circle" size={12} color={THEME.success} />
-                          <Text style={styles.uploadedText}>Verified</Text>
-                        </View>
-                      )}
-                    </View>
-                    {isUploaded ? (
-                      <Pressable style={[styles.uploadButton, styles.viewButton]} onPress={() => setPreviewUrl(url)}>
-                        <Text style={[styles.uploadText, styles.viewText]}>View</Text>
-                      </Pressable>
-                    ) : (
-                      <Pressable style={styles.uploadButton} onPress={() => pickAndUpload(key)}>
-                        <Text style={styles.uploadText}>Upload</Text>
-                      </Pressable>
-                    )}
-                  </View>
-                );
-              })}
-            </View>
-          </View>
-        </View>
-
-        {/* Support & Help Section */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Support & Help</Text>
-          <View style={styles.card}>
-            <Pressable 
-              style={({ pressed }) => [
-                styles.supportItem,
-                pressed && styles.supportItemPressed
-              ]} 
-              onPress={() => router.push('/(tabs)/help')}
-            >
-              <View style={[styles.supportIconWrapper, { backgroundColor: 'rgba(184, 134, 11, 0.12)' }]}>
-                <Feather name="help-circle" size={20} color={Colors.burnishedGold} />
-              </View>
-              <View style={styles.supportContent}>
-                <Text style={styles.supportName}>Partner Help Center</Text>
-                <Text style={styles.supportDesc}>FAQs, app guides, and 24/7 support</Text>
-              </View>
-              <Feather name="chevron-right" size={20} color={Colors.mutedText} />
-            </Pressable>
-          </View>
-        </View>
-
-        {/* Logout Button */}
-        <Pressable style={styles.logoutButton} onPress={handleLogout}>
-          <Feather name="log-out" size={18} color={THEME.danger} />
-          <Text style={styles.logoutText}>Logout Partner Account</Text>
-        </Pressable>
-
-        <Text style={styles.version}>Version 1.0.0 (Captain Dashboard)</Text>
-      </ScrollView>
-
-      {/* Image Preview Modal */}
-      <Modal visible={!!previewUrl} transparent animationType="fade" onRequestClose={() => setPreviewUrl(null)}>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <Pressable style={styles.modalClose} onPress={() => setPreviewUrl(null)}>
-              <Feather name="x" size={18} color={THEME.text} />
-            </Pressable>
-            {previewUrl && (
-              <Image source={{ uri: previewUrl }} style={styles.previewImage} resizeMode="contain" />
-            )}
-          </View>
-        </View>
-      </Modal>
-
-      {/* Custom Alert */}
       <CustomAlert
         visible={alertState.visible}
         title={alertState.title}
         message={alertState.message}
         type={alertState.type}
         buttons={alertState.buttons}
-        onClose={() => setAlertState({ ...alertState, visible: false })}
+        onClose={() => setAlertState(prev => ({ ...prev, visible: false }))}
       />
+      <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent}>
+        {/* Header */}
+        <LinearGradient
+          colors={['#0F172A', '#1D4ED8', '#2563EB']}
+          style={styles.gradientHeader}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+        >
+          <View style={styles.headerTopRow}>
+            <Text style={styles.headerTitle}>My Profile</Text>
+            <TouchableOpacity style={styles.settingsBtn}>
+              <Feather name="settings" size={20} color="#FFFFFF" />
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.profileRow}>
+            <View style={styles.avatarContainer}>
+              <View style={styles.avatarCircle}>
+                <Text style={styles.avatarText}>AK</Text>
+              </View>
+              <View style={styles.trophyBadge}>
+                <Feather name="award" size={12} color="#FFFFFF" />
+              </View>
+            </View>
+            <View style={styles.profileInfo}>
+              <View style={styles.nameRow}>
+                <Text style={styles.profileName}>{profileData.name || "Captain"}</Text>
+                <Feather name="check-circle" size={16} color="#38BDF8" />
+              </View>
+              <Text style={styles.profileStatsText}>★ {profileData.rating.toFixed(2)} · 3,284 trips</Text>
+              <View style={styles.badgesRow}>
+                <View style={styles.badgeGold}>
+                  <Text style={styles.badgeGoldText}>GOLD</Text>
+                </View>
+                <View style={styles.badgeVerified}>
+                  <Text style={styles.badgeVerifiedText}>VERIFIED</Text>
+                </View>
+              </View>
+            </View>
+          </View>
+        </LinearGradient>
+
+        {/* Profile completion */}
+        <View style={styles.completionCard}>
+          <View style={styles.completionLeft}>
+            <Text style={styles.completionLabel}>Profile completion</Text>
+            <Text style={styles.completionVal}>92%</Text>
+          </View>
+          <View style={styles.completionRight}>
+             {/* Simple visual ring for completion */}
+             <View style={styles.progressRingBg}>
+                <View style={[styles.progressRingFill, { transform: [{ rotate: '45deg' }] }]} />
+             </View>
+          </View>
+          <Text style={styles.completionSub}>Add bank details to reach 100%</Text>
+        </View>
+
+        {/* Stats row */}
+        <View style={styles.statsRow}>
+          <View style={styles.statBox}>
+            <Text style={styles.statVal}>96%</Text>
+            <Text style={styles.statLabel}>Acceptance</Text>
+          </View>
+          <View style={styles.statBox}>
+            <Text style={styles.statVal}>3,284</Text>
+            <Text style={styles.statLabel}>Trips</Text>
+          </View>
+          <View style={styles.statBox}>
+            <Text style={styles.statVal}>{profileData.rating.toFixed(2)}</Text>
+            <Text style={styles.statLabel}>Rating</Text>
+          </View>
+        </View>
+
+        {/* Achievements */}
+        <View style={styles.achievementsSection}>
+          <Text style={styles.sectionTitle}>Achievements</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.achievementsList}>
+            {[
+              { name: "1000+ trips", icon: "award", color: "#D97706" },
+              { name: "5-Star Pro", icon: "star", color: "#2563EB" },
+              { name: "Top Earner", icon: "zap", color: "#27AE60" },
+              { name: "Loyal Partner", icon: "gift", color: "#38BDF8" },
+            ].map(b => (
+              <View key={b.name} style={styles.achievementCard}>
+                <View style={[styles.achievementIconBox, { backgroundColor: b.color }]}>
+                  <Feather name={b.icon as any} size={20} color="#FFFFFF" />
+                </View>
+                <Text style={styles.achievementName}>{b.name}</Text>
+              </View>
+            ))}
+          </ScrollView>
+        </View>
+
+        {/* Sections */}
+        <View style={styles.menuSection}>
+          <TouchableOpacity style={styles.menuRow}>
+            <View style={styles.menuIconBox}>
+              <Feather name="truck" size={20} color="#2563EB" />
+            </View>
+            <View style={styles.menuTextCol}>
+              <Text style={styles.menuTitle}>Vehicle & Documents</Text>
+              <Text style={styles.menuSub}>{profileData.vehicleType || "Vehicle Info"}</Text>
+            </View>
+            <Feather name="chevron-right" size={16} color="#64748B" />
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.menuRow}>
+            <View style={styles.menuIconBox}>
+              <Feather name="credit-card" size={20} color="#2563EB" />
+            </View>
+            <View style={styles.menuTextCol}>
+              <Text style={styles.menuTitle}>Bank & Payouts</Text>
+              <Text style={styles.menuSub}>HDFC •••• 4421</Text>
+            </View>
+            <Feather name="chevron-right" size={16} color="#64748B" />
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.menuRow}>
+            <View style={styles.menuIconBox}>
+              <Feather name="star" size={20} color="#2563EB" />
+            </View>
+            <View style={styles.menuTextCol}>
+              <Text style={styles.menuTitle}>Ratings & Rewards</Text>
+              <Text style={styles.menuSub}>★ {profileData.rating.toFixed(2)} · Gold tier</Text>
+            </View>
+            <Feather name="chevron-right" size={16} color="#64748B" />
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.menuRow}>
+            <View style={styles.menuIconBox}>
+              <Feather name="bar-chart-2" size={20} color="#2563EB" />
+            </View>
+            <View style={styles.menuTextCol}>
+              <Text style={styles.menuTitle}>Analytics</Text>
+              <Text style={styles.menuSub}>View performance</Text>
+            </View>
+            <Feather name="chevron-right" size={16} color="#64748B" />
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.menuRow}>
+            <View style={styles.menuIconBox}>
+              <Feather name="map-pin" size={20} color="#2563EB" />
+            </View>
+            <View style={styles.menuTextCol}>
+              <Text style={styles.menuTitle}>Preferred zones</Text>
+              <Text style={styles.menuSub}>{profileData.city || "Bangalore"}</Text>
+            </View>
+            <Feather name="chevron-right" size={16} color="#64748B" />
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.menuRow}>
+            <View style={styles.menuIconBox}>
+              <Feather name="file-text" size={20} color="#2563EB" />
+            </View>
+            <View style={styles.menuTextCol}>
+              <Text style={styles.menuTitle}>Personal details</Text>
+              <Text style={styles.menuSub}>{profileData.phone || "Phone Info"}</Text>
+            </View>
+            <Feather name="chevron-right" size={16} color="#64748B" />
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.menuRow}>
+            <View style={styles.menuIconBox}>
+              <Feather name="settings" size={20} color="#2563EB" />
+            </View>
+            <View style={styles.menuTextCol}>
+              <Text style={styles.menuTitle}>Settings</Text>
+              <Text style={styles.menuSub}>App preferences</Text>
+            </View>
+            <Feather name="chevron-right" size={16} color="#64748B" />
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.logoutSection}>
+          <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
+            <Feather name="log-out" size={16} color="#EF4444" style={{marginRight: 8}} />
+            <Text style={styles.logoutBtnText}>Log Out</Text>
+          </TouchableOpacity>
+          <Text style={styles.versionText}>DriveSmart Captain v1.0.0</Text>
+        </View>
+      </ScrollView>
     </View>
   );
+}
+
 }
 
 const styles = StyleSheet.create({

@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import {
-  View,
+import { TouchableOpacity,   View,
   Text,
   StyleSheet,
   ScrollView,
@@ -265,256 +264,126 @@ export default function HelpScreen() {
 
   if (loading) {
     return (
-      <View style={styles.loadingContainer}>
-        <LoadingSpinner />
-      </View>
-    );
-  }
-
-  return (
     <View style={styles.container}>
-      {/* Premium Header Gradient */}
-      <LinearGradient
-        colors={['#1E1B4B', '#090D1A']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 0, y: 1 }}
-        style={styles.headerGradient}
-      >
-        <View style={styles.headerTop}>
-          <Pressable 
-            style={styles.backButton} 
-            onPress={() => router.back()}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          >
-            <Feather name="arrow-left" size={20} color={Colors.white} />
-          </Pressable>
-          <View style={styles.leftHeader}>
-            <Text style={styles.title}>Help & Support</Text>
-            <Text style={styles.subtitle}>Get 24/7 partner support</Text>
-          </View>
-          <Pressable 
-            style={styles.ticketButton}
-            onPress={() => console.log('Navigate to My Tickets')}
-          >
-            <Feather name="message-square" size={16} color={Colors.white} />
-            <Text style={styles.ticketText}>My Tickets</Text>
-          </Pressable>
-        </View>
-      </LinearGradient>
 
-      <ScrollView 
-        style={styles.scrollContainer}
-        onScroll={(event) => {
-          const currentScrollY = event.nativeEvent.contentOffset.y;
-          if (currentScrollY < 10) {
-            setNavbarVisible(true);
-          } else if (currentScrollY > lastScrollY.current) {
-            setNavbarVisible(false);
-          } else if (currentScrollY < lastScrollY.current) {
-            setNavbarVisible(true);
-          }
-          lastScrollY.current = currentScrollY;
-        }}
-        scrollEventThrottle={16}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* User Profile Card */}
-        <View style={styles.profileCard}>
-          <View style={styles.profileAvatar}>
-            {driverVehiclePhoto ? (
-              <Image 
-                source={{ uri: driverVehiclePhoto }} 
-                style={styles.profileAvatarImage}
-                resizeMode="cover"
-              />
-            ) : (
-              <View style={styles.avatarInner}>
-                <Feather name="user" size={24} color={Colors.primary} />
-              </View>
-            )}
+      <View style={styles.topBar}>
+        <View style={styles.topBarLeft}>
+          <Text style={styles.topBarTitle}>Help Center</Text>
+          <Text style={styles.topBarSubtitle}>We're here 24/7</Text>
+        </View>
+      </View>
+
+      <ScrollView style={styles.scrollContent} keyboardShouldPersistTaps="handled">
+        <LinearGradient
+          colors={['#0F172A', '#1D4ED8', '#2563EB']}
+          style={styles.heroCard}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+        >
+          <View style={styles.heroBgCircle} />
+          <Text style={styles.heroGreeting}>Hi Captain 👋</Text>
+          <Text style={styles.heroTitle}>How can we help you today?</Text>
+          <View style={styles.searchBox}>
+            <Feather name="search" size={16} color="#64748B" />
+            <TextInput
+              placeholder="Search for help"
+              placeholderTextColor="#64748B"
+              style={styles.searchInput}
+            />
           </View>
-          <View style={styles.profileContent}>
-            <Pressable onPress={() => router.push('/profile')}>
-              <Text style={styles.profileName}>{profileData?.name || captain?.name || 'Captain'}</Text>
-            </Pressable>
-            <View style={styles.profileDetailsRow}>
-              <View style={styles.profileDetailItem}>
-                <Feather name="truck" size={14} color={Colors.mutedText} />
-                <Text style={styles.profileDetails}>
-                  {(profileData?.vehicleType || 'UNKNOWN')?.toUpperCase()}
-                </Text>
+        </LinearGradient>
+
+        <View style={styles.actionTilesRow}>
+          <TouchableOpacity style={styles.actionTile} >
+            <View style={[styles.actionIconBox, { backgroundColor: '#DBEAFE' }]}>
+              <Feather name="message-circle" size={20} color="#2563EB" />
+            </View>
+            <Text style={styles.actionTileText}>Chat</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.actionTile} >
+            <View style={[styles.actionIconBox, { backgroundColor: 'rgba(39, 174, 96, 0.15)' }]}>
+              <Feather name="phone" size={20} color="#27AE60" />
+            </View>
+            <Text style={styles.actionTileText}>Call</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.actionTile} >
+            <View style={[styles.actionIconBox, { backgroundColor: 'rgba(239, 68, 68, 0.15)' }]}>
+              <Feather name="alert-triangle" size={20} color="#EF4444" />
+            </View>
+            <Text style={styles.actionTileText}>SOS</Text>
+          </TouchableOpacity>
+        </View>
+
+        <TouchableOpacity style={styles.aiBanner}>
+          <LinearGradient colors={['#2563EB', '#38BDF8']} style={styles.aiIconBox} start={{x:0, y:0}} end={{x:1, y:1}}>
+            <Feather name="message-square" size={24} color="#FFF" />
+          </LinearGradient>
+          <View style={styles.aiTextCol}>
+            <Text style={styles.aiTitle}>DriveSmart AI Assistant</Text>
+            <Text style={styles.aiSub}>Get instant answers, 24/7</Text>
+          </View>
+          <Feather name="chevron-right" size={16} color="#64748B" />
+        </TouchableOpacity>
+
+        <View style={styles.faqsSection}>
+          <Text style={styles.sectionTitle}>Quick help</Text>
+          <View style={styles.faqsCard}>
+            {[
+              "How do I withdraw my earnings?",
+              "When are weekly payouts processed?",
+              "What if a customer cancels mid-trip?",
+              "How to update my vehicle documents?",
+            ].map((f, i) => (
+              <TouchableOpacity key={i} style={[styles.faqRow, i !== 3 && styles.faqBorder]}>
+                <Text style={styles.faqText}>{f}</Text>
+                <Feather name="chevron-right" size={16} color="#64748B" />
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+
+        <View style={styles.gridSection}>
+          <TouchableOpacity style={styles.gridTile}>
+            <Feather name="users" size={20} color="#2563EB" />
+            <Text style={styles.gridTileTitle}>Captain community</Text>
+            <Text style={styles.gridTileSub}>Ask peers</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.gridTile}>
+            <Feather name="mic" size={20} color="#2563EB" />
+            <Text style={styles.gridTileTitle}>Voice support</Text>
+            <Text style={styles.gridTileSub}>Hands-free</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.gridTile}>
+            <Feather name="shield" size={20} color="#2563EB" />
+            <Text style={styles.gridTileTitle}>Safety center</Text>
+            <Text style={styles.gridTileSub}>Stay protected</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.gridTile}>
+            <Feather name="file-text" size={20} color="#2563EB" />
+            <Text style={styles.gridTileTitle}>Report issue</Text>
+            <Text style={styles.gridTileSub}>Open a ticket</Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.ticketsSection}>
+          <View style={styles.ticketsCard}>
+            <Text style={styles.ticketsHeader}>Your open tickets</Text>
+            <View style={styles.ticketItem}>
+              <View>
+                <Text style={styles.ticketTitle}>#TK-5821 · Payout delay</Text>
+                <Text style={styles.ticketSub}>Updated 2h ago</Text>
               </View>
-              <View style={styles.profileDetailItem}>
-                <Feather name="map-pin" size={14} color={Colors.mutedText} />
-                <Text style={styles.profileDetails}>
-                  {profileData?.city || 'Unknown'}
-                </Text>
-              </View>
-              <View style={styles.profileDetailItem}>
-                <Feather name="phone" size={14} color={Colors.mutedText} />
-                <Text style={styles.contactNumber}>{profileData?.phone || (captain as any)?.phone || captain?.email || 'N/A'}</Text>
+              <View style={styles.ticketBadge}>
+                <Text style={styles.ticketBadgeText}>In review</Text>
               </View>
             </View>
           </View>
         </View>
-
-        {/* Search Bar with active focus styling */}
-        <View style={[styles.searchBar, searchFocused && styles.searchBarActive]}>
-          <Feather name="search" size={20} color={searchFocused ? Colors.primary : Colors.mutedText} />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Search your queries..."
-            placeholderTextColor={Colors.mutedText}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            autoCorrect={false}
-            onFocus={() => setSearchFocused(true)}
-            onBlur={() => setSearchFocused(false)}
-          />
-        </View>
-
-        {/* FAQs Section */}
-        <View style={styles.faqsSection}>
-          <Text style={styles.faqsTitle}>Frequently Asked Questions</Text>
-          <Text style={styles.faqsSubtitle}>Find instant answers to your issues</Text>
-
-          <View style={styles.faqsList}>
-            {faqCategories
-              .filter((faq) => {
-                if (!searchQuery.trim()) return true;
-                const query = searchQuery.toLowerCase();
-                return (
-                  faq.title.toLowerCase().includes(query) ||
-                  faq.description.toLowerCase().includes(query)
-                );
-              })
-              .map((faq, index) => {
-                const iconName = faqIconMap[faq.title] || 'help-circle';
-                const iconColor = faqColorMap[faq.title] || Colors.primary;
-                return (
-                  <Pressable 
-                    key={index} 
-                    style={styles.faqCard}
-                    onPress={() => openFaqModal(faq.title)}
-                  >
-                    <View style={[styles.faqIconContainer, { backgroundColor: iconColor + '12' }]}>
-                      <Feather name={iconName} size={20} color={iconColor} />
-                    </View>
-                    <View style={styles.faqContent}>
-                      <Text style={styles.faqCardTitle}>{faq.title}</Text>
-                      <Text style={styles.faqDescription}>{faq.description}</Text>
-                    </View>
-                    <Feather name="chevron-right" size={20} color={Colors.mutedText} />
-                  </Pressable>
-                )
-              })}
-          </View>
-        </View>
       </ScrollView>
-
-      {/* FAQ Modal */}
-      <Modal
-        visible={!!selectedFaq}
-        transparent
-        animationType="none"
-        onRequestClose={closeFaqModal}
-      >
-        <Animated.View
-          style={[
-            styles.modalOverlay,
-            {
-              opacity: modalOpacity,
-            },
-          ]}
-        >
-          <Pressable style={styles.modalBackdrop} onPress={closeFaqModal} />
-          <Animated.View
-            style={[
-              styles.modalContainer,
-              {
-                transform: [{ scale: modalScale }],
-              },
-            ]}
-          >
-            {selectedFaq && faqContent[selectedFaq] && (
-              <View style={styles.modalContent}>
-                <View style={styles.modalHeader}>
-                  <View
-                    style={[
-                      styles.modalIconContainer,
-                      {
-                        backgroundColor:
-                          (faqColorMap[selectedFaq] || Colors.primary) + '12',
-                      },
-                    ]}
-                  >
-                    <Feather
-                      name={faqIconMap[selectedFaq] || 'help-circle'}
-                      size={24}
-                      color={faqColorMap[selectedFaq] || Colors.primary}
-                    />
-                  </View>
-                  <Text style={styles.modalTitle}>
-                    {faqContent[selectedFaq].title}
-                  </Text>
-                  <Pressable
-                    style={styles.modalCloseButton}
-                    onPress={closeFaqModal}
-                  >
-                    <Feather name="x" size={22} color={Colors.mutedText} />
-                  </Pressable>
-                </View>
-
-                <ScrollView
-                  style={styles.modalScrollView}
-                  showsVerticalScrollIndicator={true}
-                >
-                  <View style={styles.modalBody}>
-                    {faqContent[selectedFaq].items.map((item, idx) => {
-                      const isQuestion =
-                        item.trim() !== '' &&
-                        (idx === 0 ||
-                          faqContent[selectedFaq].items[idx - 1] === '');
-
-                      if (item.trim() === '') {
-                        return <View key={idx} style={styles.modalSpacer} />;
-                      }
-
-                      return (
-                        <Text
-                          key={idx}
-                          style={
-                            isQuestion
-                              ? styles.modalQuestion
-                              : styles.modalAnswer
-                          }
-                        >
-                          {item}
-                        </Text>
-                      );
-                    })}
-                  </View>
-                </ScrollView>
-
-                <Pressable
-                  style={[
-                    styles.modalButton,
-                    {
-                      backgroundColor:
-                        faqColorMap[selectedFaq] || Colors.primary,
-                    },
-                  ]}
-                  onPress={closeFaqModal}
-                >
-                  <Text style={styles.modalButtonText}>Got it</Text>
-                </Pressable>
-              </View>
-            )}
-          </Animated.View>
-        </Animated.View>
-      </Modal>
     </View>
   );
+}
+
 }
 
 const styles = StyleSheet.create({
@@ -824,6 +693,7 @@ const styles = StyleSheet.create({
     color: Colors.white,
 
   },
+  topBarLeft: { flex: 1 },
   topBar: {
     paddingHorizontal: 20,
     paddingTop: 60,

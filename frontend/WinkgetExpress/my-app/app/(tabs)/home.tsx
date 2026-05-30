@@ -956,469 +956,433 @@ export default function CaptainHome() {
     );
   }
 
-  return (
+return (
     <View style={styles.container}>
-      {/* 1. Full Screen Map Background */}
-      <View style={styles.mapWrapper}>
-        <Map
-          pickup={currentTrip?.pickup?.coords || mostRecentTrip?.pickup?.coords || currentLocation || { lat: 19.0760, lng: 72.8777 }}
-          drop={currentTrip?.delivery?.coords || mostRecentTrip?.delivery?.coords || currentLocation || { lat: 19.0760, lng: 72.8777 }}
-          currentLocation={currentLocation}
-          style={StyleSheet.absoluteFillObject}
-        />
-      </View>
-
-      {/* 2. Top Header Bar */}
-      <View style={styles.headerContainer}>
-        <TouchableOpacity style={styles.headerMenuBtn}>
-          <Feather name="menu" size={24} color="#121212" />
-        </TouchableOpacity>
-        
-        {/* Custom Dynamic Logo */}
-        {!isOnline ? <WingsLogo /> : <StandardLogo />}
-
-        <View style={styles.headerRightRow}>
-          <TouchableOpacity style={styles.headerIconBtn}>
-            <Feather name="bell" size={22} color="#121212" />
-            {isOnline && <View style={styles.bellYellowDot} />}
-          </TouchableOpacity>
-          {!isOnline && (
-            <TouchableOpacity style={styles.headerIconBtn}>
-              <Feather name="message-square" size={22} color="#121212" />
-            </TouchableOpacity>
-          )}
-        </View>
-      </View>
-
-      {/* 3. Online Pill Dropdown */}
-      {isOnline && (
-        <View style={styles.onlinePillContainer}>
-          <TouchableOpacity style={styles.onlinePill} onPress={() => handleOnlineToggle(false)}>
-            <View style={styles.onlineDot} />
-            <Text style={styles.onlineText}>Online</Text>
-            <Feather name="chevron-down" size={14} color="#8C8C8C" style={{ marginLeft: 4 }} />
-          </TouchableOpacity>
-        </View>
-      )}
-
-      {/* 4. Top "Daily Earnings" Card - Only when Offline */}
-      {!isOnline && (
-        <TouchableOpacity 
-          style={styles.dailyEarningsCard}
-          onPress={() => router.push("/earnings")}
-          activeOpacity={0.9}
-        >
-          <View style={styles.dailyEarningsLeft}>
-            <View style={styles.walletIconCircle}>
-              <Feather name={"wallet" as any} size={20} color="#B8860B" />
-            </View>
-            <View style={{ marginLeft: 12 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Text style={styles.dailyEarningsLabel}>Daily Earnings</Text>
-                <Feather name="info" size={12} color="#8C8C8C" style={{ marginLeft: 4 }} />
-              </View>
-              <Text style={styles.dailyEarningsVal}>₹{earnings.toFixed(0)}</Text>
-            </View>
-          </View>
-          <Feather name="chevron-right" size={20} color="#8C8C8C" />
-        </TouchableOpacity>
-      )}
-
-      {/* 5. Center Modal Card: "New Local Parcel Request" (Image 2) - when Online and has available trip */}
-      {isOnline && mostRecentTrip && !currentTrip && (
-        <View style={styles.requestCardContainer}>
-          <LinearGradient
-            colors={['#FFD700', '#B8860B']}
-            style={styles.requestCardGradientBorder}
-          >
-            <View style={styles.requestCardInner}>
-              {/* Package Icon in Center Top */}
-              <View style={styles.requestIconCircle}>
-                <Feather name="package" size={24} color="#B8860B" />
-              </View>
-
-              <Text style={styles.requestTitle}>New Local Parcel Request</Text>
-              
-              <View style={styles.timerBadge}>
-                <Feather name="clock" size={14} color="#D9381E" style={{ marginRight: 6 }} />
-                <Text style={styles.timerText}>Accept in {countdown}s</Text>
-              </View>
-
-              {/* Golden Star Spark */}
-              <View style={styles.starSparkContainer}>
-                <View style={styles.sparkLine} />
-                <Text style={styles.starSpark}>✦</Text>
-                <View style={styles.sparkLine} />
-              </View>
-
-              {/* Distance info row */}
-              <View style={styles.requestRow}>
-                <View style={styles.requestRowIconCircleBlue}>
-                  <Feather name="map-pin" size={16} color="#1A73E8" />
-                </View>
-                <View style={styles.requestRowContent}>
-                  <Text style={styles.requestRowLabel}>Distance</Text>
-                  <Text style={styles.requestRowVal}>
-                    {(() => {
-                      if (currentLocation && mostRecentTrip?.pickup?.lat && mostRecentTrip?.pickup?.lng) {
-                        const distance = calculateDistanceKm(
-                          currentLocation.lat,
-                          currentLocation.lng,
-                          mostRecentTrip.pickup.lat,
-                          mostRecentTrip.pickup.lng
-                        );
-                        return `${distance.toFixed(1)} km`;
-                      }
-                      return "2.4 km";
-                    })()}
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.requestRowDivider} />
-
-              {/* Estimated Fare row */}
-              <View style={styles.requestRow}>
-                <View style={styles.requestRowIconCircleGold}>
-                  <Text style={styles.rupeeIcon}>₹</Text>
-                </View>
-                <View style={styles.requestRowContent}>
-                  <Text style={styles.requestRowLabel}>Estimated Fare</Text>
-                  <Text style={styles.requestRowVal}>₹{mostRecentTrip.fareEstimate || mostRecentTrip.fare || 180}</Text>
-                </View>
-              </View>
-
-              {/* Buttons Decline / Accept */}
-              <View style={styles.requestButtonsRow}>
-                <TouchableOpacity 
-                  style={styles.declineButton}
-                  onPress={() => handleDeclineTrip(mostRecentTrip.id)}
-                >
-                  <Feather name="x-circle" size={18} color="#8C8C8C" style={{ marginRight: 6 }} />
-                  <Text style={styles.declineButtonText}>Decline</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity 
-                  style={styles.acceptButton}
-                  onPress={() => handleAcceptTrip(mostRecentTrip.id, mostRecentTrip)}
-                >
-                  <Feather name="check-circle" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
-                  <Text style={styles.acceptButtonText}>Accept</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </LinearGradient>
-        </View>
-      )}
-
-      {/* 6. Active Trip sheet (State D) - when trip is in progress */}
-      {currentTrip && currentTrip.status !== "pending" && (
-        <View style={styles.activeTripDrawer}>
-          <View style={styles.drawerHandle} />
-          
-          <View style={styles.activeTripHeader}>
-            <View style={styles.statusBadge}>
-              <Text style={styles.statusBadgeText}>
-                {(() => {
-                  switch(currentTrip.status) {
-                    case 'accepted': return 'SERVICE COMMITTED';
-                    case 'reached_pickup': return 'ARRIVED AT PICKUP';
-                    case 'in_transit': return 'SERVICE EN ROUTE';
-                    default: return currentTrip.status.toUpperCase().replace('_', ' ');
-                  }
-                })()}
-              </Text>
-            </View>
-            <Text style={styles.activeTripId}>ID: {currentTrip.id || "RD-0000"}</Text>
-          </View>
-
-          <View style={styles.detailsTimelineRow}>
-            <View style={styles.detailsTimelineGutter}>
-              <View style={[styles.timelineDot, { backgroundColor: '#1A73E8' }]} />
-              <View style={styles.detailsTimelineConnector} />
-              <View style={[styles.timelineDot, { backgroundColor: '#B8860B' }]} />
-            </View>
-            <View style={styles.detailsTimelineContent}>
-              <View>
-                <Text style={styles.detailsLabel}>PICKUP FROM</Text>
-                <Text style={styles.detailsText} numberOfLines={1}>
-                  {currentTrip.pickup?.address || "Pickup Location"}
-                </Text>
-              </View>
-              <View style={{ marginTop: 14 }}>
-                <Text style={styles.detailsLabel}>DELIVERY TO</Text>
-                <Text style={styles.detailsText} numberOfLines={1}>
-                  {currentTrip.delivery?.address || "Destination Address"}
-                </Text>
-              </View>
-            </View>
-          </View>
-
-          <View style={styles.drawerDivider} />
-
-          <View style={styles.activeTripMeta}>
-            <View>
-              <Text style={styles.detailsLabel}>EST. EARNINGS</Text>
-              <Text style={styles.activeTripPrice}>₹{currentTrip.fareEstimate || currentTrip.fare || 0}</Text>
-            </View>
-            <View style={styles.tripTypeBadge}>
-              <Text style={styles.tripTypeBadgeText}>
-                {(currentTrip.type || "Delivery").toUpperCase()}
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.activeTripActions}>
-            {(currentTrip.status === "accepted" || currentTrip.status === "in_transit") && (
-              <TouchableOpacity
-                style={styles.navigateBtn}
-                onPress={() => {
-                  openInGoogleMaps(currentTrip, currentTrip.status === "accepted" ? "pickup" : "destination");
-                }}
-              >
-                <Feather name="navigation" size={16} color="#1A73E8" style={{ marginRight: 8 }} />
-                <Text style={styles.navigateBtnText}>Open Navigation</Text>
-              </TouchableOpacity>
-            )}
-
-            {currentTrip.status === "accepted" && (
-              <TouchableOpacity
-                style={styles.actionBtnPrimary}
-                onPress={() => handleReachedPickup(currentTrip.id)}
-              >
-                <Text style={styles.actionBtnText}>ARRIVED AT PICKUP</Text>
-              </TouchableOpacity>
-            )}
-
-            {currentTrip.status === "reached_pickup" && (
-              <View style={styles.otpCard}>
-                <Text style={styles.otpHeading}>ENTER 4-DIGIT VERIFICATION CODE</Text>
-                <TextInput
-                  style={styles.otpEntry}
-                  value={otp}
-                  onChangeText={setOtp}
-                  keyboardType="number-pad"
-                  maxLength={4}
-                  placeholder="0 0 0 0"
-                  placeholderTextColor="#8C8C8C"
-                />
-                <TouchableOpacity
-                  style={styles.actionBtnPrimaryWidth}
-                  onPress={() => handleStartTrip(currentTrip.id)}
-                >
-                  <Text style={styles.actionBtnText}>START TRIP</Text>
-                </TouchableOpacity>
-              </View>
-            )}
-
-            {currentTrip.status === "in_transit" && (
-              <TouchableOpacity
-                style={styles.actionBtnPrimary}
-                onPress={() => handleCompleteTrip(currentTrip.id)}
-              >
-                <Text style={styles.actionBtnText}>COMPLETE TRIP</Text>
-              </TouchableOpacity>
-            )}
-
-            <TouchableOpacity
-              style={styles.dismissBtn}
-              onPress={handleCloseTripModal}
-            >
-              <Text style={styles.dismissBtnText}>MINIMIZE DRAWER</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      )}
-
-      {/* 7. Bottom Drawer Card (Offline Stats + Go Online Button) (Image 3) */}
-      {!isOnline && (
-        <View style={styles.bottomDrawerOffline}>
-          <View style={styles.drawerHandle} />
-          
-          <View style={styles.statsRowGrid}>
-            <View style={styles.statBox}>
-              <Feather name="shopping-bag" size={20} color="#1A73E8" style={{ marginBottom: 6 }} />
-              <Text style={styles.statValCompleted}>{todayTrips}</Text>
-              <Text style={styles.statLbl}>Completed</Text>
-            </View>
-            <View style={styles.statDivider} />
-            
-            <View style={styles.statBox}>
-              <Feather name={"wallet" as any} size={20} color="#27AE60" style={{ marginBottom: 6 }} />
-              <Text style={styles.statValEarnings}>₹{earnings.toFixed(0)}</Text>
-              <Text style={styles.statLbl}>Earnings</Text>
-            </View>
-            <View style={styles.statDivider} />
-
-            <View style={styles.statBox}>
-              <Feather name="star" size={20} color="#B8860B" style={{ marginBottom: 6 }} />
-              <Text style={styles.statValRating}>{rating.toFixed(1)}</Text>
-              <Text style={styles.statLbl}>Rating</Text>
-            </View>
-            <View style={styles.statDivider} />
-
-            <View style={styles.statBox}>
-              <Feather name="clock" size={20} color="#8A2BE2" style={{ marginBottom: 6 }} />
-              <Text style={styles.statValTime}>3h 45m</Text>
-              <Text style={styles.statLbl}>Online Time</Text>
-            </View>
-          </View>
-
-          <TouchableOpacity 
-            style={styles.goOnlineBigBtn} 
-            onPress={() => handleOnlineToggle(true)}
-            activeOpacity={0.9}
-          >
-            <Feather name="power" size={20} color="#FFFFFF" style={{ marginRight: 8 }} />
-            <Text style={styles.goOnlineBigBtnText}>Go Online</Text>
-          </TouchableOpacity>
-        </View>
-      )}
-
-      {/* 8. Finding Trips Radar / Scanning State (when Online, no active offer and showJobBoard is false/no drafts) */}
-      {isOnline && !activeOffer && !currentTrip && (!showJobBoard || draftTrips.length === 0) && (
-        <View style={styles.bottomDrawerOnline}>
-          <View style={styles.drawerHandle} />
-          
-          <View style={styles.radarContainer}>
-            <Animated.View 
-              style={[
-                styles.radarRing, 
-                { 
-                  transform: [{ scale: radarScale }], 
-                  opacity: radarOpacity,
-                  backgroundColor: 'rgba(26, 115, 232, 0.15)',
-                  borderColor: '#1A73E8' 
-                }
-              ]} 
-            />
-            <View style={[styles.radarCenter, { backgroundColor: '#1A73E8' }]}>
-              <Feather name="navigation" size={20} color="#FFFFFF" />
-            </View>
-          </View>
-
-          <Text style={styles.radarTitle}>Finding trips...</Text>
-          <Text style={styles.radarSubtitle}>Scanning for transport or parcel requests in {city || "your area"}</Text>
-        </View>
-      )}
-
-      {/* 8.5 Available Draft Trips Job Board */}
-      {isOnline && !activeOffer && !currentTrip && showJobBoard && draftTrips.length > 0 && (
-        <View style={styles.bottomDrawerJobBoard}>
-          <View style={styles.drawerHandle} />
-          
-          <View style={styles.jobBoardHeader}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Feather name="list" size={18} color="#1A73E8" />
-              <Text style={styles.jobBoardTitle}>Available Jobs</Text>
-            </View>
-            <View style={styles.jobCountBadge}>
-              <Text style={styles.jobCountText}>{draftTrips.length} drafts</Text>
-            </View>
-          </View>
-          
-          <ScrollView 
-            style={styles.jobBoardList}
-            showsVerticalScrollIndicator={false}
-            nestedScrollEnabled={true}
-          >
-            {draftTrips.map((trip) => (
-              <TouchableOpacity 
-                key={trip.id} 
-                style={styles.jobCard}
-                onPress={() => handleSelectDraftTrip(trip)}
-                activeOpacity={0.8}
-              >
-                <View style={styles.jobCardLeft}>
-                  <View style={styles.jobIconCircle}>
-                    <Feather name="package" size={16} color="#B8860B" />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.jobDistanceText}>
-                      {(() => {
-                        if (currentLocation && trip?.pickup?.lat && trip?.pickup?.lng) {
-                          const distance = calculateDistanceKm(
-                            currentLocation.lat,
-                            currentLocation.lng,
-                            trip.pickup.lat,
-                            trip.pickup.lng
-                          );
-                          return `${distance.toFixed(1)} km away`;
-                        }
-                        return "Nearby request";
-                      })()}
-                    </Text>
-                    <Text style={styles.jobAddressText} numberOfLines={1}>
-                      {trip.pickup?.address || "Pickup location"}
-                    </Text>
-                  </View>
-                </View>
-                
-                <View style={styles.jobCardRight}>
-                  <Text style={styles.jobFareText}>₹{trip.fareEstimate || trip.fare || 180}</Text>
-                  <View style={styles.jobViewBtn}>
-                    <Text style={styles.jobViewBtnText}>View</Text>
-                    <Feather name="chevron-right" size={12} color="#FFFFFF" />
-                  </View>
-                </View>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-        </View>
-      )}
-
-      {/* 9. Floating Centering Compass Button */}
-      <TouchableOpacity 
-        style={[
-          styles.compassButton, 
-          { 
-            bottom: (() => {
-              if (!isOnline) return 190;
-              if (currentTrip) return 260;
-              if (activeOffer) return 100;
-              if (showJobBoard && draftTrips.length > 0) return 300;
-              return 250;
-            })()
-          }
-        ]}
-        onPress={onRefresh}
-      >
-        <Feather name="compass" size={22} color="#121212" />
-      </TouchableOpacity>
-
-      {/* 10. Bottom Floating Driver Profile Card (Image 2) - Only when Online */}
-      {isOnline && (
-        <View style={styles.driverProfileCard}>
-          <View style={styles.driverAvatarContainer}>
-            {driverVehiclePhoto ? (
-              <Image source={{ uri: driverVehiclePhoto }} style={styles.driverAvatar} />
-            ) : (
-              <View style={[styles.driverAvatar, { justifyContent: 'center', alignItems: 'center', backgroundColor: '#F0F0F0' }]}>
-                <Feather name="user" size={20} color="#8C8C8C" />
-              </View>
-            )}
-            <View style={styles.driverActiveDot} />
-          </View>
-          <View style={styles.driverInfoContainer}>
-            <Text style={styles.driverName}>{captain?.name || "Vikram Singh"}</Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
-              <Feather name="star" size={12} color="#B8860B" fill="#B8860B" />
-              <Text style={styles.driverRatingText}> {rating.toFixed(1)} ({todayTrips * 32 + 128} trips)</Text>
-            </View>
-            <Text style={styles.driverPlateText}>{(captain as any)?.vehicleNumber || "KA03AB1234"}</Text>
-          </View>
-        </View>
-      )}
-
-      {/* Custom Alert */}
       <CustomAlert
         visible={alertState.visible}
         title={alertState.title}
         message={alertState.message}
         type={alertState.type}
         buttons={alertState.buttons}
-        onClose={() => setAlertState({ ...alertState, visible: false })}
+        onClose={() => setAlertState(prev => ({ ...prev, visible: false }))}
       />
+      <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent}>
+        {/* Header */}
+        <LinearGradient
+          colors={['#0F172A', '#1D4ED8', '#2563EB']}
+          style={styles.gradientHeader}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+        >
+          <View style={styles.headerTopRow}>
+            <TouchableOpacity
+              style={styles.profileBtn}
+              onPress={() => router.push("/profile")}
+            >
+              <View style={styles.avatarCircle}>
+                <Text style={styles.avatarText}>AK</Text>
+              </View>
+              <View>
+                <Text style={styles.greetingText}>Good Morning 👋</Text>
+                <Text style={styles.captainNameText}>{captain?.name || "Captain"}</Text>
+              </View>
+            </TouchableOpacity>
+
+            <View style={styles.headerActions}>
+              <View style={[styles.statusBadgeSmall, isOnline ? styles.statusOnline : styles.statusOffline]}>
+                <View style={[styles.statusDotSmall, isOnline ? styles.statusDotOnline : styles.statusDotOffline]} />
+                <Text style={[styles.statusTextSmall, isOnline ? styles.statusTextOnline : styles.statusTextOffline]}>
+                  {isOnline ? "Online" : "Offline"}
+                </Text>
+              </View>
+              <TouchableOpacity style={styles.notificationBtn} onPress={() => router.push("/notifications")}>
+                <Feather name="bell" size={20} color="#FFFFFF" />
+                <View style={styles.notificationDot} />
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {/* Wallet card */}
+          <TouchableOpacity
+            style={styles.walletCard}
+            onPress={() => router.push("/wallet")}
+          >
+            <View style={styles.walletLeft}>
+              <View style={styles.walletIconBox}>
+                <Feather name="briefcase" size={20} color="#38BDF8" />
+              </View>
+              <View style={{ marginLeft: 12 }}>
+                <Text style={styles.walletLabel}>Wallet balance</Text>
+                <Text style={styles.walletBalance}>₹{earnings.toLocaleString("en-IN")}</Text>
+              </View>
+            </View>
+            <View style={styles.cashoutBtn}>
+              <Text style={styles.cashoutBtnText}>Cashout</Text>
+            </View>
+          </TouchableOpacity>
+        </LinearGradient>
+
+        {/* Hero earnings card */}
+        <View style={styles.heroEarningsCard}>
+          <View style={styles.heroEarningsTop}>
+            <View>
+              <Text style={styles.heroEarningsLabel}>Today's earnings</Text>
+              <Text style={styles.heroEarningsVal}>₹{earnings.toLocaleString("en-IN")}</Text>
+            </View>
+            <TouchableOpacity style={styles.detailsBtn} onPress={() => router.push("/earnings")}>
+              <Text style={styles.detailsBtnText}>Details</Text>
+              <Feather name="chevron-right" size={14} color="#2563EB" />
+            </TouchableOpacity>
+          </View>
+          <View style={styles.heroStatsRow}>
+            <View style={styles.statBox}>
+              <Text style={styles.statVal}>{todayTrips}</Text>
+              <Text style={styles.statLabel}>Rides</Text>
+            </View>
+            <View style={styles.statBox}>
+              <Text style={styles.statVal}>6.4h</Text>
+              <Text style={styles.statLabel}>Online</Text>
+            </View>
+            <View style={styles.statBox}>
+              <Text style={styles.statVal}>₹{(2500 - earnings).toLocaleString("en-IN")}</Text>
+              <Text style={styles.statLabel}>To target</Text>
+            </View>
+          </View>
+          <View style={styles.targetProgressContainer}>
+            <View style={styles.targetProgressLabels}>
+              <Text style={styles.targetLabel}>Daily target progress</Text>
+              <Text style={styles.targetPct}>72%</Text>
+            </View>
+            <View style={styles.progressBarBg}>
+              <LinearGradient colors={['#2563EB', '#1D4ED8']} style={[styles.progressBarFill, { width: '72%' }]} />
+            </View>
+          </View>
+        </View>
+
+        {/* GO ONLINE CTA */}
+        <View style={styles.ctaContainer}>
+          {!isOnline ? (
+            <TouchableOpacity style={styles.goOnlineBtn} onPress={() => handleOnlineToggle(true)}>
+              <LinearGradient colors={['#2563EB', '#1D4ED8']} style={styles.goOnlineGradient}>
+                <Text style={styles.goOnlineText}>GO ONLINE</Text>
+              </LinearGradient>
+            </TouchableOpacity>
+          ) : (
+            <View style={styles.onlineMapCard}>
+              <View style={styles.onlineMapArea}>
+                <Map
+                  pickup={currentTrip?.pickup?.coords || activeOffer?.pickup?.coords || currentLocation || { lat: 19.0760, lng: 72.8777 }}
+                  drop={currentTrip?.delivery?.coords || activeOffer?.delivery?.coords || currentLocation || { lat: 19.0760, lng: 72.8777 }}
+                  currentLocation={currentLocation}
+                  style={StyleSheet.absoluteFillObject}
+                />
+                {/* Simplified Radar Overlay */}
+                <View style={styles.radarOverlay}>
+                  <View style={styles.radarCenterCircle}>
+                    <Feather name="navigation" size={24} color="#FFF" style={{transform: [{rotate: '45deg'}]}}/>
+                  </View>
+                </View>
+              </View>
+              <View style={styles.onlineMapFooter}>
+                <View>
+                  <Text style={styles.onlineMapFooterTitle}>Finding trips nearby…</Text>
+                  <Text style={styles.onlineMapFooterSub}>3 captains online in your area</Text>
+                </View>
+                <View style={styles.onlineActionsRow}>
+                  <TouchableOpacity style={styles.simulateBtn} onPress={() => {
+                      if (draftTrips.length > 0) {
+                        setActiveOffer(draftTrips[0]);
+                        setCountdown(30);
+                      }
+                  }}>
+                    <Text style={styles.simulateBtnText}>Simulate</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={styles.goOfflineBtn} onPress={() => handleOnlineToggle(false)}>
+                    <Text style={styles.goOfflineBtnText}>Go Offline</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </View>
+          )}
+        </View>
+
+        {/* Center Modal Card: "New Local Parcel Request" - when Online and has available trip */}
+        {isOnline && mostRecentTrip && !currentTrip && (
+          <View style={styles.requestModalOverlay}>
+            <View style={styles.requestModalCard}>
+              <View style={styles.requestModalHeader}>
+                <View style={styles.surgeBadge}>
+                  <Text style={styles.surgeBadgeText}>🔥 Surge 1.4x</Text>
+                </View>
+                <TouchableOpacity style={styles.closeBtn} onPress={() => handleDeclineTrip(mostRecentTrip.id)}>
+                  <Feather name="x" size={16} color="#121212" />
+                </TouchableOpacity>
+              </View>
+              
+              <View style={styles.requestModalUserRow}>
+                <View style={styles.requestModalUserLeft}>
+                  <View style={styles.userAvatarCircle}>
+                    <Text style={styles.userAvatarText}>AR</Text>
+                  </View>
+                  <View>
+                    <Text style={styles.userNameText}>Ananya R.</Text>
+                    <Text style={styles.userRatingText}>★ 4.8 · UPI</Text>
+                  </View>
+                </View>
+                <View style={styles.requestModalFare}>
+                  <Text style={styles.fareLabel}>Fare</Text>
+                  <Text style={styles.fareAmount}>₹{mostRecentTrip.fareEstimate || mostRecentTrip.fare || 142}</Text>
+                </View>
+              </View>
+
+              <View style={styles.requestModalLocations}>
+                <View style={styles.locationTimeline}>
+                  <View style={styles.locationDotPickup} />
+                  <View style={styles.locationLine} />
+                  <View style={styles.locationDotDrop} />
+                </View>
+                <View style={styles.locationTexts}>
+                  <View style={styles.locationItem}>
+                    <Text style={styles.locationLabel}>Pickup</Text>
+                    <Text style={styles.locationValue} numberOfLines={1}>{mostRecentTrip.pickup?.address || "Pickup Location"}</Text>
+                  </View>
+                  <View style={styles.locationItem}>
+                    <Text style={styles.locationLabel}>Drop</Text>
+                    <Text style={styles.locationValue} numberOfLines={1}>{mostRecentTrip.delivery?.address || "Drop Location"}</Text>
+                  </View>
+                </View>
+              </View>
+
+              <View style={styles.requestModalStats}>
+                <View style={styles.requestModalStatBox}>
+                  <Text style={styles.requestModalStatVal}>
+                    {(() => {
+                      if (currentLocation && mostRecentTrip?.pickup?.lat && mostRecentTrip?.pickup?.lng) {
+                        return calculateDistanceKm(currentLocation.lat, currentLocation.lng, mostRecentTrip.pickup.lat, mostRecentTrip.pickup.lng).toFixed(1) + " km";
+                      }
+                      return "4.6 km";
+                    })()}
+                  </Text>
+                  <Text style={styles.requestModalStatLabel}>Distance</Text>
+                </View>
+                <View style={styles.requestModalStatBox}>
+                  <Text style={styles.requestModalStatVal}>14 min</Text>
+                  <Text style={styles.requestModalStatLabel}>ETA</Text>
+                </View>
+                <View style={styles.requestModalStatBox}>
+                  <Text style={styles.requestModalStatVal}>{mostRecentTrip.type || "Bike"}</Text>
+                  <Text style={styles.requestModalStatLabel}>Type</Text>
+                </View>
+              </View>
+
+              <View style={styles.requestModalActions}>
+                <TouchableOpacity style={styles.requestModalDeclineBtn} onPress={() => handleDeclineTrip(mostRecentTrip.id)}>
+                  <Text style={styles.requestModalDeclineText}>Decline</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.requestModalAcceptBtn} onPress={() => handleAcceptTrip(mostRecentTrip.id, mostRecentTrip)}>
+                  <LinearGradient colors={['#2563EB', '#1D4ED8']} style={styles.requestModalAcceptGradient}>
+                    <Text style={styles.requestModalAcceptText}>Accept · ₹{mostRecentTrip.fareEstimate || mostRecentTrip.fare || 142}</Text>
+                  </LinearGradient>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        )}
+
+        {/* Active Trip sheet - when trip is in progress */}
+        {currentTrip && currentTrip.status !== "pending" && (
+          <View style={styles.activeTripDrawer}>
+            <View style={styles.drawerHandle} />
+
+            <View style={styles.activeTripHeader}>
+              <View style={styles.statusBadge}>
+                <Text style={styles.statusBadgeText}>
+                  {(() => {
+                    switch(currentTrip.status) {
+                      case 'accepted': return 'SERVICE COMMITTED';
+                      case 'reached_pickup': return 'ARRIVED AT PICKUP';
+                      case 'in_transit': return 'SERVICE EN ROUTE';
+                      default: return currentTrip.status.toUpperCase().replace('_', ' ');
+                    }
+                  })()}
+                </Text>
+              </View>
+              <Text style={styles.activeTripId}>ID: {currentTrip.id || "RD-0000"}</Text>
+            </View>
+
+            <View style={styles.detailsTimelineRow}>
+              <View style={styles.detailsTimelineGutter}>
+                <View style={[styles.timelineDot, { backgroundColor: '#1A73E8' }]} />
+                <View style={styles.detailsTimelineConnector} />
+                <View style={[styles.timelineDot, { backgroundColor: '#B8860B' }]} />
+              </View>
+              <View style={styles.detailsTimelineContent}>
+                <View>
+                  <Text style={styles.detailsLabel}>PICKUP FROM</Text>
+                  <Text style={styles.detailsText} numberOfLines={1}>
+                    {currentTrip.pickup?.address || "Pickup Location"}
+                  </Text>
+                </View>
+                <View style={{ marginTop: 14 }}>
+                  <Text style={styles.detailsLabel}>DELIVERY TO</Text>
+                  <Text style={styles.detailsText} numberOfLines={1}>
+                    {currentTrip.delivery?.address || "Destination Address"}
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            <View style={styles.drawerDivider} />
+
+            <View style={styles.activeTripMeta}>
+              <View>
+                <Text style={styles.detailsLabel}>EST. EARNINGS</Text>
+                <Text style={styles.activeTripPrice}>₹{currentTrip.fareEstimate || currentTrip.fare || 0}</Text>
+              </View>
+              <View style={styles.tripTypeBadge}>
+                <Text style={styles.tripTypeBadgeText}>
+                  {(currentTrip.type || "Delivery").toUpperCase()}
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.activeTripActions}>
+              {(currentTrip.status === "accepted" || currentTrip.status === "in_transit") && (
+                <TouchableOpacity
+                  style={styles.navigateBtn}
+                  onPress={() => {
+                    openInGoogleMaps(currentTrip, currentTrip.status === "accepted" ? "pickup" : "destination");
+                  }}
+                >
+                  <Feather name="navigation" size={16} color="#1A73E8" style={{ marginRight: 8 }} />
+                  <Text style={styles.navigateBtnText}>Open Navigation</Text>
+                </TouchableOpacity>
+              )}
+
+              {currentTrip.status === "accepted" && (
+                <TouchableOpacity
+                  style={styles.actionBtnPrimary}
+                  onPress={() => handleReachedPickup(currentTrip.id)}
+                >
+                  <Text style={styles.actionBtnText}>ARRIVED AT PICKUP</Text>
+                </TouchableOpacity>
+              )}
+
+              {currentTrip.status === "reached_pickup" && (
+                <View style={styles.otpCard}>
+                  <Text style={styles.otpHeading}>ENTER 4-DIGIT VERIFICATION CODE</Text>
+                  <TextInput
+                    style={styles.otpEntry}
+                    value={otp}
+                    onChangeText={setOtp}
+                    keyboardType="number-pad"
+                    maxLength={4}
+                    placeholder="0000"
+                    placeholderTextColor="#EAEAEA"
+                  />
+                  <TouchableOpacity
+                    style={[styles.actionBtnPrimaryWidth, { opacity: otp.length === 4 ? 1 : 0.6 }]}
+                    onPress={() => otp.length === 4 && handleStartTrip(currentTrip.id)}
+                    disabled={otp.length !== 4}
+                  >
+                    <Text style={styles.actionBtnText}>START TRIP</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+
+              {currentTrip.status === "in_transit" && (
+                <TouchableOpacity
+                  style={styles.actionBtnPrimary}
+                  onPress={() => handleCompleteTrip(currentTrip.id)}
+                >
+                  <Text style={styles.actionBtnText}>COMPLETE TRIP</Text>
+                </TouchableOpacity>
+              )}
+
+              {currentTrip.status === "reached_destination" && (
+                <View style={styles.otpCard}>
+                  <Text style={styles.otpHeading}>ENTER 4-DIGIT DELIVERY CODE</Text>
+                  <TextInput
+                    style={styles.otpEntry}
+                    value={otp}
+                    onChangeText={setOtp}
+                    keyboardType="number-pad"
+                    maxLength={4}
+                    placeholder="0000"
+                    placeholderTextColor="#EAEAEA"
+                  />
+                  <TouchableOpacity
+                    style={[styles.actionBtnPrimaryWidth, { opacity: otp.length === 4 ? 1 : 0.6 }]}
+                    onPress={() => otp.length === 4 && handleCompleteTrip(currentTrip.id)}
+                    disabled={otp.length !== 4}
+                  >
+                    <Text style={styles.actionBtnText}>COMPLETE TRIP</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+            </View>
+          </View>
+        )}
+
+        {/* Quick widgets */}
+        <View style={styles.widgetsGrid}>
+          <View style={styles.widgetCard}>
+            <Feather name="droplet" size={16} color="#B8860B" />
+            <Text style={styles.widgetLabel}>Petrol</Text>
+            <Text style={styles.widgetVal}>₹104.8</Text>
+          </View>
+          <View style={styles.widgetCard}>
+            <Feather name="sun" size={16} color="#38BDF8" />
+            <Text style={styles.widgetLabel}>Weather</Text>
+            <Text style={styles.widgetVal}>28°C</Text>
+          </View>
+          <View style={styles.widgetCard}>
+            <Feather name="zap" size={16} color="#2563EB" />
+            <Text style={styles.widgetLabel}>Peak</Text>
+            <Text style={styles.widgetVal}>1.6x</Text>
+          </View>
+        </View>
+
+        {/* Incentive banner */}
+        <View style={styles.incentiveBanner}>
+          <LinearGradient colors={['#2563EB', '#38BDF8']} style={styles.incentiveGradient} start={{x:0, y:0}} end={{x:1, y:1}}>
+            <Text style={styles.incentiveLabel}>Weekly Incentive</Text>
+            <Text style={styles.incentiveTitle}>Earn ₹3,000 bonus</Text>
+            <Text style={styles.incentiveSub}>Complete 80 trips this week — 56/80 done</Text>
+            <View style={styles.incentiveProgressBg}>
+              <View style={[styles.incentiveProgressFill, { width: '70%' }]} />
+            </View>
+          </LinearGradient>
+        </View>
+
+        {/* Hotspots */}
+        <View style={styles.hotspotsContainer}>
+          <View style={styles.hotspotsHeader}>
+            <Text style={styles.hotspotsTitle}>Hotspots nearby</Text>
+            <Text style={styles.hotspotsZone}>Koramangala</Text>
+          </View>
+          
+          {[
+            { name: "Koramangala", rides: 24, surge: 1.4 },
+            { name: "HSR Layout", rides: 18, surge: 1.2 }
+          ].map(h => (
+            <View key={h.name} style={styles.hotspotCard}>
+              <View style={styles.hotspotLeft}>
+                <View style={styles.hotspotIconBox}>
+                  <Feather name="map-pin" size={18} color="#2563EB" />
+                </View>
+                <View>
+                  <Text style={styles.hotspotName}>{h.name}</Text>
+                  <Text style={styles.hotspotRides}>{h.rides} active requests</Text>
+                </View>
+              </View>
+              <View style={styles.hotspotSurgeBadge}>
+                <Text style={styles.hotspotSurgeText}>🔥 {h.surge}x</Text>
+              </View>
+            </View>
+          ))}
+        </View>
+      </ScrollView>
     </View>
   );
 }
@@ -2910,6 +2874,5 @@ const styles = StyleSheet.create({
     color: '#FFF',
     fontSize: 14,
     fontWeight: '600',
-  }
-
+  },
 });
