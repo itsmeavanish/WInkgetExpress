@@ -375,243 +375,113 @@ export default function EarningsScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Premium Header Gradient matching Profile screen */}
-      <LinearGradient
-        colors={['#1A73E8', '#0B3C9B']} // Premium Vibrant Blue to Deep Corporate Navy
-        start={{ x: 0, y: 0 }}
-        end={{ x: 0, y: 1 }}
-        style={styles.headerGradient}
-      >
-        <View style={styles.headerTop}>
-          <View style={styles.leftHeader}>
-            <View style={styles.eliteBadgeRow}>
-              <View style={styles.verifiedCaptainBadge}>
-                <Feather name="shield" size={10} color="#FFFFFF" />
-                <Text style={styles.verifiedCaptainText}>VERIFIED CAPTAIN</Text>
-              </View>
-              <View style={styles.goldMemberBadge}>
-                <Feather name="award" size={10} color="#FFFFFF" />
-                <Text style={styles.goldMemberText}>GOLD MEMBER</Text>
-              </View>
+      <View style={styles.topBar}>
+        <View style={styles.topBarLeft}>
+          <Text style={styles.topBarTitle}>Earnings</Text>
+          <Text style={styles.topBarSubtitle}>Insights & payouts</Text>
+        </View>
+      </View>
+
+      <ScrollView style={styles.scrollContent} refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={fetchDashboardData} />}>
+        {/* Total Earnings Card */}
+        <LinearGradient
+          colors={['#0F172A', '#1D4ED8', '#2563EB']}
+          style={styles.totalEarningsCard}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+        >
+          <Svg viewBox="0 0 300 100" style={styles.cardBgGraphic}>
+            <Path d="M 0 70 Q 60 20 120 50 T 300 30" stroke="#38BDF8" strokeWidth="2" fill="none" opacity="0.2" />
+          </Svg>
+          <Text style={styles.totalEarningsLabel}>Total earnings · {filterPeriod}</Text>
+          <Text style={styles.totalEarningsVal}>₹{earnings[filterPeriod].toLocaleString('en-IN')}</Text>
+          <View style={styles.totalEarningsStats}>
+            <View style={styles.trendBadge}>
+              <TrendingUp size={14} color="#27AE60" />
+              <Text style={styles.trendText}>+18.2% vs last week</Text>
             </View>
-            <Text style={styles.profileName}>
-              {captain?.name || "Captain Rajesh"}
-            </Text>
-            <Text style={styles.profileSubtitle}>Winkget Express Elite Partner</Text>
+            <Text style={styles.tripsCountText}>· {trips.length} trips</Text>
           </View>
-          <View style={styles.rightHeader}>
-            <View style={styles.ratingBadge}>
-              <Feather name="star" size={12} color="#FFFFFF" fill="#FFFFFF" />
-              <Text style={styles.ratingValue}>
-                4.9
+        </LinearGradient>
+
+        {/* Tabs */}
+        <View style={styles.tabsContainer}>
+          {(['today', 'week', 'month', 'year'] as Period[]).map((p) => (
+            <TouchableOpacity
+              key={p}
+              onPress={() => setFilterPeriod(p)}
+              style={[styles.tabBtn, filterPeriod === p && styles.tabBtnActive]}
+            >
+              <Text style={[styles.tabBtnText, filterPeriod === p && styles.tabBtnTextActive]}>
+                {p.charAt(0).toUpperCase() + p.slice(1)}
               </Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Stats Grid inside the Header for integrated elegant look */}
-        <View style={styles.statGridHeader}>
-          <Pressable style={styles.statGridItem} onPress={() => setFilterPeriod('total')}>
-            <Text style={styles.statGridLabelHeader}>Total Earnings</Text>
-            <Text style={styles.statGridValBlue}>
-              ₹ {(earnings.total > 0 ? earnings.total : 48750).toLocaleString('en-IN')}
-            </Text>
-          </Pressable>
-          <View style={styles.verticalDividerHeader} />
-
-          <View style={styles.statGridItem}>
-            <Text style={styles.statGridLabelHeader}>Trips Completed</Text>
-            <Text style={styles.statGridValHeader}>{trips.length > 0 ? trips.length : 342}</Text>
-          </View>
-          <View style={styles.verticalDividerHeader} />
-
-          <View style={styles.statGridItem}>
-            <Text style={styles.statGridLabelHeader}>Rating</Text>
-            <Text style={styles.statGridValHeader}>4.9</Text>
-          </View>
-        </View>
-      </LinearGradient>
-
-      <ScrollView
-        style={styles.scrollContainer}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={onRefresh}
-            colors={['#1A73E8']}
-            tintColor="#1A73E8"
-            progressBackgroundColor="#FFFFFF"
-          />
-        }
-        onScroll={(event) => {
-          const currentScrollY = event.nativeEvent.contentOffset.y;
-          if (currentScrollY < 10) {
-            setNavbarVisible(true);
-          } else if (currentScrollY > lastScrollY.current) {
-            setNavbarVisible(false);
-          } else if (currentScrollY < lastScrollY.current) {
-            setNavbarVisible(true);
-          }
-          lastScrollY.current = currentScrollY;
-        }}
-        scrollEventThrottle={16}
-      >
-
-        {/* 3. Weekly Earnings Card */}
-        <View style={styles.weeklyEarningsCard}>
-          <View style={styles.weeklyEarningsHeader}>
-            <Text style={styles.weeklyEarningsTitle}>Weekly Earnings</Text>
-            <TouchableOpacity style={styles.dropdownButton}>
-              <Text style={styles.dropdownText}>This Week</Text>
-              <ChevronDown size={14} color="#8C8C8C" style={{ marginLeft: 4 }} />
             </TouchableOpacity>
-          </View>
-
-          {/* Bar Chart Container */}
-          <View style={styles.chartContainer}>
-            {/* Y-Axis labels */}
-            <View style={styles.yAxisContainer}>
-              <Text style={styles.yAxisLabel}>₹8K</Text>
-              <Text style={styles.yAxisLabel}>₹6K</Text>
-              <Text style={styles.yAxisLabel}>₹4K</Text>
-              <Text style={styles.yAxisLabel}>₹2K</Text>
-              <Text style={styles.yAxisLabel}>₹0</Text>
-            </View>
-
-            {/* Chart Area with Gridlines and Bars */}
-            <View style={styles.chartArea}>
-              {/* Gridlines */}
-              <View style={styles.gridLinesContainer}>
-                <View style={styles.gridLineDashed} />
-                <View style={styles.gridLineDashed} />
-                <View style={styles.gridLineDashed} />
-                <View style={styles.gridLineDashed} />
-                <View style={styles.gridLineSolid} />
-              </View>
-
-              {/* Columns containing bar fills and X-Axis labels */}
-              <View style={styles.barsContainer}>
-                {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day, idx) => {
-                  const val = weeklyDailyEarnings[idx];
-                  const maxVal = 8000;
-                  const pct = Math.min((val / maxVal) * 100, 100);
-
-                  return (
-                    <View key={idx} style={styles.chartColumn}>
-                      <Text style={styles.barTopValText}>
-                        ₹{val >= 1000 ? (val / 1000).toFixed(0) + 'k' : val}
-                      </Text>
-                      <View style={styles.barTrack}>
-                        <View style={[styles.barFillBlue, { height: `${pct}%` }]} />
-                      </View>
-                      <Text style={styles.xAxisLabel}>{day}</Text>
-                    </View>
-                  );
-                })}
-              </View>
-            </View>
-          </View>
-
-          {/* Bottom Card Summary */}
-          <View style={styles.earningsSummaryBox}>
-            <View style={styles.summaryLeft}>
-              <View style={styles.blueBarChartIconBg}>
-                <Feather name="bar-chart-2" size={16} color="#1A73E8" />
-              </View>
-              <View style={{ marginLeft: 8 }}>
-                <Text style={styles.summaryLabel}>Total Earnings</Text>
-                <Text style={styles.summaryVal}>₹ 48,750</Text>
-              </View>
-            </View>
-
-            <View style={styles.summaryRight}>
-              <View style={{ marginRight: 8, alignItems: 'flex-end' }}>
-                <Text style={styles.summaryLabel}>Average per Day</Text>
-                <Text style={styles.summaryVal}>₹ 6,964</Text>
-              </View>
-              <View style={styles.blueCircleArrowBg}>
-                <Feather name="trending-up" size={14} color="#FFFFFF" />
-              </View>
-            </View>
-          </View>
-        </View>
-
-        {/* 4. Recent Trips Section */}
-        <View style={styles.recentTripsHeader}>
-          <Text style={styles.recentTripsTitle}>Recent Trips</Text>
-          <TouchableOpacity onPress={() => setFilterPeriod('total')}>
-            <Text style={styles.viewAllLink}>View All {' >'}</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Recent Trips List */}
-        <View style={styles.tripsListContainer}>
-          {(filteredTrips.length > 0 ? filteredTrips.slice(0, 3) : [
-            {
-              _id: 'mock1',
-              createdAt: new Date().toISOString(),
-              fare: 620,
-              pickupLocation: { address: 'Connaught Place, New Delhi' },
-              dropoffLocation: { address: 'Noida Sector 62, Uttar Pradesh' },
-              timeLabel: '24 May 2025 • 09:15 AM',
-              payment: 'Cash'
-            },
-            {
-              _id: 'mock2',
-              createdAt: new Date().toISOString(),
-              fare: 1250,
-              pickupLocation: { address: 'Indira Gandhi Airport, Delhi' },
-              dropoffLocation: { address: 'Gurugram Sector 45, Haryana' },
-              timeLabel: '24 May 2025 • 07:45 AM',
-              payment: 'UPI'
-            },
-            {
-              _id: 'mock3',
-              createdAt: new Date().toISOString(),
-              fare: 580,
-              pickupLocation: { address: 'Lajpat Nagar, New Delhi' },
-              dropoffLocation: { address: 'Dwarka Sector 14, Delhi' },
-              timeLabel: '23 May 2025 • 08:30 PM',
-              payment: 'Cash'
-            }
-          ]).map((trip: any, idx, arr) => (
-            <View key={trip._id} style={styles.tripItemCard}>
-              <View style={styles.tripTimeline}>
-                <View style={[styles.timelineStartDot, { backgroundColor: '#1A73E8' }]} />
-                {idx < arr.length - 1 && <View style={styles.timelineDashedLine} />}
-                <View style={[styles.timelineEndDot, { backgroundColor: '#8C8C8C' }]} />
-              </View>
-
-              <View style={styles.tripDetails}>
-                <Text style={styles.tripAddressPickup} numberOfLines={1}>
-                  {trip.pickupLocation?.address || trip.pickup?.address || 'Pickup'}
-                </Text>
-                <Text style={styles.tripAddressDropoff} numberOfLines={1}>
-                  {trip.dropoffLocation?.address || trip.dropoff?.address || trip.delivery?.address || 'Dropoff'}
-                </Text>
-                <Text style={styles.tripDateTime}>
-                  {trip.timeLabel || formatTripDate(trip.createdAt)}
-                </Text>
-              </View>
-
-              <View style={styles.tripPriceContainer}>
-                <Text style={styles.tripPrice}>₹ {trip.fare}</Text>
-                <Text style={styles.tripPayment}>{trip.payment || 'Cash'}</Text>
-              </View>
-
-              <ChevronRight size={18} color="#8C8C8C" style={{ marginLeft: 6 }} />
-            </View>
           ))}
         </View>
 
-        <View style={{ height: 110 }} />
+        {/* Bar Chart Section */}
+        <View style={styles.chartSection}>
+          <View style={styles.chartHeader}>
+            <Text style={styles.chartTitle}>Daily earnings</Text>
+            <Text style={styles.chartSubtitle}>Avg ₹{Math.round(earnings[filterPeriod] / 7).toLocaleString('en-IN')}/day</Text>
+          </View>
+          <View style={styles.chartPlaceholder}>
+            <View style={styles.barContainer}>
+               <View style={[styles.bar, {height: '40%'}]}><Text style={styles.barLabel}>Mon</Text></View>
+               <View style={[styles.bar, {height: '50%'}]}><Text style={styles.barLabel}>Tue</Text></View>
+               <View style={[styles.bar, {height: '35%'}]}><Text style={styles.barLabel}>Wed</Text></View>
+               <View style={[styles.bar, {height: '60%'}]}><Text style={styles.barLabel}>Thu</Text></View>
+               <View style={[styles.bar, {height: '80%'}]}><Text style={styles.barLabel}>Fri</Text></View>
+               <View style={[styles.bar, {height: '100%'}]}><Text style={styles.barLabel}>Sat</Text></View>
+               <View style={[styles.bar, {height: '45%'}]}><Text style={styles.barLabel}>Sun</Text></View>
+            </View>
+          </View>
+        </View>
+
+        {/* Breakdown Section */}
+        <View style={styles.breakdownSection}>
+          <Text style={styles.breakdownTitle}>Breakdown</Text>
+          <View style={styles.breakdownGrid}>
+            <View style={styles.breakdownCard}>
+              <Feather name="briefcase" size={16} color="#2563EB" />
+              <Text style={styles.breakdownLabel}>Base earnings</Text>
+              <Text style={styles.breakdownVal}>₹12,420</Text>
+            </View>
+            <View style={styles.breakdownCard}>
+              <Feather name="gift" size={16} color="#27AE60" />
+              <Text style={styles.breakdownLabel}>Bonuses</Text>
+              <Text style={styles.breakdownVal}>₹1,840</Text>
+            </View>
+            <View style={styles.breakdownCard}>
+              <Feather name="trending-up" size={16} color="#38BDF8" />
+              <Text style={styles.breakdownLabel}>Incentives</Text>
+              <Text style={styles.breakdownVal}>₹920</Text>
+            </View>
+            <View style={styles.breakdownCard}>
+              <Feather name="droplet" size={16} color="#D97706" />
+              <Text style={styles.breakdownLabel}>Fuel expenses</Text>
+              <Text style={[styles.breakdownVal, {color: '#D97706'}]}>-₹1,180</Text>
+            </View>
+          </View>
+
+          <LinearGradient
+            colors={['#2563EB', '#38BDF8']}
+            style={styles.netIncomeCard}
+            start={{x:0, y:0}}
+            end={{x:1, y:1}}
+          >
+            <View>
+              <Text style={styles.netIncomeLabel}>Net income</Text>
+              <Text style={styles.netIncomeVal}>₹14,000</Text>
+            </View>
+            <Feather name="arrow-down-right" size={32} color="rgba(255,255,255,0.8)" />
+          </LinearGradient>
+        </View>
+
       </ScrollView>
     </View>
   );
 }
-
-// Stylesheet rules below
 
 const styles = StyleSheet.create({
   container: {
@@ -1032,6 +902,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FDFDFB',
   },
 
+  topBarLeft: { flex: 1 },
   topBar: {
     paddingHorizontal: 20,
     paddingTop: 60,
