@@ -77,6 +77,12 @@ const tripSchema = new Schema({
   timestamps: true,
 });
 
+// ── Performance indexes ─────────────────────────────────────────────
+// Dashboard / earnings / wallet queries always filter by captainId + status + paymentStatus
+tripSchema.index({ captainId: 1, status: 1, paymentStatus: 1, createdAt: -1 });
+// Quick lookup for individual captain's trips sorted by date
+tripSchema.index({ captainId: 1, createdAt: -1 });
+
 const Trip = mongoose.model('Trip', tripSchema);
 
 module.exports = { Trip };

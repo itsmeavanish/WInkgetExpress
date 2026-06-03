@@ -13,6 +13,8 @@ import {
   Image,
   Animated,
   ScrollView,
+  Alert,
+  Modal,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
@@ -24,9 +26,12 @@ import * as NotificationService from "../../lib/notifications";
 import { Colors, Radius, Spacing } from "@/constants/colors";
 import { Fonts } from "@/constants/theme";
 import * as Haptics from "expo-haptics";
+import { useAppTheme } from "@/context/ThemeContext";
+import { useThemeStyles } from "@/hooks/use-theme-styles";
 import { captainTripApi, setCaptainApiToken } from "../../lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { useNavbar } from "@/context/NavbarContext";
+import { useScrollNavbar } from "../../hooks/use-scroll-navbar";
 import {
   connectSocket,
   setupSocketListeners,
@@ -111,6 +116,9 @@ const StandardLogo = () => (
 export default function CaptainHome() {
   const router = useRouter();
   const { captain, token } = useAuth();
+  const { theme, isDark } = useAppTheme();
+  const styles = useThemeStyles(getStyles);
+  const { handleScroll } = useScrollNavbar();
 
   // state hooks
   const [isOnline, setIsOnline] = useState(false);
@@ -120,6 +128,7 @@ export default function CaptainHome() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [earnings, setEarnings] = useState<number>(0);
+  const [walletBalance, setWalletBalance] = useState<number>(0);
   const [todayTrips, setTodayTrips] = useState<number>(0);
   const [rating, setRating] = useState<number>(5.0);
   const [availableTripsCount, setAvailableTripsCount] = useState<number>(0);
@@ -130,6 +139,11 @@ export default function CaptainHome() {
   
   const [otp, setOtp] = useState<string>("");
   const [countdown, setCountdown] = useState(30);
+
+  // Early termination states
+  const [showEndRideEarlyModal, setShowEndRideEarlyModal] = useState(false);
+  const [endRideReason, setEndRideReason] = useState("");
+  const [customEndReason, setCustomEndReason] = useState("");
 
   // Custom states for trip acceptance and queuing
   const [activeOffer, setActiveOffer] = useState<any | null>(null);
@@ -164,6 +178,130 @@ export default function CaptainHome() {
     type: 'info',
   });
 
+  const hotspots = useMemo(() => {
+    if (availableTrips.length === 0) {
+      const cityName = (city || "").toLowerCase();
+      if (cityName.includes("mumbai")) {
+        return [
+          { name: "Bandra West", rides: 6, surge: 1.5 },
+          { name: "Andheri East", rides: 4, surge: 1.3 },
+          { name: "Colaba Causeway", rides: 2, surge: 1.1 }
+        ];
+      }
+      if (cityName.includes("delhi") || cityName.includes("ncr") || cityName.includes("gurgaon")) {
+        return [
+          { name: "Connaught Place", rides: 7, surge: 1.6 },
+          { name: "Karol Bagh", rides: 5, surge: 1.3 },
+          { name: "Sector 29 Gurgaon", rides: 3, surge: 1.2 }
+        ];
+      }
+      if (cityName.includes("kolkata")) {
+        return [
+          { name: "Park Street", rides: 5, surge: 1.4 },
+          { name: "Salt Lake Sector V", rides: 3, surge: 1.2 },
+          { name: "Gariahat", rides: 2, surge: 1.1 }
+        ];
+      }
+      if (cityName.includes("chennai")) {
+        return [
+          { name: "T. Nagar", rides: 6, surge: 1.4 },
+          { name: "Adyar", rides: 4, surge: 1.2 },
+          { name: "Velachery", rides: 3, surge: 1.1 }
+        ];
+      }
+      return [
+        { name: "Koramangala", rides: 5, surge: 1.4 },
+        { name: "HSR Layout", rides: 3, surge: 1.2 },
+        { name: "Indiranagar", rides: 2, surge: 1.1 }
+      ];
+    }
+
+    const areas: { [key: string]: { name: string; count: number; maxSurge: number } } = {};
+    availableTrips.forEach(trip => {
+      let area = "Unknown";
+      if (trip.pickup?.address) {
+        const parts = trip.pickup.address.split(',');
+        area = parts[0].trim();
+        if (area.length > 20 && parts.length > 1) {
+          area = parts[1].trim();
+        }
+      }
+      if (!areas[area]) {
+        areas[area] = { name: area, count: 0, maxSurge: 1.0 };
+      }
+      areas[area].count += 1;
+      areas[area].maxSurge = Math.max(areas[area].maxSurge, trip.surgeMultiplier || 1.2);
+    });
+
+    return Object.values(areas)
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 3)
+      .map(a => ({
+        name: a.name,
+        rides: a.count,
+        surge: Number(a.maxSurge.toFixed(1))
+      }));
+  }, [availableTrips, city]);
+
+  const handleSimulateTrip = useCallback(() => {
+    try {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    } catch (e) {}
+
+    if (currentTrip || activeOffer) {
+      Alert.alert("Simulation", "A trip is already active or being offered.");
+      return;
+    }
+
+    const baseLat = currentLocation?.lat || 12.9716;
+    const baseLng = currentLocation?.lng || 77.5946;
+    
+    const sType = vehicleType === 'bike' ? 'bike_ride' : vehicleType === 'cab' ? 'cab_booking' : 'intra_truck';
+    const sLabel = vehicleType === 'bike' ? 'Bike Ride' : vehicleType === 'cab' ? 'Cab Booking' : 'Truck Booking';
+
+    const simulated = {
+      id: "sim_" + Date.now(),
+      type: vehicleType || "transport",
+      sourceModel: "transport",
+      serviceType: sType,
+      pickup: {
+        address: "MG Road Metro Station, Bengaluru, Karnataka",
+        lat: baseLat,
+        lng: baseLng
+      },
+      delivery: {
+        address: "Koramangala 5th Block, Bengaluru, Karnataka",
+        lat: baseLat - 0.035,
+        lng: baseLng + 0.03
+      },
+      fareEstimate: 160,
+      fare: 160,
+      distanceKm: 5.6,
+      status: "pending",
+      createdAt: new Date().toISOString()
+    };
+
+    setAvailableTrips(prev => {
+      const exists = prev.some(t => t.id === simulated.id);
+      if (exists) return prev;
+      return [simulated, ...prev];
+    });
+
+    setAvailableTripsCount(prev => prev + 1);
+    setActiveOffer(simulated);
+    setCountdown(30);
+
+    playRingtone();
+    try {
+      NotificationService.scheduleLocalNotification(
+        "New Simulated Ride Request! 🚗",
+        `${sLabel} available nearby. Est. Fare: ₹160`
+      );
+    } catch (err) {
+      console.warn("Error scheduling simulation notification:", err);
+    }
+  }, [currentLocation, vehicleType, currentTrip, activeOffer]);
+
   const isRefreshingRef = useRef(false);
   const appState = useRef(AppState.currentState);
   const notificationListener = useRef<any | null>(null);
@@ -178,38 +316,28 @@ export default function CaptainHome() {
      ------------------------ */
   const fetchCaptainStats = useCallback(async () => {
     try {
-      const response = await captainTripApi.getCaptainStats();
-      const stats = response?.data?.data;
-      if (!stats) return;
+      const [statsRes, walletRes] = await Promise.allSettled([
+        captainTripApi.getCaptainStats(),
+        captainTripApi.getWalletBalance(),
+      ]);
 
-      setEarnings(Number(stats.todayEarnings || 0));
-      setTodayTrips(Number(stats.todayTrips || 0));
-      setRating(Number(stats.rating || 5.0));
+      if (statsRes.status === 'fulfilled') {
+        const stats = statsRes.value?.data?.data;
+        if (stats) {
+          setEarnings(Number(stats.todayEarnings || 0));
+          setTodayTrips(Number(stats.todayTrips || 0));
+          setRating(Number(stats.rating || 5.0));
+        }
+      }
+
+      if (walletRes.status === 'fulfilled') {
+        const wallet = walletRes.value?.data?.data;
+        if (wallet) {
+          setWalletBalance(Number(wallet.balance || 0));
+        }
+      }
     } catch (error) {
       console.error("[ERROR] fetchCaptainStats:", error);
-    }
-  }, []);
-
-  const fetchTodaysEarnings = useCallback(async () => {
-    try {
-      const response = await captainTripApi.getAllTrips();
-      const tripsData = response?.data?.trips || response?.data?.data || [];
-      if (!Array.isArray(tripsData)) return;
-
-      const todayStart = getStartOfToday();
-      const todayTripsList = tripsData.filter((trip: any) => {
-        const tripDate = new Date(trip.createdAt);
-        return tripDate >= todayStart;
-      });
-
-      const totalEarnings = todayTripsList.reduce(
-        (sum, trip) => sum + (Number(trip.fare || trip.fareEstimate || 0) * 0.7),
-        0
-      );
-      setEarnings(totalEarnings);
-      setTodayTrips(todayTripsList.length);
-    } catch (error) {
-      console.error("[ERROR] fetchTodaysEarnings:", error);
     }
   }, []);
 
@@ -234,6 +362,67 @@ export default function CaptainHome() {
       setCurrentLocation({ lat: 19.076, lng: 72.8777 });
     }
   }, []);
+
+  // Continuous live location watching and reverse-geocoding
+  useEffect(() => {
+    let locationSubscription: any = null;
+    let mounted = true;
+
+    const startLocationWatching = async () => {
+      try {
+        const { status } = await Location.requestForegroundPermissionsAsync();
+        if (status !== "granted" || !mounted) return;
+
+        locationSubscription = await Location.watchPositionAsync(
+          {
+            accuracy: Location.Accuracy.High,
+            timeInterval: 5000,
+            distanceInterval: 10,
+          },
+          async (location) => {
+            if (!mounted) return;
+            const validation = validateCoordinate(
+              location.coords.latitude,
+              location.coords.longitude
+            );
+            const nextLocation = { lat: validation.latitude, lng: validation.longitude };
+            setCurrentLocation(nextLocation);
+
+            // Reverse geocode to get live city name
+            try {
+              const reverse = await Location.reverseGeocodeAsync({
+                latitude: validation.latitude,
+                longitude: validation.longitude,
+              });
+              if (reverse && reverse.length > 0 && mounted) {
+                const liveCity = reverse[0].city || reverse[0].subregion || reverse[0].district || "Bangalore";
+                setCity(liveCity);
+              }
+            } catch (gErr) {
+              console.warn("Reverse geocode failed:", gErr);
+            }
+
+            // Emit location to socket if online
+            const s = getSocket();
+            if (s && isOnline) {
+              emitLocationUpdate(s, nextLocation);
+            }
+          }
+        );
+      } catch (err) {
+        console.error("Error setting up location watcher:", err);
+      }
+    };
+
+    startLocationWatching();
+
+    return () => {
+      mounted = false;
+      if (locationSubscription) {
+        locationSubscription.remove();
+      }
+    };
+  }, [isOnline]);
 
   // Fetch trips list
   const fetchNearbyTrips = useCallback(async () => {
@@ -293,14 +482,14 @@ export default function CaptainHome() {
     isRefreshingRef.current = true;
     setRefreshing(true);
     try {
-      await Promise.allSettled([fetchNearbyTrips(), fetchCaptainStats(), fetchTodaysEarnings()]);
+      await Promise.allSettled([fetchNearbyTrips(), fetchCaptainStats()]);
     } catch (error) {
       console.error("[ERROR] onRefresh:", error);
     } finally {
       setRefreshing(false);
       isRefreshingRef.current = false;
     }
-  }, [fetchNearbyTrips, fetchCaptainStats, fetchTodaysEarnings]);
+  }, [fetchNearbyTrips, fetchCaptainStats]);
 
   // Decline action
   const handleDeclineTrip = useCallback((tripId: string) => {
@@ -377,11 +566,17 @@ export default function CaptainHome() {
         try {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         } catch (hErr) {}
-        const tripType = targetTrip.type || "transport";
-        await captainTripApi.acceptTrip(tripId, tripType);
-
-        await fetchCaptainStats();
-        await fetchTodaysEarnings();
+        
+        const isSimulated = String(tripId).startsWith("sim_");
+        if (!isSimulated) {
+          const tripType = targetTrip.type || "transport";
+          await captainTripApi.acceptTrip(tripId, tripType);
+          await fetchCaptainStats();
+        } else {
+          // Local simulation update
+          setEarnings(prev => prev + 112); // add ₹112 (70% of 160)
+          setTodayTrips(prev => prev + 1);
+        }
 
         setCurrentTrip({ ...targetTrip, status: "accepted" });
         
@@ -404,7 +599,7 @@ export default function CaptainHome() {
         });
       }
     },
-    [currentTrip, fetchCaptainStats, fetchTodaysEarnings, handleTripAcceptance]
+    [currentTrip, fetchCaptainStats, handleTripAcceptance]
   );
 
   const handleReachedPickup = useCallback(
@@ -414,8 +609,13 @@ export default function CaptainHome() {
         try {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         } catch (hErr) {}
-        const tripType = currentTrip.type || "transport";
-        await captainTripApi.reachedPickup(tripId, tripType);
+        
+        const isSimulated = String(tripId).startsWith("sim_");
+        if (!isSimulated) {
+          const tripType = currentTrip.type || "transport";
+          await captainTripApi.reachedPickup(tripId, tripType);
+        }
+        
         setCurrentTrip((prev: any) => ({ ...prev, status: "reached_pickup" }));
         setAlertState({
           visible: true,
@@ -449,11 +649,19 @@ export default function CaptainHome() {
         return;
       }
       try {
-        const tripType = currentTrip.type || "transport";
-        await captainTripApi.verifyOtp(tripId, tripType, {
-          otp: otp,
-          phase: "pickup",
-        });
+        const isSimulated = String(tripId).startsWith("sim_");
+        if (!isSimulated) {
+          const tripType = currentTrip.type || "transport";
+          await captainTripApi.verifyOtp(tripId, tripType, {
+            otp: otp,
+            phase: "pickup",
+          });
+        } else {
+          // Bypassed for simulated trips. Standard OTP is 1234
+          if (otp !== "1234") {
+            throw { response: { data: { message: "Invalid verification code! Try using 1234 for simulation." } } };
+          }
+        }
 
         try {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -483,8 +691,12 @@ export default function CaptainHome() {
     async (tripId: string) => {
       if (!currentTrip) return;
       try {
-        const tripType = currentTrip.type || "transport";
-        await captainTripApi.reachedDestination(tripId, tripType);
+        const isSimulated = String(tripId).startsWith("sim_");
+        if (!isSimulated) {
+          const tripType = currentTrip.type || "transport";
+          await captainTripApi.reachedDestination(tripId, tripType);
+          await fetchCaptainStats();
+        }
 
         try {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -496,8 +708,6 @@ export default function CaptainHome() {
           type: 'success',
         });
 
-        await fetchCaptainStats();
-        await fetchTodaysEarnings();
         setCurrentTrip(null);
         setOtp("");
       } catch (error: any) {
@@ -510,7 +720,7 @@ export default function CaptainHome() {
         });
       }
     },
-    [currentTrip, fetchCaptainStats, fetchTodaysEarnings]
+    [currentTrip, fetchCaptainStats]
   );
 
   const handleCloseTripModal = useCallback(() => {
@@ -564,7 +774,7 @@ export default function CaptainHome() {
     [fetchNearbyTrips, currentLocation]
   );
 
-  // Startup hook
+  // Startup hook — all independent calls run in parallel for fast load
   useEffect(() => {
     let mounted = true;
     const initializeCaptain = async () => {
@@ -575,6 +785,7 @@ export default function CaptainHome() {
       setIsOnline(false);
       setLoading(true);
 
+      // 1. Set token first (required before any API call)
       try {
         const storedToken = await SecureStore.getItemAsync("captainToken");
         if (storedToken) {
@@ -587,34 +798,35 @@ export default function CaptainHome() {
         if (token) setCaptainApiToken(token);
       }
 
-      try {
-        const profile = await captainTripApi.getProfile();
-        if (profile?.data?.city) setCity(profile.data.city);
-        else if ((captain as any)?.city) setCity((captain as any).city);
+      // 2. Use cached captain data immediately (instant UI)
+      if ((captain as any)?.city) setCity((captain as any).city);
+      if ((captain as any)?.vehicleType) setVehicleType((captain as any).vehicleType);
 
+      // 3. Fire ALL independent calls in parallel
+      const [profileResult] = await Promise.allSettled([
+        captainTripApi.getProfile(),
+        requestLocationPermission(),
+        fetchCaptainStats(),
+      ]);
+
+      // 4. Apply profile data (non-blocking enrichment)
+      if (profileResult.status === 'fulfilled') {
+        const profile = profileResult.value;
+        if (profile?.data?.city) setCity(profile.data.city);
         if (profile?.data?.driverVehiclePhotoUrl) {
           setDriverVehiclePhoto(profile.data.driverVehiclePhotoUrl);
         }
         if (profile?.data?.vehicleType) {
           setVehicleType(profile.data.vehicleType);
-        } else if ((captain as any)?.vehicleType) {
-          setVehicleType((captain as any).vehicleType);
         }
-      } catch (e) {
-        if ((captain as any)?.city) setCity((captain as any).city);
-        if ((captain as any)?.vehicleType) setVehicleType((captain as any).vehicleType);
       }
-
-      await requestLocationPermission();
-      await fetchCaptainStats();
-      await fetchTodaysEarnings();
 
       if (mounted) setLoading(false);
     };
 
     initializeCaptain();
     return () => { mounted = false; };
-  }, [captain, token, router, requestLocationPermission, fetchCaptainStats, fetchTodaysEarnings]);
+  }, [captain, token, router, requestLocationPermission, fetchCaptainStats]);
 
   // Refetch when online
   useEffect(() => {
@@ -651,6 +863,12 @@ export default function CaptainHome() {
               return [{ ...trip, status: "pending" }, ...prev];
             });
             setAvailableTripsCount((prev) => prev + 1);
+
+            // Force modal popup and alarm ringtone immediately
+            setActiveOffer(trip);
+            setCountdown(30);
+            setShowJobBoard(false);
+            playRingtone();
           },
           onTripCancelled: (data: any) => {
             const tripId = data?.tripId;
@@ -801,6 +1019,19 @@ export default function CaptainHome() {
       // Play ringtone/alert sound
       playRingtone();
 
+      // Trigger local notification for the new trip
+      try {
+        const trip = genuineNewTrips[0];
+        const fare = trip.fareEstimate || trip.fare || 150;
+        const serviceLabel = String(trip.sourceModel || trip.type || "transport").replace(/_/g, " ").toUpperCase();
+        NotificationService.scheduleLocalNotification(
+          "New Trip Assignment! 🚗",
+          `${serviceLabel} request available. Est. Fare: ₹${fare}`
+        );
+      } catch (err) {
+        console.warn("Failed to trigger local notification:", err);
+      }
+
       // If we have an active offer or are showing the job board, play alert briefly (3 seconds)
       if (nextActive || showJobBoard) {
         setTimeout(() => {
@@ -810,11 +1041,14 @@ export default function CaptainHome() {
         }, 3000);
       }
 
+      // Always force the newest trip to be the activeOffer and close the job board so the popup displays.
+      const newTrip = genuineNewTrips[0];
+      nextActive = newTrip;
+      setShowJobBoard(false);
+
       const updatedDrafts = [...filteredDrafts];
-      genuineNewTrips.forEach(trip => {
-        if (!nextActive && !showJobBoard) {
-          nextActive = trip;
-        } else {
+      genuineNewTrips.forEach((trip, idx) => {
+        if (idx > 0) {
           updatedDrafts.push(trip);
         }
       });
@@ -834,7 +1068,7 @@ export default function CaptainHome() {
     // Update prevAvailableIdsRef
     prevAvailableIdsRef.current = availableIds;
 
-  }, [availableTrips, isOnline, showJobBoard]);
+  }, [availableTrips, isOnline]);
 
   // Declarative Ringtone loop control specifically for the activeOffer popup
   useEffect(() => {
@@ -966,10 +1200,15 @@ return (
         buttons={alertState.buttons}
         onClose={() => setAlertState(prev => ({ ...prev, visible: false }))}
       />
-      <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.scrollContent}
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
+      >
         {/* Header */}
         <LinearGradient
-          colors={['#0F172A', '#1D4ED8', '#2563EB']}
+          colors={['#002D9C', '#0F62FE', '#458FFF']}
           style={styles.gradientHeader}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
@@ -977,7 +1216,7 @@ return (
           <View style={styles.headerTopRow}>
             <TouchableOpacity
               style={styles.profileBtn}
-              onPress={() => router.push("/profile")}
+              onPress={() => router.push("/(tabs)/profile")}
             >
               <View style={styles.avatarCircle}>
                 <Text style={styles.avatarText}>AK</Text>
@@ -989,13 +1228,17 @@ return (
             </TouchableOpacity>
 
             <View style={styles.headerActions}>
-              <View style={[styles.statusBadgeSmall, isOnline ? styles.statusOnline : styles.statusOffline]}>
-                <View style={[styles.statusDotSmall, isOnline ? styles.statusDotOnline : styles.statusDotOffline]} />
-                <Text style={[styles.statusTextSmall, isOnline ? styles.statusTextOnline : styles.statusTextOffline]}>
-                  {isOnline ? "Online" : "Offline"}
+              <TouchableOpacity
+                style={[styles.onDutyToggle, isOnline ? styles.onDutyOn : styles.onDutyOff]}
+                onPress={() => handleOnlineToggle(!isOnline)}
+                activeOpacity={0.8}
+              >
+                <Text style={[styles.onDutyText, isOnline ? styles.onDutyTextOn : styles.onDutyTextOff]}>
+                  {isOnline ? "On Duty" : "Off Duty"}
                 </Text>
-              </View>
-              <TouchableOpacity style={styles.notificationBtn} onPress={() => router.push("/notifications")}>
+                <View style={[styles.toggleSwitchDot, isOnline ? styles.toggleSwitchDotOn : styles.toggleSwitchDotOff]} />
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.notificationBtn} onPress={() => Alert.alert("Notifications", "You have no new notifications.")}>
                 <Feather name="bell" size={20} color="#FFFFFF" />
                 <View style={styles.notificationDot} />
               </TouchableOpacity>
@@ -1005,7 +1248,7 @@ return (
           {/* Wallet card */}
           <TouchableOpacity
             style={styles.walletCard}
-            onPress={() => router.push("/wallet")}
+            onPress={() => router.push("/(tabs)/earnings")}
           >
             <View style={styles.walletLeft}>
               <View style={styles.walletIconBox}>
@@ -1013,7 +1256,7 @@ return (
               </View>
               <View style={{ marginLeft: 12 }}>
                 <Text style={styles.walletLabel}>Wallet balance</Text>
-                <Text style={styles.walletBalance}>₹{earnings.toLocaleString("en-IN")}</Text>
+                <Text style={styles.walletBalance}>₹{walletBalance.toLocaleString("en-IN")}</Text>
               </View>
             </View>
             <View style={styles.cashoutBtn}>
@@ -1026,10 +1269,10 @@ return (
         <View style={styles.heroEarningsCard}>
           <View style={styles.heroEarningsTop}>
             <View>
-              <Text style={styles.heroEarningsLabel}>Today's earnings</Text>
+              <Text style={styles.heroEarningsLabel}>{"Today's earnings"}</Text>
               <Text style={styles.heroEarningsVal}>₹{earnings.toLocaleString("en-IN")}</Text>
             </View>
-            <TouchableOpacity style={styles.detailsBtn} onPress={() => router.push("/earnings")}>
+            <TouchableOpacity style={styles.detailsBtn} onPress={() => router.push("/(tabs)/earnings")}>
               <Text style={styles.detailsBtnText}>Details</Text>
               <Feather name="chevron-right" size={14} color="#2563EB" />
             </TouchableOpacity>
@@ -1054,19 +1297,21 @@ return (
               <Text style={styles.targetPct}>72%</Text>
             </View>
             <View style={styles.progressBarBg}>
-              <LinearGradient colors={['#2563EB', '#1D4ED8']} style={[styles.progressBarFill, { width: '72%' }]} />
+              <LinearGradient colors={['#0F62FE', '#002D9C']} style={[styles.progressBarFill, { width: '72%' }]} />
             </View>
           </View>
         </View>
 
-        {/* GO ONLINE CTA */}
+        {/* On Duty Status / Map view */}
         <View style={styles.ctaContainer}>
           {!isOnline ? (
-            <TouchableOpacity style={styles.goOnlineBtn} onPress={() => handleOnlineToggle(true)}>
-              <LinearGradient colors={['#2563EB', '#1D4ED8']} style={styles.goOnlineGradient}>
-                <Text style={styles.goOnlineText}>GO ONLINE</Text>
-              </LinearGradient>
-            </TouchableOpacity>
+            <View style={styles.offlinePlaceholderCard}>
+              <View style={styles.offlineIconBg}>
+                <Feather name="slash" size={24} color="#0F62FE" />
+              </View>
+              <Text style={styles.offlineTitle}>You are Offline</Text>
+              <Text style={styles.offlineSub}>{"Toggle \"On Duty\" at the top to start receiving premium ride assignments and view live demand zones."}</Text>
+            </View>
           ) : (
             <View style={styles.onlineMapCard}>
               <View style={styles.onlineMapArea}>
@@ -1089,240 +1334,14 @@ return (
                   <Text style={styles.onlineMapFooterSub}>3 captains online in your area</Text>
                 </View>
                 <View style={styles.onlineActionsRow}>
-                  <TouchableOpacity style={styles.simulateBtn} onPress={() => {
-                      if (draftTrips.length > 0) {
-                        setActiveOffer(draftTrips[0]);
-                        setCountdown(30);
-                      }
-                  }}>
-                    <Text style={styles.simulateBtnText}>Simulate</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity style={styles.goOfflineBtn} onPress={() => handleOnlineToggle(false)}>
-                    <Text style={styles.goOfflineBtnText}>Go Offline</Text>
+                  <TouchableOpacity style={styles.simulateBtnCenter} onPress={handleSimulateTrip}>
+                    <Text style={styles.simulateBtnText}>Simulate Ride Assignment</Text>
                   </TouchableOpacity>
                 </View>
               </View>
             </View>
           )}
         </View>
-
-        {/* Center Modal Card: "New Local Parcel Request" - when Online and has available trip */}
-        {isOnline && mostRecentTrip && !currentTrip && (
-          <View style={styles.requestModalOverlay}>
-            <View style={styles.requestModalCard}>
-              <View style={styles.requestModalHeader}>
-                <View style={styles.surgeBadge}>
-                  <Text style={styles.surgeBadgeText}>🔥 Surge 1.4x</Text>
-                </View>
-                <TouchableOpacity style={styles.closeBtn} onPress={() => handleDeclineTrip(mostRecentTrip.id)}>
-                  <Feather name="x" size={16} color="#121212" />
-                </TouchableOpacity>
-              </View>
-              
-              <View style={styles.requestModalUserRow}>
-                <View style={styles.requestModalUserLeft}>
-                  <View style={styles.userAvatarCircle}>
-                    <Text style={styles.userAvatarText}>AR</Text>
-                  </View>
-                  <View>
-                    <Text style={styles.userNameText}>Ananya R.</Text>
-                    <Text style={styles.userRatingText}>★ 4.8 · UPI</Text>
-                  </View>
-                </View>
-                <View style={styles.requestModalFare}>
-                  <Text style={styles.fareLabel}>Fare</Text>
-                  <Text style={styles.fareAmount}>₹{mostRecentTrip.fareEstimate || mostRecentTrip.fare || 142}</Text>
-                </View>
-              </View>
-
-              <View style={styles.requestModalLocations}>
-                <View style={styles.locationTimeline}>
-                  <View style={styles.locationDotPickup} />
-                  <View style={styles.locationLine} />
-                  <View style={styles.locationDotDrop} />
-                </View>
-                <View style={styles.locationTexts}>
-                  <View style={styles.locationItem}>
-                    <Text style={styles.locationLabel}>Pickup</Text>
-                    <Text style={styles.locationValue} numberOfLines={1}>{mostRecentTrip.pickup?.address || "Pickup Location"}</Text>
-                  </View>
-                  <View style={styles.locationItem}>
-                    <Text style={styles.locationLabel}>Drop</Text>
-                    <Text style={styles.locationValue} numberOfLines={1}>{mostRecentTrip.delivery?.address || "Drop Location"}</Text>
-                  </View>
-                </View>
-              </View>
-
-              <View style={styles.requestModalStats}>
-                <View style={styles.requestModalStatBox}>
-                  <Text style={styles.requestModalStatVal}>
-                    {(() => {
-                      if (currentLocation && mostRecentTrip?.pickup?.lat && mostRecentTrip?.pickup?.lng) {
-                        return calculateDistanceKm(currentLocation.lat, currentLocation.lng, mostRecentTrip.pickup.lat, mostRecentTrip.pickup.lng).toFixed(1) + " km";
-                      }
-                      return "4.6 km";
-                    })()}
-                  </Text>
-                  <Text style={styles.requestModalStatLabel}>Distance</Text>
-                </View>
-                <View style={styles.requestModalStatBox}>
-                  <Text style={styles.requestModalStatVal}>14 min</Text>
-                  <Text style={styles.requestModalStatLabel}>ETA</Text>
-                </View>
-                <View style={styles.requestModalStatBox}>
-                  <Text style={styles.requestModalStatVal}>{mostRecentTrip.type || "Bike"}</Text>
-                  <Text style={styles.requestModalStatLabel}>Type</Text>
-                </View>
-              </View>
-
-              <View style={styles.requestModalActions}>
-                <TouchableOpacity style={styles.requestModalDeclineBtn} onPress={() => handleDeclineTrip(mostRecentTrip.id)}>
-                  <Text style={styles.requestModalDeclineText}>Decline</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.requestModalAcceptBtn} onPress={() => handleAcceptTrip(mostRecentTrip.id, mostRecentTrip)}>
-                  <LinearGradient colors={['#2563EB', '#1D4ED8']} style={styles.requestModalAcceptGradient}>
-                    <Text style={styles.requestModalAcceptText}>Accept · ₹{mostRecentTrip.fareEstimate || mostRecentTrip.fare || 142}</Text>
-                  </LinearGradient>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
-        )}
-
-        {/* Active Trip sheet - when trip is in progress */}
-        {currentTrip && currentTrip.status !== "pending" && (
-          <View style={styles.activeTripDrawer}>
-            <View style={styles.drawerHandle} />
-
-            <View style={styles.activeTripHeader}>
-              <View style={styles.statusBadge}>
-                <Text style={styles.statusBadgeText}>
-                  {(() => {
-                    switch(currentTrip.status) {
-                      case 'accepted': return 'SERVICE COMMITTED';
-                      case 'reached_pickup': return 'ARRIVED AT PICKUP';
-                      case 'in_transit': return 'SERVICE EN ROUTE';
-                      default: return currentTrip.status.toUpperCase().replace('_', ' ');
-                    }
-                  })()}
-                </Text>
-              </View>
-              <Text style={styles.activeTripId}>ID: {currentTrip.id || "RD-0000"}</Text>
-            </View>
-
-            <View style={styles.detailsTimelineRow}>
-              <View style={styles.detailsTimelineGutter}>
-                <View style={[styles.timelineDot, { backgroundColor: '#1A73E8' }]} />
-                <View style={styles.detailsTimelineConnector} />
-                <View style={[styles.timelineDot, { backgroundColor: '#B8860B' }]} />
-              </View>
-              <View style={styles.detailsTimelineContent}>
-                <View>
-                  <Text style={styles.detailsLabel}>PICKUP FROM</Text>
-                  <Text style={styles.detailsText} numberOfLines={1}>
-                    {currentTrip.pickup?.address || "Pickup Location"}
-                  </Text>
-                </View>
-                <View style={{ marginTop: 14 }}>
-                  <Text style={styles.detailsLabel}>DELIVERY TO</Text>
-                  <Text style={styles.detailsText} numberOfLines={1}>
-                    {currentTrip.delivery?.address || "Destination Address"}
-                  </Text>
-                </View>
-              </View>
-            </View>
-
-            <View style={styles.drawerDivider} />
-
-            <View style={styles.activeTripMeta}>
-              <View>
-                <Text style={styles.detailsLabel}>EST. EARNINGS</Text>
-                <Text style={styles.activeTripPrice}>₹{currentTrip.fareEstimate || currentTrip.fare || 0}</Text>
-              </View>
-              <View style={styles.tripTypeBadge}>
-                <Text style={styles.tripTypeBadgeText}>
-                  {(currentTrip.type || "Delivery").toUpperCase()}
-                </Text>
-              </View>
-            </View>
-
-            <View style={styles.activeTripActions}>
-              {(currentTrip.status === "accepted" || currentTrip.status === "in_transit") && (
-                <TouchableOpacity
-                  style={styles.navigateBtn}
-                  onPress={() => {
-                    openInGoogleMaps(currentTrip, currentTrip.status === "accepted" ? "pickup" : "destination");
-                  }}
-                >
-                  <Feather name="navigation" size={16} color="#1A73E8" style={{ marginRight: 8 }} />
-                  <Text style={styles.navigateBtnText}>Open Navigation</Text>
-                </TouchableOpacity>
-              )}
-
-              {currentTrip.status === "accepted" && (
-                <TouchableOpacity
-                  style={styles.actionBtnPrimary}
-                  onPress={() => handleReachedPickup(currentTrip.id)}
-                >
-                  <Text style={styles.actionBtnText}>ARRIVED AT PICKUP</Text>
-                </TouchableOpacity>
-              )}
-
-              {currentTrip.status === "reached_pickup" && (
-                <View style={styles.otpCard}>
-                  <Text style={styles.otpHeading}>ENTER 4-DIGIT VERIFICATION CODE</Text>
-                  <TextInput
-                    style={styles.otpEntry}
-                    value={otp}
-                    onChangeText={setOtp}
-                    keyboardType="number-pad"
-                    maxLength={4}
-                    placeholder="0000"
-                    placeholderTextColor="#EAEAEA"
-                  />
-                  <TouchableOpacity
-                    style={[styles.actionBtnPrimaryWidth, { opacity: otp.length === 4 ? 1 : 0.6 }]}
-                    onPress={() => otp.length === 4 && handleStartTrip(currentTrip.id)}
-                    disabled={otp.length !== 4}
-                  >
-                    <Text style={styles.actionBtnText}>START TRIP</Text>
-                  </TouchableOpacity>
-                </View>
-              )}
-
-              {currentTrip.status === "in_transit" && (
-                <TouchableOpacity
-                  style={styles.actionBtnPrimary}
-                  onPress={() => handleCompleteTrip(currentTrip.id)}
-                >
-                  <Text style={styles.actionBtnText}>COMPLETE TRIP</Text>
-                </TouchableOpacity>
-              )}
-
-              {currentTrip.status === "reached_destination" && (
-                <View style={styles.otpCard}>
-                  <Text style={styles.otpHeading}>ENTER 4-DIGIT DELIVERY CODE</Text>
-                  <TextInput
-                    style={styles.otpEntry}
-                    value={otp}
-                    onChangeText={setOtp}
-                    keyboardType="number-pad"
-                    maxLength={4}
-                    placeholder="0000"
-                    placeholderTextColor="#EAEAEA"
-                  />
-                  <TouchableOpacity
-                    style={[styles.actionBtnPrimaryWidth, { opacity: otp.length === 4 ? 1 : 0.6 }]}
-                    onPress={() => otp.length === 4 && handleCompleteTrip(currentTrip.id)}
-                    disabled={otp.length !== 4}
-                  >
-                    <Text style={styles.actionBtnText}>COMPLETE TRIP</Text>
-                  </TouchableOpacity>
-                </View>
-              )}
-            </View>
-          </View>
-        )}
 
         {/* Quick widgets */}
         <View style={styles.widgetsGrid}>
@@ -1343,29 +1362,15 @@ return (
           </View>
         </View>
 
-        {/* Incentive banner */}
-        <View style={styles.incentiveBanner}>
-          <LinearGradient colors={['#2563EB', '#38BDF8']} style={styles.incentiveGradient} start={{x:0, y:0}} end={{x:1, y:1}}>
-            <Text style={styles.incentiveLabel}>Weekly Incentive</Text>
-            <Text style={styles.incentiveTitle}>Earn ₹3,000 bonus</Text>
-            <Text style={styles.incentiveSub}>Complete 80 trips this week — 56/80 done</Text>
-            <View style={styles.incentiveProgressBg}>
-              <View style={[styles.incentiveProgressFill, { width: '70%' }]} />
-            </View>
-          </LinearGradient>
-        </View>
 
         {/* Hotspots */}
         <View style={styles.hotspotsContainer}>
           <View style={styles.hotspotsHeader}>
             <Text style={styles.hotspotsTitle}>Hotspots nearby</Text>
-            <Text style={styles.hotspotsZone}>Koramangala</Text>
+            <Text style={styles.hotspotsZone}>{city || "Bangalore"}</Text>
           </View>
           
-          {[
-            { name: "Koramangala", rides: 24, surge: 1.4 },
-            { name: "HSR Layout", rides: 18, surge: 1.2 }
-          ].map(h => (
+          {hotspots.map(h => (
             <View key={h.name} style={styles.hotspotCard}>
               <View style={styles.hotspotLeft}>
                 <View style={styles.hotspotIconBox}>
@@ -1383,20 +1388,463 @@ return (
           ))}
         </View>
       </ScrollView>
+
+      {/* Center Modal Card: "New Local Parcel Request" - when Online and has available trip */}
+      <Modal
+        visible={!!(isOnline && mostRecentTrip && !currentTrip)}
+        transparent
+        animationType="slide"
+        onRequestClose={() => {
+          if (mostRecentTrip) {
+            handleDeclineTrip(mostRecentTrip.id);
+          }
+        }}
+      >
+        <View style={styles.requestModalOverlay}>
+          <View style={styles.requestModalCard}>
+            <View style={styles.requestModalHeader}>
+              <View style={styles.surgeBadge}>
+                <Text style={styles.surgeBadgeText}>🔥 Surge 1.4x</Text>
+              </View>
+              <TouchableOpacity style={styles.closeBtn} onPress={() => handleDeclineTrip(mostRecentTrip.id)}>
+                <Feather name="x" size={16} color="#121212" />
+              </TouchableOpacity>
+            </View>
+            
+            <View style={styles.requestModalUserRow}>
+              <View style={styles.requestModalUserLeft}>
+                <View style={styles.userAvatarCircle}>
+                  <Text style={styles.userAvatarText}>AR</Text>
+                </View>
+                <View>
+                  <Text style={styles.userNameText}>Ananya R.</Text>
+                  <Text style={styles.userRatingText}>★ 4.8 · UPI</Text>
+                </View>
+              </View>
+              <View style={styles.requestModalFare}>
+                <Text style={styles.fareLabel}>Fare</Text>
+                <Text style={styles.fareAmount}>₹{mostRecentTrip?.fareEstimate || mostRecentTrip?.fare || 142}</Text>
+              </View>
+            </View>
+
+            <View style={styles.requestModalLocations}>
+              <View style={styles.locationTimeline}>
+                <View style={styles.locationDotPickup} />
+                <View style={styles.locationLine} />
+                <View style={styles.locationDotDrop} />
+              </View>
+              <View style={styles.locationTexts}>
+                <View style={styles.locationItem}>
+                  <Text style={styles.locationLabel}>Pickup</Text>
+                  <Text style={styles.locationValue} numberOfLines={1}>{mostRecentTrip?.pickup?.address || "Pickup Location"}</Text>
+                </View>
+                <View style={styles.locationItem}>
+                  <Text style={styles.locationLabel}>Drop</Text>
+                  <Text style={styles.locationValue} numberOfLines={1}>{mostRecentTrip?.delivery?.address || "Drop Location"}</Text>
+                </View>
+              </View>
+            </View>
+
+            <View style={styles.requestModalStats}>
+              <View style={styles.requestModalStatBox}>
+                <Text style={styles.requestModalStatVal}>
+                  {(() => {
+                    if (currentLocation && mostRecentTrip?.pickup?.lat && mostRecentTrip?.pickup?.lng) {
+                      return calculateDistanceKm(currentLocation.lat, currentLocation.lng, mostRecentTrip.pickup.lat, mostRecentTrip.pickup.lng).toFixed(1) + " km";
+                    }
+                    return "4.6 km";
+                  })()}
+                </Text>
+                <Text style={styles.requestModalStatLabel}>Distance</Text>
+              </View>
+              <View style={styles.requestModalStatBox}>
+                <Text style={styles.requestModalStatVal}>14 min</Text>
+                <Text style={styles.requestModalStatLabel}>ETA</Text>
+              </View>
+              <View style={styles.requestModalStatBox}>
+                <Text style={styles.requestModalStatVal}>{mostRecentTrip?.type || "Bike"}</Text>
+                <Text style={styles.requestModalStatLabel}>Type</Text>
+              </View>
+            </View>
+
+            <View style={styles.requestModalActions}>
+              <TouchableOpacity style={styles.requestModalDeclineBtn} onPress={() => handleDeclineTrip(mostRecentTrip.id)}>
+                <Text style={styles.requestModalDeclineText}>Decline</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.requestModalAcceptBtn} onPress={() => handleAcceptTrip(mostRecentTrip.id, mostRecentTrip)}>
+                <LinearGradient colors={['#0F62FE', '#002D9C']} style={styles.requestModalAcceptGradient}>
+                  <Text style={styles.requestModalAcceptText}>Accept · ₹{mostRecentTrip?.fareEstimate || mostRecentTrip?.fare || 142}</Text>
+                </LinearGradient>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Available Trips Job Board */}
+      {isOnline && !currentTrip && !mostRecentTrip && availableTrips.length > 0 && (
+        <View style={styles.bottomDrawerJobBoard}>
+          <View style={styles.drawerHandle} />
+          <View style={styles.jobBoardHeader}>
+            <Text style={styles.jobBoardTitle}>Currently Available Trips</Text>
+            <View style={styles.jobCountBadge}>
+              <Text style={styles.jobCountText}>{availableTrips.length} jobs</Text>
+            </View>
+          </View>
+          <ScrollView style={styles.jobBoardList} showsVerticalScrollIndicator={false}>
+            {availableTrips.map((trip) => {
+              const distance = currentLocation
+                ? calculateDistanceKm(currentLocation.lat, currentLocation.lng, trip.pickup.lat, trip.pickup.lng).toFixed(1)
+                : "4.6";
+              return (
+                <View key={trip.id} style={styles.jobCard}>
+                  <View style={styles.jobCardLeft}>
+                    <View style={styles.jobIconCircle}>
+                      <Feather name={trip.sourceModel === "parcel" ? "package" : "navigation"} size={16} color="#B8860B" />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.jobDistanceText}>{distance} km away</Text>
+                      <Text style={styles.jobAddressText} numberOfLines={1}>
+                        From: {trip.pickup?.address || "Pickup Location"}
+                      </Text>
+                      <Text style={styles.jobAddressText} numberOfLines={1}>
+                        To: {trip.delivery?.address || "Drop Location"}
+                      </Text>
+                    </View>
+                  </View>
+                  <View style={styles.jobCardRight}>
+                    <Text style={styles.jobFareText}>₹{trip.fareEstimate || trip.fare || 150}</Text>
+                    <TouchableOpacity style={styles.jobViewBtn} onPress={() => handleSelectDraftTrip(trip)}>
+                      <Text style={styles.jobViewBtnText}>View</Text>
+                      <Feather name="chevron-right" size={10} color="#FFFFFF" />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              );
+            })}
+          </ScrollView>
+        </View>
+      )}
+
+      {/* Active Trip sheet - when trip is in progress */}
+      {currentTrip && currentTrip.status !== "pending" && (
+        <View style={styles.activeTripDrawer}>
+          <View style={styles.drawerHandle} />
+
+          <View style={styles.activeTripHeader}>
+            <View style={styles.statusBadge}>
+              <Text style={styles.statusBadgeText}>
+                {(() => {
+                  switch(currentTrip.status) {
+                    case 'accepted': return 'SERVICE COMMITTED';
+                    case 'reached_pickup': return 'ARRIVED AT PICKUP';
+                    case 'in_transit': return 'SERVICE EN ROUTE';
+                    default: return currentTrip.status.toUpperCase().replace('_', ' ');
+                  }
+                })()}
+              </Text>
+            </View>
+            <Text style={styles.activeTripId}>ID: {currentTrip.id || "RD-0000"}</Text>
+          </View>
+
+          <View style={styles.detailsTimelineRow}>
+            <View style={styles.detailsTimelineGutter}>
+              <View style={[styles.timelineDot, { backgroundColor: '#1A73E8' }]} />
+              <View style={styles.detailsTimelineConnector} />
+              <View style={[styles.timelineDot, { backgroundColor: '#B8860B' }]} />
+            </View>
+            <View style={styles.detailsTimelineContent}>
+              <View>
+                <Text style={styles.detailsLabel}>PICKUP FROM</Text>
+                <Text style={styles.detailsText} numberOfLines={1}>
+                  {currentTrip.pickup?.address || "Pickup Location"}
+                </Text>
+              </View>
+              <View style={{ marginTop: 14 }}>
+                <Text style={styles.detailsLabel}>DELIVERY TO</Text>
+                <Text style={styles.detailsText} numberOfLines={1}>
+                  {currentTrip.delivery?.address || "Destination Address"}
+                </Text>
+              </View>
+            </View>
+          </View>
+
+          <View style={styles.drawerDivider} />
+
+          <View style={styles.activeTripMeta}>
+            <View>
+              <Text style={styles.detailsLabel}>EST. EARNINGS</Text>
+              <Text style={styles.activeTripPrice}>₹{currentTrip.fareEstimate || currentTrip.fare || 0}</Text>
+            </View>
+            <View style={styles.tripTypeBadge}>
+              <Text style={styles.tripTypeBadgeText}>
+                {(currentTrip.type || "Delivery").toUpperCase()}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.activeTripActions}>
+            {(currentTrip.status === "accepted" || currentTrip.status === "in_transit") && (
+              <TouchableOpacity
+                style={styles.navigateBtn}
+                onPress={() => {
+                  openInGoogleMaps(currentTrip, currentTrip.status === "accepted" ? "pickup" : "destination");
+                }}
+              >
+                <Feather name="navigation" size={16} color="#1A73E8" style={{ marginRight: 8 }} />
+                <Text style={styles.navigateBtnText}>Open Navigation</Text>
+              </TouchableOpacity>
+            )}
+
+            {currentTrip.status === "accepted" && (
+              <TouchableOpacity
+                style={styles.actionBtnPrimary}
+                onPress={() => handleReachedPickup(currentTrip.id)}
+              >
+                <Text style={styles.actionBtnText}>ARRIVED AT PICKUP</Text>
+              </TouchableOpacity>
+            )}
+
+            {currentTrip.status === "reached_pickup" && (
+              <View style={styles.otpCard}>
+                <Text style={styles.otpHeading}>ENTER 4-DIGIT VERIFICATION CODE</Text>
+                <TextInput
+                  style={styles.otpEntry}
+                  value={otp}
+                  onChangeText={setOtp}
+                  keyboardType="number-pad"
+                  maxLength={4}
+                  placeholder="0000"
+                  placeholderTextColor="#EAEAEA"
+                />
+                <TouchableOpacity
+                  style={[styles.actionBtnPrimaryWidth, { opacity: otp.length === 4 ? 1 : 0.6 }]}
+                  onPress={() => otp.length === 4 && handleStartTrip(currentTrip.id)}
+                  disabled={otp.length !== 4}
+                >
+                  <Text style={styles.actionBtnText}>START TRIP</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
+            {currentTrip.status === "in_transit" && (
+              <View style={{ gap: 8 }}>
+                <TouchableOpacity
+                  style={styles.actionBtnPrimary}
+                  onPress={() => handleCompleteTrip(currentTrip.id)}
+                >
+                  <Text style={styles.actionBtnText}>COMPLETE TRIP</Text>
+                </TouchableOpacity>
+
+                {(currentTrip.type === "transport" || 
+                  currentTrip.serviceType === "bike_ride" || 
+                  currentTrip.serviceType === "cab_booking" ||
+                  vehicleType === "bike" || 
+                  vehicleType === "cab") && (
+                  <TouchableOpacity
+                    style={styles.endRideEarlyBtn}
+                    onPress={() => {
+                      try {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                      } catch (e) {}
+                      setShowEndRideEarlyModal(true);
+                    }}
+                  >
+                    <Feather name="alert-triangle" size={16} color="#EF4444" style={{ marginRight: 6 }} />
+                    <Text style={styles.endRideEarlyBtnText}>End Ride Early</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            )}
+
+            {currentTrip.status === "reached_destination" && (
+              <View style={styles.otpCard}>
+                <Text style={styles.otpHeading}>ENTER 4-DIGIT DELIVERY CODE</Text>
+                <TextInput
+                  style={styles.otpEntry}
+                  value={otp}
+                  onChangeText={setOtp}
+                  keyboardType="number-pad"
+                  maxLength={4}
+                  placeholder="0000"
+                  placeholderTextColor="#EAEAEA"
+                />
+                <TouchableOpacity
+                  style={[styles.actionBtnPrimaryWidth, { opacity: otp.length === 4 ? 1 : 0.6 }]}
+                  onPress={() => otp.length === 4 && handleCompleteTrip(currentTrip.id)}
+                  disabled={otp.length !== 4}
+                >
+                  <Text style={styles.actionBtnText}>COMPLETE TRIP</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+          </View>
+        </View>
+      )}
+
+      {/* End Ride Early Modal */}
+      {showEndRideEarlyModal && currentTrip && (
+        <View style={styles.requestModalOverlay}>
+          <View style={[styles.requestModalCard, { maxHeight: '90%' }]}>
+            <View style={styles.requestModalHeader}>
+              <Text style={[styles.jobBoardTitle, { fontSize: 18, color: '#EF4444' }]}>End Ride Early</Text>
+              <TouchableOpacity
+                style={styles.closeBtn}
+                onPress={() => {
+                  setShowEndRideEarlyModal(false);
+                  setEndRideReason("");
+                  setCustomEndReason("");
+                }}
+              >
+                <Feather name="x" size={16} color={isDark ? "#FFFFFF" : "#121212"} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false} style={{ marginBottom: 16 }}>
+              <Text style={[styles.detailsLabel, { marginBottom: 12 }]}>SELECT REASON FOR ENDING EARLY</Text>
+              
+              {[
+                "Passenger requested early dropoff",
+                "Vehicle breakdown / flat tire",
+                "Medical or personal emergency",
+                "Safety concerns / route blocked",
+                "Other"
+              ].map((reason) => {
+                const isSelected = endRideReason === reason;
+                return (
+                  <TouchableOpacity
+                    key={reason}
+                    style={[
+                      styles.reasonOptionCard,
+                      isSelected && styles.reasonOptionCardSelected
+                    ]}
+                    onPress={() => {
+                      try {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      } catch (e) {}
+                      setEndRideReason(reason);
+                    }}
+                  >
+                    <View style={[
+                      styles.radioCircle,
+                      isSelected && styles.radioCircleActive
+                    ]}>
+                      {isSelected && <View style={styles.radioDot} />}
+                    </View>
+                    <Text style={[
+                      styles.reasonOptionText,
+                      isSelected && styles.reasonOptionTextSelected
+                    ]}>
+                      {reason}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+
+              {endRideReason === "Other" && (
+                <TextInput
+                  style={styles.customReasonInput}
+                  placeholder="Please specify the reason..."
+                  placeholderTextColor={isDark ? "#64748B" : "#94A3B8"}
+                  value={customEndReason}
+                  onChangeText={setCustomEndReason}
+                  multiline
+                  numberOfLines={3}
+                />
+              )}
+
+              <View style={styles.faqSectionContainer}>
+                <Text style={[styles.detailsLabel, { marginTop: 16, marginBottom: 12 }]}>CAPTAIN FAQS & GUIDELINES</Text>
+                
+                <View style={styles.faqItem}>
+                  <Text style={styles.faqQuestion}>Q: How is the fare calculated for early termination?</Text>
+                  <Text style={styles.faqAnswer}>
+                    A: Winkget Express calculates a pro-rata fare based on actual GPS distance traveled. The remaining amount is refunded to the passenger.
+                  </Text>
+                </View>
+
+                <View style={styles.faqItem}>
+                  <Text style={styles.faqQuestion}>Q: Will this affect my captain rating or metrics?</Text>
+                  <Text style={styles.faqAnswer}>
+                    A: No penalty is applied if ending early is passenger-initiated or due to emergency/breakdown, provided you specify the correct reason.
+                  </Text>
+                </View>
+
+                <View style={styles.faqItem}>
+                  <Text style={styles.faqQuestion}>Q: What if the passenger refuses to pay the pro-rata amount?</Text>
+                  <Text style={styles.faqAnswer}>
+                    A: Please end the ride in the app first. Do not argue with the passenger. Support will review GPS logs and settle any dispute automatically.
+                  </Text>
+                </View>
+              </View>
+            </ScrollView>
+
+            <View style={styles.requestModalActions}>
+              <TouchableOpacity
+                style={styles.requestModalDeclineBtn}
+                onPress={() => {
+                  setShowEndRideEarlyModal(false);
+                  setEndRideReason("");
+                  setCustomEndReason("");
+                }}
+              >
+                <Text style={styles.requestModalDeclineText}>Cancel</Text>
+              </TouchableOpacity>
+              
+              <TouchableOpacity
+                style={[
+                  styles.requestModalAcceptBtn,
+                  (!endRideReason || (endRideReason === "Other" && !customEndReason.trim())) && { opacity: 0.5 }
+                ]}
+                disabled={!endRideReason || (endRideReason === "Other" && !customEndReason.trim())}
+                onPress={async () => {
+                  try {
+                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                  } catch (e) {}
+                  
+                  setShowEndRideEarlyModal(false);
+                  
+                  // Call complete trip (which calls reachedDestination)
+                  await handleCompleteTrip(currentTrip.id);
+                  
+                  // Clean up reasons
+                  setEndRideReason("");
+                  setCustomEndReason("");
+                }}
+              >
+                <LinearGradient colors={['#EF4444', '#DC2626']} style={styles.requestModalAcceptGradient}>
+                  <Text style={styles.requestModalAcceptText}>Confirm End Ride</Text>
+                </LinearGradient>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      )}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const getStyles = (theme: "light" | "dark") => {
+  const isDark = theme === "dark";
+  const bg = isDark ? "#0B0F19" : "#FDFDFB";
+  const cardBg = isDark ? "#131926" : "#FFFFFF";
+  const textPrimary = isDark ? "#E2E8F0" : "#121212";
+  const textTitle = isDark ? "#FFFFFF" : "#0F172A";
+  const textMuted = isDark ? "#94A3B8" : "#8C8C8C";
+  const borderColor = isDark ? "#1F2E4D" : "#EAEAEA";
+  const innerBorder = isDark ? "#1A2333" : "#F0F0F0";
+  const highlightBg = isDark ? "#1C263F" : "#DBEAFE";
+
+  return StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#FDFDFB",
+    backgroundColor: bg,
   },
   loadingContainer: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "#FDFDFB",
+    backgroundColor: bg,
   },
   mapWrapper: {
     ...StyleSheet.absoluteFillObject,
@@ -1411,15 +1859,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: cardBg,
     borderRadius: 30,
     paddingVertical: 4,
     paddingHorizontal: 16,
     borderWidth: 1,
-    borderColor: '#EAEAEA',
+    borderColor: borderColor,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
+    shadowOpacity: isDark ? 0.2 : 0.05,
     shadowRadius: 8,
     elevation: 3,
   },
@@ -1444,7 +1892,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: '#FFCC00',
     borderWidth: 1.5,
-    borderColor: '#FFFFFF',
+    borderColor: cardBg,
   },
   onlinePillContainer: {
     position: 'absolute',
@@ -1457,12 +1905,12 @@ const styles = StyleSheet.create({
   onlinePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: cardBg,
     paddingVertical: 8,
     paddingHorizontal: 16,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#EAEAEA',
+    borderColor: borderColor,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
@@ -1479,7 +1927,7 @@ const styles = StyleSheet.create({
   onlineText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#121212',
+    color: textPrimary,
   },
   dailyEarningsCard: {
     position: 'absolute',
@@ -1487,14 +1935,14 @@ const styles = StyleSheet.create({
     left: 16,
     right: 16,
     zIndex: 9,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: cardBg,
     borderRadius: 20,
     padding: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     borderWidth: 1,
-    borderColor: '#EAEAEA',
+    borderColor: borderColor,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.05,
@@ -1509,19 +1957,19 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#FDF7E7',
+    backgroundColor: isDark ? '#2D2005' : '#FDF7E7',
     justifyContent: 'center',
     alignItems: 'center',
   },
   dailyEarningsLabel: {
     fontSize: 12,
-    color: '#8C8C8C',
+    color: textMuted,
     fontWeight: '500',
   },
   dailyEarningsVal: {
     fontSize: 26,
     fontWeight: '800',
-    color: '#121212',
+    color: textPrimary,
     marginTop: 2,
   },
   requestCardContainer: {
@@ -1543,7 +1991,7 @@ const styles = StyleSheet.create({
     borderRadius: 24,
   },
   requestCardInner: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: cardBg,
     borderRadius: 22,
     padding: 24,
     alignItems: 'center',
@@ -1552,17 +2000,17 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: '#FDF7E7',
+    backgroundColor: isDark ? '#2D2005' : '#FDF7E7',
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: '#F9EBCC',
+    borderColor: isDark ? '#4A3B12' : '#F9EBCC',
   },
   requestTitle: {
     fontSize: 22,
     fontWeight: '800',
-    color: '#121212',
+    color: textPrimary,
     textAlign: 'center',
     fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
   },
@@ -1575,7 +2023,7 @@ const styles = StyleSheet.create({
   sparkLine: {
     width: 60,
     height: 1,
-    backgroundColor: '#EAEAEA',
+    backgroundColor: borderColor,
   },
   starSpark: {
     fontSize: 16,
@@ -1592,7 +2040,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#E8F0FE',
+    backgroundColor: isDark ? '#1E293B' : '#E8F0FE',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 14,
@@ -1601,7 +2049,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#FDF7E7',
+    backgroundColor: isDark ? '#2D2005' : '#FDF7E7',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 14,
@@ -1616,18 +2064,18 @@ const styles = StyleSheet.create({
   },
   requestRowLabel: {
     fontSize: 11,
-    color: '#8C8C8C',
+    color: textMuted,
     fontWeight: '500',
   },
   requestRowVal: {
     fontSize: 20,
     fontWeight: '800',
-    color: '#121212',
+    color: textPrimary,
     marginTop: 1,
   },
   requestRowDivider: {
     height: 1,
-    backgroundColor: '#F0F0F0',
+    backgroundColor: innerBorder,
     width: '100%',
     marginVertical: 4,
   },
@@ -1642,8 +2090,8 @@ const styles = StyleSheet.create({
     height: 48,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#E0E0E0',
-    backgroundColor: '#FFFFFF',
+    borderColor: borderColor,
+    backgroundColor: cardBg,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
@@ -1651,7 +2099,7 @@ const styles = StyleSheet.create({
   declineButtonText: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#8C8C8C',
+    color: textMuted,
   },
   acceptButton: {
     flex: 1.2,
@@ -1678,7 +2126,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     zIndex: 10,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: cardBg,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     paddingHorizontal: 24,
@@ -1686,17 +2134,17 @@ const styles = StyleSheet.create({
     paddingBottom: Platform.OS === 'ios' ? 110 : 95,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.05,
+    shadowOpacity: isDark ? 0.2 : 0.05,
     shadowRadius: 12,
     elevation: 5,
     borderWidth: 1,
-    borderColor: '#F0F0F0',
+    borderColor: innerBorder,
   },
   drawerHandle: {
     width: 36,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#E0E0E0',
+    backgroundColor: borderColor,
     alignSelf: 'center',
     marginBottom: 20,
   },
@@ -1714,7 +2162,7 @@ const styles = StyleSheet.create({
   statDivider: {
     width: 1,
     height: 40,
-    backgroundColor: '#EAEAEA',
+    backgroundColor: borderColor,
   },
   statValCompleted: {
     fontSize: 16,
@@ -1738,7 +2186,7 @@ const styles = StyleSheet.create({
   },
   statLbl: {
     fontSize: 10,
-    color: '#8C8C8C',
+    color: textMuted,
     fontWeight: '600',
     marginTop: 4,
   },
@@ -1766,7 +2214,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     zIndex: 10,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: cardBg,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     paddingHorizontal: 24,
@@ -1774,11 +2222,11 @@ const styles = StyleSheet.create({
     paddingBottom: Platform.OS === 'ios' ? 40 : 25,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.05,
+    shadowOpacity: isDark ? 0.2 : 0.05,
     shadowRadius: 12,
     elevation: 5,
     borderWidth: 1,
-    borderColor: '#F0F0F0',
+    borderColor: innerBorder,
   },
   radarContainer: {
     alignSelf: 'center',
@@ -1809,14 +2257,14 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   radarTitle: {
-    color: '#121212',
+    color: textPrimary,
     fontSize: 18,
     fontWeight: '800',
     textAlign: 'center',
     marginBottom: 4,
   },
   radarSubtitle: {
-    color: '#8C8C8C',
+    color: textMuted,
     fontSize: 13,
     textAlign: 'center',
     marginBottom: 16,
@@ -1827,7 +2275,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: cardBg,
     justifyContent: 'center',
     alignItems: 'center',
     shadowColor: '#000',
@@ -1836,7 +2284,7 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 4,
     borderWidth: 1,
-    borderColor: '#EAEAEA',
+    borderColor: borderColor,
     zIndex: 8,
   },
   driverProfileCard: {
@@ -1844,13 +2292,13 @@ const styles = StyleSheet.create({
     bottom: Platform.OS === 'ios' ? 36 : 20,
     left: 16,
     width: 220,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: cardBg,
     borderRadius: 16,
     padding: 12,
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#EAEAEA',
+    borderColor: borderColor,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08,
@@ -1866,7 +2314,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#E0E0E0',
+    backgroundColor: isDark ? '#1E293B' : '#E0E0E0',
   },
   driverActiveDot: {
     position: 'absolute',
@@ -1877,7 +2325,7 @@ const styles = StyleSheet.create({
     borderRadius: 5,
     backgroundColor: '#27AE60',
     borderWidth: 1.5,
-    borderColor: '#FFFFFF',
+    borderColor: cardBg,
   },
   driverInfoContainer: {
     flex: 1,
@@ -1885,16 +2333,16 @@ const styles = StyleSheet.create({
   driverName: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#121212',
+    color: textPrimary,
   },
   driverRatingText: {
     fontSize: 11,
-    color: '#8C8C8C',
+    color: textMuted,
     fontWeight: '500',
   },
   driverPlateText: {
     fontSize: 11,
-    color: '#8C8C8C',
+    color: textMuted,
     fontWeight: '600',
     marginTop: 2,
   },
@@ -1904,11 +2352,11 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     zIndex: 10,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: cardBg,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     borderWidth: 1,
-    borderColor: '#F0F0F0',
+    borderColor: innerBorder,
     paddingHorizontal: 24,
     paddingTop: 10,
     paddingBottom: Platform.OS === 'ios' ? 36 : 20,
@@ -1928,7 +2376,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     paddingVertical: 5,
     paddingHorizontal: 12,
-    backgroundColor: '#E8F0FE',
+    backgroundColor: isDark ? '#1E293B' : '#E8F0FE',
     borderWidth: 0.5,
     borderColor: '#1A73E8',
   },
@@ -1939,7 +2387,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   activeTripId: {
-    color: '#8C8C8C',
+    color: textMuted,
     fontSize: 12,
     fontWeight: '700',
   },
@@ -1950,7 +2398,7 @@ const styles = StyleSheet.create({
     marginVertical: 14,
   },
   activeTripPrice: {
-    color: '#121212',
+    color: textPrimary,
     fontSize: 28,
     fontWeight: '800',
     marginTop: 2,
@@ -1959,7 +2407,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     paddingVertical: 6,
     paddingHorizontal: 12,
-    backgroundColor: '#FDF7E7',
+    backgroundColor: isDark ? '#2D2005' : '#FDF7E7',
     borderWidth: 0.8,
     borderColor: '#B8860B',
   },
@@ -1980,7 +2428,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 12,
-    backgroundColor: '#E8F0FE',
+    backgroundColor: isDark ? '#1E293B' : '#E8F0FE',
     borderWidth: 1,
     borderColor: '#1A73E8',
   },
@@ -2028,19 +2476,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 4,
     borderWidth: 1,
-    borderColor: '#EAEAEA',
+    borderColor: borderColor,
   },
   dismissBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#8C8C8C',
+    color: textMuted,
   },
   otpCard: {
     borderRadius: 16,
     padding: 20,
     borderWidth: 1,
-    borderColor: '#EAEAEA',
-    backgroundColor: '#FDFDFB',
+    borderColor: borderColor,
+    backgroundColor: bg,
     marginBottom: 12,
     alignItems: 'center',
   },
@@ -2055,15 +2503,15 @@ const styles = StyleSheet.create({
     height: 52,
     width: 140,
     borderWidth: 1,
-    borderColor: '#EAEAEA',
+    borderColor: borderColor,
     borderRadius: 12,
-    color: '#121212',
+    color: textPrimary,
     fontSize: 22,
     fontWeight: '700',
     textAlign: 'center',
     letterSpacing: 4.0,
     marginBottom: 16,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: cardBg,
   },
   detailsTimelineRow: {
     flexDirection: 'row',
@@ -2081,7 +2529,7 @@ const styles = StyleSheet.create({
   detailsTimelineConnector: {
     width: 1,
     flex: 1,
-    backgroundColor: '#EAEAEA',
+    backgroundColor: borderColor,
     marginVertical: 4,
   },
   detailsTimelineContent: {
@@ -2089,33 +2537,33 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   detailsLabel: {
-    color: '#8C8C8C',
+    color: textMuted,
     fontSize: 10,
     fontWeight: '700',
     letterSpacing: 0.5,
   },
   detailsText: {
-    color: '#121212',
+    color: textPrimary,
     fontSize: 14,
     fontWeight: '600',
     marginTop: 2,
   },
   drawerDivider: {
     height: 1,
-    backgroundColor: '#F0F0F0',
+    backgroundColor: innerBorder,
     width: '100%',
     marginVertical: 14,
   },
   timerBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FCE8E6',
+    backgroundColor: isDark ? '#3D1515' : '#FCE8E6',
     paddingVertical: 4,
     paddingHorizontal: 10,
     borderRadius: 12,
     marginTop: 8,
     borderWidth: 0.5,
-    borderColor: '#F4C7C3',
+    borderColor: isDark ? '#7A2222' : '#F4C7C3',
   },
   timerText: {
     fontSize: 12,
@@ -2128,20 +2576,20 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     zIndex: 10,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: cardBg,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     paddingHorizontal: 20,
     paddingTop: 10,
     paddingBottom: Platform.OS === 'ios' ? 110 : 95,
-    maxHeight: height * 0.45,
+    maxHeight: Dimensions.get('window').height * 0.45,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: -4 },
     shadowOpacity: 0.1,
     shadowRadius: 12,
     elevation: 5,
     borderWidth: 1,
-    borderColor: '#F0F0F0',
+    borderColor: innerBorder,
   },
   jobBoardHeader: {
     flexDirection: 'row',
@@ -2152,10 +2600,10 @@ const styles = StyleSheet.create({
   jobBoardTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#121212',
+    color: textPrimary,
   },
   jobCountBadge: {
-    backgroundColor: '#E8F0FE',
+    backgroundColor: isDark ? '#1E293B' : '#E8F0FE',
     borderRadius: 12,
     paddingVertical: 4,
     paddingHorizontal: 10,
@@ -2174,12 +2622,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#FDFDFB',
+    backgroundColor: bg,
     borderRadius: 16,
     padding: 12,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#EAEAEA',
+    borderColor: borderColor,
   },
   jobCardLeft: {
     flexDirection: 'row',
@@ -2191,12 +2639,12 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#FDF7E7',
+    backgroundColor: isDark ? '#2D2005' : '#FDF7E7',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
     borderWidth: 1,
-    borderColor: '#F9EBCC',
+    borderColor: isDark ? '#4A3B12' : '#F9EBCC',
   },
   jobDistanceText: {
     fontSize: 12,
@@ -2205,7 +2653,7 @@ const styles = StyleSheet.create({
   },
   jobAddressText: {
     fontSize: 12,
-    color: '#8C8C8C',
+    color: textMuted,
     fontWeight: '500',
     marginTop: 2,
   },
@@ -2215,7 +2663,7 @@ const styles = StyleSheet.create({
   jobFareText: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#121212',
+    color: textPrimary,
     marginBottom: 4,
   },
   jobViewBtn: {
@@ -2234,7 +2682,7 @@ const styles = StyleSheet.create({
   },
 
   scrollContent: {
-    paddingBottom: 100,
+    paddingBottom: 110,
   },
   gradientHeader: {
     paddingTop: 50,
@@ -2370,7 +2818,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   cashoutBtn: {
-    backgroundColor: '#FFF',
+    backgroundColor: cardBg,
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 16,
@@ -2381,7 +2829,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   heroEarningsCard: {
-    backgroundColor: '#FFF',
+    backgroundColor: cardBg,
     borderRadius: 24,
     padding: 20,
     marginHorizontal: 20,
@@ -2398,13 +2846,13 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   heroEarningsLabel: {
-    color: '#64748B',
+    color: textMuted,
     fontSize: 12,
   },
   heroEarningsVal: {
     fontSize: 30,
     fontWeight: '700',
-    color: '#0F172A',
+    color: textTitle,
     marginTop: 4,
   },
   detailsBtn: {
@@ -2426,11 +2874,11 @@ const styles = StyleSheet.create({
   statVal: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#0F172A',
+    color: textTitle,
   },
   statLabel: {
     fontSize: 10,
-    color: '#64748B',
+    color: textMuted,
     marginTop: 4,
   },
   targetProgressContainer: {
@@ -2443,16 +2891,16 @@ const styles = StyleSheet.create({
   },
   targetLabel: {
     fontSize: 11,
-    color: '#64748B',
+    color: textMuted,
   },
   targetPct: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#0F172A',
+    color: textTitle,
   },
   progressBarBg: {
     height: 8,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
     borderRadius: 4,
     overflow: 'hidden',
   },
@@ -2472,6 +2920,41 @@ const styles = StyleSheet.create({
     shadowRadius: 16,
     elevation: 8,
   },
+  offlinePlaceholderCard: {
+    backgroundColor: cardBg,
+    borderRadius: 24,
+    padding: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: borderColor,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: isDark ? 0.2 : 0.05,
+    shadowRadius: 10,
+    elevation: 3,
+  },
+  offlineIconBg: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: isDark ? 'rgba(15, 98, 254, 0.15)' : '#EDF5FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+  },
+  offlineTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: textTitle,
+    marginBottom: 8,
+  },
+  offlineSub: {
+    fontSize: 13,
+    color: textMuted,
+    textAlign: 'center',
+    lineHeight: 18,
+  },
   goOnlineGradient: {
     paddingVertical: 20,
     borderRadius: 16,
@@ -2483,7 +2966,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   onlineMapCard: {
-    backgroundColor: '#FFF',
+    backgroundColor: cardBg,
     borderRadius: 24,
     overflow: 'hidden',
     shadowColor: '#0F172A',
@@ -2506,14 +2989,9 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: '#2563EB',
+    backgroundColor: '#0F62FE',
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#2563EB',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.5,
-    shadowRadius: 20,
-    elevation: 10,
   },
   onlineMapFooter: {
     padding: 16,
@@ -2524,16 +3002,16 @@ const styles = StyleSheet.create({
   onlineMapFooterTitle: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#0F172A',
+    color: textTitle,
   },
   onlineMapFooterSub: {
     fontSize: 12,
-    color: '#64748B',
+    color: textMuted,
     marginTop: 4,
   },
   onlineActionsRow: {
     flexDirection: 'row',
-    gap: 8,
+    width: '45%',
   },
   simulateBtn: {
     backgroundColor: '#DBEAFE',
@@ -2541,19 +3019,27 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 16,
   },
+  simulateBtnCenter: {
+    backgroundColor: '#EDF5FF',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 16,
+    width: '100%',
+    alignItems: 'center',
+  },
   simulateBtnText: {
-    color: '#2563EB',
-    fontSize: 12,
-    fontWeight: '600',
+    color: '#0F62FE',
+    fontSize: 11,
+    fontWeight: '700',
   },
   goOfflineBtn: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 16,
   },
   goOfflineBtnText: {
-    color: '#0F172A',
+    color: textTitle,
     fontSize: 12,
     fontWeight: '600',
   },
@@ -2565,7 +3051,7 @@ const styles = StyleSheet.create({
   },
   widgetCard: {
     flex: 1,
-    backgroundColor: '#FFF',
+    backgroundColor: cardBg,
     borderRadius: 16,
     padding: 12,
     shadowColor: '#0F172A',
@@ -2576,13 +3062,13 @@ const styles = StyleSheet.create({
   },
   widgetLabel: {
     fontSize: 10,
-    color: '#64748B',
+    color: textMuted,
     marginTop: 8,
   },
   widgetVal: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#0F172A',
+    color: textTitle,
     marginTop: 4,
   },
   incentiveBanner: {
@@ -2635,14 +3121,14 @@ const styles = StyleSheet.create({
   hotspotsTitle: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#0F172A',
+    color: textTitle,
   },
   hotspotsZone: {
     fontSize: 12,
-    color: '#64748B',
+    color: textMuted,
   },
   hotspotCard: {
-    backgroundColor: '#FFF',
+    backgroundColor: cardBg,
     borderRadius: 16,
     padding: 14,
     flexDirection: 'row',
@@ -2664,18 +3150,18 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: '#DBEAFE',
+    backgroundColor: isDark ? '#1E293B' : '#DBEAFE',
     justifyContent: 'center',
     alignItems: 'center',
   },
   hotspotName: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#0F172A',
+    color: textTitle,
   },
   hotspotRides: {
     fontSize: 11,
-    color: '#64748B',
+    color: textMuted,
     marginTop: 2,
   },
   hotspotSurgeBadge: {
@@ -2696,7 +3182,7 @@ const styles = StyleSheet.create({
     zIndex: 100,
   },
   requestModalCard: {
-    backgroundColor: '#FFF',
+    backgroundColor: cardBg,
     borderTopLeftRadius: 40,
     borderTopRightRadius: 40,
     padding: 20,
@@ -2723,7 +3209,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -2742,7 +3228,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: '#DBEAFE',
+    backgroundColor: isDark ? '#1E293B' : '#DBEAFE',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -2754,11 +3240,11 @@ const styles = StyleSheet.create({
   userNameText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#0F172A',
+    color: textTitle,
   },
   userRatingText: {
     fontSize: 11,
-    color: '#64748B',
+    color: textMuted,
     marginTop: 2,
   },
   requestModalFare: {
@@ -2766,7 +3252,7 @@ const styles = StyleSheet.create({
   },
   fareLabel: {
     fontSize: 10,
-    color: '#64748B',
+    color: textMuted,
   },
   fareAmount: {
     fontSize: 24,
@@ -2774,7 +3260,7 @@ const styles = StyleSheet.create({
     color: '#2563EB',
   },
   requestModalLocations: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
     borderRadius: 16,
     padding: 16,
     flexDirection: 'row',
@@ -2793,7 +3279,7 @@ const styles = StyleSheet.create({
   locationLine: {
     width: 1,
     flex: 1,
-    backgroundColor: '#CBD5E1',
+    backgroundColor: isDark ? '#475569' : '#CBD5E1',
     marginVertical: 6,
   },
   locationDotDrop: {
@@ -2810,12 +3296,12 @@ const styles = StyleSheet.create({
   },
   locationLabel: {
     fontSize: 10,
-    color: '#64748B',
+    color: textMuted,
   },
   locationValue: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#0F172A',
+    color: textTitle,
     marginTop: 2,
   },
   requestModalStats: {
@@ -2825,7 +3311,7 @@ const styles = StyleSheet.create({
   },
   requestModalStatBox: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
     borderRadius: 12,
     paddingVertical: 10,
     alignItems: 'center',
@@ -2833,11 +3319,11 @@ const styles = StyleSheet.create({
   requestModalStatVal: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#0F172A',
+    color: textTitle,
   },
   requestModalStatLabel: {
     fontSize: 10,
-    color: '#64748B',
+    color: textMuted,
     marginTop: 2,
   },
   requestModalActions: {
@@ -2847,7 +3333,7 @@ const styles = StyleSheet.create({
   },
   requestModalDeclineBtn: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
     borderRadius: 16,
     paddingVertical: 16,
     alignItems: 'center',
@@ -2855,7 +3341,7 @@ const styles = StyleSheet.create({
   requestModalDeclineText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#0F172A',
+    color: textTitle,
   },
   requestModalAcceptBtn: {
     flex: 2,
@@ -2875,4 +3361,135 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
   },
-});
+  endRideEarlyBtn: {
+    height: 48,
+    borderRadius: 12,
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: isDark ? "#2A1F1F" : "#FEF2F2",
+    borderWidth: 1,
+    borderColor: "#EF4444",
+    marginTop: 4,
+  },
+  endRideEarlyBtnText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#EF4444",
+  },
+  reasonOptionCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: isDark ? "#1E293B" : "#F8FAFC",
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: borderColor,
+  },
+  reasonOptionCardSelected: {
+    borderColor: "#EF4444",
+    backgroundColor: isDark ? "#2D1E1E" : "#FEF2F2",
+  },
+  radioCircle: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: isDark ? "#475569" : "#CBD5E1",
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: 12,
+  },
+  radioCircleActive: {
+    borderColor: "#EF4444",
+  },
+  radioDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: "#EF4444",
+  },
+  reasonOptionText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: textPrimary,
+  },
+  reasonOptionTextSelected: {
+    color: isDark ? "#FFAAAA" : "#EF4444",
+  },
+  customReasonInput: {
+    backgroundColor: isDark ? "#1E293B" : "#F8FAFC",
+    borderWidth: 1,
+    borderColor: borderColor,
+    borderRadius: 12,
+    padding: 12,
+    color: textPrimary,
+    fontSize: 14,
+    marginTop: 4,
+    marginBottom: 12,
+    textAlignVertical: "top",
+  },
+  faqSectionContainer: {
+    backgroundColor: isDark ? "#1E293B" : "#F8FAFC",
+    borderRadius: 16,
+    padding: 16,
+    marginTop: 12,
+    borderWidth: 1,
+    borderColor: borderColor,
+  },
+  faqItem: {
+    marginBottom: 12,
+  },
+  faqQuestion: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: textPrimary,
+    marginBottom: 4,
+  },
+  faqAnswer: {
+    fontSize: 11,
+    color: textMuted,
+    lineHeight: 16,
+  },
+  onDutyToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.3)',
+    gap: 8,
+  },
+  onDutyOn: {
+    backgroundColor: '#27AE60',
+    borderColor: '#27AE60',
+  },
+  onDutyOff: {
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: 'rgba(255, 255, 255, 0.3)',
+  },
+  onDutyText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  onDutyTextOn: {
+    color: '#FFF',
+  },
+  onDutyTextOff: {
+    color: 'rgba(255, 255, 255, 0.7)',
+  },
+  toggleSwitchDot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: '#FFF',
+  },
+  toggleSwitchDotOn: {
+    backgroundColor: '#FFF',
+  },
+  toggleSwitchDotOff: {
+    backgroundColor: 'rgba(255, 255, 255, 0.5)',
+  },
+}); };

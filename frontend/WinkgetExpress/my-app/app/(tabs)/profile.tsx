@@ -24,6 +24,9 @@ import LoadingSpinner from '@/components/LoadingSpinner';
 import CustomAlert from '@/components/CustomAlert';
 import { Colors, Spacing, Radius } from '../../constants/colors';
 import { Fonts } from '../../constants/theme';
+import { useAppTheme } from '@/context/ThemeContext';
+import { useThemeStyles } from '../../hooks/use-theme-styles';
+import { useScrollNavbar } from '../../hooks/use-scroll-navbar';
 
 /* -------------------- THEME MAPPINGS -------------------- */
 const THEME = {
@@ -89,6 +92,9 @@ const serviceDescriptions: { [key: string]: string } = {
 export default function ProfileScreen() {
   const { captain, logout } = useAuth();
   const { setNavbarVisible } = useNavbar();
+  const { theme, toggleTheme, isDark } = useAppTheme();
+  const styles = useThemeStyles(getStyles);
+  const { handleScroll } = useScrollNavbar();
   const lastScrollY = useRef(0);
   const router = useRouter();
   const [loading, setLoading] = useState(true);
@@ -120,6 +126,7 @@ export default function ProfileScreen() {
   });
   const [servicesOffered, setServicesOffered] = useState<string[]>([]);
   const [updatingServices, setUpdatingServices] = useState(false);
+  const [showDocsModal, setShowDocsModal] = useState(false);
 
   useEffect(() => {
     fetchProfileData();
@@ -318,6 +325,13 @@ export default function ProfileScreen() {
 
   if (loading) {
     return (
+      <View style={styles.loadingContainer}>
+        <LoadingSpinner />
+      </View>
+    );
+  }
+
+  return (
     <View style={styles.container}>
       <CustomAlert
         visible={alertState.visible}
@@ -327,7 +341,12 @@ export default function ProfileScreen() {
         buttons={alertState.buttons}
         onClose={() => setAlertState(prev => ({ ...prev, visible: false }))}
       />
-      <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.scrollContent}
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
+      >
         {/* Header */}
         <LinearGradient
           colors={['#0F172A', '#1D4ED8', '#2563EB']}
@@ -337,8 +356,8 @@ export default function ProfileScreen() {
         >
           <View style={styles.headerTopRow}>
             <Text style={styles.headerTitle}>My Profile</Text>
-            <TouchableOpacity style={styles.settingsBtn}>
-              <Feather name="settings" size={20} color="#FFFFFF" />
+            <TouchableOpacity style={styles.settingsBtn} onPress={toggleTheme} activeOpacity={0.7}>
+              <Feather name={isDark ? "sun" : "moon"} size={20} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
 
@@ -422,7 +441,7 @@ export default function ProfileScreen() {
 
         {/* Sections */}
         <View style={styles.menuSection}>
-          <TouchableOpacity style={styles.menuRow}>
+          <TouchableOpacity style={styles.menuRow} onPress={() => setShowDocsModal(true)}>
             <View style={styles.menuIconBox}>
               <Feather name="truck" size={20} color="#2563EB" />
             </View>
@@ -502,29 +521,126 @@ export default function ProfileScreen() {
           <Text style={styles.versionText}>DriveSmart Captain v1.0.0</Text>
         </View>
       </ScrollView>
+
+      {/* Document Checklist Modal */}
+      <Modal
+        visible={showDocsModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowDocsModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalCard, { maxHeight: '80%' }]}>
+            <TouchableOpacity style={styles.modalClose} onPress={() => setShowDocsModal(false)}>
+              <Feather name="x" size={20} color={THEME.text} />
+            </TouchableOpacity>
+
+            <Text style={[styles.sectionTitle, { paddingHorizontal: 0, marginTop: 10, marginBottom: 8 }]}>
+              Vehicle & Documents
+            </Text>
+
+            <View style={styles.verificationHeader}>
+              <Text style={styles.verificationLabel}>Registration Status</Text>
+              <View style={styles.pendingBadge}>
+                <Text style={styles.pendingText}>PENDING</Text>
+              </View>
+            </View>
+            <Text style={styles.verificationMessage}>
+              Complete document verification to start accepting trips
+            </Text>
+
+            <ScrollView contentContainerStyle={styles.documentList} showsVerticalScrollIndicator={false}>
+              {documents.map((doc) => {
+                const key = doc.key as keyof typeof docUrls;
+                const url = docUrls[key];
+                const iconName = docIconMap[key] || 'file';
+                const iconColor = docColorMap[key] || THEME.textMuted;
+                const isUploaded = !!url;
+
+                return (
+                  <View key={key} style={styles.documentItem}>
+                    <Feather name={iconName} size={20} color={iconColor} />
+                    <View style={[styles.documentInfo, { marginLeft: 12 }]}>
+                      <Text style={styles.documentName}>{doc.name}</Text>
+                      <Text style={styles.documentDesc}>{doc.desc}</Text>
+                      {isUploaded && (
+                        <View style={styles.uploadedBadge}>
+                          <Feather name="check-circle" size={12} color={Colors.success} />
+                          <Text style={styles.uploadedText}>Uploaded</Text>
+                        </View>
+                      )}
+                    </View>
+                    {isUploaded ? (
+                      <Pressable
+                        style={[styles.uploadButton, styles.viewButton]}
+                        onPress={() => setPreviewUrl(url)}
+                      >
+                        <Text style={[styles.uploadText, styles.viewText]}>View</Text>
+                      </Pressable>
+                    ) : (
+                      <Pressable
+                        style={styles.uploadButton}
+                        onPress={() => pickAndUpload(key)}
+                      >
+                        <Text style={styles.uploadText}>Upload</Text>
+                      </Pressable>
+                    )}
+                  </View>
+                );
+              })}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Image Preview Modal */}
+      <Modal
+        visible={!!previewUrl}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPreviewUrl(null)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <TouchableOpacity style={styles.modalClose} onPress={() => setPreviewUrl(null)}>
+              <Feather name="x" size={20} color={THEME.text} />
+            </TouchableOpacity>
+            {previewUrl && (
+              <Image source={{ uri: previewUrl }} style={styles.previewImage} resizeMode="contain" />
+            )}
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
 
-}
+const getStyles = (theme: "light" | "dark") => {
+  const isDark = theme === "dark";
+  const bg = isDark ? "#0B0F19" : Colors.background;
+  const cardBg = isDark ? "#131926" : Colors.card;
+  const textPrimary = isDark ? "#E2E8F0" : Colors.text;
+  const textTitle = isDark ? "#FFFFFF" : Colors.text;
+  const textMuted = isDark ? "#94A3B8" : Colors.mutedText;
+  const borderColor = isDark ? "#1F2E4D" : Colors.border;
 
-const styles = StyleSheet.create({
+  return StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: bg,
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: Colors.background,
+    backgroundColor: bg,
   },
   headerGradient: {
     paddingTop: 64,
     paddingHorizontal: 20,
     paddingBottom: 24,
     borderBottomWidth: 0.8,
-    borderColor: Colors.border,
+    borderColor: borderColor,
   },
   eliteBadgeRow: {
     flexDirection: 'row',
@@ -583,19 +699,19 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 26,
     fontWeight: 'bold',
-    color: Colors.text,
+    color: '#FFFFFF',
   },
   subtitle: {
     fontSize: 14,
-    color: Colors.mutedText,
+    color: 'rgba(255,255,255,0.7)',
     marginTop: 4,
     fontWeight: '500',
   },
   ratingBadge: {
     flexDirection: 'row',
-    backgroundColor: Colors.card,
+    backgroundColor: 'rgba(255,255,255,0.15)',
     borderWidth: 1.5,
-    borderColor: Colors.border,
+    borderColor: 'rgba(255,255,255,0.3)',
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: Radius.md,
@@ -605,11 +721,11 @@ const styles = StyleSheet.create({
   ratingValue: {
     fontSize: 15,
     fontWeight: 'bold',
-    color: Colors.text,
+    color: '#FFFFFF',
   },
   content: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: bg,
   },
   scrollContent: {
     paddingBottom: 120,
@@ -621,22 +737,22 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: Colors.mutedText,
+    color: textMuted,
     marginBottom: 12,
     paddingHorizontal: 20,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   card: {
-    backgroundColor: Colors.card,
+    backgroundColor: cardBg,
     marginHorizontal: 16,
     padding: 18,
     borderRadius: Radius.lg,
     borderWidth: 1.5,
-    borderColor: Colors.border,
+    borderColor: borderColor,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
+    shadowOpacity: isDark ? 0.2 : 0.05,
     shadowRadius: 8,
     elevation: 4,
   },
@@ -648,7 +764,7 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
     marginBottom: 16,
     borderBottomWidth: 1.5,
-    borderBottomColor: Colors.border,
+    borderBottomColor: borderColor,
   },
   infoIconContainer: {
     width: 44,
@@ -664,17 +780,17 @@ const styles = StyleSheet.create({
   infoLabel: {
     fontSize: 12,
     fontWeight: '600',
-    color: Colors.mutedText,
+    color: textMuted,
     marginBottom: 4,
   },
   infoValue: {
     fontSize: 16,
     fontWeight: '700',
-    color: Colors.text,
+    color: textPrimary,
   },
   servicesDescription: {
     fontSize: 14,
-    color: Colors.mutedText,
+    color: textMuted,
     marginBottom: 18,
     lineHeight: 20,
   },
@@ -686,10 +802,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     padding: 14,
-    backgroundColor: Colors.background,
+    backgroundColor: bg,
     borderRadius: Radius.md,
     borderWidth: 1.5,
-    borderColor: Colors.border,
+    borderColor: borderColor,
   },
   serviceInfo: {
     flex: 1,
@@ -698,16 +814,16 @@ const styles = StyleSheet.create({
   serviceName: {
     fontSize: 15,
     fontWeight: '700',
-    color: Colors.text,
+    color: textPrimary,
     marginBottom: 4,
   },
   serviceDesc: {
     fontSize: 13,
-    color: Colors.mutedText,
+    color: textMuted,
   },
   noServicesText: {
     fontSize: 14,
-    color: Colors.mutedText,
+    color: textMuted,
     textAlign: 'center',
     fontStyle: 'italic',
     paddingVertical: 16,
@@ -721,7 +837,7 @@ const styles = StyleSheet.create({
   verificationLabel: {
     fontSize: 15,
     fontWeight: '700',
-    color: Colors.text,
+    color: textPrimary,
   },
   pendingBadge: {
     backgroundColor: 'rgba(245, 158, 11, 0.12)',
@@ -751,12 +867,12 @@ const styles = StyleSheet.create({
   },
   verificationMessage: {
     fontSize: 14,
-    color: Colors.mutedText,
+    color: textMuted,
     marginBottom: 20,
     lineHeight: 20,
     paddingBottom: 16,
     borderBottomWidth: 1.5,
-    borderBottomColor: Colors.border,
+    borderBottomColor: borderColor,
   },
   documentList: {
     gap: 12,
@@ -764,11 +880,11 @@ const styles = StyleSheet.create({
   documentItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.background,
+    backgroundColor: bg,
     padding: 14,
     borderRadius: Radius.md,
     borderWidth: 1.5,
-    borderColor: Colors.border,
+    borderColor: borderColor,
   },
   docIconWrapper: {
     width: 40,
@@ -784,12 +900,12 @@ const styles = StyleSheet.create({
   documentName: {
     fontSize: 15,
     fontWeight: '700',
-    color: Colors.text,
+    color: textPrimary,
     marginBottom: 2,
   },
   documentDesc: {
     fontSize: 12,
-    color: Colors.mutedText,
+    color: textMuted,
   },
   uploadedBadge: {
     flexDirection: 'row',
@@ -812,17 +928,17 @@ const styles = StyleSheet.create({
   uploadText: {
     fontSize: 13,
     fontWeight: '700',
-    color: Colors.white,
+    color: '#FFF',
   },
   viewButton: {
     backgroundColor: 'transparent',
     borderWidth: 1.5,
-    borderColor: Colors.border,
+    borderColor: borderColor,
     shadowOpacity: 0,
     elevation: 0,
   },
   viewText: {
-    color: Colors.text,
+    color: textPrimary,
   },
   supportItem: {
     flexDirection: 'row',
@@ -846,12 +962,12 @@ const styles = StyleSheet.create({
   supportName: {
     fontSize: 15,
     fontWeight: '700',
-    color: Colors.text,
+    color: textPrimary,
     marginBottom: 2,
   },
   supportDesc: {
     fontSize: 12,
-    color: Colors.mutedText,
+    color: textMuted,
   },
   logoutButton: {
     flexDirection: 'row',
@@ -873,7 +989,7 @@ const styles = StyleSheet.create({
   },
   version: {
     textAlign: 'center',
-    color: Colors.mutedText,
+    color: textMuted,
     fontSize: 12,
     marginVertical: 24,
     fontWeight: '500',
@@ -887,32 +1003,31 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     width: '100%',
-    backgroundColor: Colors.card,
+    backgroundColor: cardBg,
     borderRadius: Radius.lg,
     padding: 16,
     borderWidth: 1.5,
-    borderColor: Colors.border,
+    borderColor: borderColor,
   },
   modalClose: {
     position: 'absolute',
     top: 12,
     right: 12,
     zIndex: 2,
-    backgroundColor: Colors.background,
+    backgroundColor: bg,
     width: 32,
     height: 32,
     borderRadius: 16,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1.5,
-    borderColor: Colors.border,
+    borderColor: borderColor,
   },
   previewImage: {
     width: '100%',
     height: 400,
     borderRadius: Radius.md,
     marginTop: 20,
-
   },
   gradientHeader: {
     paddingTop: 50,
@@ -1022,7 +1137,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   completionCard: {
-    backgroundColor: '#FFF',
+    backgroundColor: cardBg,
     marginHorizontal: 20,
     marginTop: -48,
     borderRadius: 24,
@@ -1033,12 +1148,12 @@ const styles = StyleSheet.create({
   },
   completionLabel: {
     fontSize: 12,
-    color: '#64748B',
+    color: textMuted,
   },
   completionVal: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#0F172A',
+    color: textTitle,
     marginTop: 2,
   },
   completionRight: {
@@ -1067,7 +1182,7 @@ const styles = StyleSheet.create({
   completionSub: {
     width: '100%',
     fontSize: 11,
-    color: '#64748B',
+    color: textMuted,
     marginTop: 8,
   },
   statsRow: {
@@ -1078,7 +1193,7 @@ const styles = StyleSheet.create({
   },
   statBox: {
     flex: 1,
-    backgroundColor: '#FFF',
+    backgroundColor: cardBg,
     borderRadius: 16,
     paddingVertical: 12,
     alignItems: 'center',
@@ -1087,11 +1202,11 @@ const styles = StyleSheet.create({
   statVal: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#0F172A',
+    color: textTitle,
   },
   statLabel: {
     fontSize: 10,
-    color: '#64748B',
+    color: textMuted,
     marginTop: 4,
   },
   achievementsSection: {
@@ -1104,7 +1219,7 @@ const styles = StyleSheet.create({
   },
   achievementCard: {
     width: 96,
-    backgroundColor: '#FFF',
+    backgroundColor: cardBg,
     borderRadius: 16,
     padding: 12,
     alignItems: 'center',
@@ -1121,7 +1236,7 @@ const styles = StyleSheet.create({
   achievementName: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#0F172A',
+    color: textTitle,
     textAlign: 'center',
   },
   menuSection: {
@@ -1132,7 +1247,7 @@ const styles = StyleSheet.create({
   menuRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFF',
+    backgroundColor: cardBg,
     borderRadius: 16,
     padding: 14,
     shadowColor: '#0F172A',
@@ -1152,11 +1267,11 @@ const styles = StyleSheet.create({
   menuTitle: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#0F172A',
+    color: textTitle,
   },
   menuSub: {
     fontSize: 11,
-    color: '#64748B',
+    color: textMuted,
     marginTop: 2,
   },
   logoutSection: {
@@ -1167,7 +1282,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#FFF',
+    backgroundColor: cardBg,
     borderWidth: 1,
     borderColor: 'rgba(239, 68, 68, 0.3)',
     borderRadius: 16,
@@ -1181,7 +1296,8 @@ const styles = StyleSheet.create({
   versionText: {
     textAlign: 'center',
     fontSize: 10,
-    color: '#64748B',
+    color: textMuted,
     marginTop: 12,
   }
 });
+};

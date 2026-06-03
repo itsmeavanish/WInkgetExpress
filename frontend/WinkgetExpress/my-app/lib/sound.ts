@@ -4,8 +4,8 @@ import { Platform } from 'react-native';
 let playbackInstance: Audio.Sound | null = null;
 let htmlAudio: any = null;
 
-// Sonar / Radar alert sound from a public CDN
-const ALERT_SOUND_URL = 'https://assets.mixkit.co/active_storage/sfx/2869/2869-84.wav';
+// Digital alarm clock ringtone from a public CDN
+const ALERT_SOUND_URL = 'https://assets.mixkit.co/active_storage/sfx/911/911-200.wav';
 
 export async function playRingtone() {
   try {

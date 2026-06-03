@@ -18,6 +18,78 @@ router.use(protectCaptain);
 // GET /api/v1/captain/trips/nearby-trips
 router.get('/nearby-trips', listNearbyTrips);
 
+// GET /api/v1/captain/trips/details/:id
+router.get('/details/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    // Import models (lazy require so file can be tested)
+    const Parcel = require('../models/Parcel');
+    const Transport = require('../models/Transport');
+    const PackersMove = require('../models/PackersMove');
+
+    let tripDoc = null;
+    let type = '';
+
+    // Check in Parcel
+    tripDoc = await Parcel.findById(id).lean();
+    if (tripDoc) {
+      type = 'parcel';
+    } else {
+      // Check in Transport
+      tripDoc = await Transport.findById(id).lean();
+      if (tripDoc) {
+        type = 'transport';
+      } else {
+        // Check in PackersMove
+        tripDoc = await PackersMove.findById(id).lean();
+        if (tripDoc) {
+          type = 'packers';
+        }
+      }
+    }
+
+    if (!tripDoc) {
+      return res.status(404).json({ success: false, message: 'Trip not found' });
+    }
+
+    // Normalizer: map each doc to unified trip shape matching frontend expected keys
+    const normalized = {
+      _id: String(tripDoc._id || tripDoc.id || ''),
+      sourceModel: type,
+      createdAt: tripDoc.createdAt || null,
+      type: tripDoc.type || type,
+      serviceType: type === 'parcel' ? (tripDoc.vehicleType === 'truck' ? 'all_india_parcel' : 'local_parcel') :
+                   type === 'packers' ? 'packers_movers' :
+                   type === 'transport' ? (tripDoc.vehicleType === 'bike' ? 'bike_ride' : tripDoc.vehicleType === 'cab' ? 'cab_booking' : 'intra_truck') : 'unknown',
+      status: tripDoc.status || null,
+      paymentStatus: tripDoc.paymentStatus || null,
+      fare: typeof tripDoc.fare !== 'undefined' ? Number(tripDoc.fare) : (typeof tripDoc.fareEstimate !== 'undefined' ? Number(tripDoc.fareEstimate) : 0),
+      fareEstimate: Number(tripDoc.fareEstimate || 0),
+      pickup: tripDoc.pickup ? {
+        coords: tripDoc.pickup.coords || { lat: tripDoc.pickup.lat, lng: tripDoc.pickup.lng },
+        address: tripDoc.pickup.address || ''
+      } : null,
+      drop: (tripDoc.destination || tripDoc.delivery) ? {
+        coords: (tripDoc.destination?.coords || tripDoc.delivery?.coords) || { lat: (tripDoc.destination?.lat || tripDoc.delivery?.lat || 0), lng: (tripDoc.destination?.lng || tripDoc.delivery?.lng || 0) },
+        address: tripDoc.destination?.address || tripDoc.delivery?.address || ''
+      } : null,
+      vehicleType: tripDoc.vehicleType || null,
+      receiverName: tripDoc.receiverName || tripDoc.receiver?.name || null,
+      receiverContact: tripDoc.receiverContact || tripDoc.receiver?.phone || null,
+      raw: tripDoc
+    };
+
+    return res.json({
+      success: true,
+      trip: normalized
+    });
+  } catch (error) {
+    console.error('[ERROR] getTripDetails:', error);
+    return res.status(500).json({ success: false, message: error.message || 'Internal server error' });
+  }
+});
+
 // POST /api/v1/captain/trips/:type/:id/accept
 router.post('/:type/:id/accept', acceptTrip);
 

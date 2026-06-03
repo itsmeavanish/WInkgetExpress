@@ -19,6 +19,9 @@ import { captainTripApi } from '../../lib/api';
 import { Feather } from '@expo/vector-icons';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import { Colors, Spacing, Radius } from '../../constants/colors';
+import { useAppTheme } from '@/context/ThemeContext';
+import { useThemeStyles } from '../../hooks/use-theme-styles';
+import { useScrollNavbar } from '../../hooks/use-scroll-navbar';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -61,7 +64,10 @@ const faqColorMap: { [key: string]: string } = {
 export default function HelpScreen() {
   const { captain } = useAuth();
   const { setNavbarVisible } = useNavbar();
+  const { theme, isDark } = useAppTheme();
+  const styles = useThemeStyles(getStyles);
   const router = useRouter();
+  const { handleScroll } = useScrollNavbar();
   const lastScrollY = useRef(0);
   const [profileData, setProfileData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -264,6 +270,13 @@ export default function HelpScreen() {
 
   if (loading) {
     return (
+      <View style={styles.loadingContainer}>
+        <LoadingSpinner />
+      </View>
+    );
+  }
+
+  return (
     <View style={styles.container}>
 
       <View style={styles.topBar}>
@@ -273,7 +286,12 @@ export default function HelpScreen() {
         </View>
       </View>
 
-      <ScrollView style={styles.scrollContent} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        style={styles.scrollContent}
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
+        keyboardShouldPersistTaps="handled"
+      >
         <LinearGradient
           colors={['#0F172A', '#1D4ED8', '#2563EB']}
           style={styles.heroCard}
@@ -384,525 +402,100 @@ export default function HelpScreen() {
   );
 }
 
-}
+const getStyles = (theme: "light" | "dark") => {
+  const isDark = theme === "dark";
+  const bg = isDark ? "#0B0F19" : Colors.background;
+  const cardBg = isDark ? "#131926" : Colors.card;
+  const textPrimary = isDark ? "#E2E8F0" : Colors.text;
+  const textTitle = isDark ? "#FFFFFF" : Colors.text;
+  const textMuted = isDark ? "#94A3B8" : Colors.mutedText;
+  const borderColor = isDark ? "#1F2E4D" : Colors.border;
+  const innerBorder = isDark ? "#1A2333" : Colors.border;
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
-  scrollContainer: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: Colors.background,
-  },
-  headerGradient: {
-    paddingTop: 64,
-    paddingHorizontal: 20,
-    paddingBottom: 24,
-    borderBottomWidth: 1.5,
-    borderColor: Colors.border,
-  },
-  headerTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  backButton: {
-    marginRight: 14,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1.2,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
-  },
-  leftHeader: {
-    flex: 1,
-  },
-  title: {
-    fontSize: 26,
-    fontWeight: 'bold',
-    color: Colors.text,
-  },
-  subtitle: {
-    fontSize: 14,
-    color: Colors.mutedText,
-    marginTop: 4,
-    fontWeight: '500',
-  },
-  ticketButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.card,
-    borderWidth: 1.5,
-    borderColor: Colors.border,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: Radius.md,
-    gap: 8,
-  },
-  ticketText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: Colors.white,
-  },
-  profileCard: {
-    flexDirection: 'row',
-    backgroundColor: Colors.card,
-    marginHorizontal: 16,
-    marginTop: 20,
-    marginBottom: 20,
-    padding: 18,
-    borderRadius: Radius.lg,
-    borderWidth: 1.5,
-    borderColor: Colors.border,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 4,
-    alignItems: 'center',
-  },
-  profileAvatar: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: Colors.primaryLight,
-    borderWidth: 1.5,
-    borderColor: Colors.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 16,
-    overflow: 'hidden',
-  },
-  profileAvatarImage: {
-    width: '100%',
-    height: '100%',
-  },
-  avatarInner: {
-    width: '100%',
-    height: '100%',
-    backgroundColor: Colors.card,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  profileContent: {
-    flex: 1,
-  },
-  profileName: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: Colors.text,
-    marginBottom: 8,
-  },
-  profileDetailsRow: {
-    flexDirection: 'column',
-    gap: 6,
-  },
-  profileDetailItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  profileDetails: {
-    fontSize: 13,
-    color: Colors.mutedText,
-    fontWeight: '600',
-  },
-  contactNumber: {
-    fontSize: 13,
-    color: Colors.mutedText,
-    fontWeight: '600',
-  },
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.card,
-    marginHorizontal: 16,
-    paddingHorizontal: 16,
-    borderRadius: Radius.md,
-    marginBottom: 24,
-    borderWidth: 1.5,
-    borderColor: Colors.border,
-    gap: 12,
-  },
-  searchBarActive: {
-    borderColor: Colors.primary,
-    shadowColor: Colors.primary,
-  },
-  searchInput: {
-    flex: 1,
-    paddingVertical: 14,
-    fontSize: 15,
-    color: Colors.text,
-  },
-  faqsSection: {
-    flex: 1,
-    paddingHorizontal: 16,
-    paddingBottom: 120,
-  },
-  faqsTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: Colors.mutedText,
-    marginBottom: 4,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  faqsSubtitle: {
-    fontSize: 14,
-    color: Colors.mutedText,
-    marginBottom: 16,
-  },
-  faqsList: {
-    gap: 12,
-  },
-  faqCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.card,
-    padding: 16,
-    borderRadius: Radius.lg,
-    borderWidth: 1.5,
-    borderColor: Colors.border,
-    shadowColor: '#000',
-  },
-  faqIconContainer: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 16,
-  },
-  faqContent: {
-    flex: 1,
-  },
-  faqCardTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: Colors.text,
-    marginBottom: 4,
-  },
-  faqDescription: {
-    fontSize: 13,
-    color: Colors.mutedText,
-  },
-  modalOverlay: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: 'rgba(9, 13, 26, 0.85)',
-  },
-  modalBackdrop: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-  },
-  modalContainer: {
-    width: SCREEN_WIDTH * 0.92,
-    maxWidth: 500,
-    maxHeight: '80%',
-    zIndex: 1000,
-  },
-  modalContent: {
-    backgroundColor: Colors.card,
-    borderRadius: Radius.lg,
-    overflow: 'hidden',
-    borderWidth: 1.5,
-    borderColor: Colors.border,
-    shadowColor: '#000',
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 18,
-    borderBottomWidth: 1.5,
-    borderBottomColor: Colors.border,
-    backgroundColor: Colors.background,
-  },
-  modalIconContainer: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
-  },
-  modalTitle: {
-    flex: 1,
-    fontSize: 18,
-    fontWeight: '800',
-    color: Colors.text,
-  },
-  modalCloseButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: Colors.card,
-    borderWidth: 1.5,
-    borderColor: Colors.border,
-  },
-  modalScrollView: {
-    maxHeight: 380,
-  },
-  modalBody: {
-    padding: 18,
-  },
-  modalQuestion: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: Colors.text,
-    marginBottom: 8,
-    marginTop: 12,
-    lineHeight: 22,
-  },
-  modalAnswer: {
-    fontSize: 14,
-    color: Colors.mutedText,
-    lineHeight: 20,
-    marginBottom: 16,
-  },
-  modalSpacer: {
-    height: 12,
-  },
-  modalButton: {
-    paddingVertical: 14,
-    borderRadius: Radius.md,
-    margin: 18,
-    marginTop: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: Colors.primary,
-  },
-  modalButtonText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: Colors.white,
-
-  },
-  topBarLeft: { flex: 1 },
-  topBar: {
-    paddingHorizontal: 20,
-    paddingTop: 60,
-    paddingBottom: 20,
-    backgroundColor: '#0F172A',
-  },
-  topBarTitle: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  topBarSubtitle: {
-    fontSize: 14,
-    color: 'rgba(255,255,255,0.7)',
-    marginTop: 4,
-  },
-  scrollContent: {
-    flex: 1,
-    backgroundColor: '#F8FAFC',
-    paddingBottom: 40,
-  },
-  heroCard: {
-    margin: 20,
-    padding: 20,
-    borderRadius: 24,
-    position: 'relative',
-    overflow: 'hidden',
-    shadowColor: '#0F172A',
-  },
-  heroBgCircle: {
-    position: 'absolute',
-    right: -32,
-    top: -32,
-    width: 128,
-    height: 128,
-    borderRadius: 64,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-  },
-  heroGreeting: {
-    color: 'rgba(255,255,255,0.9)',
-    fontSize: 12,
-  },
-  heroTitle: {
-    color: '#FFF',
-    fontSize: 20,
-    fontWeight: '700',
-    marginTop: 4,
-    lineHeight: 28,
-  },
-  searchBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFF',
-    borderRadius: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    marginTop: 16,
-    gap: 8,
-  },
-  actionTilesRow: {
-    flexDirection: 'row',
-    paddingHorizontal: 20,
-    gap: 12,
-  },
-  actionTile: {
-    flex: 1,
-    backgroundColor: '#FFF',
-    borderRadius: 16,
-    padding: 16,
-    alignItems: 'center',
-    shadowColor: '#0F172A',
-  },
-  actionIconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 16,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  actionTileText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#0F172A',
-  },
-  aiBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFF',
-    marginHorizontal: 20,
-    marginTop: 20,
-    padding: 20,
-    borderRadius: 24,
-    shadowColor: '#0F172A',
-  },
-  aiIconBox: {
-    width: 48,
-    height: 48,
-    borderRadius: 16,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  aiTextCol: {
-    flex: 1,
-    marginLeft: 16,
-  },
-  aiTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#0F172A',
-  },
-  aiSub: {
-    fontSize: 11,
-    color: '#64748B',
-    marginTop: 2,
-  },
-  sectionTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#0F172A',
-    marginBottom: 12,
-  },
-  faqsCard: {
-    backgroundColor: '#FFF',
-    borderRadius: 24,
-    shadowColor: '#0F172A',
-  },
-  faqRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: 16,
-  },
-  faqBorder: {
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
-  },
-  faqText: {
-    fontSize: 14,
-    color: '#0F172A',
-  },
-  gridSection: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    paddingHorizontal: 20,
-    marginTop: 24,
-    gap: 12,
-  },
-  gridTile: {
-    width: '48%',
-    backgroundColor: '#FFF',
-    borderRadius: 16,
-    padding: 16,
-    shadowColor: '#0F172A',
-  },
-  gridTileTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#0F172A',
-    marginTop: 12,
-  },
-  gridTileSub: {
-    fontSize: 11,
-    color: '#64748B',
-    marginTop: 2,
-  },
-  ticketsSection: {
-    paddingHorizontal: 20,
-    marginTop: 24,
-    marginBottom: 40,
-  },
-  ticketsCard: {
-    backgroundColor: '#FFF',
-    borderRadius: 24,
-    padding: 20,
-    shadowColor: '#0F172A',
-  },
-  ticketsHeader: {
-    fontSize: 12,
-    color: '#64748B',
-    marginBottom: 12,
-  },
-  ticketItem: {
-    backgroundColor: '#F8FAFC',
-    borderRadius: 16,
-    padding: 12,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  ticketTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#0F172A',
-  },
-  ticketSub: {
-    fontSize: 11,
-    color: '#64748B',
-    marginTop: 2,
-  },
-  ticketBadge: {
-    backgroundColor: 'rgba(217, 119, 6, 0.15)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  ticketBadgeText: {
-    color: '#D97706',
-    fontSize: 10,
-    fontWeight: '600',
-  }
-});
+  return StyleSheet.create({
+    container: { flex: 1, backgroundColor: bg },
+    scrollContainer: { flex: 1, backgroundColor: bg },
+    loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: bg },
+    headerGradient: { paddingTop: 64, paddingHorizontal: 20, paddingBottom: 24, borderBottomWidth: 1.5, borderColor: borderColor },
+    headerTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    backButton: { marginRight: 14, width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255, 255, 255, 0.08)', justifyContent: 'center', alignItems: 'center', borderWidth: 1.2, borderColor: 'rgba(255, 255, 255, 0.12)' },
+    leftHeader: { flex: 1 },
+    title: { fontSize: 26, fontWeight: 'bold', color: textTitle },
+    subtitle: { fontSize: 14, color: textMuted, marginTop: 4, fontWeight: '500' },
+    ticketButton: { flexDirection: 'row', alignItems: 'center', backgroundColor: cardBg, borderWidth: 1.5, borderColor: borderColor, paddingHorizontal: 16, paddingVertical: 10, borderRadius: Radius.md, gap: 8 },
+    ticketText: { fontSize: 14, fontWeight: '700', color: textPrimary },
+    profileCard: { flexDirection: 'row', backgroundColor: cardBg, marginHorizontal: 16, marginTop: 20, marginBottom: 20, padding: 18, borderRadius: Radius.lg, borderWidth: 1.5, borderColor: borderColor, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: isDark ? 0.2 : 0.15, shadowRadius: 8, elevation: 4, alignItems: 'center' },
+    profileAvatar: { width: 60, height: 60, borderRadius: 30, backgroundColor: isDark ? '#1C263F' : '#E0E7FF', borderWidth: 1.5, borderColor: borderColor, justifyContent: 'center', alignItems: 'center', marginRight: 16, overflow: 'hidden' },
+    profileAvatarImage: { width: '100%', height: '100%' },
+    avatarInner: { width: '100%', height: '100%', backgroundColor: cardBg, justifyContent: 'center', alignItems: 'center' },
+    profileContent: { flex: 1 },
+    profileName: { fontSize: 18, fontWeight: '800', color: textTitle, marginBottom: 8 },
+    profileDetailsRow: { flexDirection: 'column', gap: 6 },
+    profileDetailItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    profileDetails: { fontSize: 13, color: textMuted, fontWeight: '600' },
+    contactNumber: { fontSize: 13, color: textMuted, fontWeight: '600' },
+    searchBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: cardBg, marginHorizontal: 16, paddingHorizontal: 16, borderRadius: Radius.md, marginBottom: 24, borderWidth: 1.5, borderColor: borderColor, gap: 12 },
+    searchBarActive: { borderColor: '#2563EB', shadowColor: '#2563EB' },
+    searchInput: { flex: 1, paddingVertical: 14, fontSize: 15, color: textPrimary },
+    faqsSection: { flex: 1, paddingHorizontal: 16, paddingBottom: 120 },
+    faqsTitle: { fontSize: 16, fontWeight: '800', color: textMuted, marginBottom: 4, textTransform: 'uppercase', letterSpacing: 0.5 },
+    faqsSubtitle: { fontSize: 14, color: textMuted, marginBottom: 16 },
+    faqsList: { gap: 12 },
+    faqCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: cardBg, padding: 16, borderRadius: Radius.lg, borderWidth: 1.5, borderColor: borderColor, shadowColor: '#000' },
+    faqIconContainer: { width: 44, height: 44, borderRadius: 22, justifyContent: 'center', alignItems: 'center', marginRight: 16 },
+    faqContent: { flex: 1 },
+    faqCardTitle: { fontSize: 15, fontWeight: '700', color: textTitle, marginBottom: 4 },
+    faqDescription: { fontSize: 13, color: textMuted },
+    modalOverlay: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(9, 13, 26, 0.85)' },
+    modalBackdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+    modalContainer: { width: SCREEN_WIDTH * 0.92, maxWidth: 500, maxHeight: '80%', zIndex: 1000 },
+    modalContent: { backgroundColor: cardBg, borderRadius: Radius.lg, overflow: 'hidden', borderWidth: 1.5, borderColor: borderColor, shadowColor: '#000' },
+    modalHeader: { flexDirection: 'row', alignItems: 'center', padding: 18, borderBottomWidth: 1.5, borderBottomColor: borderColor, backgroundColor: bg },
+    modalIconContainer: { width: 40, height: 40, borderRadius: 20, justifyContent: 'center', alignItems: 'center', marginRight: 12 },
+    modalTitle: { flex: 1, fontSize: 18, fontWeight: '800', color: textTitle },
+    modalCloseButton: { width: 32, height: 32, borderRadius: 16, justifyContent: 'center', alignItems: 'center', backgroundColor: cardBg, borderWidth: 1.5, borderColor: borderColor },
+    modalScrollView: { maxHeight: 380 },
+    modalBody: { padding: 18 },
+    modalQuestion: { fontSize: 15, fontWeight: '800', color: textTitle, marginBottom: 8, marginTop: 12, lineHeight: 22 },
+    modalAnswer: { fontSize: 14, color: textMuted, lineHeight: 20, marginBottom: 16 },
+    modalSpacer: { height: 12 },
+    modalButton: { paddingVertical: 14, borderRadius: Radius.md, margin: 18, marginTop: 0, alignItems: 'center', justifyContent: 'center', shadowColor: '#2563EB' },
+    modalButtonText: { fontSize: 15, fontWeight: '700', color: '#FFFFFF' },
+    topBarLeft: { flex: 1 },
+    topBar: { paddingHorizontal: 20, paddingTop: 60, paddingBottom: 20, backgroundColor: isDark ? '#080E1B' : '#0F172A' },
+    topBarTitle: { fontSize: 24, fontWeight: '700', color: '#FFFFFF' },
+    topBarSubtitle: { fontSize: 14, color: 'rgba(255,255,255,0.7)', marginTop: 4 },
+    scrollContent: { flex: 1, backgroundColor: bg, paddingBottom: 110 },
+    heroCard: { margin: 20, padding: 20, borderRadius: 24, position: 'relative', overflow: 'hidden', shadowColor: '#0F172A' },
+    heroBgCircle: { position: 'absolute', right: -32, top: -32, width: 128, height: 128, borderRadius: 64, backgroundColor: 'rgba(255,255,255,0.1)' },
+    heroGreeting: { color: 'rgba(255,255,255,0.9)', fontSize: 12 },
+    heroTitle: { color: '#FFF', fontSize: 20, fontWeight: '700', marginTop: 4, lineHeight: 28 },
+    searchBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: isDark ? '#1C263F' : '#FFF', borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12, marginTop: 16, gap: 8 },
+    actionTilesRow: { flexDirection: 'row', paddingHorizontal: 20, gap: 12 },
+    actionTile: { flex: 1, backgroundColor: cardBg, borderRadius: 16, padding: 16, alignItems: 'center', shadowColor: '#0F172A', borderWidth: 1.5, borderColor: borderColor },
+    actionIconBox: { width: 44, height: 44, borderRadius: 16, justifyContent: 'center', alignItems: 'center', marginBottom: 8 },
+    actionTileText: { fontSize: 12, fontWeight: '600', color: textPrimary },
+    aiBanner: { flexDirection: 'row', alignItems: 'center', backgroundColor: cardBg, marginHorizontal: 20, marginTop: 20, padding: 20, borderRadius: 24, shadowColor: '#0F172A', borderWidth: 1.5, borderColor: borderColor },
+    aiIconBox: { width: 48, height: 48, borderRadius: 16, justifyContent: 'center', alignItems: 'center' },
+    aiTextCol: { flex: 1, marginLeft: 12 },
+    aiTitle: { fontSize: 15, fontWeight: '700', color: textTitle },
+    aiSub: { fontSize: 12, color: textMuted, marginTop: 2 },
+    faqRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 16, paddingHorizontal: 20 },
+    faqBorder: { borderBottomWidth: 1.5, borderBottomColor: innerBorder },
+    faqText: { fontSize: 14, fontWeight: '600', color: textPrimary },
+    gridSection: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 20, gap: 12, marginTop: 24 },
+    gridTile: { width: '48%', backgroundColor: cardBg, borderRadius: 20, padding: 16, borderWidth: 1.5, borderColor: borderColor, shadowColor: '#0F172A' },
+    gridTileTitle: { fontSize: 14, fontWeight: '600', color: textTitle, marginTop: 12 },
+    gridTileSub: { fontSize: 11, color: textMuted, marginTop: 2 },
+    ticketsSection: { paddingHorizontal: 20, marginTop: 24, marginBottom: 40 },
+    ticketsCard: { backgroundColor: cardBg, borderRadius: 24, padding: 20, shadowColor: '#0F172A', borderWidth: 1.5, borderColor: borderColor },
+    ticketsHeader: { fontSize: 12, color: textMuted, marginBottom: 12 },
+    ticketItem: { backgroundColor: bg, borderRadius: 16, padding: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderWidth: 1.5, borderColor: borderColor },
+    ticketTitle: { fontSize: 14, fontWeight: '600', color: textPrimary },
+    ticketSub: { fontSize: 11, color: textMuted, marginTop: 2 },
+    ticketBadge: { backgroundColor: 'rgba(217, 119, 6, 0.15)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12 },
+    ticketBadgeText: { color: '#D97706', fontSize: 10, fontWeight: '600' },
+    sectionTitle: { fontSize: 14, fontWeight: '600', color: textTitle, marginBottom: 12 },
+    faqsCard: { backgroundColor: cardBg, borderRadius: 24, shadowColor: '#0F172A', borderWidth: 1.5, borderColor: borderColor }
+  });
+};

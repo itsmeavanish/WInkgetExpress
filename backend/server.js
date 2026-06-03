@@ -55,9 +55,9 @@ const corsOptions = {
 
 app.use(cors(corsOptions));
 app.options("*", cors(corsOptions));
-// Increase body size limit for image uploads (50MB)
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ extended: true, limit: '50mb' }));
+// Body size limit for image uploads (10MB — sufficient for base64 images)
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 connectDB();
 
@@ -98,15 +98,7 @@ app.post("/test/transport", (req, res) => {
 const authRoutes = require("./WinkgetExpress/routes/auth");
 app.use("/api/auth", authRoutes);
 
-// Debug: Log registered auth routes
-console.log("\n=== Registered Auth Routes ===");
-authRoutes.stack.forEach((layer) => {
-  if (layer.route) {
-    const method = Object.keys(layer.route.methods)[0]?.toUpperCase() || "?";
-    console.log(`  ${method.padEnd(6)} /api/auth${layer.route.path}`);
-  }
-});
-console.log("==============================\n");
+// Auth routes registered
 
 app.use("/api/parcels", require("./WinkgetExpress/routes/parcelRoutes"));
 app.use("/api/transport", require("./WinkgetExpress/routes/transportRoutes"));
@@ -163,7 +155,6 @@ const { initCaptainSockets } = require("./WinkgetExpress/sockets/captain.socket"
 initCaptainSockets(io);
 
 io.on("connection", (socket) => {
-  console.log("Client connected:", socket.id);
 
   socket.on("user:subscribe-ride", ({ rideId }) => {
     socket.join(`ride:${rideId}`);
@@ -173,7 +164,6 @@ io.on("connection", (socket) => {
 
   // Handle captain joining
   socket.on("captain:join", ({ captainId, vehicleType, isAvailable }) => {
-    console.log("Captain joined:", { captainId, vehicleType, isAvailable });
     socket.join(`captain:${captainId}`);
     socket.join(`vehicle:${vehicleType}`);
     if (isAvailable) {
@@ -189,9 +179,7 @@ io.on("connection", (socket) => {
     });
   });
 
-  socket.on("disconnect", () => {
-    console.log("Client disconnected:", socket.id);
-  });
+  socket.on("disconnect", () => {});
 });
 
 http.listen(PORT, '0.0.0.0', () =>

@@ -463,14 +463,6 @@ const listNearbyTrips = async (req, res) => {
       return serviceFiltered;
     };
 
-    // First, check total pending trips (for debugging)
-    const [totalTransportPending, totalParcelPending, totalPackersPending] = await Promise.all([
-      Transport.countDocuments({ status: 'pending' }),
-      Parcel.countDocuments({ status: 'pending' }),
-      PackersMove.countDocuments({ status: 'pending' })
-    ]);
-    console.log(`[CaptainTrips] Total pending trips in DB: ${totalTransportPending} transport, ${totalParcelPending} parcel, ${totalPackersPending} packers`);
-
     // Declare nearbyTrips variable to be used after if-else block
     let nearbyTrips = [];
 
@@ -535,12 +527,7 @@ const listNearbyTrips = async (req, res) => {
       const truckRadiusKm = Math.max(radiusKm, 50); // At least 50km for trucks
       console.log(`[CaptainTrips] Using radius: ${truckRadiusKm}km for truck driver (original: ${radiusKm}km)`);
       
-      // First, check total counts without filters for debugging
-      const [totalTruckParcels, totalPackers] = await Promise.all([
-        Parcel.countDocuments({ status: 'pending', vehicleType: 'truck' }),
-        PackersMove.countDocuments({ status: 'pending' })
-      ]);
-      console.log(`[CaptainTrips] Total in DB: ${totalTruckParcels} truck parcels, ${totalPackers} packers (all statuses)`);
+
 
       // Fetch trips based on enabled services
       // Fetch parcels if "All India Parcel" OR "Truck Booking" is enabled
@@ -553,7 +540,7 @@ const listNearbyTrips = async (req, res) => {
         fetchPromises.push(
           Parcel.find({ 
             status: 'pending',
-            vehicleType: 'truck', // Only truck parcels
+            vehicleType: 'truck',
             $or: [
               { captainRef: null },
               { captainRef: { $exists: false } }
@@ -561,6 +548,7 @@ const listNearbyTrips = async (req, res) => {
           })
           .sort({ createdAt: -1 })
           .limit(100)
+          .lean()
         );
       } else {
         fetchPromises.push(Promise.resolve([]));
@@ -577,6 +565,7 @@ const listNearbyTrips = async (req, res) => {
           })
           .sort({ createdAt: -1 })
           .limit(100)
+          .lean()
         );
       } else {
         fetchPromises.push(Promise.resolve([]));
@@ -732,15 +721,15 @@ const listNearbyTrips = async (req, res) => {
         Transport.find({ 
           status: 'pending',
           $or: [{ captainRef: null }, { captainRef: { $exists: false } }]
-        }).limit(50),
+        }).limit(50).lean(),
         Parcel.find({ 
           status: 'pending',
           $or: [{ captainRef: null }, { captainRef: { $exists: false } }]
-        }).limit(50),
+        }).limit(50).lean(),
         PackersMove.find({ 
           status: 'pending',
           $or: [{ captainRef: null }, { captainRef: { $exists: false } }]
-        }).limit(50)
+        }).limit(50).lean()
       ]);
 
       console.log(`[CaptainTrips] Found ${transportTrips.length} transport, ${parcelTrips.length} parcel, ${packersTrips.length} packers unassigned trips (before filtering)`);

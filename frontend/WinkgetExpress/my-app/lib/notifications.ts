@@ -77,3 +77,24 @@ export function addNotificationResponseReceivedListener(callback: (response: any
   }
   return Notifications.addNotificationResponseReceivedListener(callback);
 }
+
+export async function scheduleLocalNotification(title: string, body: string, data?: any) {
+  if (!Notifications) {
+    console.log('[NOTIFICATION MOCK]', title, body, data);
+    return;
+  }
+  try {
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title,
+        body,
+        data: data || {},
+        sound: true,
+      },
+      trigger: null,
+    });
+  } catch (error) {
+    console.error('[ERROR] Failed to schedule local notification:', error);
+  }
+}
+

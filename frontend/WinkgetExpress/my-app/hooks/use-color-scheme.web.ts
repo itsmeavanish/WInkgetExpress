@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useColorScheme as useRNColorScheme } from 'react-native';
+import { useAppTheme } from '@/context/ThemeContext';
 
 /**
  * To support static rendering, this value needs to be re-calculated on the client side for web
@@ -11,11 +11,17 @@ export function useColorScheme() {
     setHasHydrated(true);
   }, []);
 
-  const colorScheme = useRNColorScheme();
-
-  if (hasHydrated) {
-    return colorScheme;
+  let appTheme: 'light' | 'dark' = 'dark';
+  try {
+    const { theme } = useAppTheme();
+    appTheme = theme;
+  } catch (error) {
+    // fallback
   }
 
-  return 'light';
+  if (hasHydrated) {
+    return appTheme;
+  }
+
+  return 'dark';
 }

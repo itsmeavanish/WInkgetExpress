@@ -66,22 +66,13 @@ export default function TripDetailScreen() {
 
   const fetchTripDetails = async () => {
     try {
-      // This would be a GET endpoint to fetch trip details
-      // For now, we'll simulate with the trip data
-      setTrip({
-        _id: id!,
-        serviceType: 'local_parcel',
-        pickup: {
-          coords: { lat: 12.9716, lng: 77.5946 },
-          address: 'MG Road, Bangalore'
-        },
-        drop: {
-          coords: { lat: 12.9352, lng: 77.6245 },
-          address: 'Koramangala, Bangalore'
-        },
-        fare: 150,
-        status: 'assigned',
-      });
+      setLoading(true);
+      const response = await captainTripApi.getTripDetails(id!);
+      if (response.data.success && response.data.trip) {
+        setTrip(response.data.trip);
+      } else {
+        Alert.alert('Error', 'Failed to load trip details');
+      }
     } catch (error) {
       console.error('Error fetching trip details:', error);
       Alert.alert('Error', 'Failed to load trip details');
@@ -228,8 +219,11 @@ export default function TripDetailScreen() {
   const renderActionButtons = () => {
     if (!trip) return null;
 
-    switch (trip.status) {
+    const status = trip.status ? trip.status.toLowerCase() : '';
+
+    switch (status) {
       case 'assigned':
+      case 'pending':
         return (
           <View style={styles.actionContainer}>
             <Pressable
@@ -266,6 +260,7 @@ export default function TripDetailScreen() {
           </View>
         );
 
+      case 'reached_pickup':
       case 'at_pickup':
         return (
           <View style={styles.actionContainer}>
@@ -279,6 +274,8 @@ export default function TripDetailScreen() {
         );
 
       case 'enroute_drop':
+      case 'in_progress':
+      case 'in_transit':
         return (
           <View style={styles.actionContainer}>
             <Pressable
@@ -306,9 +303,24 @@ export default function TripDetailScreen() {
         );
 
       case 'completed':
+      case 'delivered':
         return (
           <View style={styles.actionContainer}>
             <Text style={styles.completedText}>Trip Completed Successfully!</Text>
+            <Pressable
+              style={[styles.actionButton, styles.primaryButton]}
+              onPress={() => router.back()}
+            >
+              <Text style={styles.actionButtonText}>Back to Dashboard</Text>
+            </Pressable>
+          </View>
+        );
+
+      case 'cancelled':
+      case 'rejected':
+        return (
+          <View style={styles.actionContainer}>
+            <Text style={[styles.completedText, { color: '#F44336' }]}>Trip Cancelled</Text>
             <Pressable
               style={[styles.actionButton, styles.primaryButton]}
               onPress={() => router.back()}

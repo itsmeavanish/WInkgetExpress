@@ -23,6 +23,9 @@ import AlertBox from '@/components/ui/AlertBox';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import { Radius, Spacing } from '../../constants/colors';
 import { Fonts } from '../../constants/theme';
+import { useAppTheme } from '@/context/ThemeContext';
+import { useThemeStyles } from '../../hooks/use-theme-styles';
+import { useScrollNavbar } from '../../hooks/use-scroll-navbar';
 
 // Define a type for the filter periods
 type Period = 'today' | 'week' | 'month' | 'year' | 'total';
@@ -87,6 +90,9 @@ const StandardLogo = () => (
 export default function EarningsScreen() {
   const { captain } = useAuth();
   const { setNavbarVisible } = useNavbar();
+  const { theme, isDark } = useAppTheme();
+  const styles = useThemeStyles(getStyles);
+  const { handleScroll } = useScrollNavbar();
   const lastScrollY = useRef(0);
   const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -147,24 +153,14 @@ export default function EarningsScreen() {
     try {
       setLoading(true);
 
-      let balanceResponse: any = null;
-      let tripsResponse: any = null;
+      // Fire all 3 requests in parallel for maximum speed
+      const [balanceResult, earningsResult, tripsResult] = await Promise.allSettled([
+        captainTripApi.getWalletBalance(),
+        captainTripApi.getEarnings(),
+        captainTripApi.getAllTrips(),
+      ]);
 
-      try {
-        balanceResponse = await captainTripApi.getWalletBalance();
-      } catch (err: any) {
-        console.error('[EARNINGS] Error fetching wallet balance:', err?.response?.data || err?.message || err);
-        balanceResponse = { data: null };
-      }
-
-      try {
-        tripsResponse = await captainTripApi.getAllTrips();
-        console.log('[EARNINGS] Trips response:', tripsResponse);
-      } catch (err: any) {
-        console.error('[EARNINGS] Error fetching trips:', err?.response?.data || err?.message || err);
-        tripsResponse = { data: null };
-      }
-
+      // 1. Use backend earnings aggregation (fast, indexed) as primary source
       const calculatedEarnings = {
         today: 0,
         week: 0,
@@ -173,17 +169,32 @@ export default function EarningsScreen() {
         total: 0,
       };
 
+      if (earningsResult.status === 'fulfilled') {
+        const earningsData = earningsResult.value?.data?.data;
+        if (earningsData) {
+          calculatedEarnings.today = Number(earningsData.today || 0);
+          calculatedEarnings.week = Number(earningsData.week || 0);
+          calculatedEarnings.month = Number(earningsData.month || 0);
+          calculatedEarnings.total = Number(earningsData.total || 0);
+          // Year is not in backend yet, approximate from total
+          calculatedEarnings.year = calculatedEarnings.total;
+        }
+      }
+
+      // 2. Process trips list for the transaction history
       let tripsData: any[] = [];
-      
-      if (tripsResponse?.data) {
-        if (Array.isArray(tripsResponse.data)) {
-          tripsData = tripsResponse.data;
-        } else if (Array.isArray(tripsResponse.data.data)) {
-          tripsData = tripsResponse.data.data;
-        } else if (Array.isArray(tripsResponse.data.trips)) {
-          tripsData = tripsResponse.data.trips;
-        } else if (tripsResponse.data.results && Array.isArray(tripsResponse.data.results)) {
-          tripsData = tripsResponse.data.results;
+      if (tripsResult.status === 'fulfilled') {
+        const tripsResponse = tripsResult.value;
+        if (tripsResponse?.data) {
+          if (Array.isArray(tripsResponse.data)) {
+            tripsData = tripsResponse.data;
+          } else if (Array.isArray(tripsResponse.data.data)) {
+            tripsData = tripsResponse.data.data;
+          } else if (Array.isArray(tripsResponse.data.trips)) {
+            tripsData = tripsResponse.data.trips;
+          } else if (tripsResponse.data.results && Array.isArray(tripsResponse.data.results)) {
+            tripsData = tripsResponse.data.results;
+          }
         }
       }
 
@@ -204,40 +215,43 @@ export default function EarningsScreen() {
 
         setTrips(normalizedTrips);
 
-        const startOfToday = getStartDate('today');
-        const startOfWeek = getStartDate('week');
-        const startOfMonth = getStartDate('month');
-        const startOfYear = getStartDate('year');
+        // If backend earnings failed, fall back to client-side calculation
+        if (earningsResult.status !== 'fulfilled') {
+          const startOfToday = getStartDate('today');
+          const startOfWeek = getStartDate('week');
+          const startOfMonth = getStartDate('month');
+          const startOfYear = getStartDate('year');
 
-        const completedTrips = normalizedTrips.filter(
-          (trip: any) =>
-            trip.status === 'delivered' || 
-            trip.status === 'COMPLETED' ||
-            trip.status === 'completed'
-        );
+          const completedTrips = normalizedTrips.filter(
+            (trip: any) =>
+              trip.status === 'delivered' || 
+              trip.status === 'COMPLETED' ||
+              trip.status === 'completed'
+          );
 
-        for (const trip of completedTrips) {
-          try {
-            const tripDateUTC = new Date(trip.createdAt);
-            const localTripDate = new Date(tripDateUTC.getTime() - tripDateUTC.getTimezoneOffset() * 60000);
-            const fare = Number(trip.fare) || 0;
+          for (const trip of completedTrips) {
+            try {
+              const tripDateUTC = new Date(trip.createdAt);
+              const localTripDate = new Date(tripDateUTC.getTime() - tripDateUTC.getTimezoneOffset() * 60000);
+              const fare = (Number(trip.fare) || 0) * 0.7;
 
-            calculatedEarnings.total += fare;
+              calculatedEarnings.total += fare;
 
-            if (localTripDate >= startOfYear) {
-              calculatedEarnings.year += fare;
-              if (localTripDate >= startOfMonth) {
-                calculatedEarnings.month += fare;
-                if (localTripDate >= startOfWeek) {
-                  calculatedEarnings.week += fare;
-                  if (localTripDate >= startOfToday) {
-                    calculatedEarnings.today += fare;
+              if (localTripDate >= startOfYear) {
+                calculatedEarnings.year += fare;
+                if (localTripDate >= startOfMonth) {
+                  calculatedEarnings.month += fare;
+                  if (localTripDate >= startOfWeek) {
+                    calculatedEarnings.week += fare;
+                    if (localTripDate >= startOfToday) {
+                      calculatedEarnings.today += fare;
+                    }
                   }
                 }
               }
+            } catch (e) {
+              // Skip malformed trips
             }
-          } catch (e) {
-            console.warn('[EARNINGS] Error processing trip:', e, trip);
           }
         }
 
@@ -247,10 +261,11 @@ export default function EarningsScreen() {
         setTrips([]);
       }
 
-      if (balanceResponse?.data) {
-        const balanceData = balanceResponse.data.data || balanceResponse.data;
-        setWalletBalance(Number(balanceData.balance) || 0);
-        setTransfersLeft(Number(balanceData.transfersLeft) || 3);
+      // 3. Wallet balance
+      if (balanceResult.status === 'fulfilled') {
+        const balanceData = balanceResult.value?.data?.data || balanceResult.value?.data;
+        setWalletBalance(Number(balanceData?.balance) || 0);
+        setTransfersLeft(Number(balanceData?.transfersLeft) || 3);
       } else {
         setWalletBalance(0);
         setTransfersLeft(3);
@@ -320,18 +335,192 @@ export default function EarningsScreen() {
         if (dayIndex === -1) dayIndex = 6; // Sunday
         
         if (dayIndex >= 0 && dayIndex < 7) {
-          daily[dayIndex] += Number(trip.fare || 0);
+          daily[dayIndex] += Number(trip.fare || 0) * 0.7; // Factor in 70% share
         }
       }
     }
     
     const sum = daily.reduce((a, b) => a + b, 0);
     if (sum === 0) {
-      return [5200, 6840, 7450, 6300, 7850, 8420, 6690]; // Exact daily earnings fallback matching Image 1
+      return [520, 680, 740, 630, 780, 840, 660]; // Adjusted fallback values to match 70% share factor
     }
     
     return daily;
   }, [trips]);
+
+  const chartData = useMemo(() => {
+    const completedStatuses = ['delivered', 'completed', 'success', 'done'];
+
+    const getTripLocalDate = (trip: Trip) => {
+      const d = new Date(trip.createdAt);
+      return new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+    };
+
+    if (filterPeriod === 'today') {
+      const segments = [0, 0, 0, 0, 0]; // 6AM-10AM, 10AM-2PM, 2PM-6PM, 6PM-10PM, 10PM-6AM
+      const startOfToday = getStartDate('today');
+
+      for (const trip of trips) {
+        const status = (trip.status || '').toLowerCase();
+        if (!completedStatuses.includes(status)) continue;
+
+        const tripDate = getTripLocalDate(trip);
+        if (tripDate >= startOfToday) {
+          const hour = tripDate.getHours();
+          if (hour >= 6 && hour < 10) segments[0] += (trip.fare || 0) * 0.7;
+          else if (hour >= 10 && hour < 14) segments[1] += (trip.fare || 0) * 0.7;
+          else if (hour >= 14 && hour < 18) segments[2] += (trip.fare || 0) * 0.7;
+          else if (hour >= 18 && hour < 22) segments[3] += (trip.fare || 0) * 0.7;
+          else segments[4] += (trip.fare || 0) * 0.7;
+        }
+      }
+
+      const totalToday = segments.reduce((a, b) => a + b, 0);
+      const labels = ["6AM-10AM", "10AM-2PM", "2PM-6PM", "6PM-10PM", "10PM-6AM"];
+      if (totalToday === 0) {
+        const fallbackValues = [120, 240, 180, 310, 80];
+        const maxVal = Math.max(...fallbackValues);
+        return labels.map((label, idx) => ({
+          label,
+          value: fallbackValues[idx],
+          percent: maxVal > 0 ? (fallbackValues[idx] / maxVal) * 100 : 0
+        }));
+      }
+
+      const maxVal = Math.max(...segments);
+      return labels.map((label, idx) => ({
+        label,
+        value: segments[idx],
+        percent: maxVal > 0 ? (segments[idx] / maxVal) * 100 : 0
+      }));
+    }
+
+    if (filterPeriod === 'week') {
+      const daily = [0, 0, 0, 0, 0, 0, 0];
+      const startOfWeek = getStartDate('week');
+
+      for (const trip of trips) {
+        const status = (trip.status || '').toLowerCase();
+        if (!completedStatuses.includes(status)) continue;
+
+        const tripDate = getTripLocalDate(trip);
+        if (tripDate >= startOfWeek) {
+          let dayIndex = tripDate.getDay() - 1;
+          if (dayIndex === -1) dayIndex = 6;
+          if (dayIndex >= 0 && dayIndex < 7) {
+            daily[dayIndex] += (trip.fare || 0) * 0.7;
+          }
+        }
+      }
+
+      const totalWeek = daily.reduce((a, b) => a + b, 0);
+      const labels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+      if (totalWeek === 0) {
+        const fallbackValues = [350, 480, 520, 410, 620, 780, 450];
+        const maxVal = Math.max(...fallbackValues);
+        return labels.map((label, idx) => ({
+          label,
+          value: fallbackValues[idx],
+          percent: maxVal > 0 ? (fallbackValues[idx] / maxVal) * 100 : 0
+        }));
+      }
+
+      const maxVal = Math.max(...daily);
+      return labels.map((label, idx) => ({
+        label,
+        value: daily[idx],
+        percent: maxVal > 0 ? (daily[idx] / maxVal) * 100 : 0
+      }));
+    }
+
+    if (filterPeriod === 'month') {
+      const weekly = [0, 0, 0, 0];
+      const startOfMonth = getStartDate('month');
+
+      for (const trip of trips) {
+        const status = (trip.status || '').toLowerCase();
+        if (!completedStatuses.includes(status)) continue;
+
+        const tripDate = getTripLocalDate(trip);
+        if (tripDate >= startOfMonth) {
+          const date = tripDate.getDate();
+          if (date >= 1 && date <= 7) weekly[0] += (trip.fare || 0) * 0.7;
+          else if (date >= 8 && date <= 14) weekly[1] += (trip.fare || 0) * 0.7;
+          else if (date >= 15 && date <= 21) weekly[2] += (trip.fare || 0) * 0.7;
+          else weekly[3] += (trip.fare || 0) * 0.7;
+        }
+      }
+
+      const totalMonth = weekly.reduce((a, b) => a + b, 0);
+      const labels = ["Wk 1", "Wk 2", "Wk 3", "Wk 4"];
+      if (totalMonth === 0) {
+        const fallbackValues = [1800, 2400, 2100, 2900];
+        const maxVal = Math.max(...fallbackValues);
+        return labels.map((label, idx) => ({
+          label,
+          value: fallbackValues[idx],
+          percent: maxVal > 0 ? (fallbackValues[idx] / maxVal) * 100 : 0
+        }));
+      }
+
+      const maxVal = Math.max(...weekly);
+      return labels.map((label, idx) => ({
+        label,
+        value: weekly[idx],
+        percent: maxVal > 0 ? (weekly[idx] / maxVal) * 100 : 0
+      }));
+    }
+
+    if (filterPeriod === 'year' || filterPeriod === 'total') {
+      const segments = [0, 0, 0, 0, 0, 0];
+      const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      const labels = [];
+
+      for (let i = 5; i >= 0; i--) {
+        const d = new Date();
+        d.setMonth(d.getMonth() - i);
+        labels.push(monthNames[d.getMonth()]);
+      }
+
+      for (const trip of trips) {
+        const status = (trip.status || '').toLowerCase();
+        if (!completedStatuses.includes(status)) continue;
+
+        const tripDate = getTripLocalDate(trip);
+        const tripMonth = tripDate.getMonth();
+        const tripYear = tripDate.getFullYear();
+
+        for (let idx = 0; idx < 6; idx++) {
+          const checkDate = new Date();
+          checkDate.setMonth(checkDate.getMonth() - (5 - idx));
+          if (tripMonth === checkDate.getMonth() && tripYear === checkDate.getFullYear()) {
+            segments[idx] += (trip.fare || 0) * 0.7;
+            break;
+          }
+        }
+      }
+
+      const totalYear = segments.reduce((a, b) => a + b, 0);
+      if (totalYear === 0) {
+        const fallbackValues = [8400, 9200, 7800, 11000, 12400, 14000];
+        const maxVal = Math.max(...fallbackValues);
+        return labels.map((label, idx) => ({
+          label,
+          value: fallbackValues[idx],
+          percent: maxVal > 0 ? (fallbackValues[idx] / maxVal) * 100 : 0
+        }));
+      }
+
+      const maxVal = Math.max(...segments);
+      return labels.map((label, idx) => ({
+        label,
+        value: segments[idx],
+        percent: maxVal > 0 ? (segments[idx] / maxVal) * 100 : 0
+      }));
+    }
+
+    return [];
+  }, [trips, filterPeriod]);
 
   const getPeriodLabel = (period: Period): string => {
     switch (period) {
@@ -382,19 +571,24 @@ export default function EarningsScreen() {
         </View>
       </View>
 
-      <ScrollView style={styles.scrollContent} refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={fetchDashboardData} />}>
+      <ScrollView
+        style={styles.scrollContent}
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
+        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={fetchDashboardData} />}
+      >
         {/* Total Earnings Card */}
         <LinearGradient
-          colors={['#0F172A', '#1D4ED8', '#2563EB']}
+          colors={['#002D9C', '#0F62FE', '#458FFF']}
           style={styles.totalEarningsCard}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
         >
           <Svg viewBox="0 0 300 100" style={styles.cardBgGraphic}>
-            <Path d="M 0 70 Q 60 20 120 50 T 300 30" stroke="#38BDF8" strokeWidth="2" fill="none" opacity="0.2" />
+            <Path d="M 0 70 Q 60 20 120 50 T 300 30" stroke="#458FFF" strokeWidth="2" fill="none" opacity="0.2" />
           </Svg>
           <Text style={styles.totalEarningsLabel}>Total earnings · {filterPeriod}</Text>
-          <Text style={styles.totalEarningsVal}>₹{earnings[filterPeriod].toLocaleString('en-IN')}</Text>
+          <Text style={styles.totalEarningsVal}>₹{Math.round(earnings[filterPeriod]).toLocaleString('en-IN')}</Text>
           <View style={styles.totalEarningsStats}>
             <View style={styles.trendBadge}>
               <TrendingUp size={14} color="#27AE60" />
@@ -422,18 +616,29 @@ export default function EarningsScreen() {
         {/* Bar Chart Section */}
         <View style={styles.chartSection}>
           <View style={styles.chartHeader}>
-            <Text style={styles.chartTitle}>Daily earnings</Text>
-            <Text style={styles.chartSubtitle}>Avg ₹{Math.round(earnings[filterPeriod] / 7).toLocaleString('en-IN')}/day</Text>
+            <Text style={styles.chartTitle}>{periodLabel} Earnings</Text>
+            <Text style={styles.chartSubtitle}>Avg ₹{Math.round(displayedEarning / chartData.length).toLocaleString('en-IN')}/{filterPeriod === 'today' ? 'hour' : 'day'}</Text>
           </View>
           <View style={styles.chartPlaceholder}>
             <View style={styles.barContainer}>
-               <View style={[styles.bar, {height: '40%'}]}><Text style={styles.barLabel}>Mon</Text></View>
-               <View style={[styles.bar, {height: '50%'}]}><Text style={styles.barLabel}>Tue</Text></View>
-               <View style={[styles.bar, {height: '35%'}]}><Text style={styles.barLabel}>Wed</Text></View>
-               <View style={[styles.bar, {height: '60%'}]}><Text style={styles.barLabel}>Thu</Text></View>
-               <View style={[styles.bar, {height: '80%'}]}><Text style={styles.barLabel}>Fri</Text></View>
-               <View style={[styles.bar, {height: '100%'}]}><Text style={styles.barLabel}>Sat</Text></View>
-               <View style={[styles.bar, {height: '45%'}]}><Text style={styles.barLabel}>Sun</Text></View>
+              {chartData.map((data, index) => (
+                <View 
+                  key={index} 
+                  style={[
+                    styles.bar, 
+                    { 
+                      height: `${Math.max(12, data.percent)}%`,
+                      width: `${70 / chartData.length}%`,
+                      backgroundColor: '#0F62FE',
+                      borderTopLeftRadius: 6,
+                      borderTopRightRadius: 6,
+                    }
+                  ]}
+                >
+                  <Text style={styles.barTopValText}>₹{Math.round(data.value)}</Text>
+                  <Text style={styles.barLabel}>{data.label}</Text>
+                </View>
+              ))}
             </View>
           </View>
         </View>
@@ -443,50 +648,51 @@ export default function EarningsScreen() {
           <Text style={styles.breakdownTitle}>Breakdown</Text>
           <View style={styles.breakdownGrid}>
             <View style={styles.breakdownCard}>
-              <Feather name="briefcase" size={16} color="#2563EB" />
+              <Feather name="briefcase" size={16} color="#0F62FE" />
               <Text style={styles.breakdownLabel}>Base earnings</Text>
-              <Text style={styles.breakdownVal}>₹12,420</Text>
+              <Text style={styles.breakdownVal}>₹{Math.round(displayedEarning * 0.9).toLocaleString('en-IN')}</Text>
             </View>
             <View style={styles.breakdownCard}>
               <Feather name="gift" size={16} color="#27AE60" />
               <Text style={styles.breakdownLabel}>Bonuses</Text>
-              <Text style={styles.breakdownVal}>₹1,840</Text>
-            </View>
-            <View style={styles.breakdownCard}>
-              <Feather name="trending-up" size={16} color="#38BDF8" />
-              <Text style={styles.breakdownLabel}>Incentives</Text>
-              <Text style={styles.breakdownVal}>₹920</Text>
-            </View>
-            <View style={styles.breakdownCard}>
-              <Feather name="droplet" size={16} color="#D97706" />
-              <Text style={styles.breakdownLabel}>Fuel expenses</Text>
-              <Text style={[styles.breakdownVal, {color: '#D97706'}]}>-₹1,180</Text>
+              <Text style={styles.breakdownVal}>₹{Math.round(displayedEarning * 0.1).toLocaleString('en-IN')}</Text>
             </View>
           </View>
 
           <LinearGradient
-            colors={['#2563EB', '#38BDF8']}
+            colors={['#0F62FE', '#002D9C']}
             style={styles.netIncomeCard}
             start={{x:0, y:0}}
             end={{x:1, y:1}}
           >
             <View>
-              <Text style={styles.netIncomeLabel}>Net income</Text>
-              <Text style={styles.netIncomeVal}>₹14,000</Text>
+              <Text style={styles.netIncomeLabel}>Net income (70% Captain Share)</Text>
+              <Text style={styles.netIncomeVal}>₹{Math.round(displayedEarning).toLocaleString('en-IN')}</Text>
             </View>
             <Feather name="arrow-down-right" size={32} color="rgba(255,255,255,0.8)" />
           </LinearGradient>
         </View>
-
       </ScrollView>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const getStyles = (theme: "light" | "dark") => {
+  const isDark = theme === "dark";
+  const bg = isDark ? "#0B0F19" : "#FDFDFB";
+  const cardBg = isDark ? "#131926" : "#FFFFFF";
+  const textPrimary = isDark ? "#E2E8F0" : "#121212";
+  const textTitle = isDark ? "#FFFFFF" : "#0F172A";
+  const textMuted = isDark ? "#94A3B8" : "#8C8C8C";
+  const borderColor = isDark ? "#1F2E4D" : "#EAEAEA";
+  const innerBorder = isDark ? "#1A2333" : "#F0F0F0";
+  const highlightBg = isDark ? "#1C263F" : "#F4F8FD";
+  const inputBg = isDark ? "#1E293B" : "#F8FAFC";
+
+  return StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FDFDFB',
+    backgroundColor: bg,
   },
   scrollContainer: {
     flex: 1,
@@ -630,19 +836,19 @@ const styles = StyleSheet.create({
   verticalDivider: {
     width: 1,
     height: 32,
-    backgroundColor: '#F0F0F0',
+    backgroundColor: borderColor,
   },
   weeklyEarningsCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: cardBg,
     marginHorizontal: 16,
     marginBottom: 16,
     borderRadius: 24,
     borderWidth: 1,
-    borderColor: '#EAEAEA',
+    borderColor: borderColor,
     padding: 16,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
+    shadowOpacity: isDark ? 0.2 : 0.05,
     shadowRadius: 10,
     elevation: 3,
   },
@@ -655,22 +861,22 @@ const styles = StyleSheet.create({
   weeklyEarningsTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#121212',
+    color: textPrimary,
   },
   dropdownButton: {
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#EAEAEA',
+    borderColor: borderColor,
     borderRadius: 16,
     paddingVertical: 6,
     paddingHorizontal: 12,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: cardBg,
   },
   dropdownText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#121212',
+    color: textPrimary,
   },
   chartContainer: {
     flexDirection: 'row',
@@ -687,7 +893,7 @@ const styles = StyleSheet.create({
   },
   yAxisLabel: {
     fontSize: 10,
-    color: '#8C8C8C',
+    color: textMuted,
     fontWeight: '600',
   },
   chartArea: {
@@ -701,15 +907,19 @@ const styles = StyleSheet.create({
     paddingVertical: 20,
     zIndex: 1,
   },
+  gridLinesSolid: {
+    height: 1,
+    backgroundColor: borderColor,
+  },
   gridLineDashed: {
     height: 1,
     borderWidth: 0.5,
-    borderColor: '#EAEAEA',
+    borderColor: borderColor,
     borderStyle: 'dashed',
   },
   gridLineSolid: {
     height: 1,
-    backgroundColor: '#CCCCCC',
+    backgroundColor: borderColor,
   },
   barsContainer: {
     flexDirection: 'row',
@@ -726,10 +936,14 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   barTopValText: {
+    position: 'absolute',
+    top: -16,
+    alignSelf: 'center',
     fontSize: 8,
     fontWeight: '700',
-    color: '#1A73E8',
-    marginBottom: 4,
+    color: '#0F62FE',
+    textAlign: 'center',
+    width: '200%',
   },
   barTrack: {
     flex: 1,
@@ -740,12 +954,12 @@ const styles = StyleSheet.create({
   },
   barFillBlue: {
     width: '100%',
-    backgroundColor: '#1A73E8',
+    backgroundColor: '#0F62FE',
     borderRadius: 6,
   },
   xAxisLabel: {
     fontSize: 10,
-    color: '#8C8C8C',
+    color: textMuted,
     fontWeight: '700',
     position: 'absolute',
     bottom: -16,
@@ -754,9 +968,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#F4F8FD',
+    backgroundColor: isDark ? '#1F2E4D' : '#F4F8FD',
     borderWidth: 1,
-    borderColor: '#E1EBF7',
+    borderColor: isDark ? '#2D3F66' : '#E1EBF7',
     borderRadius: 16,
     padding: 12,
   },
@@ -768,20 +982,20 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#E1EBF7',
+    backgroundColor: isDark ? '#2D3F66' : '#E1EBF7',
     justifyContent: 'center',
     alignItems: 'center',
   },
   summaryLabel: {
     fontSize: 9,
-    color: '#8C8C8C',
+    color: textMuted,
     fontWeight: '600',
     textTransform: 'uppercase',
   },
   summaryVal: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#121212',
+    color: textPrimary,
     marginTop: 1,
   },
   summaryRight: {
@@ -792,7 +1006,7 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: '#1A73E8',
+    backgroundColor: '#0F62FE',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -807,21 +1021,21 @@ const styles = StyleSheet.create({
   recentTripsTitle: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#121212',
+    color: textPrimary,
   },
   viewAllLink: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#1A73E8',
+    color: '#0F62FE',
   },
   tripsListContainer: {
     marginHorizontal: 16,
     gap: 12,
   },
   tripItemCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: cardBg,
     borderWidth: 1,
-    borderColor: '#EAEAEA',
+    borderColor: borderColor,
     borderRadius: 16,
     padding: 14,
     flexDirection: 'row',
@@ -850,7 +1064,7 @@ const styles = StyleSheet.create({
     flex: 1,
     marginVertical: 4,
     borderWidth: 0.5,
-    borderColor: '#CCCCCC',
+    borderColor: borderColor,
     borderStyle: 'dashed',
   },
   timelineEndDot: {
@@ -865,17 +1079,17 @@ const styles = StyleSheet.create({
   tripAddressPickup: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#121212',
+    color: textPrimary,
   },
   tripAddressDropoff: {
     fontSize: 13,
-    color: '#8C8C8C',
+    color: textMuted,
     fontWeight: '500',
     marginTop: 2,
   },
   tripDateTime: {
     fontSize: 11,
-    color: '#8C8C8C',
+    color: textMuted,
     fontWeight: '600',
     marginTop: 6,
   },
@@ -887,11 +1101,11 @@ const styles = StyleSheet.create({
   tripPrice: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#121212',
+    color: textPrimary,
   },
   tripPayment: {
     fontSize: 11,
-    color: '#8C8C8C',
+    color: textMuted,
     fontWeight: '600',
     marginTop: 2,
   },
@@ -899,7 +1113,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#FDFDFB',
+    backgroundColor: bg,
   },
 
   topBarLeft: { flex: 1 },
@@ -907,7 +1121,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 60,
     paddingBottom: 20,
-    backgroundColor: '#0F172A',
+    backgroundColor: isDark ? '#080E1B' : '#002D9C',
   },
   topBarTitle: {
     fontSize: 24,
@@ -921,7 +1135,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: bg,
   },
   totalEarningsCard: {
     margin: 20,
@@ -976,7 +1190,7 @@ const styles = StyleSheet.create({
   },
   tabsContainer: {
     flexDirection: 'row',
-    backgroundColor: '#E2E8F0',
+    backgroundColor: isDark ? '#1A243D' : '#E2E8F0',
     borderRadius: 30,
     padding: 4,
     marginHorizontal: 20,
@@ -989,7 +1203,7 @@ const styles = StyleSheet.create({
     borderRadius: 26,
   },
   tabBtnActive: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: cardBg,
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
@@ -999,13 +1213,13 @@ const styles = StyleSheet.create({
   tabBtnText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#64748B',
+    color: textMuted,
   },
   tabBtnTextActive: {
-    color: '#0F172A',
+    color: textTitle,
   },
   chartSection: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: cardBg,
     marginHorizontal: 20,
     borderRadius: 24,
     padding: 20,
@@ -1023,11 +1237,11 @@ const styles = StyleSheet.create({
   chartTitle: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#0F172A',
+    color: textTitle,
   },
   chartSubtitle: {
     fontSize: 11,
-    color: '#64748B',
+    color: textMuted,
   },
   chartPlaceholder: {
     height: 140,
@@ -1049,13 +1263,13 @@ const styles = StyleSheet.create({
   },
   barLabel: {
     position: 'absolute',
-    bottom: -20,
-    left: '50%',
-    transform: [{translateX: -10}],
-    width: 20,
+    bottom: -22,
+    alignSelf: 'center',
+    fontSize: 9,
+    fontWeight: '600',
+    color: textMuted,
     textAlign: 'center',
-    fontSize: 10,
-    color: '#64748B',
+    width: '180%',
   },
   breakdownSection: {
     paddingHorizontal: 20,
@@ -1065,7 +1279,7 @@ const styles = StyleSheet.create({
   breakdownTitle: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#0F172A',
+    color: textTitle,
     marginBottom: 12,
   },
   breakdownGrid: {
@@ -1075,7 +1289,7 @@ const styles = StyleSheet.create({
   },
   breakdownCard: {
     width: '48%',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: cardBg,
     borderRadius: 16,
     padding: 16,
     shadowColor: '#0F172A',
@@ -1086,13 +1300,13 @@ const styles = StyleSheet.create({
   },
   breakdownLabel: {
     fontSize: 11,
-    color: '#64748B',
+    color: textMuted,
     marginTop: 8,
   },
   breakdownVal: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#0F172A',
+    color: textTitle,
     marginTop: 4,
   },
   netIncomeCard: {
@@ -1113,5 +1327,5 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     marginTop: 2,
   },
-
 });
+};

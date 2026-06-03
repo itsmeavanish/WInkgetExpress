@@ -45,9 +45,8 @@ captainApi.interceptors.request.use(
       if (token) {
         config.headers.Authorization = `Bearer ${token}`;
       }
-      console.log(token);
     } catch (error) {
-      console.error('Error getting token:', error);
+      // Silently ignore token retrieval errors
     }
     return config;
   },
@@ -99,6 +98,7 @@ export const captainTripApi = {
   getWalletBalance: () => captainApi.get('/trips/wallet/balance'),
   getWalletTransactions: () => captainApi.get('/wallet/transactions'),
   getCaptainStats: () => captainApi.get('/stats'),
+  getTripDetails: (tripId: string) => captainApi.get(`/trips/details/${tripId}`),
 
   // --- FIXED ---
   // Changed from 'captainApi1' to 'captainApi'

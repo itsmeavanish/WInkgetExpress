@@ -32,32 +32,40 @@ const startOfMonth = () =>
   });
 
 /* ------------------------------
-   💰 RANGE COMPUTATION HELPER
+   💰 AGGREGATION HELPER
+   Uses MongoDB aggregation pipeline instead of
+   pulling all docs into Node memory (fixes OOM).
 --------------------------------*/
-async function computeRange(captainId, fromDate) {
-  const match = {
-    captainId,
-    status: 'completed',
-    paymentStatus: 'success',
-    createdAt: { $gte: fromDate },
-  };
+async function computeRangeAgg(captainId, fromDate) {
+  const result = await Trip.aggregate([
+    {
+      $match: {
+        captainId,
+        status: { $in: ['completed', 'delivered'] },
+        paymentStatus: 'success',
+        createdAt: { $gte: fromDate },
+      },
+    },
+    {
+      $group: {
+        _id: null,
+        totalFare: { $sum: { $ifNull: ['$fare', 0] } },
+        count: { $sum: 1 },
+      },
+    },
+  ]);
 
-  const trips = await Trip.find(match).select('fare createdAt');
-  const totalEarnings = trips.reduce((sum, t) => sum + (t.fare || 0), 0); // 100% base
-
-  // If captain gets 70%
-  const netEarnings = totalEarnings * 0.7;
-
+  const row = result[0] || { totalFare: 0, count: 0 };
   return {
-    tripsCompleted: trips.length,
-    earnings: netEarnings,
+    tripsCompleted: row.count,
+    earnings: Number((row.totalFare * 0.7).toFixed(2)),
   };
 }
 
 /* ------------------------------
    📊 GET STATS (Dashboard API)
+   Single aggregation → one DB round-trip
 --------------------------------*/
-
 exports.getStats = async (req, res) => {
   try {
     const captainId = req?.captain?._id || req.params.captainId;
@@ -65,37 +73,45 @@ exports.getStats = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Captain ID is required' });
     }
 
-    // --- Set local start of today ---
-    const now = new Date();
-    const startOfToday = new Date(now.setHours(0, 0, 0, 0));
+    const todayStart = startOfToday();
 
-    // --- Fetch only today’s completed + paid trips ---
-    const trips = await Trip.find({
-      captainId,
-      status: 'completed',
-      paymentStatus: 'success',
-      createdAt: { $gte: startOfToday },
-    }).select('fare createdAt');
+    // One aggregation instead of Trip.find() + JS reduce
+    const result = await Trip.aggregate([
+      {
+        $match: {
+          captainId,
+          status: { $in: ['completed', 'delivered'] },
+          paymentStatus: 'success',
+          createdAt: { $gte: todayStart },
+        },
+      },
+      {
+        $group: {
+          _id: null,
+          totalFare: { $sum: { $ifNull: ['$fare', 0] } },
+          count: { $sum: 1 },
+        },
+      },
+    ]);
 
-    // --- Calculate today’s earnings ---
-    const todayEarnings = trips.reduce((sum, trip) => sum + (trip.fare || 0) * 0.7, 0);
-    const todayTrips = trips.length;
+    const row = result[0] || { totalFare: 0, count: 0 };
+    const todayEarnings = Number((row.totalFare * 0.7).toFixed(2));
+    const todayTrips = row.count;
 
-    // --- Optional: rating & activeTrips (dummy / fetched elsewhere) ---
     const rating = req?.captain?.rating || 0;
     const activeTrips = req?.captain?.activeTrips || 0;
 
     res.status(200).json({
       success: true,
       data: {
-        todayEarnings: Number(todayEarnings.toFixed(2)),
+        todayEarnings,
         todayTrips,
         rating,
         activeTrips,
       },
     });
   } catch (error) {
-    console.error('❌ getStats (today earnings) error:', error);
+    console.error('❌ getStats error:', error.message);
     res.status(500).json({
       success: false,
       message: 'Internal server error',
@@ -107,8 +123,10 @@ exports.getStats = async (req, res) => {
     });
   }
 };
+
 /* ------------------------------
    💵 GET EARNINGS (Detailed View)
+   4 aggregations in parallel
 --------------------------------*/
 exports.getEarnings = async (req, res) => {
   try {
@@ -117,14 +135,12 @@ exports.getEarnings = async (req, res) => {
       return res.status(400).json({ error: 'Captain ID not found in request' });
     }
 
-    const [today, week, month, allTrips] = await Promise.all([
-      computeRange(captainId, startOfToday()),
-      computeRange(captainId, startOfWeek()),
-      computeRange(captainId, startOfMonth()),
-      Trip.find({ captainId, status: 'completed', paymentStatus: 'success' }).select('fare'),
+    const [today, week, month, allTime] = await Promise.all([
+      computeRangeAgg(captainId, startOfToday()),
+      computeRangeAgg(captainId, startOfWeek()),
+      computeRangeAgg(captainId, startOfMonth()),
+      computeRangeAgg(captainId, new Date(0)), // epoch = all time
     ]);
-
-    const totalEarnings = allTrips.reduce((sum, t) => sum + (t.fare || 0), 0) * 0.7;
 
     res.status(200).json({
       success: true,
@@ -132,11 +148,11 @@ exports.getEarnings = async (req, res) => {
         today: today.earnings,
         week: week.earnings,
         month: month.earnings,
-        total: totalEarnings,
+        total: allTime.earnings,
       },
     });
   } catch (e) {
-    console.error('❌ getEarnings error:', e);
+    console.error('❌ getEarnings error:', e.message);
     res.status(500).json({
       success: false,
       data: { today: 0, week: 0, month: 0, total: 0 },
@@ -146,6 +162,7 @@ exports.getEarnings = async (req, res) => {
 
 /* ------------------------------
    🧾 GET TRANSACTIONS (History)
+   .lean() for faster serialisation
 --------------------------------*/
 exports.getTransactions = async (req, res) => {
   try {
@@ -161,7 +178,8 @@ exports.getTransactions = async (req, res) => {
     })
       .sort({ createdAt: -1 })
       .limit(50)
-      .select('_id fare createdAt');
+      .select('_id fare createdAt')
+      .lean();
 
     const txns = trips.map((t) => ({
       tripId: String(t._id).slice(-6),
@@ -171,13 +189,14 @@ exports.getTransactions = async (req, res) => {
 
     res.status(200).json({ success: true, data: txns });
   } catch (e) {
-    console.error('❌ getTransactions error:', e);
+    console.error('❌ getTransactions error:', e.message);
     res.status(500).json({ success: false, data: [] });
   }
 };
 
 /* ------------------------------
    👛 GET WALLET BALANCE
+   Aggregation instead of fetching all docs
 --------------------------------*/
 exports.getWalletBalance = async (req, res) => {
   try {
@@ -186,13 +205,23 @@ exports.getWalletBalance = async (req, res) => {
       return res.status(400).json({ error: 'Captain ID not found in request' });
     }
 
-    const trips = await Trip.find({
-      captainId,
-      status: 'completed',
-      paymentStatus: 'success',
-    }).select('fare');
+    const result = await Trip.aggregate([
+      {
+        $match: {
+          captainId,
+          status: { $in: ['completed', 'delivered'] },
+          paymentStatus: 'success',
+        },
+      },
+      {
+        $group: {
+          _id: null,
+          totalFare: { $sum: { $ifNull: ['$fare', 0] } },
+        },
+      },
+    ]);
 
-    const totalBalance = trips.reduce((sum, t) => sum + (t.fare || 0), 0) * 0.7;
+    const totalBalance = Number(((result[0]?.totalFare || 0) * 0.7).toFixed(2));
 
     res.status(200).json({
       success: true,
@@ -202,7 +231,7 @@ exports.getWalletBalance = async (req, res) => {
       },
     });
   } catch (e) {
-    console.error('❌ getWalletBalance error:', e);
+    console.error('❌ getWalletBalance error:', e.message);
     res.status(500).json({
       success: false,
       data: { balance: 0, transfersLeft: 3 },

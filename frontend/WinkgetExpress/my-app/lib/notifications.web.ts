@@ -14,3 +14,8 @@ export function addNotificationReceivedListener(callback: (notification: any) =>
 export function addNotificationResponseReceivedListener(callback: (response: any) => void) {
   return { remove: () => {} };
 }
+
+export async function scheduleLocalNotification(title: string, body: string, data?: any) {
+  console.log('[NOTIFICATION MOCK WEB]', title, body, data);
+}
+
