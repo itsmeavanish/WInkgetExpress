@@ -34,7 +34,7 @@ const isAllowedOrigin = (origin) => {
     return true;
   }
 
-  return /^http:\/\/(localhost|127\.0\.0\.1|10\.0\.2\.2|192\.168\.\d+\.\d+):\d+$/.test(
+  return /^http:\/\/(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+):\d+$/.test(
     origin
   );
 };

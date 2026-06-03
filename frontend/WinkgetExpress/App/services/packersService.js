@@ -1,6 +1,6 @@
 import { getToken } from "../utils/secureStore";
 
-const DEFAULT_BASE = "http://192.168.1.15:5000";
+const DEFAULT_BASE = "http://10.227.42.139:5000";
 const API_BASE = process.env.EXPO_PUBLIC_API_BASE || DEFAULT_BASE;
 
 async function request(path, { method = "GET", body } = {}) {

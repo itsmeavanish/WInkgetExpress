@@ -15,8 +15,8 @@ import {
   logoutUser as apiLogout,
 } from "../services/authService";
 
-const DEFAULT_BASE = 'http://10.233.13.139:3001';
-const BASE_URL = process.env.EXPO_PUBLIC_API_BASE;
+const DEFAULT_BASE = 'http://10.227.42.139:5000';
+const BASE_URL = process.env.EXPO_PUBLIC_API_BASE || DEFAULT_BASE;
 
 type Role = "user" | "captain" | null;
 
