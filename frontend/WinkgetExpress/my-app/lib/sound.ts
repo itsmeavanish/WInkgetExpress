@@ -1,35 +1,36 @@
-import { Audio } from 'expo-av';
-import { Platform } from 'react-native';
-import { API_CONFIG } from '../config/api';
+import { Audio } from "expo-av";
+import { Platform } from "react-native";
+import { API_CONFIG } from "../config/api";
 
 let playbackInstance: Audio.Sound | null = null;
-let htmlAudio: any = null;
+let htmlAudio: HTMLAudioElement | null = null;
+
 let isRingtoneRequested = false;
 let isPlaying = false;
 
-const API_BASE = (process.env.EXPO_PUBLIC_API_BASE && process.env.EXPO_PUBLIC_API_BASE.trim()) || API_CONFIG.BASE_URL;
+const API_BASE =
+  process.env.EXPO_PUBLIC_API_BASE?.trim() ||
+  API_CONFIG.BASE_URL;
 
-// Serve standard alarm sound statically from our local backend
 const ALERT_SOUND_URL = `${API_BASE}/public/ringtone.wav`;
 
 export async function playRingtone() {
   isRingtoneRequested = true;
 
-  // If already playing, don't start a second one
   if (isPlaying) {
-    console.log('[SOUND] Ringtone is already playing, skipping new play request');
     return;
   }
 
   try {
     isPlaying = true;
 
-    // Clean up any existing instances first
-    if (Platform.OS === 'web') {
+    // Cleanup existing instances
+    if (Platform.OS === "web") {
       if (htmlAudio) {
         try {
           htmlAudio.pause();
-        } catch (e) {}
+          htmlAudio.currentTime = 0;
+        } catch { }
         htmlAudio = null;
       }
     } else {
@@ -37,59 +38,66 @@ export async function playRingtone() {
         try {
           await playbackInstance.stopAsync();
           await playbackInstance.unloadAsync();
-        } catch (e) {}
+        } catch { }
         playbackInstance = null;
       }
     }
 
-    // Check if it was requested to stop while we were clearing
     if (!isRingtoneRequested) {
       isPlaying = false;
       return;
     }
 
-    if (Platform.OS === 'web') {
-      htmlAudio = new (window as any).Audio(ALERT_SOUND_URL);
-      htmlAudio.loop = false;
-      htmlAudio.volume = 0.8;
-      
-      // Re-verify request flag before actual play
-      if (!isRingtoneRequested) {
-        htmlAudio = null;
-        isPlaying = false;
-        return;
-      }
-      await htmlAudio.play();
-    } else {
-      await Audio.setAudioModeAsync({
-        playsInSilentModeIOS: true,
-        staysActiveInBackground: true,
-      });
+    // WEB
+    if (Platform.OS === "web") {
+      const audio = new Audio(ALERT_SOUND_URL);
+
+      audio.loop = true;
+      audio.volume = 0.8;
 
       if (!isRingtoneRequested) {
         isPlaying = false;
         return;
       }
 
-      const { sound } = await Audio.Sound.createAsync(
-        { uri: ALERT_SOUND_URL },
-        { shouldPlay: false, isLooping: false, volume: 1.0 }
-      );
+      htmlAudio = audio;
+      await audio.play();
 
-      if (!isRingtoneRequested) {
-        try {
-          await sound.unloadAsync();
-        } catch (e) {}
-        isPlaying = false;
-        return;
-      }
-
-      playbackInstance = sound;
-      await playbackInstance.playAsync();
+      return;
     }
-    console.log('[SOUND] Notification ringtone started');
-  } catch (e) {
-    console.warn('[SOUND] Failed to play ringtone:', e);
+
+    // ANDROID / IOS
+    await Audio.setAudioModeAsync({
+      playsInSilentModeIOS: true,
+      shouldDuckAndroid: false,
+    });
+
+    if (!isRingtoneRequested) {
+      isPlaying = false;
+      return;
+    }
+
+    const { sound } = await Audio.Sound.createAsync(
+      {
+        uri: `${API_BASE}/public/ringtone.wav`,
+      },
+      {
+        shouldPlay: false,
+        isLooping: true,
+        volume: 1.0,
+      }
+    );
+    if (!isRingtoneRequested) {
+      await sound.unloadAsync();
+      isPlaying = false;
+      return;
+    }
+
+    playbackInstance = sound;
+
+    await playbackInstance.playAsync();
+  } catch (error) {
+    console.error("[RINGTONE ERROR]", error);
     isPlaying = false;
   }
 }
@@ -97,25 +105,30 @@ export async function playRingtone() {
 export async function stopRingtone() {
   isRingtoneRequested = false;
   isPlaying = false;
+
   try {
-    if (Platform.OS === 'web') {
+    if (Platform.OS === "web") {
       if (htmlAudio) {
         try {
           htmlAudio.pause();
-        } catch (e) {}
+          htmlAudio.currentTime = 0;
+        } catch { }
+
         htmlAudio = null;
       }
-    } else {
-      if (playbackInstance) {
-        try {
-          await playbackInstance.stopAsync();
-          await playbackInstance.unloadAsync();
-        } catch (e) {}
-        playbackInstance = null;
-      }
+
+      return;
     }
-    console.log('[SOUND] Notification ringtone stopped');
-  } catch (e) {
-    console.warn('[SOUND] Failed to stop ringtone:', e);
+
+    if (playbackInstance) {
+      try {
+        await playbackInstance.stopAsync();
+        await playbackInstance.unloadAsync();
+      } catch { }
+
+      playbackInstance = null;
+    }
+  } catch (error) {
+    console.error("[STOP RINGTONE ERROR]", error);
   }
 }

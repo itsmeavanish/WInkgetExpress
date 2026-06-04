@@ -20,8 +20,8 @@ const mapHtml = `
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
   <style>
     html, body, #map {
-      height: 100%;
-      width: 100%;
+      height: 100vh;
+      width: 100vw;
       margin: 0;
       padding: 0;
       background-color: #ffffff;
@@ -99,7 +99,6 @@ const mapHtml = `
     // Fallback script if cdnjs fails
     setTimeout(function() {
       if (typeof L === 'undefined') {
-        console.warn("Leaflet failed to load from cdnjs. Falling back to unpkg...");
         var link = document.createElement('link');
         link.rel = 'stylesheet';
         link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
@@ -294,7 +293,7 @@ export default function Map({ pickup, drop, currentLocation, vehicleType = 'bike
             setTimeout(triggerUpdate, 200);
           }
         } catch (e) {
-          console.warn("Failed to update web map directly:", e);
+          // Ignore web map direct update failure
         }
       }
     } else {
@@ -340,22 +339,13 @@ export default function Map({ pickup, drop, currentLocation, vehicleType = 'bike
     <View style={[styles.container, style]}>
       <WebView
         ref={webViewRef}
-        source={{ html: mapHtml, baseUrl: 'https://cdnjs.cloudflare.com' }}
+        source={{ html: mapHtml }}
         javaScriptEnabled
         domStorageEnabled
         originWhitelist={['*']}
         mixedContentMode="always"
         onLoadEnd={() => setIsLoaded(true)}
         style={styles.webview}
-        onMessage={(event) => {
-          console.log("WEBVIEW MESSAGE:", event.nativeEvent.data);
-        }}
-        onError={(event) => {
-          console.log("WEBVIEW ERROR:", event.nativeEvent);
-        }}
-        onHttpError={(event) => {
-          console.log("HTTP ERROR:", event.nativeEvent);
-        }}
       />
       {!isLoaded && (
         <View style={StyleSheet.absoluteFillObject} pointerEvents="none">

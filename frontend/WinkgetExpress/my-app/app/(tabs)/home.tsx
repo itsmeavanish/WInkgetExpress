@@ -306,7 +306,7 @@ export default function CaptainHome() {
 
     setAvailableTripsCount(prev => prev + 1);
     setActiveOffer(simulated);
-    setCountdown(5);
+    setCountdown(30);
 
     playRingtone();
     try {
@@ -366,16 +366,19 @@ export default function CaptainHome() {
         setCurrentLocation({ lat: 19.076, lng: 72.8777 });
         return;
       }
-      const location = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.Balanced,
-      });
+      let location = await Location.getLastKnownPositionAsync({});
+      if (!location) {
+        location = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.Balanced,
+        });
+      }
       const validation = validateCoordinate(
         location.coords.latitude,
         location.coords.longitude
       );
       setCurrentLocation({ lat: validation.latitude, lng: validation.longitude });
     } catch (error) {
-      console.error("[ERROR] Location error:", error);
+      // Ignore location error, fallback applied
       setCurrentLocation({ lat: 19.076, lng: 72.8777 });
     }
   }, []);
@@ -1193,7 +1196,7 @@ export default function CaptainHome() {
 
       setActiveOffer(nextActive);
       setDraftTrips(updatedDrafts);
-      setCountdown(5);
+      setCountdown(30);
     } else {
       // Just update filtered states if items got cancelled/deleted
       if (nextActive !== activeOfferRef.current) {
@@ -1214,7 +1217,7 @@ export default function CaptainHome() {
   useEffect(() => {
     let timerId: any = null;
     if (activeOffer && !currentTrip) {
-      setCountdown(5);
+      setCountdown(30);
       timerId = setInterval(() => {
         setCountdown((prev) => {
           if (prev <= 1) {
@@ -1231,13 +1234,13 @@ export default function CaptainHome() {
             setShowJobBoard(true);
             stopRingtone();
             
-            return 5;
+            return 30;
           }
           return prev - 1;
         });
       }, 1000);
     } else {
-      setCountdown(5);
+      setCountdown(30);
     }
     return () => { if (timerId) clearInterval(timerId); };
   }, [activeOffer, currentTrip]);
