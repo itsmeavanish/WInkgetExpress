@@ -17,15 +17,14 @@ const mapHtml = `
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
   <style>
     html, body, #map {
       height: 100%;
       width: 100%;
       margin: 0;
       padding: 0;
-      background-color: #f5f5f5;
+      background-color: #ffffff;
     }
     /* premium dark mode theme filter */
     .dark-mode {
@@ -95,22 +94,67 @@ const mapHtml = `
 </head>
 <body>
   <div id="map"></div>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
   <script>
-    var map = L.map('map', {
-      zoomControl: false,
-      attributionControl: false
-    }).setView([19.0760, 72.8777], 13);
+    // Fallback script if cdnjs fails
+    setTimeout(function() {
+      if (typeof L === 'undefined') {
+        console.warn("Leaflet failed to load from cdnjs. Falling back to unpkg...");
+        var link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+        document.head.appendChild(link);
+        
+        var script = document.createElement('script');
+        script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+        document.body.appendChild(script);
+      }
+    }, 1200);
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19
-    }).addTo(map);
-
+    var map = null;
     var currentMarker = null;
     var pickupMarker = null;
     var dropMarker = null;
     var routeLine = null;
+    var pendingUpdate = null;
+
+    function initMap() {
+      if (typeof L === 'undefined') {
+        setTimeout(initMap, 100);
+        return;
+      }
+
+      map = L.map('map', {
+        zoomControl: false,
+        attributionControl: false
+      }).setView([19.0760, 72.8777], 13);
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19
+      }).addTo(map);
+
+      // Trigger queued updates if any
+      if (pendingUpdate) {
+        updateMap(
+          pendingUpdate.lat,
+          pendingUpdate.lng,
+          pendingUpdate.pLat,
+          pendingUpdate.pLng,
+          pendingUpdate.dLat,
+          pendingUpdate.dLng,
+          pendingUpdate.vehicle,
+          pendingUpdate.isDark
+        );
+        pendingUpdate = null;
+      }
+    }
 
     function updateMap(lat, lng, pLat, pLng, dLat, dLng, vehicle, isDark) {
+      if (typeof L === 'undefined' || !map) {
+        pendingUpdate = { lat: lat, lng: lng, pLat: pLat, pLng: pLng, dLat: dLat, dLng: dLng, vehicle: vehicle, isDark: isDark };
+        return;
+      }
+
       var mapContainer = document.getElementById('map');
       if (isDark) {
         mapContainer.classList.add('dark-mode');
@@ -219,6 +263,9 @@ const mapHtml = `
         });
       }
     }
+
+    // Run loader
+    initMap();
   </script>
 </body>
 </html>
@@ -240,14 +287,19 @@ export default function Map({ pickup, drop, currentLocation, vehicleType = 'bike
     if (Platform.OS === 'web') {
       if (webViewRef.current && webViewRef.current.contentWindow) {
         try {
-          webViewRef.current.contentWindow.updateMap(lat, lng, pLat, pLng, dLat, dLng, vehicleType, isDark);
+          if (webViewRef.current.contentWindow.updateMap) {
+            webViewRef.current.contentWindow.updateMap(lat, lng, pLat, pLng, dLat, dLng, vehicleType, isDark);
+          } else {
+            // Queue update if not fully initialized yet
+            setTimeout(triggerUpdate, 200);
+          }
         } catch (e) {
           console.warn("Failed to update web map directly:", e);
         }
       }
     } else {
       if (webViewRef.current) {
-        const js = `updateMap(${lat}, ${lng}, ${pLat}, ${pLng}, ${dLat}, ${dLng}, "${vehicleType}", ${isDark}); true;`;
+        const js = `if (window.updateMap) { window.updateMap(${lat}, ${lng}, ${pLat}, ${pLng}, ${dLat}, ${dLng}, "${vehicleType}", ${isDark}); } true;`;
         webViewRef.current.injectJavaScript(js);
       }
     }
@@ -269,7 +321,7 @@ export default function Map({ pickup, drop, currentLocation, vehicleType = 'bike
             width: '100%',
             height: '100%',
             border: 'none',
-            backgroundColor: 'transparent',
+            backgroundColor: '#ffffff',
           }}
           onLoad={() => {
             setIsLoaded(true);
@@ -288,7 +340,7 @@ export default function Map({ pickup, drop, currentLocation, vehicleType = 'bike
     <View style={[styles.container, style]}>
       <WebView
         ref={webViewRef}
-        source={{ html: mapHtml }}
+        source={{ html: mapHtml, baseUrl: 'https://cdnjs.cloudflare.com' }}
         javaScriptEnabled
         domStorageEnabled
         originWhitelist={['*']}
@@ -320,10 +372,11 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
     overflow: 'hidden',
+    backgroundColor: '#ffffff',
   },
   webview: {
     flex: 1,
-    backgroundColor: 'transparent',
+    backgroundColor: '#ffffff',
   },
   spinner: {
     flex: 1,

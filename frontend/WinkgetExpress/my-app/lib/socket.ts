@@ -16,21 +16,26 @@ const getSocketUrl = () => {
 
 let socket: Socket | null = null;
 
-export const connectSocket = async (token?: string): Promise<Socket> => {
+export const connectSocket = async (token?: string): Promise<Socket | null> => {
   if (socket?.connected) {
     return socket;
   }
 
   try {
+    const socketUrl = `${getSocketUrl()}/captain`;
+
+    // Prevent Socket.IO connections on Vercel/serverless environments to avoid 400 bad requests
+    if (socketUrl.includes('vercel.app')) {
+      console.warn('ℹ️ Vercel deployment detected. Socket.IO is disabled in serverless to prevent client connection flooding. Falling back to HTTP polling.');
+      return null;
+    }
+
     // Get token from parameter or SecureStore
     const authToken = token || await SecureStore.getItemAsync('captainToken');
     if (!authToken) {
       throw new Error('No captain token found');
     }
 
-    // For Vercel/serverless: try websocket first, fallback to polling
-    // This ensures compatibility with platforms that don't support WebSockets
-    const socketUrl = `${getSocketUrl()}/captain`;
     console.log('🔌 Connecting to socket URL:', socketUrl);
     
     socket = io(socketUrl, {

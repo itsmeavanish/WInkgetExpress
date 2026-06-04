@@ -139,7 +139,7 @@ export default function CaptainHome() {
   const { setNavbarVisible } = useNavbar();
   
   const [otp, setOtp] = useState<string>("");
-  const [countdown, setCountdown] = useState(25);
+  const [countdown, setCountdown] = useState(5);
 
   const [sortByNearest, setSortByNearest] = useState(false);
   const drawerTranslateY = useRef(new Animated.Value(height)).current;
@@ -306,7 +306,7 @@ export default function CaptainHome() {
 
     setAvailableTripsCount(prev => prev + 1);
     setActiveOffer(simulated);
-    setCountdown(25);
+    setCountdown(5);
 
     playRingtone();
     try {
@@ -883,7 +883,7 @@ export default function CaptainHome() {
 
             // Force modal popup and alarm ringtone immediately
             setActiveOffer(trip);
-            setCountdown(25);
+            setCountdown(5);
             setShowJobBoard(false);
           },
           onTripCancelled: (data: any) => {
@@ -1193,7 +1193,7 @@ export default function CaptainHome() {
 
       setActiveOffer(nextActive);
       setDraftTrips(updatedDrafts);
-      setCountdown(25);
+      setCountdown(5);
     } else {
       // Just update filtered states if items got cancelled/deleted
       if (nextActive !== activeOfferRef.current) {
@@ -1214,7 +1214,7 @@ export default function CaptainHome() {
   useEffect(() => {
     let timerId: any = null;
     if (activeOffer && !currentTrip) {
-      setCountdown(25);
+      setCountdown(5);
       timerId = setInterval(() => {
         setCountdown((prev) => {
           if (prev <= 1) {
@@ -1231,13 +1231,13 @@ export default function CaptainHome() {
             setShowJobBoard(true);
             stopRingtone();
             
-            return 25;
+            return 5;
           }
           return prev - 1;
         });
       }, 1000);
     } else {
-      setCountdown(25);
+      setCountdown(5);
     }
     return () => { if (timerId) clearInterval(timerId); };
   }, [activeOffer, currentTrip]);
@@ -1304,7 +1304,7 @@ export default function CaptainHome() {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     } catch (hErr) {}
     setActiveOffer(trip);
-    setCountdown(25);
+    setCountdown(5);
   }, []);
 
   if (loading) {
@@ -1622,10 +1622,6 @@ return (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <View style={styles.surgeBadge}>
                   <Text style={styles.surgeBadgeText}>🔥 Surge 1.4x</Text>
-                </View>
-                <View style={styles.popupTimerBadge}>
-                  <Feather name="clock" size={12} color="#D9381E" style={{ marginRight: 4 }} />
-                  <Text style={styles.popupTimerText}>{countdown}s remaining</Text>
                 </View>
               </View>
               <TouchableOpacity style={styles.closeBtn} onPress={minimizeDrawer}>

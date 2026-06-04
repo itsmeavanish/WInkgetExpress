@@ -19,10 +19,16 @@ const getHostIp = () => {
 
 const HOST_IP = getHostIp();
 
+// Production Base URL hosted on Vercel
+const PROD_URL = 'https://w-inkget-express.vercel.app';
+
+// Choose environment base URL, fallback to Vercel production url, fallback to local host IP
+const BASE_URL = (process.env.EXPO_PUBLIC_API_BASE && process.env.EXPO_PUBLIC_API_BASE.trim()) || PROD_URL || `http://${HOST_IP}:5000`;
+
 export const API_CONFIG = {
-  BASE_URL: `http://${HOST_IP}:5000`,
-  CAPTAIN_API_BASE: `http://${HOST_IP}:5000`,
-  SOCKET_URL: `http://${HOST_IP}:5000`,
+  BASE_URL: BASE_URL,
+  CAPTAIN_API_BASE: BASE_URL,
+  SOCKET_URL: BASE_URL,
 };
 
 

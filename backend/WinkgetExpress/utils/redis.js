@@ -4,45 +4,49 @@ const Redis = require('ioredis');
 let redis = null;
 let redisAvailable = false;
 
-try {
-  redis = new Redis({
-    host: process.env.REDIS_HOST || '127.0.0.1',
-    port: parseInt(process.env.REDIS_PORT || '6379', 10),
-    maxRetriesPerRequest: 1,
-    retryStrategy(times) {
-      if (times > 3) {
-        console.warn('[Redis] Max retry attempts reached – running without cache');
-        return null; // stop retrying
+if (process.env.REDIS_HOST || process.env.REDIS_URL) {
+  try {
+    redis = new Redis(process.env.REDIS_URL || {
+      host: process.env.REDIS_HOST,
+      port: parseInt(process.env.REDIS_PORT || '6379', 10),
+      maxRetriesPerRequest: 1,
+      retryStrategy(times) {
+        if (times > 3) {
+          console.warn('[Redis] Max retry attempts reached – running without cache');
+          return null; // stop retrying
+        }
+        return Math.min(times * 200, 2000);
+      },
+      lazyConnect: true,
+    });
+
+    redis.on('connect', () => {
+      redisAvailable = true;
+      console.log('[Redis] Connected successfully');
+    });
+
+    redis.on('error', (err) => {
+      redisAvailable = false;
+      // Only log once to avoid flooding the console
+      if (err.code === 'ECONNREFUSED') {
+        console.warn('[Redis] Connection refused – cache disabled, falling back to DB');
       }
-      return Math.min(times * 200, 2000);
-    },
-    lazyConnect: true,
-  });
+    });
 
-  redis.on('connect', () => {
-    redisAvailable = true;
-    console.log('[Redis] Connected successfully');
-  });
+    redis.on('close', () => {
+      redisAvailable = false;
+    });
 
-  redis.on('error', (err) => {
-    redisAvailable = false;
-    // Only log once to avoid flooding the console
-    if (err.code === 'ECONNREFUSED') {
-      console.warn('[Redis] Connection refused – cache disabled, falling back to DB');
-    }
-  });
-
-  redis.on('close', () => {
-    redisAvailable = false;
-  });
-
-  // Attempt connection (non-blocking)
-  redis.connect().catch(() => {
-    redisAvailable = false;
-    console.warn('[Redis] Initial connection failed – running without cache');
-  });
-} catch (err) {
-  console.warn('[Redis] Failed to initialise client:', err.message);
+    // Attempt connection (non-blocking)
+    redis.connect().catch(() => {
+      redisAvailable = false;
+      console.warn('[Redis] Initial connection failed – running without cache');
+    });
+  } catch (err) {
+    console.warn('[Redis] Failed to initialise client:', err.message);
+  }
+} else {
+  console.log('[Redis] REDIS_HOST or REDIS_URL not configured – cache disabled, falling back to DB');
 }
 
 // --- TTL constants (seconds) ---
