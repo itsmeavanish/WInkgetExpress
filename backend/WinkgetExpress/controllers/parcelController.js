@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const Parcel = require("../models/Parcel");
 const Agent = require("../models/Agent");
+const { clearCaptainCache } = require('../utils/redis');
 
 function haversineKm(a, b) {
   const toRad = (d) => (d * Math.PI) / 180;
@@ -296,6 +297,11 @@ async function confirmPayment(req, res) {
       return res.status(403).json({ message: "Forbidden" });
     parcel.status = "delivered";
     await parcel.save();
+    // Invalidate captain cache if a captain was assigned
+    if (parcel.captainRef) {
+      await clearCaptainCache(String(parcel.captainRef), 'stats');
+      await clearCaptainCache(String(parcel.captainRef), 'wallet');
+    }
     return res.json({ success: true });
   } catch (err) {
     return res.status(500).json({ message: "Server error" });
@@ -381,7 +387,11 @@ async function updateParcelStatus(req, res) {
     parcel.status = status;
     if (status === "accepted") parcel.accepted = true;
     await parcel.save();
-
+    // Invalidate captain cache if a captain is assigned
+    if (parcel.captainRef) {
+      await clearCaptainCache(String(parcel.captainRef), 'stats');
+      await clearCaptainCache(String(parcel.captainRef), 'wallet');
+    }
     return res.json({ success: true, parcel });
   } catch (err) {
     return res.status(500).json({ message: "Server error" });

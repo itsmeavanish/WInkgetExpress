@@ -3,6 +3,7 @@ const jwt = require('jsonwebtoken');
 const { Captain } = require('../models/Captain.model');
 const { generateOtp, hashOtp, verifyOtp } = require('../utils/otp.helpers');
 const { getValidServicesForVehicle, validateServicesForVehicle } = require('../utils/captain.validators');
+const { getProfileCache, setProfileCache, clearCaptainCache } = require('../utils/redis');
 
 const signupCaptain = async (req, res) => {
   try {
@@ -210,8 +211,15 @@ const loginWithPassword = async (req, res) => {
 const getProfile = async (req, res) => {
   try {
     const captain = req.captain;
-    
-    res.json({
+    const captainId = String(captain._id);
+
+    // Try Redis cache first
+    const cached = await getProfileCache(captainId);
+    if (cached) {
+      return res.json(cached);
+    }
+
+    const profileData = {
       id: captain._id,
       name: captain.name,
       city: captain.city,
@@ -229,7 +237,12 @@ const getProfile = async (req, res) => {
       vehicleRegistrationUrl: captain.vehicleRegistrationUrl || null,
       insuranceUrl: captain.insuranceUrl || null,
       driverVehiclePhotoUrl: captain.driverVehiclePhotoUrl || null
-    });
+    };
+
+    // Cache for 1 hour
+    await setProfileCache(captainId, profileData);
+
+    res.json(profileData);
   } catch (error) {
     console.error('Get profile error:', error);
     res.status(500).json({ message: 'Internal server error' });
@@ -276,6 +289,9 @@ const updateProfile = async (req, res) => {
     if (!updatedCaptain) {
       return res.status(404).json({ message: 'Captain not found' });
     }
+
+    // Invalidate profile cache after update
+    await clearCaptainCache(String(captain._id), 'profile');
 
     res.json({
       success: true,

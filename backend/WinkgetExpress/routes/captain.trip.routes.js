@@ -8,6 +8,7 @@ const {
   reachedDestination,
   resendOtp
 } = require('../controllers/captain.trip.controller');
+const { getWalletBalance } = require('../controllers/captain.dashboard.controller');
 
 const {Trip}=require('../models/Trip.model');
 const router = express.Router();
@@ -216,38 +217,7 @@ router.get('/all-trips', async (req, res) => {
     return res.status(500).json({ success: false, message: error.message || 'Internal server error' });
   }
 });
-router.get('/wallet/balance', async (req, res) => {
-  try {
-    const captainId = req?.captain?._id;
-    if (!captainId) {
-      return res.status(400).json({ success: false, message: 'Captain ID missing' });
-    }
-
-    // ✅ Fetch all successfully paid completed/delivered trips for this captain
-    const completedTrips = await Trip.find({
-      captainId,
-      status: { $in: ['completed', 'delivered'] },
-      paymentStatus: 'success',
-    }).select('fare');
-
-    // ✅ Calculate captain’s earnings (70% share)
-    const totalEarnings = completedTrips.reduce(
-      (sum, trip) => sum + (Number(trip.fare) || 0) * 0.7,
-      0
-    );
-
-    res.json({
-      success: true,
-      data: {
-        balance: Number(totalEarnings.toFixed(2)),
-        transfersLeft: 3, // Temporary static field
-      },
-    });
-  } catch (err) {
-    console.error('[Wallet Balance Error]', err);
-    res.status(500).json({ success: false, message: err.message });
-  }
-});
+router.get('/wallet/balance', getWalletBalance);
 
 
 module.exports = router;

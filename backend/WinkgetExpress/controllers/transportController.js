@@ -1,5 +1,6 @@
 const Transport = require('../models/Transport');
 const { getIO } = require('../utils/socket');
+const { clearCaptainCache } = require('../utils/redis');
 
 function haversineKm(a, b) {
 	const toRad = (d) => (d * Math.PI) / 180;
@@ -112,6 +113,11 @@ async function updateStatus(req, res) {
 			doc.rideAccepted = status === 'accepted' || status === 'in_progress' || status === 'completed';
 		}
 		await doc.save();
+		// Invalidate captain cache if a captain is assigned
+		if (doc.captainRef) {
+			await clearCaptainCache(String(doc.captainRef), 'stats');
+			await clearCaptainCache(String(doc.captainRef), 'wallet');
+		}
 		const io = getIO();
 		io?.to(`ride:${id}`).emit('ride-updated', { ride: doc });
 		if (doc.rideAccepted) io?.to(`ride:${id}`).emit('ride-accepted', { ride: doc });
@@ -127,6 +133,11 @@ async function cancelRide(req, res) {
 		const doc = await Transport.findById(id);
 		if (!doc) return res.status(404).json({ message: 'Not found' });
 		if (String(doc.userRef) !== String(req.user.id)) return res.status(403).json({ message: 'Forbidden' });
+		// Invalidate captain cache if a captain was assigned
+		if (doc.captainRef) {
+			await clearCaptainCache(String(doc.captainRef), 'stats');
+			await clearCaptainCache(String(doc.captainRef), 'wallet');
+		}
 		await Transport.deleteOne({ _id: id });
 		const io = getIO();
 		io?.to(`ride:${id}`).emit('ride-cancelled', { rideId: id });

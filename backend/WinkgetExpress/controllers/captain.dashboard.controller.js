@@ -1,4 +1,5 @@
 const { Trip } = require('../models/Trip.model');
+const { getStatsCache, setStatsCache, getWalletCache, setWalletCache } = require('../utils/redis');
 
 /* ------------------------------
    🕒 DATE HELPERS (Local-Aware)
@@ -73,6 +74,14 @@ exports.getStats = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Captain ID is required' });
     }
 
+    const captainIdStr = String(captainId);
+
+    // Try Redis cache first
+    const cached = await getStatsCache(captainIdStr);
+    if (cached) {
+      return res.status(200).json({ success: true, data: cached });
+    }
+
     const todayStart = startOfToday();
 
     // One aggregation instead of Trip.find() + JS reduce
@@ -101,14 +110,19 @@ exports.getStats = async (req, res) => {
     const rating = req?.captain?.rating || 0;
     const activeTrips = req?.captain?.activeTrips || 0;
 
+    const statsData = {
+      todayEarnings,
+      todayTrips,
+      rating,
+      activeTrips,
+    };
+
+    // Cache for 5 minutes
+    await setStatsCache(captainIdStr, statsData);
+
     res.status(200).json({
       success: true,
-      data: {
-        todayEarnings,
-        todayTrips,
-        rating,
-        activeTrips,
-      },
+      data: statsData,
     });
   } catch (error) {
     console.error('❌ getStats error:', error.message);
@@ -205,6 +219,14 @@ exports.getWalletBalance = async (req, res) => {
       return res.status(400).json({ error: 'Captain ID not found in request' });
     }
 
+    const captainIdStr = String(captainId);
+
+    // Try Redis cache first
+    const cached = await getWalletCache(captainIdStr);
+    if (cached) {
+      return res.status(200).json({ success: true, data: cached });
+    }
+
     const result = await Trip.aggregate([
       {
         $match: {
@@ -223,12 +245,17 @@ exports.getWalletBalance = async (req, res) => {
 
     const totalBalance = Number(((result[0]?.totalFare || 0) * 0.7).toFixed(2));
 
+    const walletData = {
+      balance: totalBalance,
+      transfersLeft: 3,
+    };
+
+    // Cache for 5 minutes
+    await setWalletCache(captainIdStr, walletData);
+
     res.status(200).json({
       success: true,
-      data: {
-        balance: totalBalance,
-        transfersLeft: 3,
-      },
+      data: walletData,
     });
   } catch (e) {
     console.error('❌ getWalletBalance error:', e.message);

@@ -5,6 +5,7 @@ const { Trip } = require('../models/Trip.model');
 const { generateOtp, hashOtp, verifyOtp } = require('../utils/otp.helpers');
 const { Captain } = require('../models/Captain.model');
 const { getIO } = require('../utils/socket');
+const { clearCaptainCache } = require('../utils/redis');
 /*corrected*/
 
 const getModelByType = (type) => {
@@ -93,6 +94,10 @@ const acceptTrip = async (req, res) => {
       io.to(`ride:${id}`).emit('ride-updated', payload);
       console.log(`[ACCEPT-SOCKET] Emitted ride-accepted/updated to ride:${id}`);
     }
+
+    // Invalidate stats & wallet cache since active trips count changed
+    await clearCaptainCache(String(captain._id), 'stats');
+    await clearCaptainCache(String(captain._id), 'wallet');
 
     return res.json({
       success: true,
@@ -218,6 +223,10 @@ const reachedDestination = async (req, res) => {
       io.to(`ride:${id}`).emit('ride-updated', { ride: trip });
       console.log(`[REACHED-DESTINATION-SOCKET] Emitted ride-updated to ride:${id}`);
     }
+
+    // Invalidate stats & wallet cache since trip earnings changed
+    await clearCaptainCache(String(captain._id), 'stats');
+    await clearCaptainCache(String(captain._id), 'wallet');
 
     res.json({
       success: true,

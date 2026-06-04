@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const PackersMove = require('../models/PackersMove');
 const { notifyCaptainsNewPackers } = require('../utils/notificationService');
+const { clearCaptainCache } = require('../utils/redis');
 
 function haversineKm(a, b) {
   const toRad = (d) => (d * Math.PI) / 180;
@@ -109,6 +110,11 @@ async function updateStatus(req, res) {
     booking.status = status;
     if (status === 'accepted') booking.accepted = true;
     await booking.save();
+    // Invalidate captain cache if a captain was assigned
+    if (booking.captainRef) {
+      await clearCaptainCache(String(booking.captainRef), 'stats');
+      await clearCaptainCache(String(booking.captainRef), 'wallet');
+    }
     return res.json({ success: true, booking });
   } catch (err) {
     return res.status(500).json({ message: 'Server error' });

@@ -11,6 +11,7 @@ const {
   CaptainProfile,
 } = require("../controllers/authController");
 const { getCaptainOrders } = require("../controllers/agentController");
+const { clearCaptainCache } = require("../utils/redis");
 
 // Public routes
 router.post("/captainsignup", CaptainSignup);
@@ -230,6 +231,10 @@ router.post("/orders/:id/accept", auth, async (req, res) => {
     }
     trip.status = "accepted";
     await trip.save();
+
+    // Invalidate captain cache
+    await clearCaptainCache(String(captainId), "stats");
+    await clearCaptainCache(String(captainId), "wallet");
 
     const result = {
       ...trip.toObject(),
@@ -512,6 +517,10 @@ router.post("/orders/:id/complete", auth, async (req, res) => {
     }
     await trip.save();
 
+    // Invalidate captain cache
+    await clearCaptainCache(String(captainId), "stats");
+    await clearCaptainCache(String(captainId), "wallet");
+
     const result = {
       ...trip.toObject(),
       type: modelType,
@@ -559,6 +568,10 @@ router.post("/orders/:id/cancel", auth, async (req, res) => {
       trip.cancelledAt = new Date();
     }
     await trip.save();
+
+    // Invalidate captain cache
+    await clearCaptainCache(String(captainId), "stats");
+    await clearCaptainCache(String(captainId), "wallet");
 
     return res.status(200).json({ message: "Trip cancelled successfully" });
   } catch (error) {

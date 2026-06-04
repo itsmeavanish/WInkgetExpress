@@ -15,6 +15,7 @@ import {
   ScrollView,
   Alert,
   Modal,
+  PanResponder,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
@@ -138,7 +139,12 @@ export default function CaptainHome() {
   const { setNavbarVisible } = useNavbar();
   
   const [otp, setOtp] = useState<string>("");
-  const [countdown, setCountdown] = useState(30);
+  const [countdown, setCountdown] = useState(25);
+
+  const [sortByNearest, setSortByNearest] = useState(false);
+  const drawerTranslateY = useRef(new Animated.Value(height)).current;
+  const overlayOpacity = useRef(new Animated.Value(0)).current;
+  const mostRecentTripRef = useRef<any>(null);
 
   // Early termination states
   const [showEndRideEarlyModal, setShowEndRideEarlyModal] = useState(false);
@@ -153,6 +159,17 @@ export default function CaptainHome() {
   const activeOfferRef = useRef<any | null>(null);
   const draftTripsRef = useRef<any[]>([]);
   const prevAvailableIdsRef = useRef<Set<string>>(new Set());
+
+  const sortedTrips = useMemo(() => {
+    if (!sortByNearest || !currentLocation) {
+      return availableTrips;
+    }
+    return [...availableTrips].sort((a, b) => {
+      const distA = calculateDistanceKm(currentLocation.lat, currentLocation.lng, a.pickup.lat, a.pickup.lng);
+      const distB = calculateDistanceKm(currentLocation.lat, currentLocation.lng, b.pickup.lat, b.pickup.lng);
+      return distA - distB;
+    });
+  }, [availableTrips, sortByNearest, currentLocation]);
 
   // Hide the navigation tab bar when a trip request or active trip is shown to prevent overlapping
   useEffect(() => {
@@ -289,7 +306,7 @@ export default function CaptainHome() {
 
     setAvailableTripsCount(prev => prev + 1);
     setActiveOffer(simulated);
-    setCountdown(30);
+    setCountdown(25);
 
     playRingtone();
     try {
@@ -866,9 +883,8 @@ export default function CaptainHome() {
 
             // Force modal popup and alarm ringtone immediately
             setActiveOffer(trip);
-            setCountdown(30);
+            setCountdown(25);
             setShowJobBoard(false);
-            playRingtone();
           },
           onTripCancelled: (data: any) => {
             const tripId = data?.tripId;
@@ -883,11 +899,14 @@ export default function CaptainHome() {
               });
               setCurrentTrip(null);
             }
+            if (activeOfferRef.current && activeOfferRef.current.id === tripId) {
+              setActiveOffer(null);
+            }
             setAvailableTrips((prev) => prev.filter((t) => t.id !== tripId));
             setAvailableTripsCount((prev) => Math.max(0, prev - 1));
             fetchCaptainStats();
           }
-});
+        });
 
         socketInstance.on?.("stats:updated", (data: any) => {
           if (data.todayTrips !== undefined) setTodayTrips(data.todayTrips);
@@ -905,7 +924,7 @@ export default function CaptainHome() {
 
     return () => {
       mounted = false;
-      stopRingtone();
+      // Do not stop ringtone here to prevent sound cuts on location updates
       if (socketInstance) {
         socketInstance.off?.("trip:assigned");
         socketInstance.off?.("new-trip");
@@ -968,11 +987,148 @@ export default function CaptainHome() {
 
   useEffect(() => {
     activeOfferRef.current = activeOffer;
+    mostRecentTripRef.current = activeOffer;
   }, [activeOffer]);
 
   useEffect(() => {
     draftTripsRef.current = draftTrips;
   }, [draftTrips]);
+
+  // Animate drawer up/down and sync with overlay opacity
+  useEffect(() => {
+    if (isOnline && mostRecentTrip && !currentTrip) {
+      Animated.parallel([
+        Animated.spring(drawerTranslateY, {
+          toValue: 0,
+          useNativeDriver: true,
+          tension: 40,
+          friction: 8,
+        }),
+        Animated.timing(overlayOpacity, {
+          toValue: 1,
+          duration: 300,
+          useNativeDriver: true,
+        })
+      ]).start();
+    } else {
+      Animated.parallel([
+        Animated.timing(drawerTranslateY, {
+          toValue: height,
+          duration: 250,
+          useNativeDriver: true,
+        }),
+        Animated.timing(overlayOpacity, {
+          toValue: 0,
+          duration: 200,
+          useNativeDriver: true,
+        })
+      ]).start();
+    }
+  }, [mostRecentTrip, currentTrip, isOnline]);
+
+  const minimizeDrawer = useCallback(() => {
+    Animated.parallel([
+      Animated.timing(drawerTranslateY, {
+        toValue: height,
+        duration: 250,
+        useNativeDriver: true,
+      }),
+      Animated.timing(overlayOpacity, {
+        toValue: 0,
+        duration: 200,
+        useNativeDriver: true,
+      })
+    ]).start(() => {
+      const trip = activeOfferRef.current;
+      if (trip) {
+        setDraftTrips((prevDrafts) => {
+          const exists = prevDrafts.some((t) => t.id === trip.id);
+          if (exists) return prevDrafts;
+          return [...prevDrafts, trip];
+        });
+        setActiveOffer(null);
+        setShowJobBoard(true);
+        stopRingtone();
+      }
+    });
+  }, []);
+
+  const declineDrawer = useCallback(() => {
+    Animated.parallel([
+      Animated.timing(drawerTranslateY, {
+        toValue: height,
+        duration: 250,
+        useNativeDriver: true,
+      }),
+      Animated.timing(overlayOpacity, {
+        toValue: 0,
+        duration: 200,
+        useNativeDriver: true,
+      })
+    ]).start(() => {
+      if (activeOfferRef.current) {
+        handleDeclineTrip(activeOfferRef.current.id);
+      }
+    });
+  }, [handleDeclineTrip]);
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: (_, gestureState) => {
+        return Math.abs(gestureState.dy) > 5;
+      },
+      onPanResponderMove: (_, gestureState) => {
+        if (gestureState.dy > 0) {
+          drawerTranslateY.setValue(gestureState.dy);
+          const progress = 1 - (gestureState.dy / 250);
+          overlayOpacity.setValue(Math.max(0, Math.min(1, progress)));
+        }
+      },
+      onPanResponderRelease: (_, gestureState) => {
+        if (gestureState.dy > 150 || gestureState.vy > 0.5) {
+          Animated.parallel([
+            Animated.timing(drawerTranslateY, {
+              toValue: height,
+              duration: 200,
+              useNativeDriver: true,
+            }),
+            Animated.timing(overlayOpacity, {
+              toValue: 0,
+              duration: 150,
+              useNativeDriver: true,
+            })
+          ]).start(() => {
+            const trip = activeOfferRef.current;
+            if (trip) {
+              setDraftTrips((prevDrafts) => {
+                const exists = prevDrafts.some((t) => t.id === trip.id);
+                if (exists) return prevDrafts;
+                return [...prevDrafts, trip];
+              });
+              setActiveOffer(null);
+              setShowJobBoard(true);
+              stopRingtone();
+            }
+          });
+        } else {
+          Animated.parallel([
+            Animated.spring(drawerTranslateY, {
+              toValue: 0,
+              useNativeDriver: true,
+              tension: 50,
+              friction: 8,
+            }),
+            Animated.timing(overlayOpacity, {
+              toValue: 1,
+              duration: 200,
+              useNativeDriver: true,
+            })
+          ]).start();
+        }
+      }
+    })
+  ).current;
 
   // Central trip synchronization and queuing effect
   useEffect(() => {
@@ -985,26 +1141,17 @@ export default function CaptainHome() {
       return;
     }
 
-    if (availableTrips.length === 0) {
-      setActiveOffer(null);
-      setDraftTrips([]);
-      setShowJobBoard(false);
-      stopRingtone();
-      prevAvailableIdsRef.current.clear();
-      return;
-    }
-
     const availableIds = new Set(availableTrips.map(t => t.id));
 
-    // 1. Reconcile activeOffer: check if it's still available in availableTrips
+    // 1. Reconcile activeOffer: if it vanished from polled availableTrips (and isn't simulated), clear it!
     let nextActive = activeOfferRef.current;
-    if (nextActive && !availableIds.has(nextActive.id)) {
-      stopRingtone();
+    if (nextActive && !String(nextActive.id).startsWith("sim_") && !availableIds.has(nextActive.id)) {
       nextActive = null;
+      stopRingtone();
     }
 
     // 2. Reconcile draftTrips: keep only drafts that are still available
-    const filteredDrafts = draftTripsRef.current.filter(t => availableIds.has(t.id));
+    const filteredDrafts = draftTripsRef.current.filter(t => availableIds.has(t.id) || String(t.id).startsWith("sim_"));
 
     // 3. Find new incoming trips
     const newTrips = availableTrips.filter(t => 
@@ -1016,7 +1163,7 @@ export default function CaptainHome() {
     const genuineNewTrips = newTrips.filter(t => !prevAvailableIdsRef.current.has(t.id));
 
     if (genuineNewTrips.length > 0) {
-      // Play ringtone/alert sound
+      // Play sound once to notify the captain
       playRingtone();
 
       // Trigger local notification for the new trip
@@ -1030,15 +1177,6 @@ export default function CaptainHome() {
         );
       } catch (err) {
         console.warn("Failed to trigger local notification:", err);
-      }
-
-      // If we have an active offer or are showing the job board, play alert briefly (3 seconds)
-      if (nextActive || showJobBoard) {
-        setTimeout(() => {
-          if (!activeOfferRef.current) {
-            stopRingtone();
-          }
-        }, 3000);
       }
 
       // Always force the newest trip to be the activeOffer and close the job board so the popup displays.
@@ -1055,6 +1193,7 @@ export default function CaptainHome() {
 
       setActiveOffer(nextActive);
       setDraftTrips(updatedDrafts);
+      setCountdown(25);
     } else {
       // Just update filtered states if items got cancelled/deleted
       if (nextActive !== activeOfferRef.current) {
@@ -1070,25 +1209,12 @@ export default function CaptainHome() {
 
   }, [availableTrips, isOnline]);
 
-  // Declarative Ringtone loop control specifically for the activeOffer popup
-  useEffect(() => {
-    if (isOnline && activeOffer && !currentTrip) {
-      playRingtone();
-    } else {
-      if (!activeOffer) {
-        stopRingtone();
-      }
-    }
-    return () => {
-      stopRingtone();
-    };
-  }, [activeOffer, currentTrip, isOnline]);
 
   // Countdown timer for incoming active offer request
   useEffect(() => {
     let timerId: any = null;
     if (activeOffer && !currentTrip) {
-      setCountdown(30);
+      setCountdown(25);
       timerId = setInterval(() => {
         setCountdown((prev) => {
           if (prev <= 1) {
@@ -1105,13 +1231,13 @@ export default function CaptainHome() {
             setShowJobBoard(true);
             stopRingtone();
             
-            return 30;
+            return 25;
           }
           return prev - 1;
         });
       }, 1000);
     } else {
-      setCountdown(30);
+      setCountdown(25);
     }
     return () => { if (timerId) clearInterval(timerId); };
   }, [activeOffer, currentTrip]);
@@ -1178,8 +1304,7 @@ export default function CaptainHome() {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     } catch (hErr) {}
     setActiveOffer(trip);
-    setCountdown(30);
-    playRingtone();
+    setCountdown(25);
   }, []);
 
   if (loading) {
@@ -1302,6 +1427,86 @@ return (
           </View>
         </View>
 
+        {/* Available Trips List (Inline, top of home screen) */}
+        {isOnline && !currentTrip && (
+          <View style={styles.inlineJobBoard}>
+            <View style={styles.inlineJobBoardHeader}>
+              <Text style={styles.inlineJobBoardTitle}>Available Trips</Text>
+              {availableTrips.length > 0 && (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <TouchableOpacity 
+                    style={[
+                      styles.sortToggleButton, 
+                      sortByNearest ? styles.sortToggleButtonActive : styles.sortToggleButtonInactive
+                    ]}
+                    onPress={() => {
+                      try { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); } catch(e) {}
+                      setSortByNearest(!sortByNearest);
+                    }}
+                  >
+                    <Feather name="map-pin" size={12} color={sortByNearest ? '#FFFFFF' : '#0F62FE'} style={{ marginRight: 4 }} />
+                    <Text style={[styles.sortToggleText, sortByNearest ? styles.sortToggleTextActive : styles.sortToggleTextInactive]}>
+                      {sortByNearest ? "Nearest" : "Sort: Nearest"}
+                    </Text>
+                  </TouchableOpacity>
+                  <View style={styles.inlineJobCountBadge}>
+                    <Text style={styles.inlineJobCountText}>{availableTrips.length} jobs</Text>
+                  </View>
+                </View>
+              )}
+            </View>
+            {availableTrips.length > 0 ? (
+              <View style={styles.inlineJobBoardList}>
+                {sortedTrips.map((trip) => {
+                  const distance = currentLocation
+                    ? calculateDistanceKm(currentLocation.lat, currentLocation.lng, trip.pickup.lat, trip.pickup.lng).toFixed(1)
+                    : "4.6";
+                  return (
+                    <View key={trip.id} style={styles.inlineJobCard}>
+                      <View style={styles.jobCardLeft}>
+                        <View style={styles.jobIconCircle}>
+                          <Feather name={trip.sourceModel === "parcel" ? "package" : "navigation"} size={16} color="#B8860B" />
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                            <Text style={styles.jobDistanceText}>{distance} km away</Text>
+                            {trip.createdAt && (
+                              <View style={styles.jobTimeBadge}>
+                                <Feather name="clock" size={10} color={isDark ? '#94A3B8' : '#64748B'} style={{ marginRight: 2 }} />
+                                <Text style={styles.jobTimeText}>
+                                  {new Date(trip.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                </Text>
+                              </View>
+                            )}
+                          </View>
+                          <Text style={styles.jobAddressText} numberOfLines={1}>
+                            From: {trip.pickup?.address || "Pickup Location"}
+                          </Text>
+                          <Text style={styles.jobAddressText} numberOfLines={1}>
+                            To: {trip.delivery?.address || "Drop Location"}
+                          </Text>
+                        </View>
+                      </View>
+                      <View style={styles.jobCardRight}>
+                        <Text style={styles.jobFareText}>₹{trip.fareEstimate || trip.fare || 150}</Text>
+                        <TouchableOpacity style={styles.jobViewBtn} onPress={() => handleSelectDraftTrip(trip)}>
+                          <Text style={styles.jobViewBtnText}>View</Text>
+                          <Feather name="chevron-right" size={10} color="#FFFFFF" />
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+            ) : (
+              <View style={styles.noTripsCard}>
+                <Feather name="info" size={16} color={isDark ? '#94A3B8' : '#64748B'} style={{ marginRight: 8 }} />
+                <Text style={styles.noTripsText}>No available trips</Text>
+              </View>
+            )}
+          </View>
+        )}
+
         {/* On Duty Status / Map view */}
         <View style={styles.ctaContainer}>
           {!isOnline ? (
@@ -1316,17 +1521,13 @@ return (
             <View style={styles.onlineMapCard}>
               <View style={styles.onlineMapArea}>
                 <Map
-                  pickup={currentTrip?.pickup?.coords || activeOffer?.pickup?.coords || currentLocation || { lat: 19.0760, lng: 72.8777 }}
-                  drop={currentTrip?.delivery?.coords || activeOffer?.delivery?.coords || currentLocation || { lat: 19.0760, lng: 72.8777 }}
+                  pickup={currentTrip?.pickup || activeOffer?.pickup || currentLocation || { lat: 19.0760, lng: 72.8777 }}
+                  drop={currentTrip?.delivery || activeOffer?.delivery || currentLocation || { lat: 19.0760, lng: 72.8777 }}
                   currentLocation={currentLocation}
+                  vehicleType={vehicleType}
+                  theme={theme}
                   style={StyleSheet.absoluteFillObject}
                 />
-                {/* Simplified Radar Overlay */}
-                <View style={styles.radarOverlay}>
-                  <View style={styles.radarCenterCircle}>
-                    <Feather name="navigation" size={24} color="#FFF" style={{transform: [{rotate: '45deg'}]}}/>
-                  </View>
-                </View>
               </View>
               <View style={styles.onlineMapFooter}>
                 <View>
@@ -1389,25 +1590,46 @@ return (
         </View>
       </ScrollView>
 
-      {/* Center Modal Card: "New Local Parcel Request" - when Online and has available trip */}
-      <Modal
-        visible={!!(isOnline && mostRecentTrip && !currentTrip)}
-        transparent
-        animationType="slide"
-        onRequestClose={() => {
-          if (mostRecentTrip) {
-            handleDeclineTrip(mostRecentTrip.id);
-          }
-        }}
-      >
-        <View style={styles.requestModalOverlay}>
-          <View style={styles.requestModalCard}>
+      {/* Swipeable Bottom Drawer for Incoming Trip Assign Request */}
+      {isOnline && mostRecentTrip && !currentTrip && (
+        <View style={[StyleSheet.absoluteFill, { zIndex: 1000 }]} pointerEvents="box-none">
+          <Animated.View 
+            style={[
+              styles.requestModalOverlay,
+              {
+                opacity: overlayOpacity
+              }
+            ]}
+          >
+            <TouchableOpacity 
+              style={StyleSheet.absoluteFill} 
+              activeOpacity={1}
+              onPress={minimizeDrawer}
+            />
+          </Animated.View>
+
+          <Animated.View
+            style={[
+              styles.requestModalCardAbsolute,
+              {
+                transform: [{ translateY: drawerTranslateY }]
+              }
+            ]}
+            {...panResponder.panHandlers}
+          >
+            <View style={styles.drawerHandle} />
             <View style={styles.requestModalHeader}>
-              <View style={styles.surgeBadge}>
-                <Text style={styles.surgeBadgeText}>🔥 Surge 1.4x</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <View style={styles.surgeBadge}>
+                  <Text style={styles.surgeBadgeText}>🔥 Surge 1.4x</Text>
+                </View>
+                <View style={styles.popupTimerBadge}>
+                  <Feather name="clock" size={12} color="#D9381E" style={{ marginRight: 4 }} />
+                  <Text style={styles.popupTimerText}>{countdown}s remaining</Text>
+                </View>
               </View>
-              <TouchableOpacity style={styles.closeBtn} onPress={() => handleDeclineTrip(mostRecentTrip.id)}>
-                <Feather name="x" size={16} color="#121212" />
+              <TouchableOpacity style={styles.closeBtn} onPress={minimizeDrawer}>
+                <Feather name="x" size={16} color={isDark ? "#FFFFFF" : "#121212"} />
               </TouchableOpacity>
             </View>
             
@@ -1468,7 +1690,7 @@ return (
             </View>
 
             <View style={styles.requestModalActions}>
-              <TouchableOpacity style={styles.requestModalDeclineBtn} onPress={() => handleDeclineTrip(mostRecentTrip.id)}>
+              <TouchableOpacity style={styles.requestModalDeclineBtn} onPress={declineDrawer}>
                 <Text style={styles.requestModalDeclineText}>Decline</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.requestModalAcceptBtn} onPress={() => handleAcceptTrip(mostRecentTrip.id, mostRecentTrip)}>
@@ -1477,54 +1699,11 @@ return (
                 </LinearGradient>
               </TouchableOpacity>
             </View>
-          </View>
-        </View>
-      </Modal>
-
-      {/* Available Trips Job Board */}
-      {isOnline && !currentTrip && !mostRecentTrip && availableTrips.length > 0 && (
-        <View style={styles.bottomDrawerJobBoard}>
-          <View style={styles.drawerHandle} />
-          <View style={styles.jobBoardHeader}>
-            <Text style={styles.jobBoardTitle}>Currently Available Trips</Text>
-            <View style={styles.jobCountBadge}>
-              <Text style={styles.jobCountText}>{availableTrips.length} jobs</Text>
-            </View>
-          </View>
-          <ScrollView style={styles.jobBoardList} showsVerticalScrollIndicator={false}>
-            {availableTrips.map((trip) => {
-              const distance = currentLocation
-                ? calculateDistanceKm(currentLocation.lat, currentLocation.lng, trip.pickup.lat, trip.pickup.lng).toFixed(1)
-                : "4.6";
-              return (
-                <View key={trip.id} style={styles.jobCard}>
-                  <View style={styles.jobCardLeft}>
-                    <View style={styles.jobIconCircle}>
-                      <Feather name={trip.sourceModel === "parcel" ? "package" : "navigation"} size={16} color="#B8860B" />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.jobDistanceText}>{distance} km away</Text>
-                      <Text style={styles.jobAddressText} numberOfLines={1}>
-                        From: {trip.pickup?.address || "Pickup Location"}
-                      </Text>
-                      <Text style={styles.jobAddressText} numberOfLines={1}>
-                        To: {trip.delivery?.address || "Drop Location"}
-                      </Text>
-                    </View>
-                  </View>
-                  <View style={styles.jobCardRight}>
-                    <Text style={styles.jobFareText}>₹{trip.fareEstimate || trip.fare || 150}</Text>
-                    <TouchableOpacity style={styles.jobViewBtn} onPress={() => handleSelectDraftTrip(trip)}>
-                      <Text style={styles.jobViewBtnText}>View</Text>
-                      <Feather name="chevron-right" size={10} color="#FFFFFF" />
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              );
-            })}
-          </ScrollView>
+          </Animated.View>
         </View>
       )}
+
+      {/* Inline Available Trips list handles displaying available jobs vertically at the top of the screen */}
 
       {/* Active Trip sheet - when trip is in progress */}
       {currentTrip && currentTrip.status !== "pending" && (
@@ -3491,5 +3670,145 @@ const getStyles = (theme: "light" | "dark") => {
   },
   toggleSwitchDotOff: {
     backgroundColor: 'rgba(255, 255, 255, 0.5)',
+  },
+  inlineJobBoard: {
+    paddingHorizontal: 20,
+    marginTop: 24,
+  },
+  inlineJobBoardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  inlineJobBoardTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: textTitle,
+  },
+  inlineJobCountBadge: {
+    backgroundColor: isDark ? 'rgba(56, 189, 248, 0.15)' : '#E0F2FE',
+    borderRadius: 12,
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    borderWidth: 0.5,
+    borderColor: '#0F62FE',
+  },
+  inlineJobCountText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#0F62FE',
+  },
+  inlineJobBoardList: {
+    flexDirection: 'column',
+    gap: 10,
+  },
+  inlineJobCard: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: cardBg,
+    borderRadius: 20,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: borderColor,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: isDark ? 0.15 : 0.04,
+    shadowRadius: 10,
+    elevation: 2,
+  },
+  jobTimeBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+    paddingVertical: 2,
+    paddingHorizontal: 6,
+    borderRadius: 8,
+  },
+  jobTimeText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: textMuted,
+  },
+  popupTimerBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: isDark ? '#3D1515' : '#FCE8E6',
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    borderRadius: 12,
+    borderWidth: 0.5,
+    borderColor: isDark ? '#7A2222' : '#F4C7C3',
+  },
+  popupTimerText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#D9381E',
+  },
+  requestModalCardAbsolute: {
+    backgroundColor: cardBg,
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    padding: 20,
+    paddingBottom: Platform.OS === 'ios' ? 40 : 25,
+    width: '100%',
+    position: 'absolute',
+    bottom: 0,
+    borderWidth: 1,
+    borderColor: borderColor,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    elevation: 5,
+    zIndex: 101,
+  },
+  sortToggleButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  sortToggleButtonActive: {
+    backgroundColor: '#0F62FE',
+    borderColor: '#0F62FE',
+  },
+  sortToggleButtonInactive: {
+    backgroundColor: 'transparent',
+    borderColor: isDark ? '#1F2E4D' : '#EAEAEA',
+  },
+  sortToggleText: {
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  sortToggleTextActive: {
+    color: '#FFFFFF',
+  },
+  sortToggleTextInactive: {
+    color: '#0F62FE',
+  },
+  noTripsCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: cardBg,
+    borderRadius: 20,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: borderColor,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: isDark ? 0.15 : 0.04,
+    shadowRadius: 10,
+    elevation: 2,
+    marginTop: 10,
+  },
+  noTripsText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: textMuted,
   },
 }); };
