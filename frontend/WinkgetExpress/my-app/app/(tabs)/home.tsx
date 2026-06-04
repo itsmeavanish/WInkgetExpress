@@ -315,7 +315,7 @@ export default function CaptainHome() {
         `${sLabel} available nearby. Est. Fare: ₹160`
       );
     } catch (err) {
-      console.warn("Error scheduling simulation notification:", err);
+      // console.warn("Error scheduling simulation notification:", err);
     }
   }, [currentLocation, vehicleType, currentTrip, activeOffer]);
 
@@ -354,7 +354,7 @@ export default function CaptainHome() {
         }
       }
     } catch (error) {
-      console.error("[ERROR] fetchCaptainStats:", error);
+      // console.error("[ERROR] fetchCaptainStats:", error);
     }
   }, []);
 
@@ -375,7 +375,7 @@ export default function CaptainHome() {
       );
       setCurrentLocation({ lat: validation.latitude, lng: validation.longitude });
     } catch (error) {
-      console.error("[ERROR] Location error:", error);
+      // console.error("[ERROR] Location error:", error);
       setCurrentLocation({ lat: 19.076, lng: 72.8777 });
     }
   }, []);
@@ -416,7 +416,7 @@ export default function CaptainHome() {
                 setCity(liveCity);
               }
             } catch (gErr) {
-              console.warn("Reverse geocode failed:", gErr);
+              // console.warn("Reverse geocode failed:", gErr);
             }
 
             // Emit location to socket if online
@@ -427,7 +427,7 @@ export default function CaptainHome() {
           }
         );
       } catch (err) {
-        console.error("Error setting up location watcher:", err);
+        // console.error("Error setting up location watcher:", err);
       }
     };
 
@@ -488,7 +488,7 @@ export default function CaptainHome() {
       setAvailableTrips(sorted);
       setAvailableTripsCount(sorted.length);
     } catch (error) {
-      console.error("[ERROR] fetchNearbyTrips:", error);
+      // console.error("[ERROR] fetchNearbyTrips:", error);
       setAvailableTrips([]);
       setAvailableTripsCount(0);
     }
@@ -501,7 +501,7 @@ export default function CaptainHome() {
     try {
       await Promise.allSettled([fetchNearbyTrips(), fetchCaptainStats()]);
     } catch (error) {
-      console.error("[ERROR] onRefresh:", error);
+      // console.error("[ERROR] onRefresh:", error);
     } finally {
       setRefreshing(false);
       isRefreshingRef.current = false;
@@ -515,9 +515,22 @@ export default function CaptainHome() {
     } catch (hErr) {}
     stopRingtone();
     
-    setActiveOffer(null);
-    setShowJobBoard(true);
-    
+    setDraftTrips(prev => {
+        const nextDrafts = [...prev];
+        if (nextDrafts.length > 0) {
+            const nextActive = nextDrafts.shift();
+            setActiveOffer(nextActive);
+            setCountdown(5);
+            playRingtone();
+            setShowJobBoard(false);
+            return nextDrafts;
+        } else {
+            setActiveOffer(null);
+            setShowJobBoard(true);
+            return nextDrafts;
+        }
+    });
+
     setAvailableTrips((prev) => prev.filter((t) => t.id !== tripId));
     setAvailableTripsCount((prev) => Math.max(0, prev - 1));
   }, []);
@@ -549,7 +562,7 @@ export default function CaptainHome() {
             text: "Open Maps",
             onPress: () => {
               Linking.openURL(googleMapsUrl).catch((err) => {
-                console.error("Error opening maps URL:", err);
+                // console.error("Error opening maps URL:", err);
               });
             },
           },
@@ -597,17 +610,28 @@ export default function CaptainHome() {
 
         setCurrentTrip({ ...targetTrip, status: "accepted" });
         
-        // Clear activeOffer, drafts, and job board
-        setActiveOffer(null);
-        setDraftTrips([]);
-        setShowJobBoard(false);
+        setDraftTrips(prev => {
+            const nextDrafts = [...prev];
+            if (nextDrafts.length > 0) {
+                const nextActive = nextDrafts.shift();
+                setActiveOffer(nextActive);
+                setCountdown(5);
+                playRingtone();
+                setShowJobBoard(false);
+                return nextDrafts;
+            } else {
+                setActiveOffer(null);
+                setShowJobBoard(true);
+                return nextDrafts;
+            }
+        });
 
         setAvailableTrips((prev) => prev.filter((t) => t.id !== tripId));
         setAvailableTripsCount((prev) => Math.max(0, prev - 1));
 
         handleTripAcceptance(targetTrip);
       } catch (error) {
-        console.error("[ERROR] handleAcceptTrip:", error);
+        // console.error("[ERROR] handleAcceptTrip:", error);
         setAlertState({
           visible: true,
           title: "Service Offline",
@@ -641,7 +665,7 @@ export default function CaptainHome() {
           type: 'success',
         });
       } catch (error) {
-        console.error("[ERROR] handleReachedPickup:", error);
+        // console.error("[ERROR] handleReachedPickup:", error);
         setAlertState({
           visible: true,
           title: "Status Update Failed",
@@ -692,7 +716,7 @@ export default function CaptainHome() {
           type: 'success',
         });
       } catch (error: any) {
-        console.error("[ERROR] handleStartTrip:", error);
+        // console.error("[ERROR] handleStartTrip:", error);
         setAlertState({
           visible: true,
           title: "Verification Failed",
@@ -728,7 +752,7 @@ export default function CaptainHome() {
         setCurrentTrip(null);
         setOtp("");
       } catch (error: any) {
-        console.error("[ERROR] handleCompleteTrip:", error);
+        // console.error("[ERROR] handleCompleteTrip:", error);
         setAlertState({
           visible: true,
           title: "Status Update Failed",
@@ -877,14 +901,12 @@ export default function CaptainHome() {
             setAvailableTrips((prev) => {
               const exists = prev.some((t) => t.id === trip.id);
               if (exists) return prev;
-              return [{ ...trip, status: "pending" }, ...prev];
+              return [{ ...trip, status: "pending", createdAt: new Date().toISOString() }, ...prev];
             });
             setAvailableTripsCount((prev) => prev + 1);
 
-            // Force modal popup and alarm ringtone immediately
-            setActiveOffer(trip);
-            setCountdown(5);
-            setShowJobBoard(false);
+            // Note: alarm will be handled by the synchronization effect below
+            // when availableTrips state updates.
           },
           onTripCancelled: (data: any) => {
             const tripId = data?.tripId;
@@ -917,7 +939,7 @@ export default function CaptainHome() {
           emitLocationUpdate(socketInstance, currentLocation);
         }
       } catch (e) {
-        console.warn("[WARN] Socket init failed:", e);
+        // console.warn("[WARN] Socket init failed:", e);
       }
     };
     setup();
@@ -938,7 +960,7 @@ export default function CaptainHome() {
     if (!isOnline) return;
     const id = setInterval(() => {
       fetchNearbyTrips();
-    }, 15000);
+    }, 2000);
     return () => clearInterval(id);
   }, [isOnline, fetchNearbyTrips]);
 
@@ -972,7 +994,7 @@ export default function CaptainHome() {
     initNotifications();
 
     notificationListener.current = NotificationService.addNotificationReceivedListener((notification) => {
-      console.log("[DEBUG] Push Notification Received:", notification);
+      // // console.log("[DEBUG] Push Notification Received:", notification);
     });
 
     responseListener.current = NotificationService.addNotificationResponseReceivedListener((response) => {
@@ -1163,12 +1185,22 @@ export default function CaptainHome() {
     const genuineNewTrips = newTrips.filter(t => !prevAvailableIdsRef.current.has(t.id));
 
     if (genuineNewTrips.length > 0) {
+      // Order new trips so the oldest arrival is processed first
+      // Assuming 'createdAt' is available, otherwise relying on list order
+      const sortedNewTrips = [...genuineNewTrips].sort((a, b) => {
+        const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+        return timeA - timeB;
+      });
+
+      // Stop any previously requested ringtone before triggering a new one to prevent overlaps
+      stopRingtone();
       // Play sound once to notify the captain
       playRingtone();
 
       // Trigger local notification for the new trip
       try {
-        const trip = genuineNewTrips[0];
+        const trip = sortedNewTrips[0]; // first arrival
         const fare = trip.fareEstimate || trip.fare || 150;
         const serviceLabel = String(trip.sourceModel || trip.type || "transport").replace(/_/g, " ").toUpperCase();
         NotificationService.scheduleLocalNotification(
@@ -1176,24 +1208,34 @@ export default function CaptainHome() {
           `${serviceLabel} request available. Est. Fare: ₹${fare}`
         );
       } catch (err) {
-        console.warn("Failed to trigger local notification:", err);
+        // console.warn("Failed to trigger local notification:", err);
       }
 
-      // Always force the newest trip to be the activeOffer and close the job board so the popup displays.
-      const newTrip = genuineNewTrips[0];
-      nextActive = newTrip;
-      setShowJobBoard(false);
+      // If there's an active offer, add the first new trip to the draft instead of overwriting it
+      if (nextActive) {
+          const updatedDrafts = [...filteredDrafts];
+          sortedNewTrips.forEach(trip => {
+              updatedDrafts.push(trip);
+          });
+          setDraftTrips(updatedDrafts);
+      } else {
+        // Always force the oldest new trip to be the activeOffer and close the job board so the popup displays.
+        const newTrip = sortedNewTrips[0];
+        nextActive = newTrip;
+        setShowJobBoard(false);
 
-      const updatedDrafts = [...filteredDrafts];
-      genuineNewTrips.forEach((trip, idx) => {
-        if (idx > 0) {
-          updatedDrafts.push(trip);
-        }
-      });
+        const updatedDrafts = [...filteredDrafts];
+        sortedNewTrips.forEach((trip, idx) => {
+          if (idx > 0) {
+            updatedDrafts.push(trip);
+          }
+        });
 
-      setActiveOffer(nextActive);
-      setDraftTrips(updatedDrafts);
-      setCountdown(5);
+        setActiveOffer(nextActive);
+        setDraftTrips(updatedDrafts);
+        setCountdown(5);
+      }
+
     } else {
       // Just update filtered states if items got cancelled/deleted
       if (nextActive !== activeOfferRef.current) {
@@ -1222,14 +1264,40 @@ export default function CaptainHome() {
             
             // Move activeOffer to drafts and show job board
             const expiredTrip = activeOffer;
+            stopRingtone();
+
             setDraftTrips((prevDrafts) => {
               const exists = prevDrafts.some((t) => t.id === expiredTrip.id);
-              if (exists) return prevDrafts;
-              return [...prevDrafts, expiredTrip];
+              const nextDrafts = exists ? prevDrafts : [...prevDrafts, expiredTrip];
+
+              if (nextDrafts.length > 0) {
+                 // Check if there are other drafts waiting, if so pop one out
+                 // (or we can just show job board).
+                 // Actually, if we show job board, user can pick.
+                 // Showing the job board is Rapido style if they miss the popup.
+              }
+
+              return nextDrafts;
             });
-            setActiveOffer(null);
-            setShowJobBoard(true);
-            stopRingtone();
+
+            // Try to pop next draft automatically if we want continuous popups,
+            // or just let it fall back to the job board.
+            setDraftTrips((prevDrafts) => {
+               const nextDrafts = [...prevDrafts];
+               if (nextDrafts.length > 1) {
+                 // length > 1 because we just added expiredTrip
+                 // We pop the first one (oldest waiting draft)
+                 const nextActive = nextDrafts.shift();
+                 setActiveOffer(nextActive);
+                 setShowJobBoard(false);
+                 playRingtone();
+                 return nextDrafts;
+               } else {
+                 setActiveOffer(null);
+                 setShowJobBoard(true);
+                 return nextDrafts;
+               }
+            });
             
             return 5;
           }
@@ -1303,7 +1371,9 @@ export default function CaptainHome() {
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     } catch (hErr) {}
+    stopRingtone();
     setActiveOffer(trip);
+    playRingtone();
     setCountdown(5);
   }, []);
 
@@ -3151,7 +3221,7 @@ const getStyles = (theme: "light" | "dark") => {
     elevation: 8,
   },
   onlineMapArea: {
-    height: 240,
+    height: 300,
     position: 'relative',
   },
   radarOverlay: {

@@ -43,22 +43,22 @@ export async function confirmPayment(id) {
 }
 
 export async function testConnection() {
-  console.log("Testing API connection...");
+  // // console.log("Testing API connection...");
   const result = await request("/api/parcels/test", { method: "GET" });
-  console.log("Test result:", result);
+  // // console.log("Test result:", result);
   return result;
 }
 
 export async function getParcelHistory(serviceType = "parcel") {
-  console.log(
-    "Making API request to:",
-    `/api/parcels/history?serviceType=${serviceType}`
-  );
+  // // console.log(
+  //   "Making API request to:",
+  //   `/api/parcels/history?serviceType=${serviceType}`
+  // );
   const result = await request(
     `/api/parcels/history?serviceType=${serviceType}`,
     { method: "GET" }
   );
-  console.log("API response:", result);
+  // // console.log("API response:", result);
   return result;
 }
 

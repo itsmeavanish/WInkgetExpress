@@ -8,7 +8,7 @@ let socketInstance = null;
 export function getSocket() {
   // Prevent socket connection flooding on Vercel serverless environment
   if (API_BASE.includes("vercel.app")) {
-    console.warn("ℹ️ Vercel deployment detected. Socket.IO is disabled in serverless to prevent client connection flooding. Falling back to HTTP polling.");
+    // console.warn("ℹ️ Vercel deployment detected. Socket.IO is disabled in serverless to prevent client connection flooding. Falling back to HTTP polling.");
     return null;
   }
 

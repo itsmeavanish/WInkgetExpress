@@ -60,7 +60,7 @@ export default function TransportTracking({ transportId }) {
 			}
 			setTrip(normalized);
 		} catch (e) {
-			console.error('Error loading transport:', e);
+			// console.error('Error loading transport:', e);
 			Alert.alert('Error', e.message || 'Failed to load trip');
 		} finally {
 			setLoading(false);

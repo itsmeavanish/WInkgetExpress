@@ -11,12 +11,12 @@ export async function saveToken(token) {
 	try { 
 		await SecureStore.setItemAsync(TOKEN_KEY, token, { keychainAccessible: SecureStore.WHEN_UNLOCKED }); 
 	} catch (e) {
-		console.warn('SecureStore save failed, using AsyncStorage fallback:', e.message);
+		// console.warn('SecureStore save failed, using AsyncStorage fallback:', e.message);
 	}
 	try {
 		await AsyncStorage.setItem(TOKEN_KEY, token);
 	} catch (e) {
-		console.error('AsyncStorage save failed:', e.message);
+		// console.error('AsyncStorage save failed:', e.message);
 	}
 }
 
@@ -25,14 +25,14 @@ export async function getToken() {
 		const secureToken = await SecureStore.getItemAsync(TOKEN_KEY); 
 		if (secureToken && secureToken !== 'null' && secureToken !== 'undefined') return secureToken;
 	} catch (e) {
-		console.warn('SecureStore get failed, trying AsyncStorage:', e.message);
+		// console.warn('SecureStore get failed, trying AsyncStorage:', e.message);
 	}
 	try {
 		const token = await AsyncStorage.getItem(TOKEN_KEY);
 		if (token && token !== 'null' && token !== 'undefined') return token;
 		return null;
 	} catch (e) {
-		console.error('AsyncStorage get failed:', e.message);
+		// console.error('AsyncStorage get failed:', e.message);
 		return null;
 	}
 }

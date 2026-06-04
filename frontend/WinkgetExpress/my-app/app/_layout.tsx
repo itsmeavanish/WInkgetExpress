@@ -28,10 +28,10 @@ function CaptainNavigationHandler() {
   useEffect(() => {
     if (!loading) {
       if (token) {
-        console.log('[AUTH] Token restored and applied ✅');
+        // // console.log('[AUTH] Token restored and applied ✅');
         setCaptainApiToken(token);
       } else {
-        console.log('[AUTH] No token found ❌');
+        // // console.log('[AUTH] No token found ❌');
       }
     }
   }, [token, loading]);

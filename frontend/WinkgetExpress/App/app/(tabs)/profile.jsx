@@ -27,11 +27,11 @@ export default function ProfileScreen() {
 			const newCacheKey = Date.now();
 			setImageCacheKey(newCacheKey);
 			setRefreshTrigger(prev => prev + 1);
-			console.log('User state updated in profile screen:', { 
-				name: user.name, 
-				hasImage: !!user.profileImage,
-				profileImageUrl: user.profileImage 
-			});
+			// // console.log('User state updated in profile screen:', {
+			// 	name: user.name,
+			// 	hasImage: !!user.profileImage,
+			// 	profileImageUrl: user.profileImage
+			// });
 		}
 	}, [user?.name, user?.phone, user?.email, user?.address, user?.profileImage]);
 
@@ -44,7 +44,7 @@ export default function ProfileScreen() {
 			
 			const refreshProfileData = async () => {
 				try {
-					console.log('Profile screen focused - fetching user data from database...');
+					// // console.log('Profile screen focused - fetching user data from database...');
 					setRefreshing(true);
 					
 					// Always fetch fresh data from backend API
@@ -58,9 +58,9 @@ export default function ProfileScreen() {
 					setRefreshTrigger(prev => prev + 1);
 					setImageCacheKey(Date.now());
 					
-					console.log('Profile data refreshed successfully - UI will update automatically');
+					// // console.log('Profile data refreshed successfully - UI will update automatically');
 				} catch (err) {
-					console.error('Failed to refresh profile:', err);
+					// console.error('Failed to refresh profile:', err);
 					// Still update cache key even if refresh fails to attempt image reload
 					setImageCacheKey(Date.now());
 					setRefreshTrigger(prev => prev + 1);
@@ -142,10 +142,10 @@ export default function ProfileScreen() {
 									transition={200}
 									cachePolicy="memory-disk"
 									onError={(error) => {
-										console.error('Profile image load error:', error);
+										// console.error('Profile image load error:', error);
 									}}
 									onLoad={() => {
-										console.log('Profile image loaded successfully:', user.profileImage);
+										// // console.log('Profile image loaded successfully:', user.profileImage);
 									}}
 								/>
 							) : (

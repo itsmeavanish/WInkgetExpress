@@ -55,12 +55,12 @@ export default function EditProfileScreen() {
 			const imageUrl = `${baseUrl}?v=${Date.now()}`;
 			setLocalProfileImage(imageUrl);
 			setImageCacheKey(Date.now());
-			console.log('Updated local profile image from user context:', imageUrl);
+			// // console.log('Updated local profile image from user context:', imageUrl);
 		} else if (user && !user.profileImage) {
 			// User exists but no profile image
 			setLocalProfileImage(null);
 			setImageCacheKey(Date.now());
-			console.log('User has no profile image');
+			// // console.log('User has no profile image');
 		}
 	}, [user?.profileImage]); // Only update when profileImage changes
 
@@ -113,7 +113,7 @@ export default function EditProfileScreen() {
 			}
 			setImageModalVisible(false);
 		} catch (error) {
-			console.error('Image picker error:', error);
+			// console.error('Image picker error:', error);
 			Alert.alert('Error', 'Failed to pick image. Please try again.');
 			setImageModalVisible(false);
 		}
@@ -159,14 +159,14 @@ export default function EditProfileScreen() {
 				throw new Error('Image is too large. Please select a smaller image.');
 			}
 			
-			console.log('Uploading image, size:', (base64Data.length / 1024).toFixed(2), 'KB');
+			// // console.log('Uploading image, size:', (base64Data.length / 1024).toFixed(2), 'KB');
 			
 			const res = await uploadProfileImage(base64Data);
 			
 			if (res && res.success) {
 				// Extract profile image URL from response
 				const newImageUrl = res.profileImage || res.user?.profileImage;
-				console.log('Upload response:', { profileImage: res.profileImage, userImage: res.user?.profileImage, fullRes: res });
+				// // console.log('Upload response:', { profileImage: res.profileImage, userImage: res.user?.profileImage, fullRes: res });
 				
 				// Immediately update AuthContext with the returned user data if available
 				if (res.user) {
@@ -174,21 +174,21 @@ export default function EditProfileScreen() {
 				}
 				
 				if (!newImageUrl) {
-					console.warn('No profile image URL in response:', res);
+					// console.warn('No profile image URL in response:', res);
 					// Still refresh profile - the database should have the updated image
-					console.log('Refreshing profile to get updated image from database...');
+					// // console.log('Refreshing profile to get updated image from database...');
 				} else {
 					// Update local image immediately for instant feedback
 					const separator = newImageUrl.includes('?') ? '&' : '?';
 					const cacheBustUrl = `${newImageUrl}${separator}t=${Date.now()}`;
 					setLocalProfileImage(cacheBustUrl);
 					setImageCacheKey(Date.now());
-					console.log('Updated local profile image immediately:', cacheBustUrl);
+					// // console.log('Updated local profile image immediately:', cacheBustUrl);
 				}
 				
 				// Refresh profile to update user context with new profileImage from database
 				// This ensures the user state in context is updated with the latest profileImage
-				console.log('Refreshing profile after image upload...');
+				// // console.log('Refreshing profile after image upload...');
 				await refreshProfile();
 				
 				// Wait for React state to update in context
@@ -207,7 +207,7 @@ export default function EditProfileScreen() {
 				throw new Error(res?.message || 'Upload failed');
 			}
 		} catch (error) {
-			console.error('Image upload error:', error);
+			// console.error('Image upload error:', error);
 			// Revert to original image on error
 			setLocalProfileImage(user?.profileImage || null);
 			setImageCacheKey(Date.now());
@@ -265,7 +265,7 @@ export default function EditProfileScreen() {
 				throw new Error(res?.error || 'Update failed');
 			}
 		} catch (error) {
-			console.error('Update error:', error);
+			// console.error('Update error:', error);
 			Alert.alert('Error', error.message || 'Failed to update profile. Please try again.');
 		} finally {
 			setSaving(false);
@@ -309,7 +309,7 @@ export default function EditProfileScreen() {
 								style={styles.profilePhoto}
 								resizeMode="cover"
 								onError={(error) => {
-									console.error('Image load error:', error);
+									// console.error('Image load error:', error);
 									// Fallback to user profile image if local image fails
 									if (localProfileImage && localProfileImage !== user?.profileImage) {
 										setLocalProfileImage(user?.profileImage || null);

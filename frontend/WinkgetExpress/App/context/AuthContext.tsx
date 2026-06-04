@@ -103,7 +103,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           else setUser(parsed);
         } else {
           // If token doesn't exist or is invalid, clear storage to force re-login
-          console.log("No valid session found during restore. Clearing auth state.");
+          // // console.log("No valid session found during restore. Clearing auth state.");
           await deleteToken();
           await AsyncStorage.removeItem("token");
           await AsyncStorage.removeItem("role");
@@ -114,7 +114,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setToken(null);
         }
       } catch (err) {
-        console.warn("Auth restore failed", err);
+        // console.warn("Auth restore failed", err);
         setUser(null);
         setCaptain(null);
         setRole(null);
@@ -128,9 +128,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const updateUser = (userData: any) => {
     // Replace entire user object with merged data, ensuring all fields are present
     const updatedUser = user ? { ...user, ...userData } : { ...userData };
-    console.log('[Auth] UPDATE_USER - previous user:', JSON.stringify(user, null, 2));
-    console.log('[Auth] UPDATE_USER - payload:', JSON.stringify(userData, null, 2));
-    console.log('[Auth] UPDATE_USER - final merged user:', JSON.stringify(updatedUser, null, 2));
+    // // console.log('[Auth] UPDATE_USER - previous user:', JSON.stringify(user, null, 2));
+    // // console.log('[Auth] UPDATE_USER - payload:', JSON.stringify(userData, null, 2));
+    // // console.log('[Auth] UPDATE_USER - final merged user:', JSON.stringify(updatedUser, null, 2));
     setUser(updatedUser);
     AsyncStorage.setItem("user", JSON.stringify(updatedUser));
   };
@@ -150,7 +150,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           await AsyncStorage.setItem("user", JSON.stringify(data));
         }
       } catch (err) {
-        console.warn("Error refreshing profile", err);
+        // console.warn("Error refreshing profile", err);
       } finally {
         setIsLoading(false);
       }
@@ -163,7 +163,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           updateUser(me);
         }
       } catch (err) {
-        console.warn("Error refreshing user profile", err);
+        // console.warn("Error refreshing user profile", err);
       } finally {
         setIsLoading(false);
       }
@@ -188,12 +188,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setRole("user");
           // Token is saved inside loginUser already in SecureStore
           const t = await getToken();
-          console.log('[AuthContext] Login successful. Retrieved token:', t ? (t.substring(0, 15) + '...') : 'null');
+          // // console.log('[AuthContext] Login successful. Retrieved token:', t ? (t.substring(0, 15) + '...') : 'null');
           if (t && t !== 'null' && t !== 'undefined') {
             setToken(t);
             await AsyncStorage.setItem("token", t);
           } else {
-            console.warn('[AuthContext] No valid token found after login!');
+            // console.warn('[AuthContext] No valid token found after login!');
             setToken(null);
           }
           await AsyncStorage.setItem("role", "user");
@@ -212,12 +212,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setUser(u);
           setRole("user");
           const t = await getToken();
-          console.log('[AuthContext] Registration successful. Retrieved token:', t ? (t.substring(0, 15) + '...') : 'null');
+          // // console.log('[AuthContext] Registration successful. Retrieved token:', t ? (t.substring(0, 15) + '...') : 'null');
           if (t && t !== 'null' && t !== 'undefined') {
             setToken(t);
             await AsyncStorage.setItem("token", t);
           } else {
-            console.warn('[AuthContext] No valid token found after registration!');
+            // console.warn('[AuthContext] No valid token found after registration!');
             setToken(null);
           }
           await AsyncStorage.setItem("role", "user");
@@ -231,7 +231,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     loginCaptain: async (payload: CaptainLoginPayload) => {
       setIsLoading(true);
       try {
-        console.log(BASE_URL);
+        // // console.log(BASE_URL);
         const res = await fetch(`${BASE_URL}/api/auth/agent/captainlogin`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -254,7 +254,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setCaptain(data.agent);
         setToken(data.token);
         setApproved(data.approved);
-        console.log(data);
+        // // console.log(data);
         setRole('captain');
         await AsyncStorage.setItem('token', data.token);
         await AsyncStorage.setItem('role', 'captain');
@@ -267,7 +267,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     signupCaptain: async (payload: CaptainSignupPayload) => {
       setIsLoading(true);
-      console.log(payload);
+      // // console.log(payload);
       try {
         const res = await fetch(`${BASE_URL}/api/auth/agent/captainsignup`, {
           method: 'POST',
@@ -279,7 +279,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           throw new Error(err.message || 'Captain signup failed');
         }
         const data = await res.json();
-        console.log(data);
+        // // console.log(data);
         setCaptain(data.agent);
         setApproved(data.approved);
         // Don't set token or role for unapproved signups

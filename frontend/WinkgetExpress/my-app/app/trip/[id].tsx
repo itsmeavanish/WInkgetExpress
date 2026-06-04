@@ -74,7 +74,7 @@ export default function TripDetailScreen() {
         Alert.alert('Error', 'Failed to load trip details');
       }
     } catch (error) {
-      console.error('Error fetching trip details:', error);
+      // console.error('Error fetching trip details:', error);
       Alert.alert('Error', 'Failed to load trip details');
     } finally {
       setLoading(false);
@@ -92,7 +92,7 @@ export default function TripDetailScreen() {
         lng: location.coords.longitude,
       });
     } catch (error) {
-      console.error('Error getting location:', error);
+      // console.error('Error getting location:', error);
     }
   };
 

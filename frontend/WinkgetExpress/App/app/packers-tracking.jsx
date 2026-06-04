@@ -107,7 +107,7 @@ export default function PackersTrackingScreen() {
         useNativeDriver: true,
       }).start();
     } catch (e) {
-      console.error('Error fetching booking:', e);
+      // console.error('Error fetching booking:', e);
     } finally {
       setLoading(false);
     }
@@ -139,7 +139,7 @@ export default function PackersTrackingScreen() {
       socket.emit('user:subscribe-ride', { rideId: id });
       socket.on('ride-accepted', acceptedHandler);
       socket.on('ride-updated', updateHandler);
-      console.log(`[Socket] Registered real-time listeners for packers move: ${id}`);
+      // // console.log(`[Socket] Registered real-time listeners for packers move: ${id}`);
     }
 
     return () => {

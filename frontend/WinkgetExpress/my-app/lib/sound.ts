@@ -17,7 +17,7 @@ export async function playRingtone() {
 
   // If already playing, don't start a second one
   if (isPlaying) {
-    console.log('[SOUND] Ringtone is already playing, skipping new play request');
+    // // console.log('[SOUND] Ringtone is already playing, skipping new play request');
     return;
   }
 
@@ -87,9 +87,9 @@ export async function playRingtone() {
       playbackInstance = sound;
       await playbackInstance.playAsync();
     }
-    console.log('[SOUND] Notification ringtone started');
+    // // console.log('[SOUND] Notification ringtone started');
   } catch (e) {
-    console.warn('[SOUND] Failed to play ringtone:', e);
+    // console.warn('[SOUND] Failed to play ringtone:', e);
     isPlaying = false;
   }
 }
@@ -114,8 +114,8 @@ export async function stopRingtone() {
         playbackInstance = null;
       }
     }
-    console.log('[SOUND] Notification ringtone stopped');
+    // // console.log('[SOUND] Notification ringtone stopped');
   } catch (e) {
-    console.warn('[SOUND] Failed to stop ringtone:', e);
+    // console.warn('[SOUND] Failed to stop ringtone:', e);
   }
 }
