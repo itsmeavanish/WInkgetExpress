@@ -6,7 +6,7 @@ export async function setItemAsync(key: string, value: string): Promise<void> {
     try {
       localStorage.setItem(key, value);
     } catch (e) {
-      console.warn('localStorage setItem failed:', e);
+      // console.warn('localStorage setItem failed:', e);
     }
   } else {
     await ExpoSecureStore.setItemAsync(key, value);
@@ -18,7 +18,7 @@ export async function getItemAsync(key: string): Promise<string | null> {
     try {
       return localStorage.getItem(key);
     } catch (e) {
-      console.warn('localStorage getItem failed:', e);
+      // console.warn('localStorage getItem failed:', e);
       return null;
     }
   } else {
@@ -26,7 +26,7 @@ export async function getItemAsync(key: string): Promise<string | null> {
     try {
       return await ExpoSecureStore.getItemAsync(key);
     } catch (e) {
-      console.warn('SecureStore getItemAsync failed on native:', e);
+      // console.warn('SecureStore getItemAsync failed on native:', e);
       return null;
     }
   }
@@ -37,7 +37,7 @@ export async function deleteItemAsync(key: string): Promise<void> {
     try {
       localStorage.removeItem(key);
     } catch (e) {
-      console.warn('localStorage removeItem failed:', e);
+      // console.warn('localStorage removeItem failed:', e);
     }
   } else {
     await ExpoSecureStore.deleteItemAsync(key);

@@ -8,13 +8,13 @@ if (!isExpoGoAndroid) {
   try {
     Notifications = require('expo-notifications');
   } catch (e) {
-    console.warn('[WARN] Failed to load expo-notifications:', e);
+    // console.warn('[WARN] Failed to load expo-notifications:', e);
   }
 }
 
 export function setupNotificationHandler() {
   if (!Notifications) {
-    console.warn('[WARN] setupNotificationHandler: expo-notifications is disabled in Expo Go on Android.');
+    // console.warn('[WARN] setupNotificationHandler: expo-notifications is disabled in Expo Go on Android.');
     return;
   }
   Notifications.setNotificationHandler({
@@ -28,7 +28,7 @@ export function setupNotificationHandler() {
 
 export async function registerForPushNotificationsAsync(): Promise<string | undefined> {
   if (!Notifications) {
-    console.warn('[WARN] registerForPushNotificationsAsync: expo-notifications is disabled in Expo Go on Android.');
+    // console.warn('[WARN] registerForPushNotificationsAsync: expo-notifications is disabled in Expo Go on Android.');
     return undefined;
   }
   let token;
@@ -48,14 +48,14 @@ export async function registerForPushNotificationsAsync(): Promise<string | unde
     finalStatus = status;
   }
   if (finalStatus !== 'granted') {
-    console.warn('[WARN] Failed to get push token for push notification!');
+    // console.warn('[WARN] Failed to get push token for push notification!');
     return undefined;
   }
 
   try {
     token = (await Notifications.getExpoPushTokenAsync()).data;
   } catch (e) {
-    console.error('[ERROR] Getting push token failed:', e);
+    // console.error('[ERROR] Getting push token failed:', e);
   }
   return token;
 }
@@ -80,7 +80,7 @@ export function addNotificationResponseReceivedListener(callback: (response: any
 
 export async function scheduleLocalNotification(title: string, body: string, data?: any) {
   if (!Notifications) {
-    console.log('[NOTIFICATION MOCK]', title, body, data);
+    // // console.log('[NOTIFICATION MOCK]', title, body, data);
     return;
   }
   try {
@@ -94,7 +94,7 @@ export async function scheduleLocalNotification(title: string, body: string, dat
       trigger: null,
     });
   } catch (error) {
-    console.error('[ERROR] Failed to schedule local notification:', error);
+    // console.error('[ERROR] Failed to schedule local notification:', error);
   }
 }
 

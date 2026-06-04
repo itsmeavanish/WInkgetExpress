@@ -86,7 +86,7 @@ router.get('/details/:id', async (req, res) => {
       trip: normalized
     });
   } catch (error) {
-    console.error('[ERROR] getTripDetails:', error);
+    // console.error('[ERROR] getTripDetails:', error);
     return res.status(500).json({ success: false, message: error.message || 'Internal server error' });
   }
 });
@@ -213,7 +213,7 @@ router.get('/all-trips', async (req, res) => {
       trips: paginated,
     });
   } catch (error) {
-    console.error('[ERROR] getAllTrips:', error);
+    // console.error('[ERROR] getAllTrips:', error);
     return res.status(500).json({ success: false, message: error.message || 'Internal server error' });
   }
 });

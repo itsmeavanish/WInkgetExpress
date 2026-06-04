@@ -271,7 +271,7 @@ export default function EarningsScreen() {
         setTransfersLeft(3);
       }
     } catch (error: any) {
-      console.error('[EARNINGS] Error fetching data:', error);
+      // console.error('[EARNINGS] Error fetching data:', error);
       setEarnings({ today: 0, week: 0, month: 0, year: 0, total: 0 });
       setWalletBalance(0);
       setTransfersLeft(3);

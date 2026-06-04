@@ -99,7 +99,7 @@ const mapHtml = `
     // Fallback script if cdnjs fails
     setTimeout(function() {
       if (typeof L === 'undefined') {
-        console.warn("Leaflet failed to load from cdnjs. Falling back to unpkg...");
+        // console.warn("Leaflet failed to load from cdnjs. Falling back to unpkg...");
         var link = document.createElement('link');
         link.rel = 'stylesheet';
         link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
@@ -294,7 +294,7 @@ export default function Map({ pickup, drop, currentLocation, vehicleType = 'bike
             setTimeout(triggerUpdate, 200);
           }
         } catch (e) {
-          console.warn("Failed to update web map directly:", e);
+          // console.warn("Failed to update web map directly:", e);
         }
       }
     } else {
@@ -348,13 +348,13 @@ export default function Map({ pickup, drop, currentLocation, vehicleType = 'bike
         onLoadEnd={() => setIsLoaded(true)}
         style={styles.webview}
         onMessage={(event) => {
-          console.log("WEBVIEW MESSAGE:", event.nativeEvent.data);
+          // // console.log("WEBVIEW MESSAGE:", event.nativeEvent.data);
         }}
         onError={(event) => {
-          console.log("WEBVIEW ERROR:", event.nativeEvent);
+          // // console.log("WEBVIEW ERROR:", event.nativeEvent);
         }}
         onHttpError={(event) => {
-          console.log("HTTP ERROR:", event.nativeEvent);
+          // // console.log("HTTP ERROR:", event.nativeEvent);
         }}
       />
       {!isLoaded && (

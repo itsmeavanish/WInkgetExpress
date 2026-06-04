@@ -5,7 +5,7 @@ const DEFAULT_BASE = "http://10.227.42.139:5000";
 const API_BASE = process.env.EXPO_PUBLIC_API_BASE || DEFAULT_BASE;
 
 async function request(path, { method = "GET", body, auth = false } = {}) {
-  console.log("API_BASE", API_BASE);
+  // // console.log("API_BASE", API_BASE);
   const headers = { "Content-Type": "application/json" };
   if (auth) {
     const token = await getToken();
@@ -19,18 +19,18 @@ async function request(path, { method = "GET", body, auth = false } = {}) {
       body: body ? JSON.stringify(body) : undefined,
     });
     
-    console.log("request to", `${API_BASE}${path}`, { method, headers, body });
+    // // console.log("request to", `${API_BASE}${path}`, { method, headers, body });
     
     let data;
     const text = await res.text();
     try {
       data = JSON.parse(text);
     } catch (e) {
-      console.error("Failed to parse JSON response:", text);
+      // console.error("Failed to parse JSON response:", text);
       data = { message: text || "Invalid response" };
     }
     
-    console.log("data from auth service", data);
+    // // console.log("data from auth service", data);
     
     if (!res.ok) {
       // Handle HTML error responses
@@ -44,7 +44,7 @@ async function request(path, { method = "GET", body, auth = false } = {}) {
     
     return data;
   } catch (error) {
-    console.error("Request error:", error);
+    // console.error("Request error:", error);
     if (error.message) {
       throw error;
     }
@@ -64,14 +64,14 @@ export async function loginUser(email, password) {
     method: "POST",
     body: { email, password },
   });
-  console.log("real res", res);
+  // // console.log("real res", res);
   if (res?.token) await saveToken(res.token);
   return res.user;
 }
 
 export async function getProfile() {
   const res = await request("/api/auth/profile", { method: "GET", auth: true });
-  console.log("Profile response:", res);
+  // // console.log("Profile response:", res);
   if (res && res.user) {
     return res.user;
   }

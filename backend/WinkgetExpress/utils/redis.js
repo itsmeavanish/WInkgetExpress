@@ -22,7 +22,7 @@ if (process.env.REDIS_HOST || process.env.REDIS_URL) {
 
     redis.on('connect', () => {
       redisAvailable = true;
-      console.log('[Redis] Connected successfully');
+      // console.log('[Redis] Connected successfully');
     });
 
     redis.on('error', (err) => {
@@ -46,7 +46,7 @@ if (process.env.REDIS_HOST || process.env.REDIS_URL) {
     console.warn('[Redis] Failed to initialise client:', err.message);
   }
 } else {
-  console.log('[Redis] REDIS_HOST or REDIS_URL not configured – cache disabled, falling back to DB');
+  // console.log('[Redis] REDIS_HOST or REDIS_URL not configured – cache disabled, falling back to DB');
 }
 
 // --- TTL constants (seconds) ---

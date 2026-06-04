@@ -79,15 +79,15 @@ export default function ParcelHistory({ serviceType = 'parcel' }) {
             if (showRefresh) setRefreshing(true);
             else setLoading(true);
             
-            console.log('Loading parcel history for serviceType:', serviceType);
+            // // console.log('Loading parcel history for serviceType:', serviceType);
             
             // Optional connection test in development; never error the UI
             if (__DEV__) {
                 try {
                     const testResult = await testConnection();
-                    console.log('Connection test result:', testResult);
+                    // // console.log('Connection test result:', testResult);
                 } catch (testError) {
-                    console.warn('Connection test failed (non-blocking):', testError?.message || testError);
+                    // console.warn('Connection test failed (non-blocking):', testError?.message || testError);
                 }
             }
             
@@ -146,7 +146,7 @@ export default function ParcelHistory({ serviceType = 'parcel' }) {
                 setParcels(normalized);
             }
         } catch (e) {
-            console.error('Error loading parcel history:', e);
+            // console.error('Error loading parcel history:', e);
             Alert.alert('Error', e.message || 'Failed to load history');
         } finally {
             setLoading(false);

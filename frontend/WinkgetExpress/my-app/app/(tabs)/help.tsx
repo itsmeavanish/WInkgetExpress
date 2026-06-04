@@ -89,7 +89,7 @@ export default function HelpScreen() {
           }
         }
       } catch (error) {
-        console.warn('Failed to fetch profile:', error);
+        // console.warn('Failed to fetch profile:', error);
       } finally {
         setLoading(false);
       }

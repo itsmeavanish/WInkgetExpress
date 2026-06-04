@@ -158,10 +158,10 @@ export default function ProfileScreen() {
           ? response.data.servicesOffered 
           : [];
         setServicesOffered(backendServices);
-        console.log('[Profile] Loaded services from backend:', backendServices);
+        // // console.log('[Profile] Loaded services from backend:', backendServices);
       }
     } catch (error) {
-      console.error('Error fetching profile:', error);
+      // console.error('Error fetching profile:', error);
       setProfileData({
         name: captain?.name || 'N/A',
         vehicleType: (captain as any)?.vehicleType || 'N/A',
@@ -179,7 +179,7 @@ export default function ProfileScreen() {
           }
         }
       } catch (e) {
-        console.warn('Could not load services from stored profile:', e);
+        // console.warn('Could not load services from stored profile:', e);
       }
       setServicesOffered(fallbackServices);
       setTimeout(async () => {
@@ -189,7 +189,7 @@ export default function ProfileScreen() {
             if (r2.data.city) setProfileData(prev => ({ ...prev, city: r2.data.city }));
             if (Array.isArray(r2.data.servicesOffered)) {
               setServicesOffered(r2.data.servicesOffered);
-              console.log('[Profile] Retry loaded services:', r2.data.servicesOffered);
+              // // console.log('[Profile] Retry loaded services:', r2.data.servicesOffered);
             }
           }
         } catch { }
@@ -211,7 +211,7 @@ export default function ProfileScreen() {
     
     try {
       setUpdatingServices(true);
-      console.log('[Profile] Updating services:', { service, enabled, newServices });
+      // // console.log('[Profile] Updating services:', { service, enabled, newServices });
 
       const response = await captainTripApi.updateProfile({
         servicesOffered: newServices
@@ -228,10 +228,10 @@ export default function ProfileScreen() {
             await SecureStore.setItemAsync('captainProfile', JSON.stringify(parsed));
           }
         } catch (e) {
-          console.warn('Could not update stored profile:', e);
+          // console.warn('Could not update stored profile:', e);
         }
         
-        console.log('[Profile] Services updated successfully:', updatedServices);
+        // // console.log('[Profile] Services updated successfully:', updatedServices);
         setAlertState({
           visible: true,
           title: enabled ? 'Service Enabled' : 'Service Disabled',
@@ -253,7 +253,7 @@ export default function ProfileScreen() {
       }
     } catch (error: any) {
       setServicesOffered(previousServices);
-      console.error('Error updating services:', error);
+      // console.error('Error updating services:', error);
       const errorMessage = error?.response?.data?.message || error?.message || `Unable to ${enabled ? 'enable' : 'disable'} ${service}. Please check your connection and try again.`;
       setAlertState({
         visible: true,
@@ -306,7 +306,7 @@ export default function ProfileScreen() {
             await SecureStore.deleteItemAsync('captainProfile');
             clearCaptainApiToken();
           } catch (e) {
-            console.warn('Error clearing SecureStore:', e);
+            // console.warn('Error clearing SecureStore:', e);
           }
           await logout();
           router.replace('/(auth)');

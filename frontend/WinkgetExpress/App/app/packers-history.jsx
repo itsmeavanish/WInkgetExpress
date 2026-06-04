@@ -26,12 +26,12 @@ export default function PackersHistoryScreen() {
             if (showRefresh) setRefreshing(true);
             else setLoading(true);
             
-            console.log('Loading Packers & Movers history...');
+            // // console.log('Loading Packers & Movers history...');
             const data = await getPackersHistory();
             setBookings(data.bookings || []);
-            console.log('Found bookings:', data.bookings?.length || 0);
+            // // console.log('Found bookings:', data.bookings?.length || 0);
         } catch (e) {
-            console.error('Error loading packers history:', e);
+            // console.error('Error loading packers history:', e);
             Alert.alert('Error', e.message || 'Failed to load Packers & Movers history');
         } finally {
             setLoading(false);

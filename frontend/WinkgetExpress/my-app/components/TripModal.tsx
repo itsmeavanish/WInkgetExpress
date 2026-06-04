@@ -80,7 +80,7 @@ export default function TripModal({
         lng: location.coords.longitude,
       });
     } catch (error) {
-      console.error('Error getting location:', error);
+      // console.error('Error getting location:', error);
     }
   }, []);
 
@@ -211,7 +211,7 @@ export default function TripModal({
       // Suppress any error popups - handle silently
       await onCompleteTrip(trip.id).catch((err: any) => {
         // Only log, don't show error
-        console.log('Trip completion note:', err?.response?.data?.message || err?.message || 'Trip processed');
+        // // console.log('Trip completion note:', err?.response?.data?.message || err?.message || 'Trip processed');
         // If backend returned success (200-299), treat as success
         if (err?.response?.status >= 200 && err?.response?.status < 300) {
           return { success: true };
@@ -234,7 +234,7 @@ export default function TripModal({
       );
     } catch (error: any) {
       // Silently handle all errors - trip might still be completed on backend
-      console.log('Trip completion processed');
+      // // console.log('Trip completion processed');
       // Assume success and close
       setTripStatus('completed');
       Alert.alert(

@@ -813,7 +813,7 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess }, ref) => {
                         }
                     });
                 } catch (error) {
-                    console.log('Captain matching failed, parcel created without instant assignment:', error);
+                    // // console.log('Captain matching failed, parcel created without instant assignment:', error);
                 }
                 
                 onSuccess && onSuccess({ type: 'parcel', id: created?._id });
@@ -887,7 +887,7 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess }, ref) => {
                         distanceKm: distanceKm
                     });
                 } catch (error) {
-                    console.log('Captain matching failed, transport created without instant assignment:', error);
+                    // // console.log('Captain matching failed, transport created without instant assignment:', error);
                 }
                 
                 onSuccess && onSuccess({ type: 'transport', id: created?._id });
@@ -951,7 +951,7 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess }, ref) => {
                         }
                     });
                 } catch (error) {
-                    console.log('Captain matching failed, truck booking created without instant assignment:', error);
+                    // // console.log('Captain matching failed, truck booking created without instant assignment:', error);
                 }
                 
                 onSuccess && onSuccess({ type: 'parcel', id: created?._id });
@@ -1023,7 +1023,7 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess }, ref) => {
                         }
                     });
                 } catch (error) {
-                    console.log('Captain matching failed, packers booking created without instant assignment:', error);
+                    // // console.log('Captain matching failed, packers booking created without instant assignment:', error);
                 }
                 
                 onSuccess && onSuccess({ type: 'packers', id: created?._id });

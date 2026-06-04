@@ -7,7 +7,7 @@ import { API_CONFIG } from '../config/api';
 
 const API_BASE = (process.env.EXPO_PUBLIC_API_BASE && process.env.EXPO_PUBLIC_API_BASE.trim()) || process.env.EXPO_PUBLIC_API_BASE || API_CONFIG.BASE_URL;
 
-console.log('XXXX---API_BASE---XXXX', API_BASE);
+// // console.log('XXXX---API_BASE---XXXX', API_BASE);
 
 // Create ONE main axios instance for the captain API
 export const captainApi = axios.create({
@@ -66,7 +66,7 @@ captainApi.interceptors.response.use(
       // Also clear the default header in the running app instance
       clearCaptainApiToken(); 
       // You might want to emit an event here to trigger navigation
-      console.error('Auth Error (401): Token is invalid or expired. User logged out.');
+      // console.error('Auth Error (401): Token is invalid or expired. User logged out.');
     }
     return Promise.reject(error);
   }
