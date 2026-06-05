@@ -127,6 +127,10 @@ const captainSchema = new Schema({
   vehicleRegistrationUrl: { type: String, default: null },
   insuranceUrl: { type: String, default: null },
   driverVehiclePhotoUrl: { type: String, default: null },
+  expoPushToken: {
+    type: String,
+    default: null,
+  },
 }, {
   timestamps: true,
 });

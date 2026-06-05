@@ -4,33 +4,27 @@ const { getStatsCache, setStatsCache, getWalletCache, setWalletCache } = require
 /* ------------------------------
    🕒 DATE HELPERS (Local-Aware)
 --------------------------------*/
-const getLocalStart = (fn) => {
-  const now = new Date();
-  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
-  return fn(local);
+const startOfToday = () => {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d;
 };
 
-const startOfToday = () =>
-  getLocalStart((d) => {
-    d.setHours(0, 0, 0, 0);
-    return d;
-  });
+const startOfWeek = () => {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  const day = d.getDay(); // Sunday = 0
+  const diff = d.getDate() - day + (day === 0 ? -6 : 1); // Monday as start
+  d.setDate(diff);
+  return d;
+};
 
-const startOfWeek = () =>
-  getLocalStart((d) => {
-    const day = d.getDay(); // Sunday = 0
-    const diff = d.getDate() - day + (day === 0 ? -6 : 1); // Monday as start
-    d.setDate(diff);
-    d.setHours(0, 0, 0, 0);
-    return d;
-  });
-
-const startOfMonth = () =>
-  getLocalStart((d) => {
-    d.setDate(1);
-    d.setHours(0, 0, 0, 0);
-    return d;
-  });
+const startOfMonth = () => {
+  const d = new Date();
+  d.setDate(1);
+  d.setHours(0, 0, 0, 0);
+  return d;
+};
 
 /* ------------------------------
    💰 AGGREGATION HELPER

@@ -3,7 +3,7 @@ import { Platform } from "react-native";
 import { API_CONFIG } from "../config/api";
 
 let playbackInstance: Audio.Sound | null = null;
-let htmlAudio: HTMLAudioElement | null = null;
+let htmlAudio: any = null;
 
 let isRingtoneRequested = false;
 let isPlaying = false;
@@ -39,6 +39,7 @@ export async function playRingtone() {
           await playbackInstance.stopAsync();
           await playbackInstance.unloadAsync();
         } catch { }
+
         playbackInstance = null;
       }
     }
@@ -50,7 +51,7 @@ export async function playRingtone() {
 
     // WEB
     if (Platform.OS === "web") {
-      const audio = new Audio(ALERT_SOUND_URL);
+      const audio = new window.Audio(ALERT_SOUND_URL);
 
       audio.loop = true;
       audio.volume = 0.8;
@@ -61,6 +62,7 @@ export async function playRingtone() {
       }
 
       htmlAudio = audio;
+
       await audio.play();
 
       return;
@@ -79,7 +81,7 @@ export async function playRingtone() {
 
     const { sound } = await Audio.Sound.createAsync(
       {
-        uri: `${API_BASE}/public/ringtone.wav`,
+        uri: ALERT_SOUND_URL,
       },
       {
         shouldPlay: false,
@@ -87,6 +89,7 @@ export async function playRingtone() {
         volume: 1.0,
       }
     );
+
     if (!isRingtoneRequested) {
       await sound.unloadAsync();
       isPlaying = false;
@@ -96,8 +99,19 @@ export async function playRingtone() {
     playbackInstance = sound;
 
     await playbackInstance.playAsync();
-  } catch (error) {
-    console.error("[RINGTONE ERROR]", error);
+
+    // console.log("[SOUND] Notification ringtone started");
+  } catch (e) {
+    console.error("[SOUND] Failed to play ringtone:", e);
+
+    try {
+      if (playbackInstance) {
+        await playbackInstance.unloadAsync();
+      }
+    } catch { }
+
+    playbackInstance = null;
+    htmlAudio = null;
     isPlaying = false;
   }
 }
@@ -128,7 +142,9 @@ export async function stopRingtone() {
 
       playbackInstance = null;
     }
-  } catch (error) {
-    console.error("[STOP RINGTONE ERROR]", error);
+
+    // console.log("[SOUND] Notification ringtone stopped");
+  } catch (e) {
+    console.error("[SOUND] Failed to stop ringtone:", e);
   }
 }

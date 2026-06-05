@@ -41,7 +41,7 @@ import {
 } from "../../lib/socket";
 import { playRingtone, stopRingtone } from "../../lib/sound";
 import CustomAlert from "@/components/CustomAlert";
-import LoadingSpinner from "@/components/LoadingSpinner"; 
+import LoadingSpinner from "@/components/LoadingSpinner";
 import Map from "../../components/Map";
 
 import Svg, { Circle as SvgCircle, Path, Line as SvgLine } from "react-native-svg";
@@ -72,10 +72,10 @@ const calculateDistanceKm = (lat1: number, lng1: number, lat2: number, lng2: num
   const R = 6371; // Earth's radius
   const dLat = (lat2 - lat1) * Math.PI / 180;
   const dLng = (lng2 - lng1) * Math.PI / 180;
-  const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
-            Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-            Math.sin(dLng/2) * Math.sin(dLng/2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+    Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   return R * c;
 };
 
@@ -137,7 +137,7 @@ export default function CaptainHome() {
   const [driverVehiclePhoto, setDriverVehiclePhoto] = useState<string | null>(null);
   const [vehicleType, setVehicleType] = useState<string>("");
   const { setNavbarVisible } = useNavbar();
-  
+
   const [otp, setOtp] = useState<string>("");
   const [countdown, setCountdown] = useState(5);
 
@@ -263,7 +263,7 @@ export default function CaptainHome() {
   const handleSimulateTrip = useCallback(() => {
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    } catch (e) {}
+    } catch (e) { }
 
     if (currentTrip || activeOffer) {
       Alert.alert("Simulation", "A trip is already active or being offered.");
@@ -272,7 +272,7 @@ export default function CaptainHome() {
 
     const baseLat = currentLocation?.lat || 12.9716;
     const baseLng = currentLocation?.lng || 77.5946;
-    
+
     const sType = vehicleType === 'bike' ? 'bike_ride' : vehicleType === 'cab' ? 'cab_booking' : 'intra_truck';
     const sLabel = vehicleType === 'bike' ? 'Bike Ride' : vehicleType === 'cab' ? 'Cab Booking' : 'Truck Booking';
 
@@ -306,7 +306,7 @@ export default function CaptainHome() {
 
     setAvailableTripsCount(prev => prev + 1);
     setActiveOffer(simulated);
-    setCountdown(30);
+    setCountdown(5);
 
     playRingtone();
     try {
@@ -315,7 +315,7 @@ export default function CaptainHome() {
         `${sLabel} available nearby. Est. Fare: ₹160`
       );
     } catch (err) {
-      console.warn("Error scheduling simulation notification:", err);
+      // console.warn("Error scheduling simulation notification:", err);
     }
   }, [currentLocation, vehicleType, currentTrip, activeOffer]);
 
@@ -354,7 +354,7 @@ export default function CaptainHome() {
         }
       }
     } catch (error) {
-      console.error("[ERROR] fetchCaptainStats:", error);
+      // console.error("[ERROR] fetchCaptainStats:", error);
     }
   }, []);
 
@@ -366,19 +366,16 @@ export default function CaptainHome() {
         setCurrentLocation({ lat: 19.076, lng: 72.8777 });
         return;
       }
-      let location = await Location.getLastKnownPositionAsync({});
-      if (!location) {
-        location = await Location.getCurrentPositionAsync({
-          accuracy: Location.Accuracy.Balanced,
-        });
-      }
+      const location = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
       const validation = validateCoordinate(
         location.coords.latitude,
         location.coords.longitude
       );
       setCurrentLocation({ lat: validation.latitude, lng: validation.longitude });
     } catch (error) {
-      // Ignore location error, fallback applied
+      // console.error("[ERROR] Location error:", error);
       setCurrentLocation({ lat: 19.076, lng: 72.8777 });
     }
   }, []);
@@ -419,7 +416,7 @@ export default function CaptainHome() {
                 setCity(liveCity);
               }
             } catch (gErr) {
-              console.warn("Reverse geocode failed:", gErr);
+              // console.warn("Reverse geocode failed:", gErr);
             }
 
             // Emit location to socket if online
@@ -430,7 +427,7 @@ export default function CaptainHome() {
           }
         );
       } catch (err) {
-        console.error("Error setting up location watcher:", err);
+        // console.error("Error setting up location watcher:", err);
       }
     };
 
@@ -491,7 +488,7 @@ export default function CaptainHome() {
       setAvailableTrips(sorted);
       setAvailableTripsCount(sorted.length);
     } catch (error) {
-      console.error("[ERROR] fetchNearbyTrips:", error);
+      // console.error("[ERROR] fetchNearbyTrips:", error);
       setAvailableTrips([]);
       setAvailableTripsCount(0);
     }
@@ -504,7 +501,7 @@ export default function CaptainHome() {
     try {
       await Promise.allSettled([fetchNearbyTrips(), fetchCaptainStats()]);
     } catch (error) {
-      console.error("[ERROR] onRefresh:", error);
+      // console.error("[ERROR] onRefresh:", error);
     } finally {
       setRefreshing(false);
       isRefreshingRef.current = false;
@@ -515,12 +512,25 @@ export default function CaptainHome() {
   const handleDeclineTrip = useCallback((tripId: string) => {
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    } catch (hErr) {}
+    } catch (hErr) { }
     stopRingtone();
-    
-    setActiveOffer(null);
-    setShowJobBoard(true);
-    
+
+    setDraftTrips(prev => {
+      const nextDrafts = [...prev];
+      if (nextDrafts.length > 0) {
+        const nextActive = nextDrafts.shift();
+        setActiveOffer(nextActive);
+        setCountdown(5);
+        playRingtone();
+        setShowJobBoard(false);
+        return nextDrafts;
+      } else {
+        setActiveOffer(null);
+        setShowJobBoard(true);
+        return nextDrafts;
+      }
+    });
+
     setAvailableTrips((prev) => prev.filter((t) => t.id !== tripId));
     setAvailableTripsCount((prev) => Math.max(0, prev - 1));
   }, []);
@@ -539,7 +549,7 @@ export default function CaptainHome() {
 
       try {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      } catch (hErr) {}
+      } catch (hErr) { }
 
       setAlertState({
         visible: true,
@@ -552,7 +562,7 @@ export default function CaptainHome() {
             text: "Open Maps",
             onPress: () => {
               Linking.openURL(googleMapsUrl).catch((err) => {
-                console.error("Error opening maps URL:", err);
+                // console.error("Error opening maps URL:", err);
               });
             },
           },
@@ -565,7 +575,7 @@ export default function CaptainHome() {
   const handleTripPress = useCallback((trip: any) => {
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    } catch (hErr) {}
+    } catch (hErr) { }
     setCurrentTrip({ ...trip, status: trip.status || "pending" });
   }, []);
 
@@ -585,8 +595,8 @@ export default function CaptainHome() {
       try {
         try {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        } catch (hErr) {}
-        
+        } catch (hErr) { }
+
         const isSimulated = String(tripId).startsWith("sim_");
         if (!isSimulated) {
           const tripType = targetTrip.type || "transport";
@@ -599,18 +609,29 @@ export default function CaptainHome() {
         }
 
         setCurrentTrip({ ...targetTrip, status: "accepted" });
-        
-        // Clear activeOffer, drafts, and job board
-        setActiveOffer(null);
-        setDraftTrips([]);
-        setShowJobBoard(false);
+
+        setDraftTrips(prev => {
+          const nextDrafts = [...prev];
+          if (nextDrafts.length > 0) {
+            const nextActive = nextDrafts.shift();
+            setActiveOffer(nextActive);
+            setCountdown(5);
+            playRingtone();
+            setShowJobBoard(false);
+            return nextDrafts;
+          } else {
+            setActiveOffer(null);
+            setShowJobBoard(true);
+            return nextDrafts;
+          }
+        });
 
         setAvailableTrips((prev) => prev.filter((t) => t.id !== tripId));
         setAvailableTripsCount((prev) => Math.max(0, prev - 1));
 
         handleTripAcceptance(targetTrip);
       } catch (error) {
-        console.error("[ERROR] handleAcceptTrip:", error);
+        // console.error("[ERROR] handleAcceptTrip:", error);
         setAlertState({
           visible: true,
           title: "Service Offline",
@@ -628,14 +649,14 @@ export default function CaptainHome() {
       try {
         try {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        } catch (hErr) {}
-        
+        } catch (hErr) { }
+
         const isSimulated = String(tripId).startsWith("sim_");
         if (!isSimulated) {
           const tripType = currentTrip.type || "transport";
           await captainTripApi.reachedPickup(tripId, tripType);
         }
-        
+
         setCurrentTrip((prev: any) => ({ ...prev, status: "reached_pickup" }));
         setAlertState({
           visible: true,
@@ -644,7 +665,7 @@ export default function CaptainHome() {
           type: 'success',
         });
       } catch (error) {
-        console.error("[ERROR] handleReachedPickup:", error);
+        // console.error("[ERROR] handleReachedPickup:", error);
         setAlertState({
           visible: true,
           title: "Status Update Failed",
@@ -685,7 +706,7 @@ export default function CaptainHome() {
 
         try {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        } catch (hErr) {}
+        } catch (hErr) { }
         setCurrentTrip((prev: any) => ({ ...prev, status: "in_transit" }));
         setOtp("");
         setAlertState({
@@ -695,7 +716,7 @@ export default function CaptainHome() {
           type: 'success',
         });
       } catch (error: any) {
-        console.error("[ERROR] handleStartTrip:", error);
+        // console.error("[ERROR] handleStartTrip:", error);
         setAlertState({
           visible: true,
           title: "Verification Failed",
@@ -720,7 +741,7 @@ export default function CaptainHome() {
 
         try {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        } catch (hErr) {}
+        } catch (hErr) { }
         setAlertState({
           visible: true,
           title: "Service Delivered",
@@ -731,7 +752,7 @@ export default function CaptainHome() {
         setCurrentTrip(null);
         setOtp("");
       } catch (error: any) {
-        console.error("[ERROR] handleCompleteTrip:", error);
+        // console.error("[ERROR] handleCompleteTrip:", error);
         setAlertState({
           visible: true,
           title: "Status Update Failed",
@@ -759,7 +780,7 @@ export default function CaptainHome() {
       if (value) {
         try {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        } catch (hErr) {}
+        } catch (hErr) { }
         setAlertState({
           visible: true,
           title: "Honor Status Online",
@@ -774,7 +795,7 @@ export default function CaptainHome() {
       } else {
         try {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-        } catch (hErr) {}
+        } catch (hErr) { }
         stopRingtone();
         setAvailableTrips([]);
         setAvailableTripsCount(0);
@@ -782,7 +803,7 @@ export default function CaptainHome() {
         setDraftTrips([]);
         setShowJobBoard(false);
         prevAvailableIdsRef.current.clear();
-        
+
         setAlertState({
           visible: true,
           title: "Service Terminated",
@@ -872,7 +893,7 @@ export default function CaptainHome() {
           socketInstance.off?.("trip:assigned");
           socketInstance.off?.("new-trip");
           socketInstance.off?.("stats:updated");
-        } catch (e) {}
+        } catch (e) { }
 
         setupSocketListeners(socketInstance, {
           onTripAssigned: (trip: any) => {
@@ -880,14 +901,12 @@ export default function CaptainHome() {
             setAvailableTrips((prev) => {
               const exists = prev.some((t) => t.id === trip.id);
               if (exists) return prev;
-              return [{ ...trip, status: "pending" }, ...prev];
+              return [{ ...trip, status: "pending", createdAt: new Date().toISOString() }, ...prev];
             });
             setAvailableTripsCount((prev) => prev + 1);
 
-            // Force modal popup and alarm ringtone immediately
-            setActiveOffer(trip);
-            setCountdown(5);
-            setShowJobBoard(false);
+            // Note: alarm will be handled by the synchronization effect below
+            // when availableTrips state updates.
           },
           onTripCancelled: (data: any) => {
             const tripId = data?.tripId;
@@ -920,7 +939,7 @@ export default function CaptainHome() {
           emitLocationUpdate(socketInstance, currentLocation);
         }
       } catch (e) {
-        console.warn("[WARN] Socket init failed:", e);
+        // console.warn("[WARN] Socket init failed:", e);
       }
     };
     setup();
@@ -941,7 +960,7 @@ export default function CaptainHome() {
     if (!isOnline) return;
     const id = setInterval(() => {
       fetchNearbyTrips();
-    }, 15000);
+    }, 2000);
     return () => clearInterval(id);
   }, [isOnline, fetchNearbyTrips]);
 
@@ -970,12 +989,19 @@ export default function CaptainHome() {
   // Push notifications registration
   useEffect(() => {
     async function initNotifications() {
-      await NotificationService.registerForPushNotificationsAsync();
+      const token = await NotificationService.registerForPushNotificationsAsync();
+      if (token) {
+        try {
+          await captainTripApi.updatePushToken(token);
+        } catch (e) {
+          console.error('[home] Failed to update push token', e);
+        }
+      }
     }
     initNotifications();
 
     notificationListener.current = NotificationService.addNotificationReceivedListener((notification) => {
-      console.log("[DEBUG] Push Notification Received:", notification);
+      // // console.log("[DEBUG] Push Notification Received:", notification);
     });
 
     responseListener.current = NotificationService.addNotificationResponseReceivedListener((response) => {
@@ -1157,8 +1183,8 @@ export default function CaptainHome() {
     const filteredDrafts = draftTripsRef.current.filter(t => availableIds.has(t.id) || String(t.id).startsWith("sim_"));
 
     // 3. Find new incoming trips
-    const newTrips = availableTrips.filter(t => 
-      (!nextActive || t.id !== nextActive.id) && 
+    const newTrips = availableTrips.filter(t =>
+      (!nextActive || t.id !== nextActive.id) &&
       !filteredDrafts.some(d => d.id === t.id)
     );
 
@@ -1166,12 +1192,22 @@ export default function CaptainHome() {
     const genuineNewTrips = newTrips.filter(t => !prevAvailableIdsRef.current.has(t.id));
 
     if (genuineNewTrips.length > 0) {
+      // Order new trips so the oldest arrival is processed first
+      // Assuming 'createdAt' is available, otherwise relying on list order
+      const sortedNewTrips = [...genuineNewTrips].sort((a, b) => {
+        const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+        return timeA - timeB;
+      });
+
+      // Stop any previously requested ringtone before triggering a new one to prevent overlaps
+      stopRingtone();
       // Play sound once to notify the captain
       playRingtone();
 
       // Trigger local notification for the new trip
       try {
-        const trip = genuineNewTrips[0];
+        const trip = sortedNewTrips[0]; // first arrival
         const fare = trip.fareEstimate || trip.fare || 150;
         const serviceLabel = String(trip.sourceModel || trip.type || "transport").replace(/_/g, " ").toUpperCase();
         NotificationService.scheduleLocalNotification(
@@ -1179,24 +1215,34 @@ export default function CaptainHome() {
           `${serviceLabel} request available. Est. Fare: ₹${fare}`
         );
       } catch (err) {
-        console.warn("Failed to trigger local notification:", err);
+        // console.warn("Failed to trigger local notification:", err);
       }
 
-      // Always force the newest trip to be the activeOffer and close the job board so the popup displays.
-      const newTrip = genuineNewTrips[0];
-      nextActive = newTrip;
-      setShowJobBoard(false);
-
-      const updatedDrafts = [...filteredDrafts];
-      genuineNewTrips.forEach((trip, idx) => {
-        if (idx > 0) {
+      // If there's an active offer, add the first new trip to the draft instead of overwriting it
+      if (nextActive) {
+        const updatedDrafts = [...filteredDrafts];
+        sortedNewTrips.forEach(trip => {
           updatedDrafts.push(trip);
-        }
-      });
+        });
+        setDraftTrips(updatedDrafts);
+      } else {
+        // Always force the oldest new trip to be the activeOffer and close the job board so the popup displays.
+        const newTrip = sortedNewTrips[0];
+        nextActive = newTrip;
+        setShowJobBoard(false);
 
-      setActiveOffer(nextActive);
-      setDraftTrips(updatedDrafts);
-      setCountdown(30);
+        const updatedDrafts = [...filteredDrafts];
+        sortedNewTrips.forEach((trip, idx) => {
+          if (idx > 0) {
+            updatedDrafts.push(trip);
+          }
+        });
+
+        setActiveOffer(nextActive);
+        setDraftTrips(updatedDrafts);
+        setCountdown(5);
+      }
+
     } else {
       // Just update filtered states if items got cancelled/deleted
       if (nextActive !== activeOfferRef.current) {
@@ -1215,34 +1261,7 @@ export default function CaptainHome() {
 
   // Countdown timer for incoming active offer request
   useEffect(() => {
-    let timerId: any = null;
-    if (activeOffer && !currentTrip) {
-      setCountdown(30);
-      timerId = setInterval(() => {
-        setCountdown((prev) => {
-          if (prev <= 1) {
-            clearInterval(timerId);
-            
-            // Move activeOffer to drafts and show job board
-            const expiredTrip = activeOffer;
-            setDraftTrips((prevDrafts) => {
-              const exists = prevDrafts.some((t) => t.id === expiredTrip.id);
-              if (exists) return prevDrafts;
-              return [...prevDrafts, expiredTrip];
-            });
-            setActiveOffer(null);
-            setShowJobBoard(true);
-            stopRingtone();
-            
-            return 30;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-    } else {
-      setCountdown(30);
-    }
-    return () => { if (timerId) clearInterval(timerId); };
+    // Timer removed so the trip card does not vanish automatically
   }, [activeOffer, currentTrip]);
 
   // Pulsing animation trigger for the request card
@@ -1305,8 +1324,10 @@ export default function CaptainHome() {
   const handleSelectDraftTrip = useCallback((trip: any) => {
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    } catch (hErr) {}
+    } catch (hErr) { }
+    stopRingtone();
     setActiveOffer(trip);
+    playRingtone();
     setCountdown(5);
   }, []);
 
@@ -1318,7 +1339,7 @@ export default function CaptainHome() {
     );
   }
 
-return (
+  return (
     <View style={styles.container}>
       <CustomAlert
         visible={alertState.visible}
@@ -1437,13 +1458,13 @@ return (
               <Text style={styles.inlineJobBoardTitle}>Available Trips</Text>
               {availableTrips.length > 0 && (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <TouchableOpacity 
+                  <TouchableOpacity
                     style={[
-                      styles.sortToggleButton, 
+                      styles.sortToggleButton,
                       sortByNearest ? styles.sortToggleButtonActive : styles.sortToggleButtonInactive
                     ]}
                     onPress={() => {
-                      try { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); } catch(e) {}
+                      try { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); } catch (e) { }
                       setSortByNearest(!sortByNearest);
                     }}
                   >
@@ -1521,8 +1542,8 @@ return (
               <Text style={styles.offlineSub}>{"Toggle \"On Duty\" at the top to start receiving premium ride assignments and view live demand zones."}</Text>
             </View>
           ) : (
-            <View style={styles.onlineMapCard}>
-              <View style={styles.onlineMapArea}>
+            <View >
+              <View style={[styles.onlineMapCard, styles.onlineMapArea]}>
                 <Map
                   pickup={currentTrip?.pickup || activeOffer?.pickup || currentLocation || { lat: 19.0760, lng: 72.8777 }}
                   drop={currentTrip?.delivery || activeOffer?.delivery || currentLocation || { lat: 19.0760, lng: 72.8777 }}
@@ -1573,7 +1594,7 @@ return (
             <Text style={styles.hotspotsTitle}>Hotspots nearby</Text>
             <Text style={styles.hotspotsZone}>{city || "Bangalore"}</Text>
           </View>
-          
+
           {hotspots.map(h => (
             <View key={h.name} style={styles.hotspotCard}>
               <View style={styles.hotspotLeft}>
@@ -1596,7 +1617,7 @@ return (
       {/* Swipeable Bottom Drawer for Incoming Trip Assign Request */}
       {isOnline && mostRecentTrip && !currentTrip && (
         <View style={[StyleSheet.absoluteFill, { zIndex: 1000 }]} pointerEvents="box-none">
-          <Animated.View 
+          <Animated.View
             style={[
               styles.requestModalOverlay,
               {
@@ -1604,8 +1625,8 @@ return (
               }
             ]}
           >
-            <TouchableOpacity 
-              style={StyleSheet.absoluteFill} 
+            <TouchableOpacity
+              style={StyleSheet.absoluteFill}
               activeOpacity={1}
               onPress={minimizeDrawer}
             />
@@ -1631,7 +1652,7 @@ return (
                 <Feather name="x" size={16} color={isDark ? "#FFFFFF" : "#121212"} />
               </TouchableOpacity>
             </View>
-            
+
             <View style={styles.requestModalUserRow}>
               <View style={styles.requestModalUserLeft}>
                 <View style={styles.userAvatarCircle}>
@@ -1713,7 +1734,7 @@ return (
             <View style={styles.statusBadge}>
               <Text style={styles.statusBadgeText}>
                 {(() => {
-                  switch(currentTrip.status) {
+                  switch (currentTrip.status) {
                     case 'accepted': return 'SERVICE COMMITTED';
                     case 'reached_pickup': return 'ARRIVED AT PICKUP';
                     case 'in_transit': return 'SERVICE EN ROUTE';
@@ -1814,24 +1835,24 @@ return (
                   <Text style={styles.actionBtnText}>COMPLETE TRIP</Text>
                 </TouchableOpacity>
 
-                {(currentTrip.type === "transport" || 
-                  currentTrip.serviceType === "bike_ride" || 
+                {(currentTrip.type === "transport" ||
+                  currentTrip.serviceType === "bike_ride" ||
                   currentTrip.serviceType === "cab_booking" ||
-                  vehicleType === "bike" || 
+                  vehicleType === "bike" ||
                   vehicleType === "cab") && (
-                  <TouchableOpacity
-                    style={styles.endRideEarlyBtn}
-                    onPress={() => {
-                      try {
-                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                      } catch (e) {}
-                      setShowEndRideEarlyModal(true);
-                    }}
-                  >
-                    <Feather name="alert-triangle" size={16} color="#EF4444" style={{ marginRight: 6 }} />
-                    <Text style={styles.endRideEarlyBtnText}>End Ride Early</Text>
-                  </TouchableOpacity>
-                )}
+                    <TouchableOpacity
+                      style={styles.endRideEarlyBtn}
+                      onPress={() => {
+                        try {
+                          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                        } catch (e) { }
+                        setShowEndRideEarlyModal(true);
+                      }}
+                    >
+                      <Feather name="alert-triangle" size={16} color="#EF4444" style={{ marginRight: 6 }} />
+                      <Text style={styles.endRideEarlyBtnText}>End Ride Early</Text>
+                    </TouchableOpacity>
+                  )}
               </View>
             )}
 
@@ -1880,7 +1901,7 @@ return (
 
             <ScrollView showsVerticalScrollIndicator={false} style={{ marginBottom: 16 }}>
               <Text style={[styles.detailsLabel, { marginBottom: 12 }]}>SELECT REASON FOR ENDING EARLY</Text>
-              
+
               {[
                 "Passenger requested early dropoff",
                 "Vehicle breakdown / flat tire",
@@ -1899,7 +1920,7 @@ return (
                     onPress={() => {
                       try {
                         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                      } catch (e) {}
+                      } catch (e) { }
                       setEndRideReason(reason);
                     }}
                   >
@@ -1933,7 +1954,7 @@ return (
 
               <View style={styles.faqSectionContainer}>
                 <Text style={[styles.detailsLabel, { marginTop: 16, marginBottom: 12 }]}>CAPTAIN FAQS & GUIDELINES</Text>
-                
+
                 <View style={styles.faqItem}>
                   <Text style={styles.faqQuestion}>Q: How is the fare calculated for early termination?</Text>
                   <Text style={styles.faqAnswer}>
@@ -1968,7 +1989,7 @@ return (
               >
                 <Text style={styles.requestModalDeclineText}>Cancel</Text>
               </TouchableOpacity>
-              
+
               <TouchableOpacity
                 style={[
                   styles.requestModalAcceptBtn,
@@ -1978,13 +1999,13 @@ return (
                 onPress={async () => {
                   try {
                     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                  } catch (e) {}
-                  
+                  } catch (e) { }
+
                   setShowEndRideEarlyModal(false);
-                  
+
                   // Call complete trip (which calls reachedDestination)
                   await handleCompleteTrip(currentTrip.id);
-                  
+
                   // Clean up reasons
                   setEndRideReason("");
                   setCustomEndReason("");
@@ -2014,1800 +2035,1801 @@ const getStyles = (theme: "light" | "dark") => {
   const highlightBg = isDark ? "#1C263F" : "#DBEAFE";
 
   return StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: bg,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: bg,
-  },
-  mapWrapper: {
-    ...StyleSheet.absoluteFillObject,
-    zIndex: 1,
-  },
-  headerContainer: {
-    position: 'absolute',
-    top: Platform.OS === 'ios' ? 55 : 40,
-    left: 16,
-    right: 16,
-    zIndex: 10,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: cardBg,
-    borderRadius: 30,
-    paddingVertical: 4,
-    paddingHorizontal: 16,
-    borderWidth: 1,
-    borderColor: borderColor,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: isDark ? 0.2 : 0.05,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  headerMenuBtn: {
-    padding: 8,
-  },
-  headerRightRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  headerIconBtn: {
-    padding: 8,
-    position: 'relative',
-  },
-  bellYellowDot: {
-    position: 'absolute',
-    top: 6,
-    right: 6,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#FFCC00',
-    borderWidth: 1.5,
-    borderColor: cardBg,
-  },
-  onlinePillContainer: {
-    position: 'absolute',
-    top: Platform.OS === 'ios' ? 120 : 105,
-    left: 0,
-    right: 0,
-    zIndex: 9,
-    alignItems: 'center',
-  },
-  onlinePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: cardBg,
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: borderColor,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  onlineDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#27AE60',
-    marginRight: 6,
-  },
-  onlineText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: textPrimary,
-  },
-  dailyEarningsCard: {
-    position: 'absolute',
-    top: Platform.OS === 'ios' ? 125 : 110,
-    left: 16,
-    right: 16,
-    zIndex: 9,
-    backgroundColor: cardBg,
-    borderRadius: 20,
-    padding: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderWidth: 1,
-    borderColor: borderColor,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  dailyEarningsLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  walletIconCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: isDark ? '#2D2005' : '#FDF7E7',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  dailyEarningsLabel: {
-    fontSize: 12,
-    color: textMuted,
-    fontWeight: '500',
-  },
-  dailyEarningsVal: {
-    fontSize: 26,
-    fontWeight: '800',
-    color: textPrimary,
-    marginTop: 2,
-  },
-  requestCardContainer: {
-    position: 'absolute',
-    top: '25%',
-    left: 20,
-    right: 20,
-    zIndex: 100,
-    borderRadius: 24,
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.15,
-    shadowRadius: 20,
-    elevation: 8,
-  },
-  requestCardGradientBorder: {
-    padding: 2.5,
-    borderRadius: 24,
-  },
-  requestCardInner: {
-    backgroundColor: cardBg,
-    borderRadius: 22,
-    padding: 24,
-    alignItems: 'center',
-  },
-  requestIconCircle: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: isDark ? '#2D2005' : '#FDF7E7',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: isDark ? '#4A3B12' : '#F9EBCC',
-  },
-  requestTitle: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: textPrimary,
-    textAlign: 'center',
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-  },
-  starSparkContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginVertical: 12,
-  },
-  sparkLine: {
-    width: 60,
-    height: 1,
-    backgroundColor: borderColor,
-  },
-  starSpark: {
-    fontSize: 16,
-    color: '#B8860B',
-  },
-  requestRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    width: '100%',
-    paddingVertical: 10,
-    paddingHorizontal: 8,
-  },
-  requestRowIconCircleBlue: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: isDark ? '#1E293B' : '#E8F0FE',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 14,
-  },
-  requestRowIconCircleGold: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: isDark ? '#2D2005' : '#FDF7E7',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 14,
-  },
-  rupeeIcon: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#B8860B',
-  },
-  requestRowContent: {
-    flex: 1,
-  },
-  requestRowLabel: {
-    fontSize: 11,
-    color: textMuted,
-    fontWeight: '500',
-  },
-  requestRowVal: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: textPrimary,
-    marginTop: 1,
-  },
-  requestRowDivider: {
-    height: 1,
-    backgroundColor: innerBorder,
-    width: '100%',
-    marginVertical: 4,
-  },
-  requestButtonsRow: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 20,
-    width: '100%',
-  },
-  declineButton: {
-    flex: 1,
-    height: 48,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: borderColor,
-    backgroundColor: cardBg,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  declineButtonText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: textMuted,
-  },
-  acceptButton: {
-    flex: 1.2,
-    height: 48,
-    borderRadius: 12,
-    backgroundColor: '#1A73E8',
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#1A73E8',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
-    elevation: 3,
-  },
-  acceptButtonText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  bottomDrawerOffline: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    zIndex: 10,
-    backgroundColor: cardBg,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingHorizontal: 24,
-    paddingTop: 10,
-    paddingBottom: Platform.OS === 'ios' ? 110 : 95,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: isDark ? 0.2 : 0.05,
-    shadowRadius: 12,
-    elevation: 5,
-    borderWidth: 1,
-    borderColor: innerBorder,
-  },
-  drawerHandle: {
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: borderColor,
-    alignSelf: 'center',
-    marginBottom: 20,
-  },
-  statsRowGrid: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  statBox: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  statDivider: {
-    width: 1,
-    height: 40,
-    backgroundColor: borderColor,
-  },
-  statValCompleted: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#1A73E8',
-  },
-  statValEarnings: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#27AE60',
-  },
-  statValRating: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#B8860B',
-  },
-  statValTime: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#8A2BE2',
-  },
-  statLbl: {
-    fontSize: 10,
-    color: textMuted,
-    fontWeight: '600',
-    marginTop: 4,
-  },
-  goOnlineBigBtn: {
-    height: 52,
-    borderRadius: 16,
-    backgroundColor: '#1A73E8',
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#1A73E8',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
-    elevation: 3,
-  },
-  goOnlineBigBtnText: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  bottomDrawerOnline: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    zIndex: 10,
-    backgroundColor: cardBg,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingHorizontal: 24,
-    paddingTop: 10,
-    paddingBottom: Platform.OS === 'ios' ? 40 : 25,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: isDark ? 0.2 : 0.05,
-    shadowRadius: 12,
-    elevation: 5,
-    borderWidth: 1,
-    borderColor: innerBorder,
-  },
-  radarContainer: {
-    alignSelf: 'center',
-    height: 80,
-    width: 80,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginVertical: 10,
-  },
-  radarRing: {
-    position: 'absolute',
-    height: 60,
-    width: 60,
-    borderRadius: 30,
-    borderWidth: 1,
-  },
-  radarCenter: {
-    height: 52,
-    width: 52,
-    borderRadius: 26,
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#1A73E8',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
-    elevation: 3,
-    zIndex: 2,
-  },
-  radarTitle: {
-    color: textPrimary,
-    fontSize: 18,
-    fontWeight: '800',
-    textAlign: 'center',
-    marginBottom: 4,
-  },
-  radarSubtitle: {
-    color: textMuted,
-    fontSize: 13,
-    textAlign: 'center',
-    marginBottom: 16,
-  },
-  compassButton: {
-    position: 'absolute',
-    right: 16,
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: cardBg,
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 4,
-    borderWidth: 1,
-    borderColor: borderColor,
-    zIndex: 8,
-  },
-  driverProfileCard: {
-    position: 'absolute',
-    bottom: Platform.OS === 'ios' ? 36 : 20,
-    left: 16,
-    width: 220,
-    backgroundColor: cardBg,
-    borderRadius: 16,
-    padding: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: borderColor,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 4,
-    zIndex: 9,
-  },
-  driverAvatarContainer: {
-    position: 'relative',
-    marginRight: 10,
-  },
-  driverAvatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: isDark ? '#1E293B' : '#E0E0E0',
-  },
-  driverActiveDot: {
-    position: 'absolute',
-    bottom: 0,
-    right: 0,
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: '#27AE60',
-    borderWidth: 1.5,
-    borderColor: cardBg,
-  },
-  driverInfoContainer: {
-    flex: 1,
-  },
-  driverName: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: textPrimary,
-  },
-  driverRatingText: {
-    fontSize: 11,
-    color: textMuted,
-    fontWeight: '500',
-  },
-  driverPlateText: {
-    fontSize: 11,
-    color: textMuted,
-    fontWeight: '600',
-    marginTop: 2,
-  },
-  activeTripDrawer: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    zIndex: 10,
-    backgroundColor: cardBg,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderWidth: 1,
-    borderColor: innerBorder,
-    paddingHorizontal: 24,
-    paddingTop: 10,
-    paddingBottom: Platform.OS === 'ios' ? 36 : 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    elevation: 4,
-  },
-  activeTripHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  statusBadge: {
-    borderRadius: 8,
-    paddingVertical: 5,
-    paddingHorizontal: 12,
-    backgroundColor: isDark ? '#1E293B' : '#E8F0FE',
-    borderWidth: 0.5,
-    borderColor: '#1A73E8',
-  },
-  statusBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#1A73E8',
-    letterSpacing: 0.5,
-  },
-  activeTripId: {
-    color: textMuted,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  activeTripMeta: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginVertical: 14,
-  },
-  activeTripPrice: {
-    color: textPrimary,
-    fontSize: 28,
-    fontWeight: '800',
-    marginTop: 2,
-  },
-  tripTypeBadge: {
-    borderRadius: 8,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    backgroundColor: isDark ? '#2D2005' : '#FDF7E7',
-    borderWidth: 0.8,
-    borderColor: '#B8860B',
-  },
-  tripTypeBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#B8860B',
-    letterSpacing: 0.5,
-  },
-  activeTripActions: {
-    width: '100%',
-    marginTop: 8,
-  },
-  navigateBtn: {
-    height: 46,
-    borderRadius: 12,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 12,
-    backgroundColor: isDark ? '#1E293B' : '#E8F0FE',
-    borderWidth: 1,
-    borderColor: '#1A73E8',
-  },
-  navigateBtnText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#1A73E8',
-  },
-  actionBtnPrimary: {
-    height: 50,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#1A73E8',
-    marginBottom: 12,
-    shadowColor: '#1A73E8',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
-    elevation: 3,
-  },
-  actionBtnPrimaryWidth: {
-    height: 50,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#1A73E8',
-    width: '100%',
-    shadowColor: '#1A73E8',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
-    elevation: 3,
-  },
-  actionBtnText: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: 0.5,
-  },
-  dismissBtn: {
-    height: 42,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: 4,
-    borderWidth: 1,
-    borderColor: borderColor,
-  },
-  dismissBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: textMuted,
-  },
-  otpCard: {
-    borderRadius: 16,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: borderColor,
-    backgroundColor: bg,
-    marginBottom: 12,
-    alignItems: 'center',
-  },
-  otpHeading: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#B8860B',
-    letterSpacing: 1.0,
-    marginBottom: 14,
-  },
-  otpEntry: {
-    height: 52,
-    width: 140,
-    borderWidth: 1,
-    borderColor: borderColor,
-    borderRadius: 12,
-    color: textPrimary,
-    fontSize: 22,
-    fontWeight: '700',
-    textAlign: 'center',
-    letterSpacing: 4.0,
-    marginBottom: 16,
-    backgroundColor: cardBg,
-  },
-  detailsTimelineRow: {
-    flexDirection: 'row',
-  },
-  detailsTimelineGutter: {
-    alignItems: 'center',
-    marginRight: 14,
-    paddingVertical: 3,
-  },
-  timelineDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  detailsTimelineConnector: {
-    width: 1,
-    flex: 1,
-    backgroundColor: borderColor,
-    marginVertical: 4,
-  },
-  detailsTimelineContent: {
-    flex: 1,
-    gap: 14,
-  },
-  detailsLabel: {
-    color: textMuted,
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-  },
-  detailsText: {
-    color: textPrimary,
-    fontSize: 14,
-    fontWeight: '600',
-    marginTop: 2,
-  },
-  drawerDivider: {
-    height: 1,
-    backgroundColor: innerBorder,
-    width: '100%',
-    marginVertical: 14,
-  },
-  timerBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: isDark ? '#3D1515' : '#FCE8E6',
-    paddingVertical: 4,
-    paddingHorizontal: 10,
-    borderRadius: 12,
-    marginTop: 8,
-    borderWidth: 0.5,
-    borderColor: isDark ? '#7A2222' : '#F4C7C3',
-  },
-  timerText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#D9381E',
-  },
-  bottomDrawerJobBoard: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    zIndex: 10,
-    backgroundColor: cardBg,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    paddingBottom: Platform.OS === 'ios' ? 110 : 95,
-    maxHeight: Dimensions.get('window').height * 0.45,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 5,
-    borderWidth: 1,
-    borderColor: innerBorder,
-  },
-  jobBoardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  jobBoardTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: textPrimary,
-  },
-  jobCountBadge: {
-    backgroundColor: isDark ? '#1E293B' : '#E8F0FE',
-    borderRadius: 12,
-    paddingVertical: 4,
-    paddingHorizontal: 10,
-    borderWidth: 0.5,
-    borderColor: '#1A73E8',
-  },
-  jobCountText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#1A73E8',
-  },
-  jobBoardList: {
-    flexGrow: 0,
-  },
-  jobCard: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: bg,
-    borderRadius: 16,
-    padding: 12,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: borderColor,
-  },
-  jobCardLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-    marginRight: 12,
-  },
-  jobIconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: isDark ? '#2D2005' : '#FDF7E7',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
-    borderWidth: 1,
-    borderColor: isDark ? '#4A3B12' : '#F9EBCC',
-  },
-  jobDistanceText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#1A73E8',
-  },
-  jobAddressText: {
-    fontSize: 12,
-    color: textMuted,
-    fontWeight: '500',
-    marginTop: 2,
-  },
-  jobCardRight: {
-    alignItems: 'flex-end',
-  },
-  jobFareText: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: textPrimary,
-    marginBottom: 4,
-  },
-  jobViewBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#1A73E8',
-    borderRadius: 8,
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-    gap: 2,
-  },
-  jobViewBtnText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
+    container: {
+      flex: 1,
+      backgroundColor: bg,
+    },
+    loadingContainer: {
+      flex: 1,
+      justifyContent: "center",
+      alignItems: "center",
+      backgroundColor: bg,
+    },
+    mapWrapper: {
+      ...StyleSheet.absoluteFillObject,
+      zIndex: 1,
+    },
+    headerContainer: {
+      position: 'absolute',
+      top: Platform.OS === 'ios' ? 55 : 40,
+      left: 16,
+      right: 16,
+      zIndex: 10,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      backgroundColor: cardBg,
+      borderRadius: 30,
+      paddingVertical: 4,
+      paddingHorizontal: 16,
+      borderWidth: 1,
+      borderColor: borderColor,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: isDark ? 0.2 : 0.05,
+      shadowRadius: 8,
+      elevation: 3,
+    },
+    headerMenuBtn: {
+      padding: 8,
+    },
+    headerRightRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+    },
+    headerIconBtn: {
+      padding: 8,
+      position: 'relative',
+    },
+    bellYellowDot: {
+      position: 'absolute',
+      top: 6,
+      right: 6,
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: '#FFCC00',
+      borderWidth: 1.5,
+      borderColor: cardBg,
+    },
+    onlinePillContainer: {
+      position: 'absolute',
+      top: Platform.OS === 'ios' ? 120 : 105,
+      left: 0,
+      right: 0,
+      zIndex: 9,
+      alignItems: 'center',
+    },
+    onlinePill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: cardBg,
+      paddingVertical: 8,
+      paddingHorizontal: 16,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: borderColor,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.05,
+      shadowRadius: 4,
+      elevation: 2,
+    },
+    onlineDot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: '#27AE60',
+      marginRight: 6,
+    },
+    onlineText: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: textPrimary,
+    },
+    dailyEarningsCard: {
+      position: 'absolute',
+      top: Platform.OS === 'ios' ? 125 : 110,
+      left: 16,
+      right: 16,
+      zIndex: 9,
+      backgroundColor: cardBg,
+      borderRadius: 20,
+      padding: 16,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      borderWidth: 1,
+      borderColor: borderColor,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.05,
+      shadowRadius: 8,
+      elevation: 3,
+    },
+    dailyEarningsLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    walletIconCircle: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      backgroundColor: isDark ? '#2D2005' : '#FDF7E7',
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    dailyEarningsLabel: {
+      fontSize: 12,
+      color: textMuted,
+      fontWeight: '500',
+    },
+    dailyEarningsVal: {
+      fontSize: 26,
+      fontWeight: '800',
+      color: textPrimary,
+      marginTop: 2,
+    },
+    requestCardContainer: {
+      position: 'absolute',
+      top: '25%',
+      left: 20,
+      right: 20,
+      zIndex: 100,
+      borderRadius: 24,
+      overflow: 'hidden',
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 10 },
+      shadowOpacity: 0.15,
+      shadowRadius: 20,
+      elevation: 8,
+    },
+    requestCardGradientBorder: {
+      padding: 2.5,
+      borderRadius: 24,
+    },
+    requestCardInner: {
+      backgroundColor: cardBg,
+      borderRadius: 22,
+      padding: 24,
+      alignItems: 'center',
+    },
+    requestIconCircle: {
+      width: 60,
+      height: 60,
+      borderRadius: 30,
+      backgroundColor: isDark ? '#2D2005' : '#FDF7E7',
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginBottom: 16,
+      borderWidth: 1,
+      borderColor: isDark ? '#4A3B12' : '#F9EBCC',
+    },
+    requestTitle: {
+      fontSize: 22,
+      fontWeight: '800',
+      color: textPrimary,
+      textAlign: 'center',
+      fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
+    },
+    starSparkContainer: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      marginVertical: 12,
+    },
+    sparkLine: {
+      width: 60,
+      height: 1,
+      backgroundColor: borderColor,
+    },
+    starSpark: {
+      fontSize: 16,
+      color: '#B8860B',
+    },
+    requestRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      width: '100%',
+      paddingVertical: 10,
+      paddingHorizontal: 8,
+    },
+    requestRowIconCircleBlue: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: isDark ? '#1E293B' : '#E8F0FE',
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginRight: 14,
+    },
+    requestRowIconCircleGold: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: isDark ? '#2D2005' : '#FDF7E7',
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginRight: 14,
+    },
+    rupeeIcon: {
+      fontSize: 18,
+      fontWeight: '700',
+      color: '#B8860B',
+    },
+    requestRowContent: {
+      flex: 1,
+    },
+    requestRowLabel: {
+      fontSize: 11,
+      color: textMuted,
+      fontWeight: '500',
+    },
+    requestRowVal: {
+      fontSize: 20,
+      fontWeight: '800',
+      color: textPrimary,
+      marginTop: 1,
+    },
+    requestRowDivider: {
+      height: 1,
+      backgroundColor: innerBorder,
+      width: '100%',
+      marginVertical: 4,
+    },
+    requestButtonsRow: {
+      flexDirection: 'row',
+      gap: 12,
+      marginTop: 20,
+      width: '100%',
+    },
+    declineButton: {
+      flex: 1,
+      height: 48,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: borderColor,
+      backgroundColor: cardBg,
+      flexDirection: 'row',
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    declineButtonText: {
+      fontSize: 15,
+      fontWeight: '700',
+      color: textMuted,
+    },
+    acceptButton: {
+      flex: 1.2,
+      height: 48,
+      borderRadius: 12,
+      backgroundColor: '#1A73E8',
+      flexDirection: 'row',
+      justifyContent: 'center',
+      alignItems: 'center',
+      shadowColor: '#1A73E8',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.2,
+      shadowRadius: 6,
+      elevation: 3,
+    },
+    acceptButtonText: {
+      fontSize: 15,
+      fontWeight: '700',
+      color: '#FFFFFF',
+    },
+    bottomDrawerOffline: {
+      position: 'absolute',
+      bottom: 0,
+      left: 0,
+      right: 0,
+      zIndex: 10,
+      backgroundColor: cardBg,
+      borderTopLeftRadius: 28,
+      borderTopRightRadius: 28,
+      paddingHorizontal: 24,
+      paddingTop: 10,
+      paddingBottom: Platform.OS === 'ios' ? 110 : 95,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: -4 },
+      shadowOpacity: isDark ? 0.2 : 0.05,
+      shadowRadius: 12,
+      elevation: 5,
+      borderWidth: 1,
+      borderColor: innerBorder,
+    },
+    drawerHandle: {
+      width: 36,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: borderColor,
+      alignSelf: 'center',
+      marginBottom: 20,
+    },
+    statsRowGrid: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 20,
+    },
+    statBox: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    statDivider: {
+      width: 1,
+      height: 40,
+      backgroundColor: borderColor,
+    },
+    statValCompleted: {
+      fontSize: 16,
+      fontWeight: '800',
+      color: '#1A73E8',
+    },
+    statValEarnings: {
+      fontSize: 16,
+      fontWeight: '800',
+      color: '#27AE60',
+    },
+    statValRating: {
+      fontSize: 16,
+      fontWeight: '800',
+      color: '#B8860B',
+    },
+    statValTime: {
+      fontSize: 16,
+      fontWeight: '800',
+      color: '#8A2BE2',
+    },
+    statLbl: {
+      fontSize: 10,
+      color: textMuted,
+      fontWeight: '600',
+      marginTop: 4,
+    },
+    goOnlineBigBtn: {
+      height: 52,
+      borderRadius: 16,
+      backgroundColor: '#1A73E8',
+      flexDirection: 'row',
+      justifyContent: 'center',
+      alignItems: 'center',
+      shadowColor: '#1A73E8',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.2,
+      shadowRadius: 6,
+      elevation: 3,
+    },
+    goOnlineBigBtnText: {
+      fontSize: 16,
+      fontWeight: '800',
+      color: '#FFFFFF',
+    },
+    bottomDrawerOnline: {
+      position: 'absolute',
+      bottom: 0,
+      left: 0,
+      right: 0,
+      zIndex: 10,
+      backgroundColor: cardBg,
+      borderTopLeftRadius: 28,
+      borderTopRightRadius: 28,
+      paddingHorizontal: 24,
+      paddingTop: 10,
+      paddingBottom: Platform.OS === 'ios' ? 40 : 25,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: -4 },
+      shadowOpacity: isDark ? 0.2 : 0.05,
+      shadowRadius: 12,
+      elevation: 5,
+      borderWidth: 1,
+      borderColor: innerBorder,
+    },
+    radarContainer: {
+      alignSelf: 'center',
+      height: 80,
+      width: 80,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginVertical: 10,
+    },
+    radarRing: {
+      position: 'absolute',
+      height: 60,
+      width: 60,
+      borderRadius: 30,
+      borderWidth: 1,
+    },
+    radarCenter: {
+      height: 52,
+      width: 52,
+      borderRadius: 26,
+      justifyContent: 'center',
+      alignItems: 'center',
+      shadowColor: '#1A73E8',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.2,
+      shadowRadius: 6,
+      elevation: 3,
+      zIndex: 2,
+    },
+    radarTitle: {
+      color: textPrimary,
+      fontSize: 18,
+      fontWeight: '800',
+      textAlign: 'center',
+      marginBottom: 4,
+    },
+    radarSubtitle: {
+      color: textMuted,
+      fontSize: 13,
+      textAlign: 'center',
+      marginBottom: 16,
+    },
+    compassButton: {
+      position: 'absolute',
+      right: 16,
+      width: 48,
+      height: 48,
+      borderRadius: 24,
+      backgroundColor: cardBg,
+      justifyContent: 'center',
+      alignItems: 'center',
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.08,
+      shadowRadius: 8,
+      elevation: 4,
+      borderWidth: 1,
+      borderColor: borderColor,
+      zIndex: 8,
+    },
+    driverProfileCard: {
+      position: 'absolute',
+      bottom: Platform.OS === 'ios' ? 36 : 20,
+      left: 16,
+      width: 220,
+      backgroundColor: cardBg,
+      borderRadius: 16,
+      padding: 12,
+      flexDirection: 'row',
+      alignItems: 'center',
+      borderWidth: 1,
+      borderColor: borderColor,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.08,
+      shadowRadius: 8,
+      elevation: 4,
+      zIndex: 9,
+    },
+    driverAvatarContainer: {
+      position: 'relative',
+      marginRight: 10,
+    },
+    driverAvatar: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: isDark ? '#1E293B' : '#E0E0E0',
+    },
+    driverActiveDot: {
+      position: 'absolute',
+      bottom: 0,
+      right: 0,
+      width: 10,
+      height: 10,
+      borderRadius: 5,
+      backgroundColor: '#27AE60',
+      borderWidth: 1.5,
+      borderColor: cardBg,
+    },
+    driverInfoContainer: {
+      flex: 1,
+    },
+    driverName: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: textPrimary,
+    },
+    driverRatingText: {
+      fontSize: 11,
+      color: textMuted,
+      fontWeight: '500',
+    },
+    driverPlateText: {
+      fontSize: 11,
+      color: textMuted,
+      fontWeight: '600',
+      marginTop: 2,
+    },
+    activeTripDrawer: {
+      position: 'absolute',
+      bottom: 0,
+      left: 0,
+      right: 0,
+      zIndex: 10,
+      backgroundColor: cardBg,
+      borderTopLeftRadius: 24,
+      borderTopRightRadius: 24,
+      borderWidth: 1,
+      borderColor: innerBorder,
+      paddingHorizontal: 24,
+      paddingTop: 10,
+      paddingBottom: Platform.OS === 'ios' ? 36 : 20,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: -4 },
+      shadowOpacity: 0.05,
+      shadowRadius: 10,
+      elevation: 4,
+    },
+    activeTripHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 16,
+    },
+    statusBadge: {
+      borderRadius: 8,
+      paddingVertical: 5,
+      paddingHorizontal: 12,
+      backgroundColor: isDark ? '#1E293B' : '#E8F0FE',
+      borderWidth: 0.5,
+      borderColor: '#1A73E8',
+    },
+    statusBadgeText: {
+      fontSize: 10,
+      fontWeight: '700',
+      color: '#1A73E8',
+      letterSpacing: 0.5,
+    },
+    activeTripId: {
+      color: textMuted,
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    activeTripMeta: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginVertical: 14,
+    },
+    activeTripPrice: {
+      color: textPrimary,
+      fontSize: 28,
+      fontWeight: '800',
+      marginTop: 2,
+    },
+    tripTypeBadge: {
+      borderRadius: 8,
+      paddingVertical: 6,
+      paddingHorizontal: 12,
+      backgroundColor: isDark ? '#2D2005' : '#FDF7E7',
+      borderWidth: 0.8,
+      borderColor: '#B8860B',
+    },
+    tripTypeBadgeText: {
+      fontSize: 10,
+      fontWeight: '700',
+      color: '#B8860B',
+      letterSpacing: 0.5,
+    },
+    activeTripActions: {
+      width: '100%',
+      marginTop: 8,
+    },
+    navigateBtn: {
+      height: 46,
+      borderRadius: 12,
+      flexDirection: 'row',
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginBottom: 12,
+      backgroundColor: isDark ? '#1E293B' : '#E8F0FE',
+      borderWidth: 1,
+      borderColor: '#1A73E8',
+    },
+    navigateBtnText: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: '#1A73E8',
+    },
+    actionBtnPrimary: {
+      height: 50,
+      borderRadius: 12,
+      justifyContent: 'center',
+      alignItems: 'center',
+      backgroundColor: '#1A73E8',
+      marginBottom: 12,
+      shadowColor: '#1A73E8',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.2,
+      shadowRadius: 6,
+      elevation: 3,
+    },
+    actionBtnPrimaryWidth: {
+      height: 50,
+      borderRadius: 12,
+      justifyContent: 'center',
+      alignItems: 'center',
+      backgroundColor: '#1A73E8',
+      width: '100%',
+      shadowColor: '#1A73E8',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.2,
+      shadowRadius: 6,
+      elevation: 3,
+    },
+    actionBtnText: {
+      fontSize: 15,
+      fontWeight: '800',
+      color: '#FFFFFF',
+      letterSpacing: 0.5,
+    },
+    dismissBtn: {
+      height: 42,
+      borderRadius: 12,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginTop: 4,
+      borderWidth: 1,
+      borderColor: borderColor,
+    },
+    dismissBtnText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: textMuted,
+    },
+    otpCard: {
+      borderRadius: 16,
+      padding: 20,
+      borderWidth: 1,
+      borderColor: borderColor,
+      backgroundColor: bg,
+      marginBottom: 12,
+      alignItems: 'center',
+    },
+    otpHeading: {
+      fontSize: 10,
+      fontWeight: '700',
+      color: '#B8860B',
+      letterSpacing: 1.0,
+      marginBottom: 14,
+    },
+    otpEntry: {
+      height: 52,
+      width: 140,
+      borderWidth: 1,
+      borderColor: borderColor,
+      borderRadius: 12,
+      color: textPrimary,
+      fontSize: 22,
+      fontWeight: '700',
+      textAlign: 'center',
+      letterSpacing: 4.0,
+      marginBottom: 16,
+      backgroundColor: cardBg,
+    },
+    detailsTimelineRow: {
+      flexDirection: 'row',
+    },
+    detailsTimelineGutter: {
+      alignItems: 'center',
+      marginRight: 14,
+      paddingVertical: 3,
+    },
+    timelineDot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+    },
+    detailsTimelineConnector: {
+      width: 1,
+      flex: 1,
+      backgroundColor: borderColor,
+      marginVertical: 4,
+    },
+    detailsTimelineContent: {
+      flex: 1,
+      gap: 14,
+    },
+    detailsLabel: {
+      color: textMuted,
+      fontSize: 10,
+      fontWeight: '700',
+      letterSpacing: 0.5,
+    },
+    detailsText: {
+      color: textPrimary,
+      fontSize: 14,
+      fontWeight: '600',
+      marginTop: 2,
+    },
+    drawerDivider: {
+      height: 1,
+      backgroundColor: innerBorder,
+      width: '100%',
+      marginVertical: 14,
+    },
+    timerBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: isDark ? '#3D1515' : '#FCE8E6',
+      paddingVertical: 4,
+      paddingHorizontal: 10,
+      borderRadius: 12,
+      marginTop: 8,
+      borderWidth: 0.5,
+      borderColor: isDark ? '#7A2222' : '#F4C7C3',
+    },
+    timerText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: '#D9381E',
+    },
+    bottomDrawerJobBoard: {
+      position: 'absolute',
+      bottom: 0,
+      left: 0,
+      right: 0,
+      zIndex: 10,
+      backgroundColor: cardBg,
+      borderTopLeftRadius: 28,
+      borderTopRightRadius: 28,
+      paddingHorizontal: 20,
+      paddingTop: 10,
+      paddingBottom: Platform.OS === 'ios' ? 110 : 95,
+      maxHeight: Dimensions.get('window').height * 0.45,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: -4 },
+      shadowOpacity: 0.1,
+      shadowRadius: 12,
+      elevation: 5,
+      borderWidth: 1,
+      borderColor: innerBorder,
+    },
+    jobBoardHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 16,
+    },
+    jobBoardTitle: {
+      fontSize: 16,
+      fontWeight: '800',
+      color: textPrimary,
+    },
+    jobCountBadge: {
+      backgroundColor: isDark ? '#1E293B' : '#E8F0FE',
+      borderRadius: 12,
+      paddingVertical: 4,
+      paddingHorizontal: 10,
+      borderWidth: 0.5,
+      borderColor: '#1A73E8',
+    },
+    jobCountText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: '#1A73E8',
+    },
+    jobBoardList: {
+      flexGrow: 0,
+    },
+    jobCard: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      backgroundColor: bg,
+      borderRadius: 16,
+      padding: 12,
+      marginBottom: 12,
+      borderWidth: 1,
+      borderColor: borderColor,
+    },
+    jobCardLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flex: 1,
+      marginRight: 12,
+    },
+    jobIconCircle: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: isDark ? '#2D2005' : '#FDF7E7',
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginRight: 12,
+      borderWidth: 1,
+      borderColor: isDark ? '#4A3B12' : '#F9EBCC',
+    },
+    jobDistanceText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: '#1A73E8',
+    },
+    jobAddressText: {
+      fontSize: 12,
+      color: textMuted,
+      fontWeight: '500',
+      marginTop: 2,
+    },
+    jobCardRight: {
+      alignItems: 'flex-end',
+    },
+    jobFareText: {
+      fontSize: 16,
+      fontWeight: '800',
+      color: textPrimary,
+      marginBottom: 4,
+    },
+    jobViewBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: '#1A73E8',
+      borderRadius: 8,
+      paddingVertical: 4,
+      paddingHorizontal: 8,
+      gap: 2,
+    },
+    jobViewBtnText: {
+      fontSize: 10,
+      fontWeight: '700',
+      color: '#FFFFFF',
+    },
 
-  scrollContent: {
-    paddingBottom: 110,
-  },
-  gradientHeader: {
-    paddingTop: 50,
-    paddingHorizontal: 20,
-    paddingBottom: 80,
-    borderBottomLeftRadius: 40,
-    borderBottomRightRadius: 40,
-    overflow: 'hidden',
-  },
-  headerTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  profileBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  avatarCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.3)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  avatarText: {
-    color: '#FFF',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  greetingText: {
-    color: 'rgba(255,255,255,0.7)',
-    fontSize: 11,
-    marginBottom: 4,
-  },
-  captainNameText: {
-    color: '#FFF',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  statusBadgeSmall: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
-    gap: 6,
-  },
-  statusOnline: {
-    backgroundColor: 'rgba(39, 174, 96, 0.2)',
-  },
-  statusOffline: {
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-  },
-  statusDotSmall: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  statusDotOnline: {
-    backgroundColor: '#27AE60',
-  },
-  statusDotOffline: {
-    backgroundColor: 'rgba(255, 255, 255, 0.5)',
-  },
-  statusTextSmall: {
-    fontSize: 11,
-    fontWeight: '500',
-  },
-  statusTextOnline: {
-    color: '#FFF',
-  },
-  statusTextOffline: {
-    color: 'rgba(255, 255, 255, 0.8)',
-  },
-  notificationBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  notificationDot: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#38BDF8',
-  },
-  walletCard: {
-    backgroundColor: 'rgba(15, 23, 42, 0.55)',
-    borderRadius: 16,
-    padding: 16,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  walletLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  walletIconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: 'rgba(56, 189, 248, 0.2)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  walletLabel: {
-    color: 'rgba(255, 255, 255, 0.7)',
-    fontSize: 11,
-    marginBottom: 4,
-  },
-  walletBalance: {
-    color: '#FFF',
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  cashoutBtn: {
-    backgroundColor: cardBg,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-  },
-  cashoutBtnText: {
-    color: '#2563EB',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  heroEarningsCard: {
-    backgroundColor: cardBg,
-    borderRadius: 24,
-    padding: 20,
-    marginHorizontal: 20,
-    marginTop: -60,
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.1,
-    shadowRadius: 20,
-    elevation: 8,
-  },
-  heroEarningsTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-  },
-  heroEarningsLabel: {
-    color: textMuted,
-    fontSize: 12,
-  },
-  heroEarningsVal: {
-    fontSize: 30,
-    fontWeight: '700',
-    color: textTitle,
-    marginTop: 4,
-  },
-  detailsBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  detailsBtnText: {
-    color: '#2563EB',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  heroStatsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 16,
-    gap: 12,
-  },
-  statVal: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: textTitle,
-  },
-  statLabel: {
-    fontSize: 10,
-    color: textMuted,
-    marginTop: 4,
-  },
-  targetProgressContainer: {
-    marginTop: 16,
-  },
-  targetProgressLabels: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 6,
-  },
-  targetLabel: {
-    fontSize: 11,
-    color: textMuted,
-  },
-  targetPct: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: textTitle,
-  },
-  progressBarBg: {
-    height: 8,
-    backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
-    borderRadius: 4,
-    overflow: 'hidden',
-  },
-  progressBarFill: {
-    height: '100%',
-    borderRadius: 4,
-  },
-  ctaContainer: {
-    paddingHorizontal: 20,
-    marginTop: 20,
-  },
-  goOnlineBtn: {
-    width: '100%',
-    shadowColor: '#2563EB',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.3,
-    shadowRadius: 16,
-    elevation: 8,
-  },
-  offlinePlaceholderCard: {
-    backgroundColor: cardBg,
-    borderRadius: 24,
-    padding: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: borderColor,
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: isDark ? 0.2 : 0.05,
-    shadowRadius: 10,
-    elevation: 3,
-  },
-  offlineIconBg: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: isDark ? 'rgba(15, 98, 254, 0.15)' : '#EDF5FF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-  },
-  offlineTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: textTitle,
-    marginBottom: 8,
-  },
-  offlineSub: {
-    fontSize: 13,
-    color: textMuted,
-    textAlign: 'center',
-    lineHeight: 18,
-  },
-  goOnlineGradient: {
-    paddingVertical: 20,
-    borderRadius: 16,
-    alignItems: 'center',
-  },
-  goOnlineText: {
-    color: '#FFF',
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  onlineMapCard: {
-    backgroundColor: cardBg,
-    borderRadius: 24,
-    overflow: 'hidden',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.1,
-    shadowRadius: 20,
-    elevation: 8,
-  },
-  onlineMapArea: {
-    height: 240,
-    position: 'relative',
-  },
-  radarOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.1)',
-  },
-  radarCenterCircle: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: '#0F62FE',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  onlineMapFooter: {
-    padding: 16,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  onlineMapFooterTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: textTitle,
-  },
-  onlineMapFooterSub: {
-    fontSize: 12,
-    color: textMuted,
-    marginTop: 4,
-  },
-  onlineActionsRow: {
-    flexDirection: 'row',
-    width: '45%',
-  },
-  simulateBtn: {
-    backgroundColor: '#DBEAFE',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 16,
-  },
-  simulateBtnCenter: {
-    backgroundColor: '#EDF5FF',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 16,
-    width: '100%',
-    alignItems: 'center',
-  },
-  simulateBtnText: {
-    color: '#0F62FE',
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  goOfflineBtn: {
-    backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 16,
-  },
-  goOfflineBtnText: {
-    color: textTitle,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  widgetsGrid: {
-    flexDirection: 'row',
-    paddingHorizontal: 20,
-    marginTop: 20,
-    gap: 12,
-  },
-  widgetCard: {
-    flex: 1,
-    backgroundColor: cardBg,
-    borderRadius: 16,
-    padding: 12,
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  widgetLabel: {
-    fontSize: 10,
-    color: textMuted,
-    marginTop: 8,
-  },
-  widgetVal: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: textTitle,
-    marginTop: 4,
-  },
-  incentiveBanner: {
-    paddingHorizontal: 20,
-    marginTop: 20,
-  },
-  incentiveGradient: {
-    padding: 20,
-    borderRadius: 24,
-    overflow: 'hidden',
-  },
-  incentiveLabel: {
-    color: 'rgba(255,255,255,0.9)',
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  incentiveTitle: {
-    color: '#FFF',
-    fontSize: 20,
-    fontWeight: '700',
-    marginTop: 4,
-  },
-  incentiveSub: {
-    color: 'rgba(255,255,255,0.9)',
-    fontSize: 12,
-    marginTop: 4,
-  },
-  incentiveProgressBg: {
-    height: 6,
-    backgroundColor: 'rgba(255,255,255,0.25)',
-    borderRadius: 3,
-    marginTop: 12,
-    overflow: 'hidden',
-  },
-  incentiveProgressFill: {
-    height: '100%',
-    backgroundColor: '#FFF',
-    borderRadius: 3,
-  },
-  hotspotsContainer: {
-    paddingHorizontal: 20,
-    marginTop: 24,
-  },
-  hotspotsHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  hotspotsTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: textTitle,
-  },
-  hotspotsZone: {
-    fontSize: 12,
-    color: textMuted,
-  },
-  hotspotCard: {
-    backgroundColor: cardBg,
-    borderRadius: 16,
-    padding: 14,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  hotspotLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  hotspotIconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: isDark ? '#1E293B' : '#DBEAFE',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  hotspotName: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: textTitle,
-  },
-  hotspotRides: {
-    fontSize: 11,
-    color: textMuted,
-    marginTop: 2,
-  },
-  hotspotSurgeBadge: {
-    backgroundColor: 'rgba(217, 119, 6, 0.15)',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 16,
-  },
-  hotspotSurgeText: {
-    color: '#D97706',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  requestModalOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-    justifyContent: 'flex-end',
-    zIndex: 100,
-  },
-  requestModalCard: {
-    backgroundColor: cardBg,
-    borderTopLeftRadius: 40,
-    borderTopRightRadius: 40,
-    padding: 20,
-    paddingBottom: 40,
-  },
-  requestModalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  surgeBadge: {
-    backgroundColor: 'rgba(217, 119, 6, 0.15)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 16,
-  },
-  surgeBadgeText: {
-    color: '#D97706',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  requestModalUserRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  requestModalUserLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  userAvatarCircle: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: isDark ? '#1E293B' : '#DBEAFE',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  userAvatarText: {
-    color: '#2563EB',
-    fontWeight: '600',
-    fontSize: 16,
-  },
-  userNameText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: textTitle,
-  },
-  userRatingText: {
-    fontSize: 11,
-    color: textMuted,
-    marginTop: 2,
-  },
-  requestModalFare: {
-    alignItems: 'flex-end',
-  },
-  fareLabel: {
-    fontSize: 10,
-    color: textMuted,
-  },
-  fareAmount: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#2563EB',
-  },
-  requestModalLocations: {
-    backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-    borderRadius: 16,
-    padding: 16,
-    flexDirection: 'row',
-    gap: 12,
-  },
-  locationTimeline: {
-    alignItems: 'center',
-    paddingTop: 6,
-  },
-  locationDotPickup: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: '#2563EB',
-  },
-  locationLine: {
-    width: 1,
-    flex: 1,
-    backgroundColor: isDark ? '#475569' : '#CBD5E1',
-    marginVertical: 6,
-  },
-  locationDotDrop: {
-    width: 10,
-    height: 10,
-    backgroundColor: '#38BDF8',
-    borderRadius: 2,
-  },
-  locationTexts: {
-    flex: 1,
-    gap: 12,
-  },
-  locationItem: {
-  },
-  locationLabel: {
-    fontSize: 10,
-    color: textMuted,
-  },
-  locationValue: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: textTitle,
-    marginTop: 2,
-  },
-  requestModalStats: {
-    flexDirection: 'row',
-    gap: 8,
-    marginTop: 12,
-  },
-  requestModalStatBox: {
-    flex: 1,
-    backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-    borderRadius: 12,
-    paddingVertical: 10,
-    alignItems: 'center',
-  },
-  requestModalStatVal: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: textTitle,
-  },
-  requestModalStatLabel: {
-    fontSize: 10,
-    color: textMuted,
-    marginTop: 2,
-  },
-  requestModalActions: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 20,
-  },
-  requestModalDeclineBtn: {
-    flex: 1,
-    backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-    borderRadius: 16,
-    paddingVertical: 16,
-    alignItems: 'center',
-  },
-  requestModalDeclineText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: textTitle,
-  },
-  requestModalAcceptBtn: {
-    flex: 2,
-    shadowColor: '#2563EB',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
-    elevation: 6,
-  },
-  requestModalAcceptGradient: {
-    paddingVertical: 16,
-    borderRadius: 16,
-    alignItems: 'center',
-  },
-  requestModalAcceptText: {
-    color: '#FFF',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  endRideEarlyBtn: {
-    height: 48,
-    borderRadius: 12,
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: isDark ? "#2A1F1F" : "#FEF2F2",
-    borderWidth: 1,
-    borderColor: "#EF4444",
-    marginTop: 4,
-  },
-  endRideEarlyBtnText: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: "#EF4444",
-  },
-  reasonOptionCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: isDark ? "#1E293B" : "#F8FAFC",
-    borderRadius: 12,
-    padding: 14,
-    marginBottom: 8,
-    borderWidth: 1,
-    borderColor: borderColor,
-  },
-  reasonOptionCardSelected: {
-    borderColor: "#EF4444",
-    backgroundColor: isDark ? "#2D1E1E" : "#FEF2F2",
-  },
-  radioCircle: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: isDark ? "#475569" : "#CBD5E1",
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: 12,
-  },
-  radioCircleActive: {
-    borderColor: "#EF4444",
-  },
-  radioDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: "#EF4444",
-  },
-  reasonOptionText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: textPrimary,
-  },
-  reasonOptionTextSelected: {
-    color: isDark ? "#FFAAAA" : "#EF4444",
-  },
-  customReasonInput: {
-    backgroundColor: isDark ? "#1E293B" : "#F8FAFC",
-    borderWidth: 1,
-    borderColor: borderColor,
-    borderRadius: 12,
-    padding: 12,
-    color: textPrimary,
-    fontSize: 14,
-    marginTop: 4,
-    marginBottom: 12,
-    textAlignVertical: "top",
-  },
-  faqSectionContainer: {
-    backgroundColor: isDark ? "#1E293B" : "#F8FAFC",
-    borderRadius: 16,
-    padding: 16,
-    marginTop: 12,
-    borderWidth: 1,
-    borderColor: borderColor,
-  },
-  faqItem: {
-    marginBottom: 12,
-  },
-  faqQuestion: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: textPrimary,
-    marginBottom: 4,
-  },
-  faqAnswer: {
-    fontSize: 11,
-    color: textMuted,
-    lineHeight: 16,
-  },
-  onDutyToggle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 20,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.3)',
-    gap: 8,
-  },
-  onDutyOn: {
-    backgroundColor: '#27AE60',
-    borderColor: '#27AE60',
-  },
-  onDutyOff: {
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-    borderColor: 'rgba(255, 255, 255, 0.3)',
-  },
-  onDutyText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  onDutyTextOn: {
-    color: '#FFF',
-  },
-  onDutyTextOff: {
-    color: 'rgba(255, 255, 255, 0.7)',
-  },
-  toggleSwitchDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: '#FFF',
-  },
-  toggleSwitchDotOn: {
-    backgroundColor: '#FFF',
-  },
-  toggleSwitchDotOff: {
-    backgroundColor: 'rgba(255, 255, 255, 0.5)',
-  },
-  inlineJobBoard: {
-    paddingHorizontal: 20,
-    marginTop: 24,
-  },
-  inlineJobBoardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  inlineJobBoardTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: textTitle,
-  },
-  inlineJobCountBadge: {
-    backgroundColor: isDark ? 'rgba(56, 189, 248, 0.15)' : '#E0F2FE',
-    borderRadius: 12,
-    paddingVertical: 4,
-    paddingHorizontal: 10,
-    borderWidth: 0.5,
-    borderColor: '#0F62FE',
-  },
-  inlineJobCountText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#0F62FE',
-  },
-  inlineJobBoardList: {
-    flexDirection: 'column',
-    gap: 10,
-  },
-  inlineJobCard: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: cardBg,
-    borderRadius: 20,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: borderColor,
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: isDark ? 0.15 : 0.04,
-    shadowRadius: 10,
-    elevation: 2,
-  },
-  jobTimeBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
-    paddingVertical: 2,
-    paddingHorizontal: 6,
-    borderRadius: 8,
-  },
-  jobTimeText: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: textMuted,
-  },
-  popupTimerBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: isDark ? '#3D1515' : '#FCE8E6',
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-    borderRadius: 12,
-    borderWidth: 0.5,
-    borderColor: isDark ? '#7A2222' : '#F4C7C3',
-  },
-  popupTimerText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#D9381E',
-  },
-  requestModalCardAbsolute: {
-    backgroundColor: cardBg,
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
-    padding: 20,
-    paddingBottom: Platform.OS === 'ios' ? 40 : 25,
-    width: '100%',
-    position: 'absolute',
-    bottom: 0,
-    borderWidth: 1,
-    borderColor: borderColor,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
-    elevation: 5,
-    zIndex: 101,
-  },
-  sortToggleButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  sortToggleButtonActive: {
-    backgroundColor: '#0F62FE',
-    borderColor: '#0F62FE',
-  },
-  sortToggleButtonInactive: {
-    backgroundColor: 'transparent',
-    borderColor: isDark ? '#1F2E4D' : '#EAEAEA',
-  },
-  sortToggleText: {
-    fontSize: 10,
-    fontWeight: '700',
-  },
-  sortToggleTextActive: {
-    color: '#FFFFFF',
-  },
-  sortToggleTextInactive: {
-    color: '#0F62FE',
-  },
-  noTripsCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: cardBg,
-    borderRadius: 20,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: borderColor,
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: isDark ? 0.15 : 0.04,
-    shadowRadius: 10,
-    elevation: 2,
-    marginTop: 10,
-  },
-  noTripsText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: textMuted,
-  },
-}); };
+    scrollContent: {
+      paddingBottom: 110,
+    },
+    gradientHeader: {
+      paddingTop: 50,
+      paddingHorizontal: 20,
+      paddingBottom: 80,
+      borderBottomLeftRadius: 40,
+      borderBottomRightRadius: 40,
+      overflow: 'hidden',
+    },
+    headerTopRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 20,
+    },
+    profileBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+    },
+    avatarCircle: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      backgroundColor: 'rgba(255,255,255,0.15)',
+      borderWidth: 1,
+      borderColor: 'rgba(255,255,255,0.3)',
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    avatarText: {
+      color: '#FFF',
+      fontSize: 14,
+      fontWeight: '600',
+    },
+    greetingText: {
+      color: 'rgba(255,255,255,0.7)',
+      fontSize: 11,
+      marginBottom: 4,
+    },
+    captainNameText: {
+      color: '#FFF',
+      fontSize: 14,
+      fontWeight: '600',
+    },
+    headerActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    statusBadgeSmall: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 20,
+      gap: 6,
+    },
+    statusOnline: {
+      backgroundColor: 'rgba(39, 174, 96, 0.2)',
+    },
+    statusOffline: {
+      backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    },
+    statusDotSmall: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+    },
+    statusDotOnline: {
+      backgroundColor: '#27AE60',
+    },
+    statusDotOffline: {
+      backgroundColor: 'rgba(255, 255, 255, 0.5)',
+    },
+    statusTextSmall: {
+      fontSize: 11,
+      fontWeight: '500',
+    },
+    statusTextOnline: {
+      color: '#FFF',
+    },
+    statusTextOffline: {
+      color: 'rgba(255, 255, 255, 0.8)',
+    },
+    notificationBtn: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: 'rgba(255, 255, 255, 0.1)',
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    notificationDot: {
+      position: 'absolute',
+      top: 8,
+      right: 8,
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: '#38BDF8',
+    },
+    walletCard: {
+      backgroundColor: 'rgba(15, 23, 42, 0.55)',
+      borderRadius: 16,
+      padding: 16,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      borderWidth: 1,
+      borderColor: 'rgba(255, 255, 255, 0.08)',
+    },
+    walletLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    walletIconBox: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      backgroundColor: 'rgba(56, 189, 248, 0.2)',
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    walletLabel: {
+      color: 'rgba(255, 255, 255, 0.7)',
+      fontSize: 11,
+      marginBottom: 4,
+    },
+    walletBalance: {
+      color: '#FFF',
+      fontSize: 18,
+      fontWeight: '700',
+    },
+    cashoutBtn: {
+      backgroundColor: cardBg,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 16,
+    },
+    cashoutBtnText: {
+      color: '#2563EB',
+      fontSize: 12,
+      fontWeight: '600',
+    },
+    heroEarningsCard: {
+      backgroundColor: cardBg,
+      borderRadius: 24,
+      padding: 20,
+      marginHorizontal: 20,
+      marginTop: -60,
+      shadowColor: '#0F172A',
+      shadowOffset: { width: 0, height: 10 },
+      shadowOpacity: 0.1,
+      shadowRadius: 20,
+      elevation: 8,
+    },
+    heroEarningsTop: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'flex-start',
+    },
+    heroEarningsLabel: {
+      color: textMuted,
+      fontSize: 12,
+    },
+    heroEarningsVal: {
+      fontSize: 30,
+      fontWeight: '700',
+      color: textTitle,
+      marginTop: 4,
+    },
+    detailsBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+    },
+    detailsBtnText: {
+      color: '#2563EB',
+      fontSize: 12,
+      fontWeight: '600',
+    },
+    heroStatsRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      marginTop: 16,
+      gap: 12,
+    },
+    statVal: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: textTitle,
+    },
+    statLabel: {
+      fontSize: 10,
+      color: textMuted,
+      marginTop: 4,
+    },
+    targetProgressContainer: {
+      marginTop: 16,
+    },
+    targetProgressLabels: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      marginBottom: 6,
+    },
+    targetLabel: {
+      fontSize: 11,
+      color: textMuted,
+    },
+    targetPct: {
+      fontSize: 11,
+      fontWeight: '600',
+      color: textTitle,
+    },
+    progressBarBg: {
+      height: 8,
+      backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+      borderRadius: 4,
+      overflow: 'hidden',
+    },
+    progressBarFill: {
+      height: '100%',
+      borderRadius: 4,
+    },
+    ctaContainer: {
+      paddingHorizontal: 20,
+      marginTop: 20,
+    },
+    goOnlineBtn: {
+      width: '100%',
+      shadowColor: '#2563EB',
+      shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: 0.3,
+      shadowRadius: 16,
+      elevation: 8,
+    },
+    offlinePlaceholderCard: {
+      backgroundColor: cardBg,
+      borderRadius: 24,
+      padding: 24,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: borderColor,
+      shadowColor: '#0F172A',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: isDark ? 0.2 : 0.05,
+      shadowRadius: 10,
+      elevation: 3,
+    },
+    offlineIconBg: {
+      width: 60,
+      height: 60,
+      borderRadius: 30,
+      backgroundColor: isDark ? 'rgba(15, 98, 254, 0.15)' : '#EDF5FF',
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 16,
+    },
+    offlineTitle: {
+      fontSize: 18,
+      fontWeight: '700',
+      color: textTitle,
+      marginBottom: 8,
+    },
+    offlineSub: {
+      fontSize: 13,
+      color: textMuted,
+      textAlign: 'center',
+      lineHeight: 18,
+    },
+    goOnlineGradient: {
+      paddingVertical: 20,
+      borderRadius: 16,
+      alignItems: 'center',
+    },
+    goOnlineText: {
+      color: '#FFF',
+      fontSize: 18,
+      fontWeight: '700',
+    },
+    onlineMapCard: {
+      backgroundColor: cardBg,
+      borderRadius: 24,
+      overflow: 'hidden',
+      shadowColor: '#0F172A',
+      shadowOffset: { width: 0, height: 10 },
+      shadowOpacity: 0.1,
+      shadowRadius: 20,
+      elevation: 8,
+    },
+    onlineMapArea: {
+      height: 300,
+      position: 'relative',
+    },
+    radarOverlay: {
+      ...StyleSheet.absoluteFillObject,
+      justifyContent: 'center',
+      alignItems: 'center',
+      backgroundColor: 'rgba(255,255,255,0.1)',
+    },
+    radarCenterCircle: {
+      width: 60,
+      height: 60,
+      borderRadius: 30,
+      backgroundColor: '#0F62FE',
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    onlineMapFooter: {
+      padding: 16,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    onlineMapFooterTitle: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: textTitle,
+    },
+    onlineMapFooterSub: {
+      fontSize: 12,
+      color: textMuted,
+      marginTop: 4,
+    },
+    onlineActionsRow: {
+      flexDirection: 'row',
+      width: '45%',
+    },
+    simulateBtn: {
+      backgroundColor: '#DBEAFE',
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 16,
+    },
+    simulateBtnCenter: {
+      backgroundColor: '#EDF5FF',
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      borderRadius: 16,
+      width: '100%',
+      alignItems: 'center',
+    },
+    simulateBtnText: {
+      color: '#0F62FE',
+      fontSize: 11,
+      fontWeight: '700',
+    },
+    goOfflineBtn: {
+      backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 16,
+    },
+    goOfflineBtnText: {
+      color: textTitle,
+      fontSize: 12,
+      fontWeight: '600',
+    },
+    widgetsGrid: {
+      flexDirection: 'row',
+      paddingHorizontal: 20,
+      marginTop: 20,
+      gap: 12,
+    },
+    widgetCard: {
+      flex: 1,
+      backgroundColor: cardBg,
+      borderRadius: 16,
+      padding: 12,
+      shadowColor: '#0F172A',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.05,
+      shadowRadius: 8,
+      elevation: 2,
+    },
+    widgetLabel: {
+      fontSize: 10,
+      color: textMuted,
+      marginTop: 8,
+    },
+    widgetVal: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: textTitle,
+      marginTop: 4,
+    },
+    incentiveBanner: {
+      paddingHorizontal: 20,
+      marginTop: 20,
+    },
+    incentiveGradient: {
+      padding: 20,
+      borderRadius: 24,
+      overflow: 'hidden',
+    },
+    incentiveLabel: {
+      color: 'rgba(255,255,255,0.9)',
+      fontSize: 12,
+      fontWeight: '500',
+    },
+    incentiveTitle: {
+      color: '#FFF',
+      fontSize: 20,
+      fontWeight: '700',
+      marginTop: 4,
+    },
+    incentiveSub: {
+      color: 'rgba(255,255,255,0.9)',
+      fontSize: 12,
+      marginTop: 4,
+    },
+    incentiveProgressBg: {
+      height: 6,
+      backgroundColor: 'rgba(255,255,255,0.25)',
+      borderRadius: 3,
+      marginTop: 12,
+      overflow: 'hidden',
+    },
+    incentiveProgressFill: {
+      height: '100%',
+      backgroundColor: '#FFF',
+      borderRadius: 3,
+    },
+    hotspotsContainer: {
+      paddingHorizontal: 20,
+      marginTop: 24,
+    },
+    hotspotsHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 12,
+    },
+    hotspotsTitle: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: textTitle,
+    },
+    hotspotsZone: {
+      fontSize: 12,
+      color: textMuted,
+    },
+    hotspotCard: {
+      backgroundColor: cardBg,
+      borderRadius: 16,
+      padding: 14,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 8,
+      shadowColor: '#0F172A',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.05,
+      shadowRadius: 8,
+      elevation: 2,
+    },
+    hotspotLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+    },
+    hotspotIconBox: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      backgroundColor: isDark ? '#1E293B' : '#DBEAFE',
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    hotspotName: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: textTitle,
+    },
+    hotspotRides: {
+      fontSize: 11,
+      color: textMuted,
+      marginTop: 2,
+    },
+    hotspotSurgeBadge: {
+      backgroundColor: 'rgba(217, 119, 6, 0.15)',
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 16,
+    },
+    hotspotSurgeText: {
+      color: '#D97706',
+      fontSize: 12,
+      fontWeight: '600',
+    },
+    requestModalOverlay: {
+      ...StyleSheet.absoluteFillObject,
+      backgroundColor: 'rgba(0,0,0,0.4)',
+      justifyContent: 'flex-end',
+      zIndex: 100,
+    },
+    requestModalCard: {
+      backgroundColor: cardBg,
+      borderTopLeftRadius: 40,
+      borderTopRightRadius: 40,
+      padding: 20,
+      paddingBottom: 40,
+    },
+    requestModalHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 16,
+    },
+    surgeBadge: {
+      backgroundColor: 'rgba(217, 119, 6, 0.15)',
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 16,
+    },
+    surgeBadgeText: {
+      color: '#D97706',
+      fontSize: 12,
+      fontWeight: '600',
+    },
+    closeBtn: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    requestModalUserRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 20,
+    },
+    requestModalUserLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+    },
+    userAvatarCircle: {
+      width: 48,
+      height: 48,
+      borderRadius: 24,
+      backgroundColor: isDark ? '#1E293B' : '#DBEAFE',
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    userAvatarText: {
+      color: '#2563EB',
+      fontWeight: '600',
+      fontSize: 16,
+    },
+    userNameText: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: textTitle,
+    },
+    userRatingText: {
+      fontSize: 11,
+      color: textMuted,
+      marginTop: 2,
+    },
+    requestModalFare: {
+      alignItems: 'flex-end',
+    },
+    fareLabel: {
+      fontSize: 10,
+      color: textMuted,
+    },
+    fareAmount: {
+      fontSize: 24,
+      fontWeight: '700',
+      color: '#2563EB',
+    },
+    requestModalLocations: {
+      backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+      borderRadius: 16,
+      padding: 16,
+      flexDirection: 'row',
+      gap: 12,
+    },
+    locationTimeline: {
+      alignItems: 'center',
+      paddingTop: 6,
+    },
+    locationDotPickup: {
+      width: 10,
+      height: 10,
+      borderRadius: 5,
+      backgroundColor: '#2563EB',
+    },
+    locationLine: {
+      width: 1,
+      flex: 1,
+      backgroundColor: isDark ? '#475569' : '#CBD5E1',
+      marginVertical: 6,
+    },
+    locationDotDrop: {
+      width: 10,
+      height: 10,
+      backgroundColor: '#38BDF8',
+      borderRadius: 2,
+    },
+    locationTexts: {
+      flex: 1,
+      gap: 12,
+    },
+    locationItem: {
+    },
+    locationLabel: {
+      fontSize: 10,
+      color: textMuted,
+    },
+    locationValue: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: textTitle,
+      marginTop: 2,
+    },
+    requestModalStats: {
+      flexDirection: 'row',
+      gap: 8,
+      marginTop: 12,
+    },
+    requestModalStatBox: {
+      flex: 1,
+      backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+      borderRadius: 12,
+      paddingVertical: 10,
+      alignItems: 'center',
+    },
+    requestModalStatVal: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: textTitle,
+    },
+    requestModalStatLabel: {
+      fontSize: 10,
+      color: textMuted,
+      marginTop: 2,
+    },
+    requestModalActions: {
+      flexDirection: 'row',
+      gap: 12,
+      marginTop: 20,
+    },
+    requestModalDeclineBtn: {
+      flex: 1,
+      backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+      borderRadius: 16,
+      paddingVertical: 16,
+      alignItems: 'center',
+    },
+    requestModalDeclineText: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: textTitle,
+    },
+    requestModalAcceptBtn: {
+      flex: 2,
+      shadowColor: '#2563EB',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.3,
+      shadowRadius: 10,
+      elevation: 6,
+    },
+    requestModalAcceptGradient: {
+      paddingVertical: 16,
+      borderRadius: 16,
+      alignItems: 'center',
+    },
+    requestModalAcceptText: {
+      color: '#FFF',
+      fontSize: 14,
+      fontWeight: '600',
+    },
+    endRideEarlyBtn: {
+      height: 48,
+      borderRadius: 12,
+      flexDirection: "row",
+      justifyContent: "center",
+      alignItems: "center",
+      backgroundColor: isDark ? "#2A1F1F" : "#FEF2F2",
+      borderWidth: 1,
+      borderColor: "#EF4444",
+      marginTop: 4,
+    },
+    endRideEarlyBtnText: {
+      fontSize: 14,
+      fontWeight: "700",
+      color: "#EF4444",
+    },
+    reasonOptionCard: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: isDark ? "#1E293B" : "#F8FAFC",
+      borderRadius: 12,
+      padding: 14,
+      marginBottom: 8,
+      borderWidth: 1,
+      borderColor: borderColor,
+    },
+    reasonOptionCardSelected: {
+      borderColor: "#EF4444",
+      backgroundColor: isDark ? "#2D1E1E" : "#FEF2F2",
+    },
+    radioCircle: {
+      width: 20,
+      height: 20,
+      borderRadius: 10,
+      borderWidth: 2,
+      borderColor: isDark ? "#475569" : "#CBD5E1",
+      justifyContent: "center",
+      alignItems: "center",
+      marginRight: 12,
+    },
+    radioCircleActive: {
+      borderColor: "#EF4444",
+    },
+    radioDot: {
+      width: 10,
+      height: 10,
+      borderRadius: 5,
+      backgroundColor: "#EF4444",
+    },
+    reasonOptionText: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: textPrimary,
+    },
+    reasonOptionTextSelected: {
+      color: isDark ? "#FFAAAA" : "#EF4444",
+    },
+    customReasonInput: {
+      backgroundColor: isDark ? "#1E293B" : "#F8FAFC",
+      borderWidth: 1,
+      borderColor: borderColor,
+      borderRadius: 12,
+      padding: 12,
+      color: textPrimary,
+      fontSize: 14,
+      marginTop: 4,
+      marginBottom: 12,
+      textAlignVertical: "top",
+    },
+    faqSectionContainer: {
+      backgroundColor: isDark ? "#1E293B" : "#F8FAFC",
+      borderRadius: 16,
+      padding: 16,
+      marginTop: 12,
+      borderWidth: 1,
+      borderColor: borderColor,
+    },
+    faqItem: {
+      marginBottom: 12,
+    },
+    faqQuestion: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: textPrimary,
+      marginBottom: 4,
+    },
+    faqAnswer: {
+      fontSize: 11,
+      color: textMuted,
+      lineHeight: 16,
+    },
+    onDutyToggle: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingVertical: 6,
+      paddingHorizontal: 12,
+      borderRadius: 20,
+      borderWidth: 1.5,
+      borderColor: 'rgba(255, 255, 255, 0.3)',
+      gap: 8,
+    },
+    onDutyOn: {
+      backgroundColor: '#27AE60',
+      borderColor: '#27AE60',
+    },
+    onDutyOff: {
+      backgroundColor: 'rgba(255, 255, 255, 0.1)',
+      borderColor: 'rgba(255, 255, 255, 0.3)',
+    },
+    onDutyText: {
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    onDutyTextOn: {
+      color: '#FFF',
+    },
+    onDutyTextOff: {
+      color: 'rgba(255, 255, 255, 0.7)',
+    },
+    toggleSwitchDot: {
+      width: 12,
+      height: 12,
+      borderRadius: 6,
+      backgroundColor: '#FFF',
+    },
+    toggleSwitchDotOn: {
+      backgroundColor: '#FFF',
+    },
+    toggleSwitchDotOff: {
+      backgroundColor: 'rgba(255, 255, 255, 0.5)',
+    },
+    inlineJobBoard: {
+      paddingHorizontal: 20,
+      marginTop: 24,
+    },
+    inlineJobBoardHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 12,
+    },
+    inlineJobBoardTitle: {
+      fontSize: 16,
+      fontWeight: '800',
+      color: textTitle,
+    },
+    inlineJobCountBadge: {
+      backgroundColor: isDark ? 'rgba(56, 189, 248, 0.15)' : '#E0F2FE',
+      borderRadius: 12,
+      paddingVertical: 4,
+      paddingHorizontal: 10,
+      borderWidth: 0.5,
+      borderColor: '#0F62FE',
+    },
+    inlineJobCountText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: '#0F62FE',
+    },
+    inlineJobBoardList: {
+      flexDirection: 'column',
+      gap: 10,
+    },
+    inlineJobCard: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      backgroundColor: cardBg,
+      borderRadius: 20,
+      padding: 16,
+      borderWidth: 1,
+      borderColor: borderColor,
+      shadowColor: '#0F172A',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: isDark ? 0.15 : 0.04,
+      shadowRadius: 10,
+      elevation: 2,
+    },
+    jobTimeBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+      paddingVertical: 2,
+      paddingHorizontal: 6,
+      borderRadius: 8,
+    },
+    jobTimeText: {
+      fontSize: 10,
+      fontWeight: '600',
+      color: textMuted,
+    },
+    popupTimerBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: isDark ? '#3D1515' : '#FCE8E6',
+      paddingVertical: 4,
+      paddingHorizontal: 8,
+      borderRadius: 12,
+      borderWidth: 0.5,
+      borderColor: isDark ? '#7A2222' : '#F4C7C3',
+    },
+    popupTimerText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: '#D9381E',
+    },
+    requestModalCardAbsolute: {
+      backgroundColor: cardBg,
+      borderTopLeftRadius: 32,
+      borderTopRightRadius: 32,
+      padding: 20,
+      paddingBottom: Platform.OS === 'ios' ? 40 : 25,
+      width: '100%',
+      position: 'absolute',
+      bottom: 0,
+      borderWidth: 1,
+      borderColor: borderColor,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: -4 },
+      shadowOpacity: 0.1,
+      shadowRadius: 10,
+      elevation: 5,
+      zIndex: 101,
+    },
+    sortToggleButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingVertical: 4,
+      paddingHorizontal: 8,
+      borderRadius: 12,
+      borderWidth: 1,
+    },
+    sortToggleButtonActive: {
+      backgroundColor: '#0F62FE',
+      borderColor: '#0F62FE',
+    },
+    sortToggleButtonInactive: {
+      backgroundColor: 'transparent',
+      borderColor: isDark ? '#1F2E4D' : '#EAEAEA',
+    },
+    sortToggleText: {
+      fontSize: 10,
+      fontWeight: '700',
+    },
+    sortToggleTextActive: {
+      color: '#FFFFFF',
+    },
+    sortToggleTextInactive: {
+      color: '#0F62FE',
+    },
+    noTripsCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: cardBg,
+      borderRadius: 20,
+      padding: 20,
+      borderWidth: 1,
+      borderColor: borderColor,
+      shadowColor: '#0F172A',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: isDark ? 0.15 : 0.04,
+      shadowRadius: 10,
+      elevation: 2,
+      marginTop: 10,
+    },
+    noTripsText: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: textMuted,
+    },
+  });
+};

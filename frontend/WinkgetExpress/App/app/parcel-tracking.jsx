@@ -99,7 +99,7 @@ export default function ParcelTrackingScreen() {
         useNativeDriver: true,
       }).start();
     } catch (e) {
-      console.error('Error fetching parcel details:', e);
+      // console.error('Error fetching parcel details:', e);
     } finally {
       setLoading(false);
     }
@@ -131,7 +131,7 @@ export default function ParcelTrackingScreen() {
       socket.emit('user:subscribe-ride', { rideId: id });
       socket.on('ride-accepted', acceptedHandler);
       socket.on('ride-updated', updateHandler);
-      console.log(`[Socket] Registered real-time listeners for parcel: ${id}`);
+      // // console.log(`[Socket] Registered real-time listeners for parcel: ${id}`);
     }
 
     return () => {

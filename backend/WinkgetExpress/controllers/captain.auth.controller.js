@@ -320,12 +320,42 @@ const updateProfile = async (req, res) => {
   }
 };
 
+const updatePushToken = async (req, res) => {
+  try {
+    const captain = req.captain;
+    const { token } = req.body;
+
+    if (!token) {
+      return res.status(400).json({ message: 'Push token is required' });
+    }
+
+    const updatedCaptain = await Captain.findByIdAndUpdate(
+      captain._id,
+      { expoPushToken: token },
+      { new: true }
+    );
+
+    res.json({
+      success: true,
+      message: 'Push token updated successfully',
+    });
+  } catch (error) {
+    console.error('Update push token error:', error);
+    res.status(500).json({ 
+      success: false,
+      message: 'Internal server error',
+      error: error.message 
+    });
+  }
+};
+
 module.exports = {
   signupCaptain,
   requestOtp,
   verifyOtpAndLogin,
   loginWithPassword,
   getProfile,
-  updateProfile
+  updateProfile,
+  updatePushToken
 };
 

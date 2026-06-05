@@ -306,7 +306,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
         if (socket && socketListenerRef.current && targetId) {
             socket.off('ride-accepted', socketListenerRef.current);
             socketListenerRef.current = null;
-            console.log(`[Socket-Cleanup] Removed ride-accepted socket listener for ride:${targetId}`);
+            // // console.log(`[Socket-Cleanup] Removed ride-accepted socket listener for ride:${targetId}`);
         }
     };
 
@@ -1540,11 +1540,11 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                     const socket = getSocket();
                     if (socket) {
                         socket.emit('user:subscribe-ride', { rideId: created._id });
-                        console.log(`[Socket] Subscribed to ride room: ride:${created._id}`);
+                        // // console.log(`[Socket] Subscribed to ride room: ride:${created._id}`);
 
                         const handleAcceptedRealTime = (payload) => {
                             if (payload?.ride?._id === created._id) {
-                                console.log('[Socket] Ride accepted in real-time!', payload);
+                                // // console.log('[Socket] Ride accepted in real-time!', payload);
                                 cleanupSocketListener(created._id);
                                 if (pollingRef.current) {
                                     clearInterval(pollingRef.current);

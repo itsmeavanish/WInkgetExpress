@@ -165,7 +165,7 @@ export default function CaptainAuthScreen() {
     try {
       const response = await captainAuthApi.loginPassword({ phone: `${phone}`, password });
       const token = response.data.token;
-      console.log("Login response data:", response.data);
+      // // console.log("Login response data:", response.data);
       const captainData = response.data.captain;
 
       await SecureStore.setItemAsync("captainToken", token);
@@ -184,7 +184,7 @@ export default function CaptainAuthScreen() {
       setSuccess("Login successful! Redirecting...");
       setTimeout(() => router.replace("/(tabs)/home"), 1000);
     } catch (e: any) {
-      console.error("Login error:", e);
+      // console.error("Login error:", e);
       setError(e.response?.data?.message || e.message || "Login failed");
     } finally {
       setLoading(false);
@@ -242,7 +242,7 @@ export default function CaptainAuthScreen() {
       setSuccess("Signup successful! Redirecting...");
       setTimeout(() => router.replace("/(tabs)/home"), 1000);
     } catch (e: any) {
-      console.error("Signup error:", e);
+      // console.error("Signup error:", e);
       setError(e.response?.data?.message || e.message || "Signup failed");
     } finally {
       setLoading(false);

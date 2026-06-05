@@ -27,7 +27,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           setThemeState(systemColorScheme === 'light' ? 'light' : 'dark');
         }
       } catch (error) {
-        console.warn('Failed to load theme:', error);
+        // console.warn('Failed to load theme:', error);
       }
     };
     loadTheme();
@@ -39,7 +39,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     try {
       await AsyncStorage.setItem('appTheme', nextTheme);
     } catch (error) {
-      console.warn('Failed to save theme:', error);
+      // console.warn('Failed to save theme:', error);
     }
   };
 
@@ -48,7 +48,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     try {
       await AsyncStorage.setItem('appTheme', newTheme);
     } catch (error) {
-      console.warn('Failed to save theme:', error);
+      // console.warn('Failed to save theme:', error);
     }
   };
 

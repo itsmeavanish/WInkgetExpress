@@ -66,7 +66,7 @@ export default function TripsScreen() {
         totalEarnings,
       });
     } catch (error) {
-      console.error("[ERROR] fetchTrips failed:", error);
+      // console.error("[ERROR] fetchTrips failed:", error);
     } finally {
       setLoading(false);
       setRefreshing(false);

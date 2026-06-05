@@ -82,7 +82,7 @@ export default function ParcelTracking({ parcelId, onStatusUpdate }) {
       setParcel(normalized);
       if (onStatusUpdate) onStatusUpdate(normalized);
     } catch (e) {
-      console.error("Error loading parcel details:", e);
+      // console.error("Error loading parcel details:", e);
       Alert.alert("Error", e.message || "Failed to load parcel details");
     } finally {
       setLoading(false);
@@ -92,7 +92,7 @@ export default function ParcelTracking({ parcelId, onStatusUpdate }) {
 
   useEffect(() => {
     if (!parcelId) {
-      console.error("No parcel ID provided");
+      // console.error("No parcel ID provided");
       setLoading(false);
       return;
     }

@@ -37,7 +37,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           setCaptain(JSON.parse(savedCaptain));
         }
       } catch (err) {
-        console.error('Auth load error:', err);
+        // console.error('Auth load error:', err);
       } finally {
         setLoading(false);
       }
@@ -56,7 +56,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         await SecureStore.setItemAsync('captainToken', data.token);
       }
     } catch (err) {
-      console.error('Login error:', err);
+      // console.error('Login error:', err);
     }
   };
 
@@ -67,7 +67,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       await AsyncStorage.removeItem('captain');
       await SecureStore.deleteItemAsync('captainToken');
     } catch (err) {
-      console.error('Logout error:', err);
+      // console.error('Logout error:', err);
     }
   };
 

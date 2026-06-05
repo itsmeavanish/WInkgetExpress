@@ -10,7 +10,7 @@ const getSocketUrl = () => {
     return API_BASE;
   }
   // Only add protocol if missing (shouldn't happen if env var is set correctly)
-  console.warn('⚠️ API_BASE missing protocol, defaulting to https://');
+  // console.warn('⚠️ API_BASE missing protocol, defaulting to https://');
   return `https://${API_BASE}`;
 };
 
@@ -26,7 +26,7 @@ export const connectSocket = async (token?: string): Promise<Socket | null> => {
 
     // Prevent Socket.IO connections on Vercel/serverless environments to avoid 400 bad requests
     if (socketUrl.includes('vercel.app')) {
-      console.warn('ℹ️ Vercel deployment detected. Socket.IO is disabled in serverless to prevent client connection flooding. Falling back to HTTP polling.');
+      // console.warn('ℹ️ Vercel deployment detected. Socket.IO is disabled in serverless to prevent client connection flooding. Falling back to HTTP polling.');
       return null;
     }
 
@@ -36,7 +36,7 @@ export const connectSocket = async (token?: string): Promise<Socket | null> => {
       throw new Error('No captain token found');
     }
 
-    console.log('🔌 Connecting to socket URL:', socketUrl);
+    // // console.log('🔌 Connecting to socket URL:', socketUrl);
     
     socket = io(socketUrl, {
       auth: { token: authToken },
@@ -50,33 +50,33 @@ export const connectSocket = async (token?: string): Promise<Socket | null> => {
     });
 
     socket.on('connect', () => {
-      console.log('✅ Captain socket connected:', socket?.id, 'Transport:', socket?.io?.engine?.transport?.name);
+      // // console.log('✅ Captain socket connected:', socket?.id, 'Transport:', socket?.io?.engine?.transport?.name);
     });
 
     socket.on('disconnect', (reason) => {
-      console.log('⚠️ Captain socket disconnected:', reason);
+      // // console.log('⚠️ Captain socket disconnected:', reason);
     });
 
     socket.on('connect_error', (error) => {
-      console.warn('⚠️ Captain socket connection error:', error.message);
+      // console.warn('⚠️ Captain socket connection error:', error.message);
       // Don't throw - let Socket.IO handle reconnection
     });
 
     socket.on('reconnect_attempt', () => {
-      console.log('🔄 Attempting to reconnect socket...');
+      // // console.log('🔄 Attempting to reconnect socket...');
     });
 
     socket.on('reconnect', (attemptNumber) => {
-      console.log('✅ Socket reconnected after', attemptNumber, 'attempts');
+      // // console.log('✅ Socket reconnected after', attemptNumber, 'attempts');
     });
 
     socket.on('reconnect_failed', () => {
-      console.error('❌ Socket reconnection failed after all attempts');
+      // console.error('❌ Socket reconnection failed after all attempts');
     });
 
     return socket;
   } catch (error) {
-    console.error('Error connecting captain socket:', error);
+    // console.error('Error connecting captain socket:', error);
     throw error;
   }
 };
@@ -99,22 +99,22 @@ export const setupSocketListeners = (socket: Socket, handlers: {
   onLocationUpdated?: (data: any) => void;
 }) => {
   socket.on('trip:assigned', (trip) => {
-    console.log('Trip assigned:', trip);
+    // // console.log('Trip assigned:', trip);
     handlers.onTripAssigned?.(trip);
   });
 
   socket.on('new-trip', (trip) => {
-    console.log('New trip (broadcast):', trip);
+    // // console.log('New trip (broadcast):', trip);
     handlers.onTripAssigned?.(trip);
   });
 
   socket.on('trip:cancelled', (data) => {
-    console.log('Trip cancelled:', data);
+    // // console.log('Trip cancelled:', data);
     handlers.onTripCancelled?.(data);
   });
 
   socket.on('locationUpdated', (data) => {
-    console.log('Location updated:', data);
+    // // console.log('Location updated:', data);
     handlers.onLocationUpdated?.(data);
   });
 };

@@ -124,7 +124,7 @@ export default function TransportTrackingScreen() {
         useNativeDriver: true,
       }).start();
     } catch (e) {
-      console.error('Error fetching transport details:', e);
+      // console.error('Error fetching transport details:', e);
     } finally {
       setLoading(false);
     }
