@@ -1,65 +1,43 @@
-const mongoose = require('mongoose');
 const Parcel = require('../models/Parcel');
 const Transport = require('../models/Transport');
 const PackersMove = require('../models/PackersMove');
 const { getStatsCache, setStatsCache, getWalletCache, setWalletCache } = require('../utils/redis');
 
-const startOfToday = () => {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  return d;
-};
-
-const startOfWeek = () => {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  const day = d.getDay();
-  const diff = d.getDate() - day + (day === 0 ? -6 : 1);
-  d.setDate(diff);
-  return d;
-};
-
-const startOfMonth = () => {
-  const d = new Date();
-  d.setDate(1);
-  d.setHours(0, 0, 0, 0);
-  return d;
-};
-
 const COMPLETED_STATUSES = ['completed', 'delivered'];
 
+/**
+ * Fetch all completed trips for a captain using .find() (auto-casts ObjectId).
+ * Optionally filter by date. Returns { earnings, tripsCompleted }.
+ */
 async function computeEarnings(captainId, fromDate) {
-  // Mongoose aggregate() does NOT auto-cast ObjectIds like find() does.
-  // We must explicitly cast to ObjectId for $match to work.
-  const objectId = new mongoose.Types.ObjectId(String(captainId));
-
-  const matchFilter = {
-    captainRef: objectId,
+  const query = {
+    captainRef: captainId,
     status: { $in: COMPLETED_STATUSES },
-    createdAt: { $gte: fromDate },
   };
 
-  const pipeline = [
-    { $match: matchFilter },
-    { $group: { _id: null, totalFare: { $sum: { $ifNull: ['$fareEstimate', 0] } }, count: { $sum: 1 } } },
-  ];
+  // Only add date filter if it's a real date (not epoch 0 / all-time)
+  if (fromDate && fromDate.getTime() > 0) {
+    query.$or = [
+      { createdAt: { $gte: fromDate } },
+      { updatedAt: { $gte: fromDate } },
+    ];
+  }
 
-  const [parcelResult, transportResult, packersResult] = await Promise.all([
-    Parcel.aggregate(pipeline),
-    Transport.aggregate(pipeline),
-    PackersMove.aggregate(pipeline),
+  const [parcels, transports, packers] = await Promise.all([
+    Parcel.find(query).select('fareEstimate createdAt').lean(),
+    Transport.find(query).select('fareEstimate createdAt').lean(),
+    PackersMove.find(query).select('fareEstimate createdAt').lean(),
   ]);
 
-  const pRow = parcelResult[0] || { totalFare: 0, count: 0 };
-  const tRow = transportResult[0] || { totalFare: 0, count: 0 };
-  const mRow = packersResult[0] || { totalFare: 0, count: 0 };
-
-  const totalFare = pRow.totalFare + tRow.totalFare + mRow.totalFare;
-  const totalCount = pRow.count + tRow.count + mRow.count;
+  const all = [...parcels, ...transports, ...packers];
+  let totalFare = 0;
+  for (const doc of all) {
+    totalFare += Number(doc.fareEstimate) || 0;
+  }
 
   return {
     earnings: Number((totalFare * 0.7).toFixed(2)),
-    tripsCompleted: totalCount,
+    tripsCompleted: all.length,
   };
 }
 
@@ -77,7 +55,11 @@ exports.getStats = async (req, res) => {
       return res.status(200).json({ success: true, data: cached });
     }
 
-    const todayData = await computeEarnings(captainId, startOfToday());
+    const now = new Date();
+    const startOfToday = new Date(now);
+    startOfToday.setHours(0, 0, 0, 0);
+
+    const todayData = await computeEarnings(captainId, startOfToday);
 
     const rating = req?.captain?.rating || 0;
     const activeTrips = req?.captain?.activeTrips || 0;
@@ -109,11 +91,25 @@ exports.getEarnings = async (req, res) => {
       return res.status(400).json({ error: 'Captain ID not found in request' });
     }
 
+    const now = new Date();
+
+    const startOfToday = new Date(now);
+    startOfToday.setHours(0, 0, 0, 0);
+
+    const startOfWeek = new Date(now);
+    startOfWeek.setHours(0, 0, 0, 0);
+    const day = startOfWeek.getDay();
+    startOfWeek.setDate(startOfWeek.getDate() - day + (day === 0 ? -6 : 1));
+
+    const startOfMonth = new Date(now);
+    startOfMonth.setDate(1);
+    startOfMonth.setHours(0, 0, 0, 0);
+
     const [today, week, month, allTime] = await Promise.all([
-      computeEarnings(captainId, startOfToday()),
-      computeEarnings(captainId, startOfWeek()),
-      computeEarnings(captainId, startOfMonth()),
-      computeEarnings(captainId, new Date(0)),
+      computeEarnings(captainId, startOfToday),
+      computeEarnings(captainId, startOfWeek),
+      computeEarnings(captainId, startOfMonth),
+      computeEarnings(captainId, null),
     ]);
 
     res.status(200).json({
@@ -123,6 +119,10 @@ exports.getEarnings = async (req, res) => {
         week: week.earnings,
         month: month.earnings,
         total: allTime.earnings,
+        tripsToday: today.tripsCompleted,
+        tripsWeek: week.tripsCompleted,
+        tripsMonth: month.tripsCompleted,
+        tripsTotal: allTime.tripsCompleted,
       },
     });
   } catch (e) {
@@ -144,9 +144,9 @@ exports.getTransactions = async (req, res) => {
     };
 
     const [parcels, transports, packers] = await Promise.all([
-      Parcel.find(matchFilter).sort({ createdAt: -1 }).limit(20).select('fareEstimate createdAt').lean(),
-      Transport.find(matchFilter).sort({ createdAt: -1 }).limit(20).select('fareEstimate createdAt').lean(),
-      PackersMove.find(matchFilter).sort({ createdAt: -1 }).limit(20).select('fareEstimate createdAt').lean(),
+      Parcel.find(matchFilter).sort({ createdAt: -1 }).limit(20).select('fareEstimate createdAt status').lean(),
+      Transport.find(matchFilter).sort({ createdAt: -1 }).limit(20).select('fareEstimate createdAt status').lean(),
+      PackersMove.find(matchFilter).sort({ createdAt: -1 }).limit(20).select('fareEstimate createdAt status').lean(),
     ]);
 
     const all = [...parcels, ...transports, ...packers]
@@ -174,33 +174,15 @@ exports.getWalletBalance = async (req, res) => {
     }
 
     const captainIdStr = String(captainId);
-    const objectId = new mongoose.Types.ObjectId(captainIdStr);
 
     const cached = await getWalletCache(captainIdStr);
     if (cached && cached.balance > 0) {
       return res.status(200).json({ success: true, data: cached });
     }
 
-    const matchFilter = {
-      captainRef: objectId,
-      status: { $in: COMPLETED_STATUSES },
-    };
-
-    const pipeline = [
-      { $match: matchFilter },
-      { $group: { _id: null, totalFare: { $sum: { $ifNull: ['$fareEstimate', 0] } } } },
-    ];
-
-    const [parcelResult, transportResult, packersResult] = await Promise.all([
-      Parcel.aggregate(pipeline),
-      Transport.aggregate(pipeline),
-      PackersMove.aggregate(pipeline),
-    ]);
-
-    const totalFare = (parcelResult[0]?.totalFare || 0) + (transportResult[0]?.totalFare || 0) + (packersResult[0]?.totalFare || 0);
-    const totalBalance = Number((totalFare * 0.7).toFixed(2));
-
-    const walletData = { balance: totalBalance, transfersLeft: 3 };
+    // Reuse computeEarnings with no date filter (all time)
+    const allTime = await computeEarnings(captainId, null);
+    const walletData = { balance: allTime.earnings, transfersLeft: 3 };
 
     await setWalletCache(captainIdStr, walletData);
 

@@ -145,7 +145,7 @@ export default function ProfileScreen() {
           vehicleType: response.data.vehicleType || (captain as any)?.vehicleType || 'N/A',
           city: response.data.city || (captain as any)?.city || 'N/A',
           phone: response.data.phone || (captain as any)?.phone || 'N/A',
-          rating: (stats?.data?.rating ?? response.data.rating ?? 0)
+          rating: Number(stats?.data?.data?.rating || response.data.rating || 5.0)
         });
         setDocUrls({
           driving_license: response.data.drivingLicenseUrl || '',
@@ -349,7 +349,7 @@ export default function ProfileScreen() {
       >
         {/* Header - Rapido style clean profile header */}
         <LinearGradient
-          colors={['#0F172A', '#1E293B']}
+          colors={['#1E3A8A', '#2563EB', '#3B82F6']}
           style={styles.gradientHeader}
           start={{ x: 0, y: 0 }}
           end={{ x: 0, y: 1 }}
@@ -1014,7 +1014,7 @@ const getStyles = (theme: "light" | "dark") => {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    backgroundColor: 'rgba(255,255,255,0.2)',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -1031,12 +1031,12 @@ const getStyles = (theme: "light" | "dark") => {
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: '#2563EB',
+    backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
   },
   avatarText: {
-    color: '#FFF',
+    color: '#1E3A8A',
     fontSize: 22,
     fontWeight: '700',
   },
@@ -1049,14 +1049,14 @@ const getStyles = (theme: "light" | "dark") => {
     borderRadius: 7,
     backgroundColor: '#22C55E',
     borderWidth: 2.5,
-    borderColor: '#0F172A',
+    borderColor: '#FFFFFF',
   },
   profileInfo: {
     flex: 1,
   },
   profilePhoneText: {
     fontSize: 12,
-    color: 'rgba(255,255,255,0.5)',
+    color: 'rgba(255,255,255,0.8)',
     marginTop: 2,
   },
   nameRow: {
@@ -1071,7 +1071,7 @@ const getStyles = (theme: "light" | "dark") => {
   },
   profileStatsText: {
     fontSize: 12,
-    color: 'rgba(255,255,255,0.6)',
+    color: 'rgba(255,255,255,0.85)',
     marginTop: 4,
   },
   badgesRow: {
