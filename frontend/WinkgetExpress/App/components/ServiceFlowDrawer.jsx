@@ -2725,7 +2725,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
     return (
         <Modal visible={visible} transparent animationType="fade" onRequestClose={close}>
             <KeyboardAvoidingView 
-                behavior={Platform.OS === 'ios' ? 'padding' : 'height'} 
+                behavior={Platform.OS === 'ios' ? 'padding' : undefined}
                 style={{ flex: 1 }}
                 keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top : 0}
             >

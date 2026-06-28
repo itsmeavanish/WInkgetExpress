@@ -1,6 +1,6 @@
 import io from "socket.io-client";
 
-const DEFAULT_BASE = "http://10.227.42.139:5000";
+const DEFAULT_BASE = "https://winkgetexpress-lk56.onrender.com";
 const API_BASE = process.env.EXPO_PUBLIC_API_BASE || DEFAULT_BASE;
 
 let socketInstance = null;

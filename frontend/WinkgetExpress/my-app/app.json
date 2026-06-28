@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Winkget Express Captain",
-    "slug": "App",
+    "slug": "captain-platform",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -67,8 +67,9 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": ""
+        "projectId": "6c404fc5-a8a7-4d14-affa-853802934826"
       }
-    }
+    },
+    "owner": "avanish633"
   }
 }

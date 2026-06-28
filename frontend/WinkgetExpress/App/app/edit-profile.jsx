@@ -276,7 +276,7 @@ export default function EditProfileScreen() {
 		<SafeAreaView style={styles.container} edges={['top']}>
 			<KeyboardAvoidingView 
 				style={styles.keyboardContainer}
-				behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+				behavior={Platform.OS === 'ios' ? 'padding' : undefined}
 				keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
 			>
 				<LoadingOverlay visible={uploading || saving} />

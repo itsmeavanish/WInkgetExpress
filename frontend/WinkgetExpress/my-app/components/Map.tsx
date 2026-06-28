@@ -24,71 +24,100 @@ const mapHtml = `
       width: 100%;
       margin: 0;
       padding: 0;
-      background-color: #ffffff;
+      background-color: #f8f9fa;
     }
-    /* premium dark mode theme filter */
-    .dark-mode {
-      filter: invert(1) hue-rotate(180deg) brightness(0.6) contrast(1.2);
+    .dark-mode #map {
+      filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(1.1) saturate(0.3);
     }
-    .pulse-container {
+    .dark-mode .leaflet-marker-icon {
+      filter: invert(1) hue-rotate(180deg) brightness(1.1);
+    }
+    .captain-marker {
       position: relative;
       display: flex;
       justify-content: center;
       align-items: center;
-      width: 40px;
-      height: 40px;
+      width: 48px;
+      height: 48px;
     }
-    .pulse-ring {
-      position: absolute;
-      width: 32px;
-      height: 32px;
-      border: 3px solid #0F62FE;
+    .captain-dot {
+      width: 20px;
+      height: 20px;
+      background: #000000;
       border-radius: 50%;
-      animation: pulse 2.0s infinite ease-out;
-      opacity: 0;
-      box-sizing: border-box;
-    }
-    .vehicle-icon {
-      font-size: 24px;
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.4);
       z-index: 10;
-      filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
-    @keyframes pulse {
-      0% {
-        transform: scale(0.5);
-        opacity: 0.8;
-      }
-      70% {
-        transform: scale(1.4);
-        opacity: 0;
-      }
-      100% {
-        opacity: 0;
-      }
+    .captain-dot-inner {
+      font-size: 10px;
     }
-    .pin-marker {
+    .captain-pulse {
+      position: absolute;
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: rgba(0, 0, 0, 0.12);
+      animation: captainPulse 2s infinite ease-out;
+    }
+    @keyframes captainPulse {
+      0% { transform: scale(0.4); opacity: 0.7; }
+      100% { transform: scale(1); opacity: 0; }
+    }
+    .pickup-pin {
+      width: 12px;
+      height: 12px;
+      background: #22C55E;
+      border-radius: 50%;
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 2px 6px rgba(34,197,94,0.5);
+    }
+    .pickup-label {
+      position: absolute;
+      top: -28px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #22C55E;
+      color: white;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 10px;
+      white-space: nowrap;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    .drop-pin {
+      width: 12px;
+      height: 12px;
+      background: #EF4444;
+      border-radius: 50%;
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 2px 6px rgba(239,68,68,0.5);
+    }
+    .drop-label {
+      position: absolute;
+      top: -28px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #EF4444;
+      color: white;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 10px;
+      white-space: nowrap;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    .pin-container {
+      position: relative;
       display: flex;
       justify-content: center;
       align-items: center;
-      width: 30px;
-      height: 30px;
-      border-radius: 50% 50% 50% 0;
-      transform: rotate(-45deg);
-      box-shadow: 0 4px 8px rgba(0,0,0,0.35);
-      border: 2px solid white;
-    }
-    .pin-marker-inner {
-      transform: rotate(45deg);
-      font-weight: 800;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      font-size: 13px;
-      color: white;
-    }
-    .pin-pickup {
-      background-color: #27AE60;
-    }
-    .pin-drop {
-      background-color: #EB5757;
     }
   </style>
 </head>
@@ -96,15 +125,12 @@ const mapHtml = `
   <div id="map"></div>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
   <script>
-    // Fallback script if cdnjs fails
     setTimeout(function() {
       if (typeof L === 'undefined') {
-        // console.warn("Leaflet failed to load from cdnjs. Falling back to unpkg...");
         var link = document.createElement('link');
         link.rel = 'stylesheet';
         link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
         document.head.appendChild(link);
-        
         var script = document.createElement('script');
         script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
         document.body.appendChild(script);
@@ -127,26 +153,43 @@ const mapHtml = `
       map = L.map('map', {
         zoomControl: false,
         attributionControl: false
-      }).setView([19.0760, 72.8777], 13);
+      }).setView([19.0760, 72.8777], 14);
 
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19
+      // Carto Voyager - clean, modern map style similar to Rapido/Uber
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        maxZoom: 19,
+        subdomains: 'abcd'
       }).addTo(map);
 
-      // Trigger queued updates if any
       if (pendingUpdate) {
         updateMap(
-          pendingUpdate.lat,
-          pendingUpdate.lng,
-          pendingUpdate.pLat,
-          pendingUpdate.pLng,
-          pendingUpdate.dLat,
-          pendingUpdate.dLng,
-          pendingUpdate.vehicle,
-          pendingUpdate.isDark
+          pendingUpdate.lat, pendingUpdate.lng,
+          pendingUpdate.pLat, pendingUpdate.pLng,
+          pendingUpdate.dLat, pendingUpdate.dLng,
+          pendingUpdate.vehicle, pendingUpdate.isDark
         );
         pendingUpdate = null;
       }
+    }
+
+    function getCurvedPoints(p1, p2, numPoints) {
+      var points = [];
+      var midLat = (p1[0] + p2[0]) / 2;
+      var midLng = (p1[1] + p2[1]) / 2;
+      var dx = p2[1] - p1[1];
+      var dy = p2[0] - p1[0];
+      var dist = Math.sqrt(dx*dx + dy*dy);
+      var offset = dist * 0.15;
+      var controlLat = midLat + (dx * offset / dist);
+      var controlLng = midLng - (dy * offset / dist);
+
+      for (var i = 0; i <= numPoints; i++) {
+        var t = i / numPoints;
+        var lat = (1-t)*(1-t)*p1[0] + 2*(1-t)*t*controlLat + t*t*p2[0];
+        var lng = (1-t)*(1-t)*p1[1] + 2*(1-t)*t*controlLng + t*t*p2[1];
+        points.push([lat, lng]);
+      }
+      return points;
     }
 
     function updateMap(lat, lng, pLat, pLng, dLat, dLng, vehicle, isDark) {
@@ -155,26 +198,25 @@ const mapHtml = `
         return;
       }
 
-      var mapContainer = document.getElementById('map');
       if (isDark) {
-        mapContainer.classList.add('dark-mode');
+        document.body.classList.add('dark-mode');
       } else {
-        mapContainer.classList.remove('dark-mode');
+        document.body.classList.remove('dark-mode');
       }
 
       var boundsPoints = [];
 
-      // Current Location
+      // Captain location marker (Rapido-style solid black dot)
       if (lat && lng && lat !== 0 && lng !== 0) {
-        var emoji = '🏍️';
-        if (vehicle === 'cab') emoji = '🚗';
-        else if (vehicle === 'truck') emoji = '🚚';
+        var vehicleEmoji = '🏍️';
+        if (vehicle === 'cab') vehicleEmoji = '🚗';
+        else if (vehicle === 'truck') vehicleEmoji = '🚚';
 
         var capIcon = L.divIcon({
           className: 'custom-div-icon',
-          html: '<div class="pulse-container"><div class="pulse-ring"></div><div class="vehicle-icon">' + emoji + '</div></div>',
-          iconSize: [40, 40],
-          iconAnchor: [20, 20]
+          html: '<div class="captain-marker"><div class="captain-pulse"></div><div class="captain-dot"><span class="captain-dot-inner">' + vehicleEmoji + '</span></div></div>',
+          iconSize: [48, 48],
+          iconAnchor: [24, 24]
         });
 
         if (currentMarker) {
@@ -185,86 +227,64 @@ const mapHtml = `
         }
         boundsPoints.push([lat, lng]);
       } else {
-        if (currentMarker) {
-          map.removeLayer(currentMarker);
-          currentMarker = null;
-        }
+        if (currentMarker) { map.removeLayer(currentMarker); currentMarker = null; }
       }
 
-      // Pickup
+      // Pickup marker
       if (pLat && pLng && pLat !== 0 && pLng !== 0) {
         var pIcon = L.divIcon({
           className: 'custom-div-icon',
-          html: '<div class="pin-marker pin-pickup"><div class="pin-marker-inner">P</div></div>',
-          iconSize: [30, 30],
-          iconAnchor: [15, 30]
+          html: '<div class="pin-container"><div class="pickup-label">PICKUP</div><div class="pickup-pin"></div></div>',
+          iconSize: [18, 18],
+          iconAnchor: [9, 9]
         });
-
-        if (pickupMarker) {
-          pickupMarker.setLatLng([pLat, pLng]);
-        } else {
-          pickupMarker = L.marker([pLat, pLng], { icon: pIcon }).addTo(map);
-        }
+        if (pickupMarker) { pickupMarker.setLatLng([pLat, pLng]); }
+        else { pickupMarker = L.marker([pLat, pLng], { icon: pIcon }).addTo(map); }
         boundsPoints.push([pLat, pLng]);
       } else {
-        if (pickupMarker) {
-          map.removeLayer(pickupMarker);
-          pickupMarker = null;
-        }
+        if (pickupMarker) { map.removeLayer(pickupMarker); pickupMarker = null; }
       }
 
-      // Drop
+      // Drop marker
       if (dLat && dLng && dLat !== 0 && dLng !== 0) {
         var dIcon = L.divIcon({
           className: 'custom-div-icon',
-          html: '<div class="pin-marker pin-drop"><div class="pin-marker-inner">D</div></div>',
-          iconSize: [30, 30],
-          iconAnchor: [15, 30]
+          html: '<div class="pin-container"><div class="drop-label">DROP</div><div class="drop-pin"></div></div>',
+          iconSize: [18, 18],
+          iconAnchor: [9, 9]
         });
-
-        if (dropMarker) {
-          dropMarker.setLatLng([dLat, dLng]);
-        } else {
-          dropMarker = L.marker([dLat, dLng], { icon: dIcon }).addTo(map);
-        }
+        if (dropMarker) { dropMarker.setLatLng([dLat, dLng]); }
+        else { dropMarker = L.marker([dLat, dLng], { icon: dIcon }).addTo(map); }
         boundsPoints.push([dLat, dLng]);
       } else {
-        if (dropMarker) {
-          map.removeLayer(dropMarker);
-          dropMarker = null;
-        }
+        if (dropMarker) { map.removeLayer(dropMarker); dropMarker = null; }
       }
 
-      // Polyline route
+      // Curved route line (Rapido-style)
       if (pLat && pLng && dLat && dLng && pLat !== 0 && pLng !== 0 && dLat !== 0 && dLng !== 0 && (pLat !== dLat || pLng !== dLng)) {
-        var polylinePoints = [[pLat, pLng], [dLat, dLng]];
+        var curvedPoints = getCurvedPoints([pLat, pLng], [dLat, dLng], 30);
         if (routeLine) {
-          routeLine.setLatLngs(polylinePoints);
+          routeLine.setLatLngs(curvedPoints);
         } else {
-          routeLine = L.polyline(polylinePoints, {
-            color: '#0F62FE',
-            weight: 4,
-            dashArray: '8, 8',
-            opacity: 0.8
+          routeLine = L.polyline(curvedPoints, {
+            color: '#000000',
+            weight: 3,
+            opacity: 0.7,
+            lineCap: 'round',
+            lineJoin: 'round'
           }).addTo(map);
         }
       } else {
-        if (routeLine) {
-          map.removeLayer(routeLine);
-          routeLine = null;
-        }
+        if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
       }
 
-      // Center / Fit Bounds
-      if (boundsPoints.length > 0) {
-        map.fitBounds(boundsPoints, {
-          padding: [50, 50],
-          maxZoom: 16
-        });
+      if (boundsPoints.length > 1) {
+        map.fitBounds(boundsPoints, { padding: [60, 60], maxZoom: 15 });
+      } else if (boundsPoints.length === 1) {
+        map.setView(boundsPoints[0], 15);
       }
     }
 
-    // Run loader
     initMap();
   </script>
 </body>

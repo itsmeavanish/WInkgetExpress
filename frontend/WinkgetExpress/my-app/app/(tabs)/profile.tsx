@@ -347,15 +347,15 @@ export default function ProfileScreen() {
         onScroll={handleScroll}
         scrollEventThrottle={16}
       >
-        {/* Header */}
+        {/* Header - Rapido style clean profile header */}
         <LinearGradient
-          colors={['#0F172A', '#1D4ED8', '#2563EB']}
+          colors={['#0F172A', '#1E293B']}
           style={styles.gradientHeader}
           start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
+          end={{ x: 0, y: 1 }}
         >
           <View style={styles.headerTopRow}>
-            <Text style={styles.headerTitle}>My Profile</Text>
+            <Text style={styles.headerTitle}>Profile</Text>
             <TouchableOpacity style={styles.settingsBtn} onPress={toggleTheme} activeOpacity={0.7}>
               <Feather name={isDark ? "sun" : "moon"} size={20} color="#FFFFFF" />
             </TouchableOpacity>
@@ -364,79 +364,46 @@ export default function ProfileScreen() {
           <View style={styles.profileRow}>
             <View style={styles.avatarContainer}>
               <View style={styles.avatarCircle}>
-                <Text style={styles.avatarText}>AK</Text>
+                <Text style={styles.avatarText}>
+                  {(profileData.name || "C").charAt(0).toUpperCase()}
+                </Text>
               </View>
-              <View style={styles.trophyBadge}>
-                <Feather name="award" size={12} color="#FFFFFF" />
-              </View>
+              <View style={styles.onlineIndicator} />
             </View>
             <View style={styles.profileInfo}>
               <View style={styles.nameRow}>
                 <Text style={styles.profileName}>{profileData.name || "Captain"}</Text>
-                <Feather name="check-circle" size={16} color="#38BDF8" />
+                <Feather name="check-circle" size={14} color="#22C55E" />
               </View>
-              <Text style={styles.profileStatsText}>★ {profileData.rating.toFixed(2)} · 3,284 trips</Text>
-              <View style={styles.badgesRow}>
-                <View style={styles.badgeGold}>
-                  <Text style={styles.badgeGoldText}>GOLD</Text>
-                </View>
-                <View style={styles.badgeVerified}>
-                  <Text style={styles.badgeVerifiedText}>VERIFIED</Text>
-                </View>
-              </View>
+              <Text style={styles.profileStatsText}>{profileData.vehicleType?.toUpperCase()} · {profileData.city}</Text>
+              <Text style={styles.profilePhoneText}>{profileData.phone}</Text>
             </View>
           </View>
         </LinearGradient>
 
-        {/* Profile completion */}
-        <View style={styles.completionCard}>
-          <View style={styles.completionLeft}>
-            <Text style={styles.completionLabel}>Profile completion</Text>
-            <Text style={styles.completionVal}>92%</Text>
-          </View>
-          <View style={styles.completionRight}>
-             {/* Simple visual ring for completion */}
-             <View style={styles.progressRingBg}>
-                <View style={[styles.progressRingFill, { transform: [{ rotate: '45deg' }] }]} />
-             </View>
-          </View>
-          <Text style={styles.completionSub}>Add bank details to reach 100%</Text>
-        </View>
-
-        {/* Stats row */}
+        {/* Quick Stats - Rapido style horizontal cards */}
         <View style={styles.statsRow}>
           <View style={styles.statBox}>
+            <View style={[styles.statIconBg, { backgroundColor: '#DBEAFE' }]}>
+              <Feather name="star" size={16} color="#2563EB" />
+            </View>
+            <Text style={styles.statVal}>{profileData.rating.toFixed(1)}</Text>
+            <Text style={styles.statLabel}>Rating</Text>
+          </View>
+          <View style={styles.statBox}>
+            <View style={[styles.statIconBg, { backgroundColor: '#D1FAE5' }]}>
+              <Feather name="check-circle" size={16} color="#22C55E" />
+            </View>
             <Text style={styles.statVal}>96%</Text>
             <Text style={styles.statLabel}>Acceptance</Text>
           </View>
           <View style={styles.statBox}>
-            <Text style={styles.statVal}>3,284</Text>
-            <Text style={styles.statLabel}>Trips</Text>
+            <View style={[styles.statIconBg, { backgroundColor: '#FEF3C7' }]}>
+              <Feather name="navigation" size={16} color="#D97706" />
+            </View>
+            <Text style={styles.statVal}>{profileData.vehicleType === 'bike' ? '5.0' : '4.8'}</Text>
+            <Text style={styles.statLabel}>Safety</Text>
           </View>
-          <View style={styles.statBox}>
-            <Text style={styles.statVal}>{profileData.rating.toFixed(2)}</Text>
-            <Text style={styles.statLabel}>Rating</Text>
-          </View>
-        </View>
-
-        {/* Achievements */}
-        <View style={styles.achievementsSection}>
-          <Text style={styles.sectionTitle}>Achievements</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.achievementsList}>
-            {[
-              { name: "1000+ trips", icon: "award", color: "#D97706" },
-              { name: "5-Star Pro", icon: "star", color: "#2563EB" },
-              { name: "Top Earner", icon: "zap", color: "#27AE60" },
-              { name: "Loyal Partner", icon: "gift", color: "#38BDF8" },
-            ].map(b => (
-              <View key={b.name} style={styles.achievementCard}>
-                <View style={[styles.achievementIconBox, { backgroundColor: b.color }]}>
-                  <Feather name={b.icon as any} size={20} color="#FFFFFF" />
-                </View>
-                <Text style={styles.achievementName}>{b.name}</Text>
-              </View>
-            ))}
-          </ScrollView>
         </View>
 
         {/* Sections */}
@@ -729,7 +696,6 @@ const getStyles = (theme: "light" | "dark") => {
   },
   scrollContent: {
     paddingBottom: 120,
-    paddingTop: 16,
   },
   section: {
     marginBottom: 24,
@@ -1030,11 +996,9 @@ const getStyles = (theme: "light" | "dark") => {
     marginTop: 20,
   },
   gradientHeader: {
-    paddingTop: 50,
+    paddingTop: 56,
     paddingHorizontal: 20,
-    paddingBottom: 80,
-    borderBottomLeftRadius: 40,
-    borderBottomRightRadius: 40,
+    paddingBottom: 32,
   },
   headerTopRow: {
     flexDirection: 'row',
@@ -1050,7 +1014,7 @@ const getStyles = (theme: "light" | "dark") => {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.1)',
+    backgroundColor: 'rgba(255,255,255,0.08)',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -1064,35 +1028,36 @@ const getStyles = (theme: "light" | "dark") => {
     position: 'relative',
   },
   avatarCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 16,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.3)',
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: '#2563EB',
     justifyContent: 'center',
     alignItems: 'center',
   },
   avatarText: {
     color: '#FFF',
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: '700',
   },
-  trophyBadge: {
+  onlineIndicator: {
     position: 'absolute',
-    bottom: -8,
-    right: -8,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: '#D97706',
-    borderWidth: 2,
-    borderColor: '#FFF',
-    justifyContent: 'center',
-    alignItems: 'center',
+    bottom: 2,
+    right: 2,
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    backgroundColor: '#22C55E',
+    borderWidth: 2.5,
+    borderColor: '#0F172A',
   },
   profileInfo: {
     flex: 1,
+  },
+  profilePhoneText: {
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.5)',
+    marginTop: 2,
   },
   nameRow: {
     flexDirection: 'row',
@@ -1100,14 +1065,14 @@ const getStyles = (theme: "light" | "dark") => {
     gap: 6,
   },
   profileName: {
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: '700',
     color: '#FFF',
   },
   profileStatsText: {
     fontSize: 12,
-    color: 'rgba(255,255,255,0.7)',
-    marginTop: 2,
+    color: 'rgba(255,255,255,0.6)',
+    marginTop: 4,
   },
   badgesRow: {
     flexDirection: 'row',
@@ -1187,27 +1152,37 @@ const getStyles = (theme: "light" | "dark") => {
   },
   statsRow: {
     flexDirection: 'row',
-    paddingHorizontal: 20,
-    marginTop: 20,
-    gap: 12,
+    paddingHorizontal: 16,
+    marginTop: 16,
+    gap: 10,
   },
   statBox: {
     flex: 1,
     backgroundColor: cardBg,
     borderRadius: 16,
-    paddingVertical: 12,
+    paddingVertical: 14,
     alignItems: 'center',
-    shadowColor: '#0F172A',
+    borderWidth: 1,
+    borderColor: borderColor,
+  },
+  statIconBg: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 6,
   },
   statVal: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 18,
+    fontWeight: '800',
     color: textTitle,
   },
   statLabel: {
     fontSize: 10,
     color: textMuted,
-    marginTop: 4,
+    marginTop: 2,
+    fontWeight: '500',
   },
   achievementsSection: {
     marginTop: 20,
@@ -1240,23 +1215,28 @@ const getStyles = (theme: "light" | "dark") => {
     textAlign: 'center',
   },
   menuSection: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     marginTop: 20,
-    gap: 12,
+    backgroundColor: cardBg,
+    marginHorizontal: 16,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: borderColor,
+    overflow: 'hidden',
   },
   menuRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: cardBg,
-    borderRadius: 16,
-    padding: 14,
-    shadowColor: '#0F172A',
+    paddingVertical: 16,
+    paddingHorizontal: 4,
+    borderBottomWidth: 0.5,
+    borderBottomColor: borderColor,
   },
   menuIconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: '#DBEAFE',
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -1272,7 +1252,7 @@ const getStyles = (theme: "light" | "dark") => {
   menuSub: {
     fontSize: 11,
     color: textMuted,
-    marginTop: 2,
+    marginTop: 1,
   },
   logoutSection: {
     paddingHorizontal: 20,

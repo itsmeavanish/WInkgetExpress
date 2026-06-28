@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { MapPin, Circle, CalendarDays, TrendingUp, ChevronRight, ChevronDown, Crown } from 'lucide-react-native';
+import { MapPin, Circle, CalendarDays, ChevronRight, ChevronDown, Crown } from 'lucide-react-native';
 import { Feather } from '@expo/vector-icons';
 import Svg, { Circle as SvgCircle, Path, Line as SvgLine } from "react-native-svg";
 // Restore original imports
@@ -169,6 +169,7 @@ export default function EarningsScreen() {
         total: 0,
       };
 
+      let backendEarningsValid = false;
       if (earningsResult.status === 'fulfilled') {
         const earningsData = earningsResult.value?.data?.data;
         if (earningsData) {
@@ -176,8 +177,8 @@ export default function EarningsScreen() {
           calculatedEarnings.week = Number(earningsData.week || 0);
           calculatedEarnings.month = Number(earningsData.month || 0);
           calculatedEarnings.total = Number(earningsData.total || 0);
-          // Year is not in backend yet, approximate from total
           calculatedEarnings.year = calculatedEarnings.total;
+          backendEarningsValid = calculatedEarnings.total > 0;
         }
       }
 
@@ -215,8 +216,8 @@ export default function EarningsScreen() {
 
         setTrips(normalizedTrips);
 
-        // If backend earnings failed, fall back to client-side calculation
-        if (earningsResult.status !== 'fulfilled') {
+        // If backend earnings failed or returned all zeros despite trips existing, fall back to client-side calculation
+        if (!backendEarningsValid) {
           const startOfToday = getStartDate('today');
           const startOfWeek = getStartDate('week');
           const startOfMonth = getStartDate('month');
@@ -262,12 +263,19 @@ export default function EarningsScreen() {
       }
 
       // 3. Wallet balance
+      let walletSet = false;
       if (balanceResult.status === 'fulfilled') {
         const balanceData = balanceResult.value?.data?.data || balanceResult.value?.data;
-        setWalletBalance(Number(balanceData?.balance) || 0);
-        setTransfersLeft(Number(balanceData?.transfersLeft) || 3);
-      } else {
-        setWalletBalance(0);
+        const bal = Number(balanceData?.balance) || 0;
+        if (bal > 0) {
+          setWalletBalance(bal);
+          setTransfersLeft(Number(balanceData?.transfersLeft) || 3);
+          walletSet = true;
+        }
+      }
+      if (!walletSet) {
+        // Fallback: compute wallet from total earnings
+        setWalletBalance(calculatedEarnings.total);
         setTransfersLeft(3);
       }
     } catch (error: any) {
@@ -342,7 +350,7 @@ export default function EarningsScreen() {
     
     const sum = daily.reduce((a, b) => a + b, 0);
     if (sum === 0) {
-      return [520, 680, 740, 630, 780, 840, 660]; // Adjusted fallback values to match 70% share factor
+      return [0, 0, 0, 0, 0, 0, 0];
     }
     
     return daily;
@@ -378,12 +386,10 @@ export default function EarningsScreen() {
       const totalToday = segments.reduce((a, b) => a + b, 0);
       const labels = ["6AM-10AM", "10AM-2PM", "2PM-6PM", "6PM-10PM", "10PM-6AM"];
       if (totalToday === 0) {
-        const fallbackValues = [120, 240, 180, 310, 80];
-        const maxVal = Math.max(...fallbackValues);
-        return labels.map((label, idx) => ({
+        return labels.map((label) => ({
           label,
-          value: fallbackValues[idx],
-          percent: maxVal > 0 ? (fallbackValues[idx] / maxVal) * 100 : 0
+          value: 0,
+          percent: 0
         }));
       }
 
@@ -416,12 +422,10 @@ export default function EarningsScreen() {
       const totalWeek = daily.reduce((a, b) => a + b, 0);
       const labels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
       if (totalWeek === 0) {
-        const fallbackValues = [350, 480, 520, 410, 620, 780, 450];
-        const maxVal = Math.max(...fallbackValues);
-        return labels.map((label, idx) => ({
+        return labels.map((label) => ({
           label,
-          value: fallbackValues[idx],
-          percent: maxVal > 0 ? (fallbackValues[idx] / maxVal) * 100 : 0
+          value: 0,
+          percent: 0
         }));
       }
 
@@ -454,12 +458,10 @@ export default function EarningsScreen() {
       const totalMonth = weekly.reduce((a, b) => a + b, 0);
       const labels = ["Wk 1", "Wk 2", "Wk 3", "Wk 4"];
       if (totalMonth === 0) {
-        const fallbackValues = [1800, 2400, 2100, 2900];
-        const maxVal = Math.max(...fallbackValues);
-        return labels.map((label, idx) => ({
+        return labels.map((label) => ({
           label,
-          value: fallbackValues[idx],
-          percent: maxVal > 0 ? (fallbackValues[idx] / maxVal) * 100 : 0
+          value: 0,
+          percent: 0
         }));
       }
 
@@ -502,12 +504,10 @@ export default function EarningsScreen() {
 
       const totalYear = segments.reduce((a, b) => a + b, 0);
       if (totalYear === 0) {
-        const fallbackValues = [8400, 9200, 7800, 11000, 12400, 14000];
-        const maxVal = Math.max(...fallbackValues);
-        return labels.map((label, idx) => ({
+        return labels.map((label) => ({
           label,
-          value: fallbackValues[idx],
-          percent: maxVal > 0 ? (fallbackValues[idx] / maxVal) * 100 : 0
+          value: 0,
+          percent: 0
         }));
       }
 
@@ -590,11 +590,7 @@ export default function EarningsScreen() {
           <Text style={styles.totalEarningsLabel}>Total earnings · {filterPeriod}</Text>
           <Text style={styles.totalEarningsVal}>₹{Math.round(earnings[filterPeriod]).toLocaleString('en-IN')}</Text>
           <View style={styles.totalEarningsStats}>
-            <View style={styles.trendBadge}>
-              <TrendingUp size={14} color="#27AE60" />
-              <Text style={styles.trendText}>+18.2% vs last week</Text>
-            </View>
-            <Text style={styles.tripsCountText}>· {trips.length} trips</Text>
+            <Text style={styles.tripsCountText}>{filteredTrips.length} completed trips</Text>
           </View>
         </LinearGradient>
 
@@ -649,13 +645,13 @@ export default function EarningsScreen() {
           <View style={styles.breakdownGrid}>
             <View style={styles.breakdownCard}>
               <Feather name="briefcase" size={16} color="#0F62FE" />
-              <Text style={styles.breakdownLabel}>Base earnings</Text>
-              <Text style={styles.breakdownVal}>₹{Math.round(displayedEarning * 0.9).toLocaleString('en-IN')}</Text>
+              <Text style={styles.breakdownLabel}>Your earnings (70%)</Text>
+              <Text style={styles.breakdownVal}>₹{Math.round(displayedEarning).toLocaleString('en-IN')}</Text>
             </View>
             <View style={styles.breakdownCard}>
-              <Feather name="gift" size={16} color="#27AE60" />
-              <Text style={styles.breakdownLabel}>Bonuses</Text>
-              <Text style={styles.breakdownVal}>₹{Math.round(displayedEarning * 0.1).toLocaleString('en-IN')}</Text>
+              <Feather name="truck" size={16} color="#64748B" />
+              <Text style={styles.breakdownLabel}>Trips completed</Text>
+              <Text style={styles.breakdownVal}>{filteredTrips.length}</Text>
             </View>
           </View>
 
@@ -666,10 +662,12 @@ export default function EarningsScreen() {
             end={{x:1, y:1}}
           >
             <View>
-              <Text style={styles.netIncomeLabel}>Net income (70% Captain Share)</Text>
-              <Text style={styles.netIncomeVal}>₹{Math.round(displayedEarning).toLocaleString('en-IN')}</Text>
+              <Text style={styles.netIncomeLabel}>Wallet balance</Text>
+              <Text style={styles.netIncomeVal}>₹{Math.round(walletBalance).toLocaleString('en-IN')}</Text>
             </View>
-            <Feather name="arrow-down-right" size={32} color="rgba(255,255,255,0.8)" />
+            <View>
+              <Text style={{color: 'rgba(255,255,255,0.7)', fontSize: 11}}>{transfersLeft} transfers left</Text>
+            </View>
           </LinearGradient>
         </View>
       </ScrollView>

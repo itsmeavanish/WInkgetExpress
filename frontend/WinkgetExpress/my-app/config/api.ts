@@ -14,15 +14,16 @@ const getHostIp = () => {
   if (Platform.OS === 'android') {
     return '10.0.2.2'; // Standard Android emulator loopback
   }
-  return '10.227.42.139'; // Standard Host IP to support sandbox & devices
+  return 'localhost'; // Fallback for non-Android local dev
+  
 };
 
 const HOST_IP = getHostIp();
 
-// Production Base URL hosted on Vercel
-const PROD_URL = 'https://w-inkget-express.vercel.app';
+// Production Base URL hosted on Render
+const PROD_URL = 'https://winkgetexpress-lk56.onrender.com';
 
-// Choose environment base URL, fallback to Vercel production url, fallback to local host IP
+// Choose environment base URL, fallback to Render production url, fallback to local host IP
 const BASE_URL = (process.env.EXPO_PUBLIC_API_BASE && process.env.EXPO_PUBLIC_API_BASE.trim()) || PROD_URL || `http://${HOST_IP}:5000`;
 
 export const API_CONFIG = {

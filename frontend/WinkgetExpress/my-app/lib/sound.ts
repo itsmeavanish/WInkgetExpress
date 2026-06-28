@@ -7,6 +7,7 @@ let htmlAudio: any = null;
 
 let isRingtoneRequested = false;
 let isPlaying = false;
+let playLock = false;
 
 const API_BASE =
   process.env.EXPO_PUBLIC_API_BASE?.trim() ||
@@ -17,11 +18,12 @@ const ALERT_SOUND_URL = `${API_BASE}/public/ringtone.wav`;
 export async function playRingtone() {
   isRingtoneRequested = true;
 
-  if (isPlaying) {
+  if (isPlaying || playLock) {
     return;
   }
 
   try {
+    playLock = true;
     isPlaying = true;
 
     // Cleanup existing instances
@@ -99,8 +101,7 @@ export async function playRingtone() {
     playbackInstance = sound;
 
     await playbackInstance.playAsync();
-
-    // console.log("[SOUND] Notification ringtone started");
+    playLock = false;
   } catch (e) {
     console.error("[SOUND] Failed to play ringtone:", e);
 
@@ -113,6 +114,7 @@ export async function playRingtone() {
     playbackInstance = null;
     htmlAudio = null;
     isPlaying = false;
+    playLock = false;
   }
 }
 
