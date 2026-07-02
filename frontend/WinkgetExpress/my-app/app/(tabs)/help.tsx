@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { TouchableOpacity,   View,
   Text,
   StyleSheet,
@@ -15,7 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '@/context/AuthContext';
 import { useNavbar } from '@/context/NavbarContext';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { captainTripApi } from '../../lib/api';
 import { Feather } from '@expo/vector-icons';
 import LoadingSpinner from '@/components/LoadingSpinner';
@@ -78,6 +78,13 @@ export default function HelpScreen() {
   const [selectedFaq, setSelectedFaq] = useState<string | null>(null);
   const modalScale = useRef(new Animated.Value(0)).current;
   const modalOpacity = useRef(new Animated.Value(0)).current;
+
+  // Show navbar when this screen is focused
+  useFocusEffect(
+    useCallback(() => {
+      setNavbarVisible(true);
+    }, [setNavbarVisible])
+  );
 
   useEffect(() => {
     const fetchProfile = async () => {

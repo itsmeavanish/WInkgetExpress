@@ -19,7 +19,7 @@ import {
   FlatList,
   KeyboardAvoidingView,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { useRouter, useFocusEffect } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Location from "expo-location";
 import * as SecureStore from "../../lib/secureStore";
@@ -79,14 +79,6 @@ const calculateDistanceKm = (lat1: number, lng1: number, lat2: number, lng2: num
     Math.sin(dLng / 2) * Math.sin(dLng / 2);
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   return R * c;
-};
-
-// Start of today helper
-const getStartOfToday = (): Date => {
-  const now = new Date();
-  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
-  local.setHours(0, 0, 0, 0);
-  return local;
 };
 
 NotificationService.setupNotificationHandler();

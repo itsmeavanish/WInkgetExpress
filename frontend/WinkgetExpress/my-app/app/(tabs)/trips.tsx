@@ -9,13 +9,14 @@ import {
   RefreshControl,
   Platform,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { useRouter, useFocusEffect } from "expo-router";
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { captainTripApi } from "../../lib/api";
 import { useScrollNavbar } from "../../hooks/use-scroll-navbar";
 import { useAppTheme } from "@/context/ThemeContext";
 import { useThemeStyles } from "@/hooks/use-theme-styles";
+import { useNavbar } from "@/context/NavbarContext";
 
 interface Trip {
   _id: string;
@@ -35,6 +36,7 @@ export default function TripsScreen() {
   const { isDark } = useAppTheme();
   const styles = useThemeStyles(getStyles);
   const { handleScroll } = useScrollNavbar();
+  const { setNavbarVisible } = useNavbar();
 
   const [trips, setTrips] = useState<Trip[]>([]);
   const [loading, setLoading] = useState(true);
@@ -44,6 +46,18 @@ export default function TripsScreen() {
     completedCount: 0,
     totalEarnings: 0,
   });
+
+  // Refresh data and show navbar when this screen is focused
+  useFocusEffect(
+    useCallback(() => {
+      setNavbarVisible(true);
+      // Refresh trips data when screen gains focus
+      fetchTrips();
+      return () => {
+        setNavbarVisible(true);
+      };
+    }, [setNavbarVisible, fetchTrips])
+  );
 
   const fetchTrips = useCallback(async () => {
     try {
@@ -252,9 +266,12 @@ export default function TripsScreen() {
           keyExtractor={(item) => item._id}
           ListHeaderComponent={renderHeader}
           ListEmptyComponent={renderEmpty}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={trips.length === 0 ? styles.listContentEmpty : styles.listContent}
           onScroll={handleScroll}
           scrollEventThrottle={16}
+          showsVerticalScrollIndicator={false}
+          bounces={true}
+          alwaysBounceVertical={true}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -291,6 +308,9 @@ const getStyles = (theme: "light" | "dark") => {
     },
     listContent: {
       paddingBottom: 110, // Avoid overlapping the floating navbar
+    },
+    listContentEmpty: {
+      paddingBottom: 110,
       flexGrow: 1,
     },
     headerGradient: {

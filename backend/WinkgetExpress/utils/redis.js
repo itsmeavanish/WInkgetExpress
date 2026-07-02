@@ -51,8 +51,8 @@ if (process.env.REDIS_HOST || process.env.REDIS_URL) {
 
 // --- TTL constants (seconds) ---
 const TTL_PROFILE = 3600;  // 1 hour
-const TTL_STATS   = 300;   // 5 minutes
-const TTL_WALLET  = 300;   // 5 minutes
+const TTL_STATS   = 1800;  // 30 minutes (increased from 5 to prevent data appearing to vanish)
+const TTL_WALLET  = 1800;  // 30 minutes
 
 // --- Key builders ---
 const profileKey = (id) => `captain:profile:${id}`;

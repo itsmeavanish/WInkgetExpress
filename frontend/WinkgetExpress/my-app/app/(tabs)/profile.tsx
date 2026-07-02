@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { TouchableOpacity, TextInput,
   View,
   Text,
@@ -16,7 +16,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '@/context/AuthContext';
 import { useNavbar } from '@/context/NavbarContext';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { captainTripApi, captainTripApiUploadDocument, clearCaptainApiToken } from '../../lib/api';
 import * as SecureStore from '../../lib/secureStore';
 import { Feather } from '@expo/vector-icons';
@@ -113,6 +113,13 @@ export default function ProfileScreen() {
     driver_vehicle_photo: '',
   });
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  // Show navbar when this screen is focused
+  useFocusEffect(
+    useCallback(() => {
+      setNavbarVisible(true);
+    }, [setNavbarVisible])
+  );
+
   const [alertState, setAlertState] = useState<{
     visible: boolean;
     title: string;

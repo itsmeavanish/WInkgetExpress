@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -27,6 +27,7 @@ import { Fonts } from '../../constants/theme';
 import { useAppTheme } from '@/context/ThemeContext';
 import { useThemeStyles } from '../../hooks/use-theme-styles';
 import { useScrollNavbar } from '../../hooks/use-scroll-navbar';
+import { useFocusEffect } from 'expo-router';
 
 // Define a type for the filter periods
 type Period = 'today' | 'week' | 'month' | 'year' | 'total';
@@ -97,6 +98,18 @@ export default function EarningsScreen() {
   const lastScrollY = useRef(0);
   const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
+
+  // Refresh data and show navbar when this screen is focused
+  useFocusEffect(
+    useCallback(() => {
+      setNavbarVisible(true);
+      // Refresh earnings data when screen gains focus
+      fetchDashboardData();
+      return () => {
+        setNavbarVisible(true);
+      };
+    }, [setNavbarVisible, fetchDashboardData])
+  );
   const [earnings, setEarnings] = useState({
     today: 0,
     week: 0,
@@ -111,37 +124,49 @@ export default function EarningsScreen() {
   const [trips, setTrips] = useState<Trip[]>([]);
   const [filterPeriod, setFilterPeriod] = useState<Period>('week');
 
-  // --- Accurate Date Range Helper --- //
+  // --- Accurate Date Range Helper (uses UTC to match backend) --- //
   const getStartDate = (period: Period): Date => {
-    const start = new Date();
-    start.setHours(0, 0, 0, 0);
+    const now = new Date();
 
     switch (period) {
       case 'today':
-        break;
+        return new Date(Date.UTC(
+          now.getUTCFullYear(),
+          now.getUTCMonth(),
+          now.getUTCDate(),
+          0, 0, 0, 0
+        ));
       case 'week': {
-        const day = start.getDay();
-        const diff = start.getDate() - day + (day === 0 ? -6 : 1);
-        start.setDate(diff);
-        break;
+        const start = new Date(Date.UTC(
+          now.getUTCFullYear(),
+          now.getUTCMonth(),
+          now.getUTCDate(),
+          0, 0, 0, 0
+        ));
+        const day = start.getUTCDay();
+        start.setUTCDate(start.getUTCDate() - day + (day === 0 ? -6 : 1));
+        return start;
       }
       case 'month':
-        start.setDate(1);
-        break;
+        return new Date(Date.UTC(
+          now.getUTCFullYear(),
+          now.getUTCMonth(),
+          1,
+          0, 0, 0, 0
+        ));
       case 'year':
-        start.setMonth(0, 1);
-        break;
+        return new Date(Date.UTC(
+          now.getUTCFullYear(),
+          0,
+          1,
+          0, 0, 0, 0
+        ));
       case 'total':
         return new Date(0); // Epoch
     }
-    return start;
   };
 
-  useEffect(() => {
-    fetchDashboardData();
-  }, []);
-
-  const fetchDashboardData = async () => {
+  const fetchDashboardData = useCallback(async () => {
     try {
       setLoading(true);
 
@@ -234,22 +259,22 @@ export default function EarningsScreen() {
 
           for (const trip of completedTrips) {
             try {
-              const tripDateUTC = new Date(trip.createdAt);
-              const localTripDate = new Date(tripDateUTC.getTime() - tripDateUTC.getTimezoneOffset() * 60000);
+              // Use UTC date directly to match backend calculations
+              const tripDate = new Date(trip.createdAt);
               const fare = (Number(trip.fare) || 0) * 0.7;
 
               calculatedEarnings.total += fare;
 
-              if (localTripDate >= startOfYear) {
+              if (tripDate >= startOfYear) {
                 calculatedEarnings.year += fare;
                 counts.year++;
-                if (localTripDate >= startOfMonth) {
+                if (tripDate >= startOfMonth) {
                   calculatedEarnings.month += fare;
                   counts.month++;
-                  if (localTripDate >= startOfWeek) {
+                  if (tripDate >= startOfWeek) {
                     calculatedEarnings.week += fare;
                     counts.week++;
-                    if (localTripDate >= startOfToday) {
+                    if (tripDate >= startOfToday) {
                       calculatedEarnings.today += fare;
                       counts.today++;
                     }
@@ -295,7 +320,11 @@ export default function EarningsScreen() {
       setLoading(false);
       setIsRefreshing(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    fetchDashboardData();
+  }, [fetchDashboardData]);
 
   const onRefresh = () => {
     setIsRefreshing(true);
@@ -304,11 +333,6 @@ export default function EarningsScreen() {
 
   const filteredTrips = useMemo(() => {
     if (!trips?.length) return [];
-
-    const toLocal = (iso: string) => {
-      const d = new Date(iso);
-      return new Date(d.getTime() - d.getTimezoneOffset() * 60000);
-    };
 
     const now = new Date();
     const startDate = getStartDate(filterPeriod);
@@ -319,7 +343,7 @@ export default function EarningsScreen() {
       if (!completedStatuses.includes(status)) return false;
 
       const dateField = trip.updatedAt || trip.createdAt;
-      const tripDate = toLocal(dateField);
+      const tripDate = new Date(dateField); // Use UTC directly
 
       if (filterPeriod === 'total') return true;
 
@@ -331,7 +355,7 @@ export default function EarningsScreen() {
         new Date(b.updatedAt || b.createdAt).getTime() -
         new Date(a.updatedAt || a.createdAt).getTime()
     );
-  }, [trips, filterPeriod]);
+  }, [trips, filterPeriod, getStartDate]);
 
   const weeklyDailyEarnings = useMemo(() => {
     const daily = [0, 0, 0, 0, 0, 0, 0]; // Mon to Sun
@@ -341,14 +365,13 @@ export default function EarningsScreen() {
     for (const trip of trips) {
       const status = (trip.status || '').toLowerCase();
       if (!completedStatuses.includes(status)) continue;
-      
-      const tripDate = new Date(trip.createdAt);
-      const localTripDate = new Date(tripDate.getTime() - tripDate.getTimezoneOffset() * 60000);
-      
-      if (localTripDate >= startOfWeek) {
-        let dayIndex = localTripDate.getDay() - 1;
+
+      const tripDate = new Date(trip.createdAt); // Use UTC directly
+
+      if (tripDate >= startOfWeek) {
+        let dayIndex = tripDate.getUTCDay() - 1; // Use UTC day
         if (dayIndex === -1) dayIndex = 6; // Sunday
-        
+
         if (dayIndex >= 0 && dayIndex < 7) {
           daily[dayIndex] += Number(trip.fare || 0) * 0.7; // Factor in 70% share
         }

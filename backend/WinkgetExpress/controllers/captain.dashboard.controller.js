@@ -50,14 +50,21 @@ exports.getStats = async (req, res) => {
 
     const captainIdStr = String(captainId);
 
+    // Check cache but don't rely on it if todayEarnings is 0 (might be legitimately 0 trips today)
     const cached = await getStatsCache(captainIdStr);
-    if (cached && cached.todayEarnings > 0) {
+    if (cached) {
+      // Return cached data regardless of value (0 is valid)
       return res.status(200).json({ success: true, data: cached });
     }
 
+    // Use UTC for consistent date calculations across servers
     const now = new Date();
-    const startOfToday = new Date(now);
-    startOfToday.setHours(0, 0, 0, 0);
+    const startOfToday = new Date(Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth(),
+      now.getUTCDate(),
+      0, 0, 0, 0
+    ));
 
     const todayData = await computeEarnings(captainId, startOfToday);
 
@@ -93,17 +100,29 @@ exports.getEarnings = async (req, res) => {
 
     const now = new Date();
 
-    const startOfToday = new Date(now);
-    startOfToday.setHours(0, 0, 0, 0);
+    // Use UTC for consistent date calculations
+    const startOfToday = new Date(Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth(),
+      now.getUTCDate(),
+      0, 0, 0, 0
+    ));
 
-    const startOfWeek = new Date(now);
-    startOfWeek.setHours(0, 0, 0, 0);
-    const day = startOfWeek.getDay();
-    startOfWeek.setDate(startOfWeek.getDate() - day + (day === 0 ? -6 : 1));
+    const startOfWeek = new Date(Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth(),
+      now.getUTCDate(),
+      0, 0, 0, 0
+    ));
+    const day = startOfWeek.getUTCDay();
+    startOfWeek.setUTCDate(startOfWeek.getUTCDate() - day + (day === 0 ? -6 : 1));
 
-    const startOfMonth = new Date(now);
-    startOfMonth.setDate(1);
-    startOfMonth.setHours(0, 0, 0, 0);
+    const startOfMonth = new Date(Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth(),
+      1,
+      0, 0, 0, 0
+    ));
 
     const [today, week, month, allTime] = await Promise.all([
       computeEarnings(captainId, startOfToday),
