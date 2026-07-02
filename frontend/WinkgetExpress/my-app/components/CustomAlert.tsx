@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Modal, TouchableOpacity, Animated, Dimensions } from 'react-native';
 import { Feather } from '@expo/vector-icons';
+import { useAppTheme } from '@/context/ThemeContext';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -32,6 +33,7 @@ export default function CustomAlert({
   buttons,
   onClose,
 }: CustomAlertProps) {
+  const { isDark } = useAppTheme();
   const scaleAnim = useRef(new Animated.Value(0)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
 
@@ -64,34 +66,34 @@ export default function CustomAlert({
         return {
           icon: 'check-circle' as const,
           iconColor: successColor,
-          bgColor: '#F0FDF4',
-          borderColor: successColor,
-          iconBg: '#DCFCE7',
+          bgColor: isDark ? '#1F2937' : '#F0FDF4',
+          borderColor: isDark ? '#16A34A' : successColor,
+          iconBg: isDark ? '#166534' : '#DCFCE7',
         };
       case 'error':
         return {
           icon: 'x-circle' as const,
           iconColor: errorColor,
-          bgColor: '#FEF2F2',
-          borderColor: errorColor,
-          iconBg: '#FEE2E2',
+          bgColor: isDark ? '#1F2937' : '#FEF2F2',
+          borderColor: isDark ? '#DC2626' : errorColor,
+          iconBg: isDark ? '#991B1B' : '#FEE2E2',
         };
       case 'warning':
         return {
           icon: 'alert-triangle' as const,
           iconColor: warningColor,
-          bgColor: '#FFFBEB',
-          borderColor: warningColor,
-          iconBg: '#FEF3C7',
+          bgColor: isDark ? '#1F2937' : '#FFFBEB',
+          borderColor: isDark ? '#D97706' : warningColor,
+          iconBg: isDark ? '#92400E' : '#FEF3C7',
         };
       case 'info':
       default:
         return {
           icon: 'info' as const,
           iconColor: newPrimaryColor,
-          bgColor: '#EFF6FF',
-          borderColor: newPrimaryColor,
-          iconBg: '#DBEAFE',
+          bgColor: isDark ? '#1F2937' : '#EFF6FF',
+          borderColor: isDark ? '#3B82F6' : newPrimaryColor,
+          iconBg: isDark ? '#1E40AF' : '#DBEAFE',
         };
     }
   };
@@ -168,10 +170,10 @@ export default function CustomAlert({
             </View>
 
             {title && (
-              <Text style={[styles.title, { color: config.iconColor }]}>{title}</Text>
+              <Text style={[styles.title, { color: isDark ? '#F9FAFB' : '#111827' }]}>{title}</Text>
             )}
 
-            {message && <Text style={styles.message}>{message}</Text>}
+            {message && <Text style={[styles.message, { color: isDark ? '#D1D5DB' : '#6B7280' }]}>{message}</Text>}
 
             {finalButtons && finalButtons.length > 0 && (
               <View
@@ -188,7 +190,8 @@ export default function CustomAlert({
                       key={index}
                       style={[
                         styles.button,
-                        btn.style === 'cancel' && styles.cancelButton,
+                        { backgroundColor: isDark ? '#2563EB' : newPrimaryColor },
+                        btn.style === 'cancel' && [styles.cancelButton, { backgroundColor: isDark ? '#1F2937' : '#F3F4F6', borderColor: isDark ? '#374151' : '#D1D5DB' }],
                         btn.style === 'destructive' && styles.destructiveButton,
                         finalButtons.length > 1 && index < finalButtons.length - 1 && styles.buttonMarginRight,
                       ]}
@@ -202,7 +205,7 @@ export default function CustomAlert({
                       <Text
                         style={[
                           styles.buttonText,
-                          btn.style === 'cancel' && styles.cancelButtonText,
+                          btn.style === 'cancel' && [styles.cancelButtonText, { color: isDark ? '#D1D5DB' : '#374151' }],
                           btn.style === 'destructive' && styles.destructiveButtonText,
                         ]}
                       >

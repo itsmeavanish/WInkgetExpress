@@ -291,6 +291,7 @@ const getStyles = (theme: "light" | "dark") => {
     },
     listContent: {
       paddingBottom: 110, // Avoid overlapping the floating navbar
+      flexGrow: 1,
     },
     headerGradient: {
       paddingTop: Platform.OS === "ios" ? 64 : 48,

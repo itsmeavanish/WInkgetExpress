@@ -9,7 +9,8 @@ import { TouchableOpacity,   View,
   Modal,
   Animated,
   Dimensions,
- Image } from 'react-native';
+  Image,
+  Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '@/context/AuthContext';
@@ -279,13 +280,6 @@ export default function HelpScreen() {
   return (
     <View style={styles.container}>
 
-      <View style={styles.topBar}>
-        <View style={styles.topBarLeft}>
-          <Text style={styles.topBarTitle}>Help Center</Text>
-          <Text style={styles.topBarSubtitle}>We're here 24/7</Text>
-        </View>
-      </View>
-
       <ScrollView
         style={styles.scrollContent}
         onScroll={handleScroll}
@@ -293,12 +287,14 @@ export default function HelpScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <LinearGradient
-          colors={['#0F172A', '#1D4ED8', '#2563EB']}
+          colors={['#002D9C', '#0F62FE', '#458FFF']}
           style={styles.heroCard}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
         >
           <View style={styles.heroBgCircle} />
+          <Text style={styles.headerTitle}>Help Center</Text>
+          <Text style={styles.headerSubtitle}>We're here 24/7</Text>
           <Text style={styles.heroGreeting}>Hi Captain 👋</Text>
           <Text style={styles.heroTitle}>How can we help you today?</Text>
           <View style={styles.searchBox}>
@@ -466,12 +462,14 @@ const getStyles = (theme: "light" | "dark") => {
     topBarTitle: { fontSize: 24, fontWeight: '700', color: '#FFFFFF' },
     topBarSubtitle: { fontSize: 14, color: 'rgba(255,255,255,0.7)', marginTop: 4 },
     scrollContent: { flex: 1, backgroundColor: bg, paddingBottom: 110 },
-    heroCard: { margin: 20, padding: 20, borderRadius: 24, position: 'relative', overflow: 'hidden', shadowColor: '#0F172A' },
+    heroCard: { paddingTop: Platform.OS === 'ios' ? 64 : 48, paddingBottom: 28, paddingHorizontal: 20, borderBottomLeftRadius: 32, borderBottomRightRadius: 32, position: 'relative', overflow: 'hidden' },
+    headerTitle: { fontSize: 28, fontWeight: "800", color: "#FFFFFF" },
+    headerSubtitle: { fontSize: 14, color: "rgba(255, 255, 255, 0.8)", marginTop: 4, marginBottom: 20 },
     heroBgCircle: { position: 'absolute', right: -32, top: -32, width: 128, height: 128, borderRadius: 64, backgroundColor: 'rgba(255,255,255,0.1)' },
     heroGreeting: { color: 'rgba(255,255,255,0.9)', fontSize: 12 },
     heroTitle: { color: '#FFF', fontSize: 20, fontWeight: '700', marginTop: 4, lineHeight: 28 },
     searchBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: isDark ? '#1C263F' : '#FFF', borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12, marginTop: 16, gap: 8 },
-    actionTilesRow: { flexDirection: 'row', paddingHorizontal: 20, gap: 12 },
+    actionTilesRow: { flexDirection: 'row', paddingHorizontal: 20, gap: 12, marginTop: 24 },
     actionTile: { flex: 1, backgroundColor: cardBg, borderRadius: 16, padding: 16, alignItems: 'center', shadowColor: '#0F172A', borderWidth: 1.5, borderColor: borderColor },
     actionIconBox: { width: 44, height: 44, borderRadius: 16, justifyContent: 'center', alignItems: 'center', marginBottom: 8 },
     actionTileText: { fontSize: 12, fontWeight: '600', color: textPrimary },

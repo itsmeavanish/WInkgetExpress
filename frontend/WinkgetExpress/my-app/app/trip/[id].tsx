@@ -15,6 +15,7 @@ import * as Location from 'expo-location';
 import { captainTripApi } from '../../lib/api';
 import { emitTripAccepted, emitTripCompleted, getSocket } from '../../lib/socket';
 import OTPInput from '../../components/OTPInput';
+import { useAppTheme } from '../../context/ThemeContext';
 
 interface Trip {
   _id: string;
@@ -34,6 +35,8 @@ interface Trip {
 }
 
 export default function TripDetailScreen() {
+  const { theme, isDark } = useAppTheme();
+  const styles = getStyles(theme);
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [trip, setTrip] = useState<Trip | null>(null);
@@ -441,176 +444,189 @@ export default function TripDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#ffffff',
-  },
-  loadingContainer: {
-    flex: 1,
-    backgroundColor: '#ffffff',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  loadingText: {
-    color: '#000',
-    fontSize: 16,
-  },
-  errorContainer: {
-    flex: 1,
-    backgroundColor: '#ffffff',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-  },
-  errorText: {
-    color: '#000',
-    fontSize: 18,
-    marginBottom: 20,
-  },
-  scrollView: {
-    flex: 1,
-  },
-  header: {
-    padding: 20,
-    paddingTop: 60,
-  },
-  backButton: {
-    marginBottom: 16,
-  },
-  backButtonText: {
-    color: '#86CB92',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  title: {
-    color: '#000',
-    fontSize: 24,
-    fontWeight: 'bold',
-    marginBottom: 8,
-  },
-  statusText: {
-    color: '#86CB92',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  mapContainer: {
-    height: 250,
-    margin: 20,
-    borderRadius: 8,
-    overflow: 'hidden',
-  },
-  map: {
-    flex: 1,
-  },
-  tripInfo: {
-    padding: 20,
-    backgroundColor: '#f5f5f5',
-    margin: 20,
-    borderRadius: 8,
-  },
-  infoRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  infoLabel: {
-    color: '#666',
-    fontSize: 16,
-  },
-  infoValue: {
-    color: '#000',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  actionContainer: {
-    padding: 20,
-    backgroundColor: '#ffffff',
-  },
-  actionButton: {
-    paddingVertical: 16,
-    borderRadius: 8,
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  acceptButton: {
-    backgroundColor: '#86CB92',
-  },
-  rejectButton: {
-    backgroundColor: '#F44336',
-  },
-  primaryButton: {
-    backgroundColor: '#7BC4A4',
-  },
-  actionButtonText: {
-    color: '#000',
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
-  rejectButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
-  completedText: {
-    color: '#86CB92',
-    fontSize: 18,
-    fontWeight: 'bold',
-    textAlign: 'center',
-    marginBottom: 16,
-  },
-  modalContainer: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  modalContent: {
-    backgroundColor: '#333',
-    borderRadius: 12,
-    padding: 24,
-    width: '90%',
-    maxWidth: 400,
-  },
-  modalTitle: {
-    color: '#fff',
-    fontSize: 20,
-    fontWeight: 'bold',
-    textAlign: 'center',
-    marginBottom: 8,
-  },
-  modalSubtitle: {
-    color: '#999',
-    fontSize: 14,
-    textAlign: 'center',
-    marginBottom: 24,
-  },
-  modalButtons: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 24,
-  },
-  modalButton: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 6,
-    alignItems: 'center',
-  },
-  cancelButton: {
-    backgroundColor: '#555',
-  },
-  verifyButton: {
-    backgroundColor: '#86CB92',
-  },
-  cancelButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  verifyButtonText: {
-    color: '#000',
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
-});
+const getStyles = (theme: 'light' | 'dark') => {
+  const isDark = theme === 'dark';
+  const bg = isDark ? '#0F172A' : '#FFFFFF';
+  const cardBg = isDark ? '#1E293B' : '#F5F5F5';
+  const textPrimary = isDark ? '#F1F5F9' : '#000000';
+  const textMuted = isDark ? '#94A3B8' : '#666666';
+  const border = isDark ? '#334155' : '#E2E8F0';
 
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: bg,
+    },
+    loadingContainer: {
+      flex: 1,
+      backgroundColor: bg,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    loadingText: {
+      color: textPrimary,
+      fontSize: 16,
+    },
+    errorContainer: {
+      flex: 1,
+      backgroundColor: bg,
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: 20,
+    },
+    errorText: {
+      color: textPrimary,
+      fontSize: 18,
+      marginBottom: 20,
+    },
+    scrollView: {
+      flex: 1,
+    },
+    header: {
+      padding: 20,
+      paddingTop: 60,
+      backgroundColor: bg,
+      borderBottomWidth: 1,
+      borderBottomColor: border,
+    },
+    backButton: {
+      marginBottom: 16,
+    },
+    backButtonText: {
+      color: '#2563EB',
+      fontSize: 16,
+      fontWeight: '600',
+    },
+    title: {
+      color: textPrimary,
+      fontSize: 24,
+      fontWeight: 'bold',
+      marginBottom: 8,
+    },
+    statusText: {
+      color: '#2563EB',
+      fontSize: 16,
+      fontWeight: '600',
+    },
+    mapContainer: {
+      height: 250,
+      margin: 20,
+      borderRadius: 8,
+      overflow: 'hidden',
+    },
+    map: {
+      flex: 1,
+    },
+    tripInfo: {
+      padding: 20,
+      backgroundColor: cardBg,
+      margin: 20,
+      borderRadius: 8,
+    },
+    infoRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      marginBottom: 12,
+    },
+    infoLabel: {
+      color: textMuted,
+      fontSize: 16,
+    },
+    infoValue: {
+      color: textPrimary,
+      fontSize: 16,
+      fontWeight: '600',
+    },
+    actionContainer: {
+      padding: 20,
+      backgroundColor: bg,
+    },
+    actionButton: {
+      paddingVertical: 16,
+      borderRadius: 8,
+      alignItems: 'center',
+      marginBottom: 12,
+    },
+    acceptButton: {
+      backgroundColor: '#2563EB',
+    },
+    rejectButton: {
+      backgroundColor: '#F44336',
+    },
+    primaryButton: {
+      backgroundColor: '#2563EB',
+    },
+    actionButtonText: {
+      color: '#FFFFFF',
+      fontSize: 16,
+      fontWeight: 'bold',
+    },
+    rejectButtonText: {
+      color: '#fff',
+      fontSize: 16,
+      fontWeight: 'bold',
+    },
+    completedText: {
+      color: '#2563EB',
+      fontSize: 18,
+      fontWeight: 'bold',
+      textAlign: 'center',
+      marginBottom: 16,
+    },
+    modalContainer: {
+      flex: 1,
+      backgroundColor: 'rgba(0,0,0,0.6)',
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    modalContent: {
+      backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
+      borderRadius: 16,
+      padding: 24,
+      width: '90%',
+      maxWidth: 400,
+      borderWidth: isDark ? 1 : 0,
+      borderColor: border,
+    },
+    modalTitle: {
+      color: textPrimary,
+      fontSize: 20,
+      fontWeight: 'bold',
+      textAlign: 'center',
+      marginBottom: 8,
+    },
+    modalSubtitle: {
+      color: textMuted,
+      fontSize: 14,
+      textAlign: 'center',
+      marginBottom: 24,
+    },
+    modalButtons: {
+      flexDirection: 'row',
+      gap: 12,
+      marginTop: 24,
+    },
+    modalButton: {
+      flex: 1,
+      paddingVertical: 12,
+      borderRadius: 6,
+      alignItems: 'center',
+    },
+    cancelButton: {
+      backgroundColor: isDark ? '#334155' : '#E2E8F0',
+    },
+    verifyButton: {
+      backgroundColor: '#2563EB',
+    },
+    cancelButtonText: {
+      color: textPrimary,
+      fontSize: 16,
+      fontWeight: '600',
+    },
+    verifyButtonText: {
+      color: '#FFFFFF',
+      fontSize: 16,
+      fontWeight: 'bold',
+    },
+  });
+};

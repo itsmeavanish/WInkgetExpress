@@ -380,15 +380,14 @@ const listNearbyTrips = async (req, res) => {
         console.log(`[CaptainTrips] No servicesOffered defined, allowing service based on vehicle type match`);
       }
       
-      // Check vehicle subtype only if both trip and captain have subtypes
-      // If only one has a subtype, allow it (flexible matching)
+      // Check vehicle subtype strictly - must match if both are defined
       if (vehicleSubType && captain.vehicleSubType) {
         if (captain.vehicleSubType !== vehicleSubType) {
-          console.log(`[CaptainTrips] Vehicle subtype mismatch: captain=${captain.vehicleSubType}, trip=${vehicleSubType}`);
-          // Don't filter out - allow if vehicle type matches
+          console.log(`[CaptainTrips] Vehicle subtype mismatch: captain=${captain.vehicleSubType}, trip=${vehicleSubType} - REJECTING`);
+          return false;
         }
       }
-      
+
       return true;
     };
 

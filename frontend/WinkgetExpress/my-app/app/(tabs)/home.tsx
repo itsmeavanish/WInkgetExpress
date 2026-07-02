@@ -16,6 +16,8 @@ import {
   Alert,
   Modal,
   PanResponder,
+  FlatList,
+  KeyboardAvoidingView,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
@@ -1499,9 +1501,12 @@ export default function CaptainHome() {
             {availableTrips.length > 0 ? (
               <View style={styles.inlineJobBoardList}>
                 {sortedTrips.map((trip) => {
-                  const distance = currentLocation
+                  const distanceToPickup = currentLocation
                     ? calculateDistanceKm(currentLocation.lat, currentLocation.lng, trip.pickup.lat, trip.pickup.lng).toFixed(1)
                     : "4.6";
+                  const tripDistance = (trip.pickup?.lat && trip.pickup?.lng && trip.delivery?.lat && trip.delivery?.lng)
+                    ? calculateDistanceKm(trip.pickup.lat, trip.pickup.lng, trip.delivery.lat, trip.delivery.lng).toFixed(1)
+                    : trip.distanceKm?.toFixed(1) || "N/A";
                   return (
                     <View key={trip.id} style={styles.inlineJobCard}>
                       <View style={styles.jobCardLeft}>
@@ -1509,17 +1514,19 @@ export default function CaptainHome() {
                           <Feather name={trip.sourceModel === "parcel" ? "package" : "navigation"} size={16} color="#B8860B" />
                         </View>
                         <View style={{ flex: 1 }}>
-                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                            <Text style={styles.jobDistanceText}>{distance} km away</Text>
-                            {trip.createdAt && (
-                              <View style={styles.jobTimeBadge}>
-                                <Feather name="clock" size={10} color={isDark ? '#94A3B8' : '#64748B'} style={{ marginRight: 2 }} />
-                                <Text style={styles.jobTimeText}>
-                                  {new Date(trip.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                                </Text>
-                              </View>
-                            )}
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+                            <Text style={styles.jobDistanceText}>{distanceToPickup} km away</Text>
+                            <Text style={[styles.jobDistanceText, { color: isDark ? '#94A3B8' : '#64748B' }]}>•</Text>
+                            <Text style={[styles.jobDistanceText, { color: '#B8860B' }]}>Trip: {tripDistance} km</Text>
                           </View>
+                          {trip.createdAt && (
+                            <View style={[styles.jobTimeBadge, { marginBottom: 4 }]}>
+                              <Feather name="clock" size={10} color={isDark ? '#94A3B8' : '#64748B'} style={{ marginRight: 2 }} />
+                              <Text style={styles.jobTimeText}>
+                                {new Date(trip.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                              </Text>
+                            </View>
+                          )}
                           <Text style={styles.jobAddressText} numberOfLines={1}>
                             From: {trip.pickup?.address || "Pickup Location"}
                           </Text>
@@ -1754,7 +1761,19 @@ export default function CaptainHome() {
                           return "4.6 km";
                         })()}
                       </Text>
-                      <Text style={styles.requestModalStatLabel}>Distance</Text>
+                      <Text style={styles.requestModalStatLabel}>To Pickup</Text>
+                    </View>
+                    <View style={styles.requestModalStatBox}>
+                      <Feather name="navigation" size={14} color="#B8860B" style={{ marginBottom: 4 }} />
+                      <Text style={styles.requestModalStatVal}>
+                        {(() => {
+                          if (mostRecentTrip?.pickup?.lat && mostRecentTrip?.pickup?.lng && mostRecentTrip?.delivery?.lat && mostRecentTrip?.delivery?.lng) {
+                            return calculateDistanceKm(mostRecentTrip.pickup.lat, mostRecentTrip.pickup.lng, mostRecentTrip.delivery.lat, mostRecentTrip.delivery.lng).toFixed(1) + " km";
+                          }
+                          return mostRecentTrip?.distanceKm?.toFixed(1) + " km" || "N/A";
+                        })()}
+                      </Text>
+                      <Text style={styles.requestModalStatLabel}>Trip Distance</Text>
                     </View>
                     <View style={styles.requestModalStatBox}>
                       <Feather name="clock" size={14} color="#64748B" style={{ marginBottom: 4 }} />
@@ -1768,11 +1787,6 @@ export default function CaptainHome() {
                         })()}
                       </Text>
                       <Text style={styles.requestModalStatLabel}>ETA</Text>
-                    </View>
-                    <View style={styles.requestModalStatBox}>
-                      <Feather name={serviceIcon as any} size={14} color={serviceColor} style={{ marginBottom: 4 }} />
-                      <Text style={styles.requestModalStatVal}>{serviceLabel.split(' ')[0]}</Text>
-                      <Text style={styles.requestModalStatLabel}>Service</Text>
                     </View>
                   </View>
 
@@ -1809,7 +1823,10 @@ export default function CaptainHome() {
         </View>
       )}
       {currentTrip && currentTrip.status !== "pending" && (
-        <View style={styles.activeTripDrawer}>
+        <KeyboardAvoidingView 
+          style={styles.activeTripDrawer} 
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+        >
           <View style={styles.drawerHandle} />
           <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
           <View style={styles.activeTripHeader}>
@@ -1857,9 +1874,15 @@ export default function CaptainHome() {
               <Text style={styles.detailsLabel}>EST. EARNINGS</Text>
               <Text style={styles.activeTripPrice}>₹{currentTrip.fareEstimate || currentTrip.fare || 0}</Text>
             </View>
-            <View style={styles.tripTypeBadge}>
-              <Text style={styles.tripTypeBadgeText}>
-                {(currentTrip.type || "Delivery").toUpperCase()}
+            <View>
+              <Text style={styles.detailsLabel}>TRIP DISTANCE</Text>
+              <Text style={styles.activeTripPrice}>
+                {(() => {
+                  if (currentTrip?.pickup?.lat && currentTrip?.pickup?.lng && currentTrip?.delivery?.lat && currentTrip?.delivery?.lng) {
+                    return calculateDistanceKm(currentTrip.pickup.lat, currentTrip.pickup.lng, currentTrip.delivery.lat, currentTrip.delivery.lng).toFixed(1) + " km";
+                  }
+                  return currentTrip?.distanceKm?.toFixed(1) + " km" || "N/A";
+                })()}
               </Text>
             </View>
           </View>
@@ -1961,7 +1984,7 @@ export default function CaptainHome() {
             )}
           </View>
           </ScrollView>
-        </View>
+        </KeyboardAvoidingView>
       )}
 
       {/* End Ride Early Modal */}
@@ -3212,24 +3235,24 @@ const getStyles = (theme: "light" | "dark") => {
       elevation: 8,
     },
     offlinePlaceholderCard: {
-      backgroundColor: cardBg,
+      backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
       borderRadius: 24,
       padding: 24,
       alignItems: 'center',
       justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: borderColor,
-      shadowColor: '#0F172A',
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: isDark ? 0.2 : 0.05,
-      shadowRadius: 10,
-      elevation: 3,
+      borderWidth: 1.5,
+      borderColor: isDark ? '#334155' : '#E2E8F0',
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 6 },
+      shadowOpacity: isDark ? 0.3 : 0.1,
+      shadowRadius: 12,
+      elevation: 5,
     },
     offlineIconBg: {
       width: 60,
       height: 60,
       borderRadius: 30,
-      backgroundColor: isDark ? 'rgba(15, 98, 254, 0.15)' : '#EDF5FF',
+      backgroundColor: isDark ? 'rgba(15, 98, 254, 0.2)' : '#EFF6FF',
       alignItems: 'center',
       justifyContent: 'center',
       marginBottom: 16,
@@ -3237,12 +3260,12 @@ const getStyles = (theme: "light" | "dark") => {
     offlineTitle: {
       fontSize: 18,
       fontWeight: '700',
-      color: textTitle,
+      color: isDark ? '#FFFFFF' : '#1E293B',
       marginBottom: 8,
     },
     offlineSub: {
       fontSize: 13,
-      color: textMuted,
+      color: isDark ? '#94A3B8' : '#64748B',
       textAlign: 'center',
       lineHeight: 18,
     },
@@ -3468,7 +3491,7 @@ const getStyles = (theme: "light" | "dark") => {
     },
     requestModalOverlay: {
       ...StyleSheet.absoluteFillObject,
-      backgroundColor: 'rgba(0,0,0,0.4)',
+      backgroundColor: isDark ? 'rgba(0,0,0,0.6)' : 'rgba(0,0,0,0.4)',
       justifyContent: 'flex-end',
       zIndex: 100,
     },
@@ -3478,6 +3501,8 @@ const getStyles = (theme: "light" | "dark") => {
       borderTopRightRadius: 40,
       padding: 20,
       paddingBottom: 40,
+      borderWidth: 1,
+      borderColor: innerBorder,
     },
     requestModalHeader: {
       flexDirection: 'row',
@@ -3527,9 +3552,11 @@ const getStyles = (theme: "light" | "dark") => {
       width: 32,
       height: 32,
       borderRadius: 16,
-      backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+      backgroundColor: isDark ? '#0F172A' : '#F1F5F9',
       justifyContent: 'center',
       alignItems: 'center',
+      borderWidth: isDark ? 1 : 0,
+      borderColor: isDark ? '#334155' : 'transparent',
     },
     requestModalUserRow: {
       flexDirection: 'row',
@@ -3578,11 +3605,13 @@ const getStyles = (theme: "light" | "dark") => {
       color: '#2563EB',
     },
     requestModalLocations: {
-      backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+      backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
       borderRadius: 16,
       padding: 16,
       flexDirection: 'row',
       gap: 12,
+      borderWidth: isDark ? 1 : 0,
+      borderColor: isDark ? '#334155' : 'transparent',
     },
     locationTimeline: {
       alignItems: 'center',
@@ -3595,9 +3624,9 @@ const getStyles = (theme: "light" | "dark") => {
       backgroundColor: '#2563EB',
     },
     locationLine: {
-      width: 1,
+      width: 1.5,
       flex: 1,
-      backgroundColor: isDark ? '#475569' : '#CBD5E1',
+      backgroundColor: isDark ? '#64748B' : '#CBD5E1',
       marginVertical: 6,
     },
     locationDotDrop: {
@@ -3629,10 +3658,12 @@ const getStyles = (theme: "light" | "dark") => {
     },
     requestModalStatBox: {
       flex: 1,
-      backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+      backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
       borderRadius: 12,
       paddingVertical: 10,
       alignItems: 'center',
+      borderWidth: isDark ? 1 : 0,
+      borderColor: isDark ? '#334155' : 'transparent',
     },
     requestModalStatVal: {
       fontSize: 14,
@@ -3651,10 +3682,12 @@ const getStyles = (theme: "light" | "dark") => {
     },
     requestModalDeclineBtn: {
       flex: 1,
-      backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
+      backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
       borderRadius: 16,
       paddingVertical: 16,
       alignItems: 'center',
+      borderWidth: isDark ? 1 : 0,
+      borderColor: isDark ? '#334155' : 'transparent',
     },
     requestModalDeclineText: {
       fontSize: 14,
@@ -3887,20 +3920,20 @@ const getStyles = (theme: "light" | "dark") => {
     },
     requestModalCardAbsolute: {
       backgroundColor: cardBg,
-      borderTopLeftRadius: 32,
-      borderTopRightRadius: 32,
+      borderRadius: 24,
       padding: 24,
-      paddingBottom: Platform.OS === 'ios' ? 54 : 48,
-      width: '100%',
+      paddingBottom: Platform.OS === 'ios' ? 28 : 24,
+      width: '92%',
       position: 'absolute',
-      bottom: 0,
-      borderWidth: 1,
-      borderColor: borderColor,
+      bottom: Platform.OS === 'ios' ? 34 : 24,
+      alignSelf: 'center',
+      borderWidth: 1.5,
+      borderColor: innerBorder,
       shadowColor: '#000',
-      shadowOffset: { width: 0, height: -4 },
-      shadowOpacity: 0.12,
-      shadowRadius: 12,
-      elevation: 6,
+      shadowOffset: { width: 0, height: -6 },
+      shadowOpacity: isDark ? 0.4 : 0.15,
+      shadowRadius: 16,
+      elevation: 10,
       zIndex: 101,
     },
     sortToggleButton: {

@@ -4,7 +4,8 @@
       "Bash(npx tsc *)",
       "Bash(node -c \"require\\('./WinkgetExpress/controllers/captain.dashboard.controller.js'\\)\")",
       "Bash(node -c \"c:\\\\Users\\\\7CIN\\\\Desktop\\\\Winkget-Express-Interns-Work\\\\backend\\\\WinkgetExpress\\\\controllers\\\\captain.dashboard.controller.js\")",
-      "Bash(node --check \"c:\\\\Users\\\\7CIN\\\\Desktop\\\\Winkget-Express-Interns-Work\\\\backend\\\\WinkgetExpress\\\\controllers\\\\captain.dashboard.controller.js\")"
+      "Bash(node --check \"c:\\\\Users\\\\7CIN\\\\Desktop\\\\Winkget-Express-Interns-Work\\\\backend\\\\WinkgetExpress\\\\controllers\\\\captain.dashboard.controller.js\")",
+      "Bash(git commit -m ' *)"
     ]
   }
 }

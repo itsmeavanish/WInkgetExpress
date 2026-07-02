@@ -115,7 +115,7 @@ router.get('/all-trips', async (req, res) => {
 
     // Query params for pagination & filters
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
-    const limit = Math.min(100, parseInt(req.query.limit, 10) || 50); // safe defaults
+    const limit = Math.min(1000, parseInt(req.query.limit, 10) || 50); // safe defaults
     const skip = (page - 1) * limit;
 
     const statusFilter = req.query.status ? { status: req.query.status } : {};

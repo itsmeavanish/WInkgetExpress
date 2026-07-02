@@ -26,12 +26,7 @@ const mapHtml = `
       padding: 0;
       background-color: #f8f9fa;
     }
-    .dark-mode #map {
-      filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(1.1) saturate(0.3);
-    }
-    .dark-mode .leaflet-marker-icon {
-      filter: invert(1) hue-rotate(180deg) brightness(1.1);
-    }
+    /* Native dark mode map tiles used instead of CSS filter */
     .captain-marker {
       position: relative;
       display: flex;
@@ -138,6 +133,8 @@ const mapHtml = `
     }, 1200);
 
     var map = null;
+    var tileLayer = null;
+    var currentTheme = null;
     var currentMarker = null;
     var pickupMarker = null;
     var dropMarker = null;
@@ -155,8 +152,11 @@ const mapHtml = `
         attributionControl: false
       }).setView([19.0760, 72.8777], 14);
 
-      // Carto Voyager - clean, modern map style similar to Rapido/Uber
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+      var initialIsDark = pendingUpdate ? pendingUpdate.isDark : false;
+      currentTheme = initialIsDark ? 'dark' : 'light';
+      var tileUrl = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+
+      tileLayer = L.tileLayer(tileUrl, {
         maxZoom: 19,
         subdomains: 'abcd'
       }).addTo(map);
@@ -196,6 +196,13 @@ const mapHtml = `
       if (typeof L === 'undefined' || !map) {
         pendingUpdate = { lat: lat, lng: lng, pLat: pLat, pLng: pLng, dLat: dLat, dLng: dLng, vehicle: vehicle, isDark: isDark };
         return;
+      }
+
+      var newTheme = isDark ? 'dark' : 'light';
+      if (currentTheme !== newTheme && tileLayer) {
+        currentTheme = newTheme;
+        var newTileUrl = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+        tileLayer.setUrl(newTileUrl);
       }
 
       if (isDark) {
@@ -263,13 +270,15 @@ const mapHtml = `
       // Curved route line (Rapido-style)
       if (pLat && pLng && dLat && dLng && pLat !== 0 && pLng !== 0 && dLat !== 0 && dLng !== 0 && (pLat !== dLat || pLng !== dLng)) {
         var curvedPoints = getCurvedPoints([pLat, pLng], [dLat, dLng], 30);
+        var routeColor = isDark ? '#60A5FA' : '#000000';
         if (routeLine) {
           routeLine.setLatLngs(curvedPoints);
+          routeLine.setStyle({ color: routeColor });
         } else {
           routeLine = L.polyline(curvedPoints, {
-            color: '#000000',
+            color: routeColor,
             weight: 3,
-            opacity: 0.7,
+            opacity: 0.8,
             lineCap: 'round',
             lineJoin: 'round'
           }).addTo(map);

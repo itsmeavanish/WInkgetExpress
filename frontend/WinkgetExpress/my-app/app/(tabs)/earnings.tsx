@@ -9,6 +9,7 @@ import {
   TouchableOpacity,
   RefreshControl,
   Image,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -105,43 +106,34 @@ export default function EarningsScreen() {
   });
   const [walletBalance, setWalletBalance] = useState(0);
   const [transfersLeft, setTransfersLeft] = useState(3);
+  const [tripCounts, setTripCounts] = useState({ today: 0, week: 0, month: 0, year: 0, total: 0 });
 
   const [trips, setTrips] = useState<Trip[]>([]);
   const [filterPeriod, setFilterPeriod] = useState<Period>('week');
 
   // --- Accurate Date Range Helper --- //
   const getStartDate = (period: Period): Date => {
-    const now = new Date();
-    const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
-    const start = new Date(local);
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
 
     switch (period) {
       case 'today':
-        start.setHours(0, 0, 0, 0);
         break;
-
       case 'week': {
         const day = start.getDay();
         const diff = start.getDate() - day + (day === 0 ? -6 : 1);
         start.setDate(diff);
-        start.setHours(0, 0, 0, 0);
         break;
       }
-
       case 'month':
         start.setDate(1);
-        start.setHours(0, 0, 0, 0);
         break;
-
       case 'year':
         start.setMonth(0, 1);
-        start.setHours(0, 0, 0, 0);
         break;
-
       case 'total':
-        return new Date(0);
+        return new Date(0); // Epoch
     }
-
     return start;
   };
 
@@ -179,6 +171,13 @@ export default function EarningsScreen() {
           calculatedEarnings.total = Number(earningsData.total || 0);
           calculatedEarnings.year = calculatedEarnings.total;
           backendEarningsValid = calculatedEarnings.total > 0;
+          setTripCounts({
+            today: Number(earningsData.tripsToday || 0),
+            week: Number(earningsData.tripsWeek || 0),
+            month: Number(earningsData.tripsMonth || 0),
+            year: Number(earningsData.tripsTotal || 0),
+            total: Number(earningsData.tripsTotal || 0),
+          });
         }
       }
 
@@ -225,10 +224,13 @@ export default function EarningsScreen() {
 
           const completedTrips = normalizedTrips.filter(
             (trip: any) =>
-              trip.status === 'delivered' || 
+              trip.status === 'delivered' ||
               trip.status === 'COMPLETED' ||
               trip.status === 'completed'
           );
+
+          const counts = { today: 0, week: 0, month: 0, year: 0, total: 0 };
+          counts.total = completedTrips.length;
 
           for (const trip of completedTrips) {
             try {
@@ -240,12 +242,16 @@ export default function EarningsScreen() {
 
               if (localTripDate >= startOfYear) {
                 calculatedEarnings.year += fare;
+                counts.year++;
                 if (localTripDate >= startOfMonth) {
                   calculatedEarnings.month += fare;
+                  counts.month++;
                   if (localTripDate >= startOfWeek) {
                     calculatedEarnings.week += fare;
+                    counts.week++;
                     if (localTripDate >= startOfToday) {
                       calculatedEarnings.today += fare;
+                      counts.today++;
                     }
                   }
                 }
@@ -254,6 +260,7 @@ export default function EarningsScreen() {
               // Skip malformed trips
             }
           }
+          setTripCounts(counts);
         }
 
         setEarnings(calculatedEarnings);
@@ -564,13 +571,6 @@ export default function EarningsScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.topBar}>
-        <View style={styles.topBarLeft}>
-          <Text style={styles.topBarTitle}>Earnings</Text>
-          <Text style={styles.topBarSubtitle}>Insights & payouts</Text>
-        </View>
-      </View>
-
       <ScrollView
         style={styles.scrollContent}
         onScroll={handleScroll}
@@ -584,13 +584,26 @@ export default function EarningsScreen() {
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
         >
-          <Svg viewBox="0 0 300 100" style={styles.cardBgGraphic}>
-            <Path d="M 0 70 Q 60 20 120 50 T 300 30" stroke="#458FFF" strokeWidth="2" fill="none" opacity="0.2" />
-          </Svg>
-          <Text style={styles.totalEarningsLabel}>Total earnings · {filterPeriod}</Text>
-          <Text style={styles.totalEarningsVal}>₹{Math.round(earnings[filterPeriod]).toLocaleString('en-IN')}</Text>
-          <View style={styles.totalEarningsStats}>
-            <Text style={styles.tripsCountText}>{filteredTrips.length} completed trips</Text>
+          <Text style={styles.headerTitle}>Earnings</Text>
+          <Text style={styles.headerSubtitle}>Overview for {filterPeriod}</Text>
+
+          <View style={styles.statsGrid}>
+            <View style={styles.statBox}>
+              <Text style={styles.statVal}>₹{Math.round(earnings[filterPeriod] || 0).toLocaleString('en-IN')}</Text>
+              <Text style={styles.statLabel}>Total Payout</Text>
+            </View>
+            <View style={styles.statBox}>
+              <Text style={styles.statVal}>{tripCounts[filterPeriod] || filteredTrips.length || 0}</Text>
+              <Text style={styles.statLabel}>Trips</Text>
+            </View>
+            <View style={styles.statBox}>
+              <Text style={styles.statVal}>
+                ₹{((tripCounts[filterPeriod] || filteredTrips.length || 0) > 0) 
+                    ? Math.round((earnings[filterPeriod] || 0) / (tripCounts[filterPeriod] || filteredTrips.length)).toLocaleString('en-IN') 
+                    : 0}
+              </Text>
+              <Text style={styles.statLabel}>Avg / Trip</Text>
+            </View>
           </View>
         </LinearGradient>
 
@@ -613,7 +626,18 @@ export default function EarningsScreen() {
         <View style={styles.chartSection}>
           <View style={styles.chartHeader}>
             <Text style={styles.chartTitle}>{periodLabel} Earnings</Text>
-            <Text style={styles.chartSubtitle}>Avg ₹{Math.round(displayedEarning / chartData.length).toLocaleString('en-IN')}/{filterPeriod === 'today' ? 'hour' : 'day'}</Text>
+            <Text style={styles.chartSubtitle}>
+              Avg ₹{Math.round(
+                displayedEarning / 
+                (filterPeriod === 'today' ? 24 : 
+                 filterPeriod === 'week' ? 7 : 
+                 filterPeriod === 'month' ? 4 : 
+                 filterPeriod === 'year' ? 12 : 6)
+              ).toLocaleString('en-IN')}/
+              {filterPeriod === 'today' ? 'hour' : 
+               filterPeriod === 'week' ? 'day' : 
+               filterPeriod === 'month' ? 'week' : 'month'}
+            </Text>
           </View>
           <View style={styles.chartPlaceholder}>
             <View style={styles.barContainer}>
@@ -625,7 +649,7 @@ export default function EarningsScreen() {
                     { 
                       height: `${Math.max(12, data.percent)}%`,
                       width: `${70 / chartData.length}%`,
-                      backgroundColor: '#0F62FE',
+                      backgroundColor: isDark ? '#60A5FA' : '#0F62FE',
                       borderTopLeftRadius: 6,
                       borderTopRightRadius: 6,
                     }
@@ -644,19 +668,19 @@ export default function EarningsScreen() {
           <Text style={styles.breakdownTitle}>Breakdown</Text>
           <View style={styles.breakdownGrid}>
             <View style={styles.breakdownCard}>
-              <Feather name="briefcase" size={16} color="#0F62FE" />
+              <Feather name="briefcase" size={16} color={isDark ? '#60A5FA' : '#0F62FE'} />
               <Text style={styles.breakdownLabel}>Your earnings (70%)</Text>
               <Text style={styles.breakdownVal}>₹{Math.round(displayedEarning).toLocaleString('en-IN')}</Text>
             </View>
             <View style={styles.breakdownCard}>
               <Feather name="truck" size={16} color="#64748B" />
               <Text style={styles.breakdownLabel}>Trips completed</Text>
-              <Text style={styles.breakdownVal}>{filteredTrips.length}</Text>
+              <Text style={styles.breakdownVal}>{tripCounts[filterPeriod] || filteredTrips.length}</Text>
             </View>
           </View>
 
           <LinearGradient
-            colors={['#0F62FE', '#002D9C']}
+            colors={isDark ? ['#3B82F6', '#1E3A8A'] : ['#0F62FE', '#002D9C']}
             style={styles.netIncomeCard}
             start={{x:0, y:0}}
             end={{x:1, y:1}}
@@ -939,7 +963,7 @@ const getStyles = (theme: "light" | "dark") => {
     alignSelf: 'center',
     fontSize: 8,
     fontWeight: '700',
-    color: '#0F62FE',
+    color: isDark ? '#60A5FA' : '#0F62FE',
     textAlign: 'center',
     width: '200%',
   },
@@ -952,7 +976,7 @@ const getStyles = (theme: "light" | "dark") => {
   },
   barFillBlue: {
     width: '100%',
-    backgroundColor: '#0F62FE',
+    backgroundColor: isDark ? '#60A5FA' : '#0F62FE',
     borderRadius: 6,
   },
   xAxisLabel: {
@@ -1004,7 +1028,7 @@ const getStyles = (theme: "light" | "dark") => {
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: '#0F62FE',
+    backgroundColor: isDark ? '#60A5FA' : '#0F62FE',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -1024,7 +1048,7 @@ const getStyles = (theme: "light" | "dark") => {
   viewAllLink: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#0F62FE',
+    color: isDark ? '#60A5FA' : '#0F62FE',
   },
   tripsListContainer: {
     marginHorizontal: 16,
@@ -1117,8 +1141,8 @@ const getStyles = (theme: "light" | "dark") => {
   topBarLeft: { flex: 1 },
   topBar: {
     paddingHorizontal: 20,
-    paddingTop: 60,
-    paddingBottom: 20,
+    paddingTop: 44,
+    paddingBottom: 16,
     backgroundColor: isDark ? '#080E1B' : '#002D9C',
   },
   topBarTitle: {
@@ -1136,16 +1160,46 @@ const getStyles = (theme: "light" | "dark") => {
     backgroundColor: bg,
   },
   totalEarningsCard: {
-    margin: 20,
-    padding: 20,
-    borderRadius: 24,
+    paddingTop: Platform.OS === "ios" ? 64 : 48,
+    paddingBottom: 28,
+    paddingHorizontal: 20,
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
     position: 'relative',
     overflow: 'hidden',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.15,
-    shadowRadius: 20,
-    elevation: 8,
+  },
+  headerTitle: {
+    fontSize: 28,
+    fontWeight: "800",
+    color: "#FFFFFF",
+  },
+  headerSubtitle: {
+    fontSize: 14,
+    color: "rgba(255, 255, 255, 0.8)",
+    marginTop: 4,
+    marginBottom: 20,
+    textTransform: 'capitalize',
+  },
+  statsGrid: {
+    flexDirection: "row",
+    backgroundColor: "rgba(255, 255, 255, 0.1)",
+    borderRadius: 20,
+    padding: 16,
+    gap: 12,
+  },
+  statBox: {
+    flex: 1,
+    alignItems: "center",
+  },
+  statVal: {
+    fontSize: 20,
+    fontWeight: "800",
+    color: "#FFFFFF",
+  },
+  statLabel: {
+    fontSize: 11,
+    color: "rgba(255, 255, 255, 0.8)",
+    marginTop: 4,
   },
   cardBgGraphic: {
     position: 'absolute',
@@ -1192,6 +1246,7 @@ const getStyles = (theme: "light" | "dark") => {
     borderRadius: 30,
     padding: 4,
     marginHorizontal: 20,
+    marginTop: 24,
     marginBottom: 20,
   },
   tabBtn: {
@@ -1254,7 +1309,7 @@ const getStyles = (theme: "light" | "dark") => {
   },
   bar: {
     width: '10%',
-    backgroundColor: '#2563EB',
+    backgroundColor: isDark ? '#60A5FA' : '#2563EB',
     borderTopLeftRadius: 4,
     borderTopRightRadius: 4,
     position: 'relative',

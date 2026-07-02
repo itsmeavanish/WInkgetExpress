@@ -3,20 +3,23 @@ import { StyleSheet, View, TouchableOpacity } from "react-native";
 import { Link } from "expo-router";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
+import { useAppTheme } from "@/context/ThemeContext";
 
 export default function CaptainModal() {
+  const { isDark } = useAppTheme();
+
   return (
     <ThemedView style={styles.container}>
-      <View style={styles.card}>
+      <View style={[styles.card, { backgroundColor: isDark ? '#1F2937' : '#FFFFFF' }]}>
         <ThemedText type="title" style={styles.title}>
           Captain Portal 🚀
         </ThemedText>
-        <ThemedText style={styles.message}>
+        <ThemedText style={[styles.message, { color: isDark ? '#D1D5DB' : '#555555' }]}>
           Welcome to your control center. From here you can quickly access any part of your dashboard.
         </ThemedText>
 
         <Link href="/(tabs)/home" asChild>
-          <TouchableOpacity style={styles.button}>
+          <TouchableOpacity style={[styles.button, { backgroundColor: isDark ? '#2563EB' : '#7F56D9' }]}>
             <ThemedText type="link" style={styles.buttonText}>
               Go to Home
             </ThemedText>

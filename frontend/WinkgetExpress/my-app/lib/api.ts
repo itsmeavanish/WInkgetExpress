@@ -7,7 +7,7 @@ import { API_CONFIG } from '../config/api';
 
 const API_BASE = (process.env.EXPO_PUBLIC_API_BASE && process.env.EXPO_PUBLIC_API_BASE.trim()) || process.env.EXPO_PUBLIC_API_BASE || API_CONFIG.BASE_URL;
 
-// // console.log('XXXX---API_BASE---XXXX', API_BASE);
+console.log('XXXX---API_BASE---XXXX', API_BASE);
 
 // Create ONE main axios instance for the captain API
 export const captainApi = axios.create({
@@ -39,7 +39,7 @@ captainApi.interceptors.request.use(
       if (config.headers.Authorization) {
         return config;
       }
-      
+
       // If not, try to get token from SecureStore (as a fallback)
       const token = await SecureStore.getItemAsync('captainToken');
       if (token) {
@@ -64,7 +64,7 @@ captainApi.interceptors.response.use(
       await SecureStore.deleteItemAsync('captainToken');
       await SecureStore.deleteItemAsync('captainProfile');
       // Also clear the default header in the running app instance
-      clearCaptainApiToken(); 
+      clearCaptainApiToken();
       // You might want to emit an event here to trigger navigation
       // console.error('Auth Error (401): Token is invalid or expired. User logged out.');
     }
@@ -84,11 +84,11 @@ export const captainTripApi = {
   getNearbyTrips: (params: any) => captainApi.get('/trips/nearby-trips', { params }),
   acceptTrip: (tripId: string, tripType: string = 'transport') => captainApi.post(`/trips/${tripType}/${tripId}/accept`),
   reachedPickup: (tripId: string, tripType: string = 'transport') => captainApi.post(`/trips/${tripType}/${tripId}/reached-pickup`),
-  
+
   // --- RENAMED ---
   // Renamed from 'verifyOtp' to 'startTrip' to match the call in home.tsx
   verifyOtp: (tripId: string, tripType: string, data: any) => captainApi.post(`/trips/${tripType}/${tripId}/verify-otp`, data),
-  
+
   reachedDestination: (tripId: string, tripType: string = 'transport') => captainApi.post(`/trips/${tripType}/${tripId}/reached-destination`),
   resendOtp: (tripId: string, tripType: string, data: any) => captainApi.post(`/trips/${tripType}/${tripId}/resend-otp`, data),
   getEarnings: () => captainApi.get('/earnings'),
@@ -103,7 +103,7 @@ export const captainTripApi = {
 
   // --- FIXED ---
   // Changed from 'captainApi1' to 'captainApi'
-  getAllTrips: () => captainApi.get('/trips/all-trips')
+  getAllTrips: () => captainApi.get('/trips/all-trips?limit=1000')
 };
 
 // Helper to upload a document

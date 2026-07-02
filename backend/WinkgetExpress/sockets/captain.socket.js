@@ -39,6 +39,12 @@ function initCaptainSockets(io) {
       socket.join(`vehicle_${captain.vehicleType}`);
       console.log(`Captain ${captainId} joined vehicle room: vehicle_${captain.vehicleType}`);
     }
+    
+    // Join vehicle subtype room
+    if (captain && captain.vehicleSubType) {
+      socket.join(`vehicle_subtype_${captain.vehicleSubType}`);
+      console.log(`Captain ${captainId} joined vehicle subtype room: vehicle_subtype_${captain.vehicleSubType}`);
+    }
 
     // Join available captains room
     socket.join('available_captains');

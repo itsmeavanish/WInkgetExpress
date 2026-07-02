@@ -8,9 +8,9 @@ const { getProfileCache, setProfileCache, clearCaptainCache } = require('../util
 const signupCaptain = async (req, res) => {
   try {
     console.log('Signup request received:', req.body);
-    const { fullName, phone, password, vehicleType, vehicleSubType, servicesOffered, city } = req.body;
+    const { fullName, phone, password, vehicleType, vehicleSubType, servicesOffered, city, licenseNumber, vehicleNumber } = req.body;
     // Validate required fields
-    if (!fullName || !phone || !password || !vehicleType || !servicesOffered || !city) {
+    if (!fullName || !phone || !password || !vehicleType || !servicesOffered || !city || !licenseNumber || !vehicleNumber) {
       return res.status(400).json({ message: 'All required fields must be provided' });
     }
 
@@ -33,8 +33,6 @@ const signupCaptain = async (req, res) => {
 
     // Generate unique email from phone to avoid null email conflicts
     const email = `captain_${phone}@winkget.com`;
-    const licenseNumber = `LIC${phone}`;
-    const vehicleNumber = `VH${phone}`;
 
     // Create captain
     const captain = new Captain({
