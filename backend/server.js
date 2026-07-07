@@ -205,6 +205,14 @@ io.on("connection", (socket) => {
   socket.on("disconnect", () => {});
 });
 
-http.listen(PORT, '0.0.0.0', () =>
-  console.log(`Server running on port ${PORT}`)
-);
+http.listen(PORT, '0.0.0.0', async () => {
+  console.log(`Server running on port ${PORT}`);
+  // One-time migration: approve all existing captains that were created before auto-approval
+  try {
+    const { Captain } = require('./WinkgetExpress/models/Captain.model');
+    const result = await Captain.updateMany({ isApproved: false }, { isApproved: true });
+    if (result.modifiedCount > 0) {
+      console.log(`[Migration] Approved ${result.modifiedCount} captain(s)`);
+    }
+  } catch (e) {}
+});

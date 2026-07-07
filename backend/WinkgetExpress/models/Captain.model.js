@@ -122,7 +122,7 @@ const captainSchema = new Schema({
   },
   isApproved: {
     type: Boolean,
-    default: false,
+    default: true,
   },
   // Document URLs
   drivingLicenseUrl: { type: String, default: null },

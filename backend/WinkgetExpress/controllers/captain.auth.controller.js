@@ -52,6 +52,7 @@ const signupCaptain = async (req, res) => {
       vehicleType,
       vehicleSubType,
       servicesOffered,
+      isApproved: true,
       location: {
         type: 'Point',
         coordinates: [0, 0] // Default location, will be updated when captain goes online
