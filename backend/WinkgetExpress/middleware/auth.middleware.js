@@ -9,19 +9,22 @@ if (!process.env.JWT_SECRET) {
 const protectCaptain = async (req, res, next) => {
   try {
     const token = req.headers.authorization?.replace('Bearer ', '');
-    
+
     if (!token) {
       return res.status(401).json({ message: 'No token provided' });
     }
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    
-    if (decoded.role !== 'captain') {
-      return res.status(401).json({ message: 'Invalid token role' });
+
+    // Support both new tokens (captainId + role) and legacy tokens (id)
+    const captainId = decoded.captainId || decoded.id;
+
+    if (!captainId) {
+      return res.status(401).json({ message: 'Invalid token payload' });
     }
 
-    const captain = await Captain.findById(decoded.captainId);
-    
+    const captain = await Captain.findById(captainId);
+
     if (!captain) {
       return res.status(401).json({ message: 'Captain not found' });
     }

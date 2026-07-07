@@ -39,10 +39,12 @@ function initCaptainSockets(io) {
       const token = socket.handshake.auth?.token;
       if (!token) return next(new Error('No token provided'));
 
-      const decoded = jwt.verify(token, process.env.JWT_SECRET || 'fallback-secret');
-      if (decoded.role !== 'captain') return next(new Error('Invalid token role'));
+      const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      // Support both new tokens (captainId + role) and legacy tokens (id)
+      const captainId = decoded.captainId || decoded.id;
+      if (!captainId) return next(new Error('Invalid token payload'));
 
-      const captain = await Captain.findById(decoded.captainId);
+      const captain = await Captain.findById(captainId);
       if (!captain) return next(new Error('Captain not found'));
 
       socket.data.captainId = captain._id.toString();

@@ -9,7 +9,7 @@ import { getSocket } from './socket';
 const BACKGROUND_LOCATION_TASK = 'captain-background-location';
 
 // Define the background task
-TaskManager.defineTask(BACKGROUND_LOCATION_TASK, ({ data, error }: { data: any; error: any }) => {
+TaskManager.defineTask(BACKGROUND_LOCATION_TASK, async ({ data, error }: { data: any; error: any }) => {
   if (error) {
     console.error('Background location error:', error);
     return;
