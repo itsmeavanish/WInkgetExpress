@@ -81,15 +81,17 @@ captainApi.interceptors.response.use(
     if (error.response?.status === 401 && !error.config._retry) {
       error.config._retry = true;
 
-      // Attempt token refresh
-      const refreshToken = await getToken('refreshToken');
-      if (refreshToken) {
+      // Attempt token refresh using the current (expired) token
+      const currentToken = await getToken('captainToken');
+      if (currentToken) {
         try {
-          const { data } = await axios.post(`${API_BASE}/api/v1/captain/auth/refresh-token`, { refreshToken });
-          await saveToken(data.token);
-          setCaptainApiToken(data.token);
-          error.config.headers.Authorization = `Bearer ${data.token}`;
-          return captainApi(error.config);
+          const { data } = await axios.post(`${API_BASE}/api/v1/captain/auth/refresh-token`, { token: currentToken });
+          if (data.token) {
+            await saveToken(data.token);
+            setCaptainApiToken(data.token);
+            error.config.headers.Authorization = `Bearer ${data.token}`;
+            return captainApi(error.config);
+          }
         } catch (refreshError) {
           // Refresh failed, fall through to logout
         }

@@ -41,10 +41,11 @@ const acceptTrip = async (req, res) => {
     const Model = getModelByType(type);
 
     // Check captain is approved and active before allowing trip acceptance
-    if (!captain.isApproved) {
+    // Note: treat undefined/null as true for backward compatibility with old captain records
+    if (captain.isApproved === false) {
       return res.status(403).json({ success: false, message: 'Captain not approved' });
     }
-    if (!captain.isActive) {
+    if (captain.isActive === false) {
       return res.status(403).json({ success: false, message: 'Captain is offline' });
     }
 

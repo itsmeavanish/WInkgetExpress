@@ -147,7 +147,6 @@ app.use(
 
 app.use(
   "/api/v1/captain/auth",
-  otpLimiter,
   require("./WinkgetExpress/routes/captain.auth.routes")
 );
 app.use(

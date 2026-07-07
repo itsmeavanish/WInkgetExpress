@@ -36,24 +36,33 @@ export function NetworkProvider({ children }: NetworkProviderProps) {
         window.removeEventListener('offline', handleOffline);
       };
     } else {
-      // For native platforms, use a periodic connectivity check
-      // This avoids requiring @react-native-community/netinfo as a dependency
+      // For native platforms, assume connected by default
+      // Only mark offline after multiple consecutive failures to the actual API
+      let consecutiveFailures = 0;
+      const MAX_FAILURES = 3;
+
       const checkConnectivity = async () => {
         try {
           const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 5000);
-          await fetch('https://clients3.google.com/generate_204', {
-            method: 'HEAD',
+          const timeoutId = setTimeout(() => controller.abort(), 8000);
+          const apiBase = process.env.EXPO_PUBLIC_API_BASE || '';
+          await fetch(`${apiBase}/health`, {
+            method: 'GET',
             signal: controller.signal,
           });
           clearTimeout(timeoutId);
+          consecutiveFailures = 0;
           setIsConnected(true);
         } catch {
-          setIsConnected(false);
+          consecutiveFailures++;
+          // Only mark offline after 3 consecutive failures (45 seconds)
+          if (consecutiveFailures >= MAX_FAILURES) {
+            setIsConnected(false);
+          }
         }
       };
 
-      checkConnectivity();
+      // Don't check immediately on mount — assume connected
       intervalRef.current = setInterval(checkConnectivity, 15000);
 
       return () => {
