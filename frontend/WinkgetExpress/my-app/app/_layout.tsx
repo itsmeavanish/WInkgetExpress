@@ -9,6 +9,9 @@ import { DefaultTheme, ThemeProvider as NavigationThemeProvider } from "@react-n
 import { Colors } from "@/constants/colors";
 import { setCaptainApiToken } from "@/lib/api";
 import { ThemeProvider as AppThemeProvider, useAppTheme } from "@/context/ThemeContext";
+import { InAppNotificationProvider } from "@/components/InAppNotification";
+import ErrorBoundary from "@/components/ErrorBoundary";
+import { NetworkProvider } from "@/components/NetworkProvider";
 
 function LoadingScreen() {
   return (
@@ -70,15 +73,21 @@ function CaptainNavigationHandler() {
 export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <AppThemeProvider>
-        <AuthProvider>
-          <NavbarProvider>
-            <NavigationThemeProvider value={DefaultTheme}>
-              <CaptainNavigationHandler />
-            </NavigationThemeProvider>
-          </NavbarProvider>
-        </AuthProvider>
-      </AppThemeProvider>
+      <ErrorBoundary>
+        <NetworkProvider>
+          <InAppNotificationProvider>
+            <AppThemeProvider>
+              <AuthProvider>
+                <NavbarProvider>
+                  <NavigationThemeProvider value={DefaultTheme}>
+                    <CaptainNavigationHandler />
+                  </NavigationThemeProvider>
+                </NavbarProvider>
+              </AuthProvider>
+            </AppThemeProvider>
+          </InAppNotificationProvider>
+        </NetworkProvider>
+      </ErrorBoundary>
     </GestureHandlerRootView>
   );
 }

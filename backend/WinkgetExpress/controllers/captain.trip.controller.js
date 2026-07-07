@@ -8,6 +8,20 @@ const { getIO } = require('../utils/socket');
 const { clearCaptainCache } = require('../utils/redis');
 /*corrected*/
 
+// Platform commission configuration
+const PLATFORM_COMMISSION = 0.30;
+const CAPTAIN_SHARE = 1 - PLATFORM_COMMISSION;
+
+// Coordinate validation helper
+function validateCoordinates(lat, lng) {
+  lat = parseFloat(lat);
+  lng = parseFloat(lng);
+  if (isNaN(lat) || isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+    return null;
+  }
+  return { lat, lng };
+}
+
 const getModelByType = (type) => {
   switch (type) {
     case 'transport': return Transport;
@@ -26,6 +40,14 @@ const acceptTrip = async (req, res) => {
     const captain = req.captain;
     const Model = getModelByType(type);
 
+    // Check captain is approved and active before allowing trip acceptance
+    if (!captain.isApproved) {
+      return res.status(403).json({ success: false, message: 'Captain not approved' });
+    }
+    if (!captain.isActive) {
+      return res.status(403).json({ success: false, message: 'Captain is offline' });
+    }
+
     // ✅ Only allow accepting unclaimed trips
     const trip = await Model.findOneAndUpdate(
       { _id: id, status: "pending", captainRef: null },
@@ -40,9 +62,9 @@ const acceptTrip = async (req, res) => {
       });
     }
 
-    // ✅ Generate simple dummy OTPs
-    const pickupOtp = "1234";
-    const dropOtp = "5678";
+    // ✅ Generate random 4-digit OTPs
+    const pickupOtp = String(Math.floor(1000 + Math.random() * 9000));
+    const dropOtp = String(Math.floor(1000 + Math.random() * 9000));
 
     // ✅ Update the trip's existing otp field and set boolean acceptance flags
     const booleanFlags = type === 'transport'
@@ -157,10 +179,18 @@ const verifyTripOtp = async (req, res) => {
     const trip = await Model.findOne({ _id: id, captainRef: captain._id });
     if (!trip) return res.status(404).json({ success: false, message: 'Trip not found' });
 
-    // ✅ Temporarily skip actual OTP validation for testing
+    // Validate OTP against stored value
+    const storedOtp = trip.otp && trip.otp.code ? trip.otp.code : trip.pickupOtp;
+    if (storedOtp && otp !== storedOtp) {
+      return res.status(400).json({ success: false, message: 'Invalid OTP' });
+    }
+
     // Use correct transit status: 'in_progress' for transport, 'in_transit' for parcel/packers
     const transitStatus = type === 'transport' ? 'in_progress' : 'in_transit';
-    const updatedTrip = await Model.findByIdAndUpdate(id, { status: transitStatus }, { new: true });
+    const updatedTrip = await Model.findByIdAndUpdate(id, {
+      status: transitStatus,
+      'otp.verified': true
+    }, { new: true });
 
     // Notify user via sockets
     const io = getIO();
@@ -172,7 +202,7 @@ const verifyTripOtp = async (req, res) => {
     res.json({
       success: true,
       message: 'Pickup OTP verified successfully. Trip started.',
-      status: 'in_transit'
+      status: transitStatus
     });
   } catch (error) {
     console.error('verifyTripOtp error:', error);
@@ -197,9 +227,18 @@ const reachedDestination = async (req, res) => {
     // Use correct completion status: 'completed' for transport, 'delivered' for parcel/packers
     const completionStatus = type === 'transport' ? 'completed' : 'delivered';
     const activeStatus = type === 'transport' ? 'in_progress' : 'in_transit';
+
+    // Build update object
+    const updateObj = { status: completionStatus };
+
+    // Handle early end reason from frontend
+    if (req.body && req.body.earlyEndReason) {
+      updateObj.earlyEndReason = req.body.earlyEndReason;
+    }
+
     const trip = await Model.findOneAndUpdate(
       { _id: id, captainRef: captain._id, status: { $in: [activeStatus, 'accepted'] } },
-      { status: completionStatus },
+      updateObj,
       { new: true }
     );
 
@@ -209,13 +248,19 @@ const reachedDestination = async (req, res) => {
     }
 
     const fare = Number(trip.fareEstimate || 0);
-    const earnings = Math.round(fare * 0.7);
+    const earnings = Math.round(fare * CAPTAIN_SHARE);
 
     await Captain.findByIdAndUpdate(captain._id, {
       $inc: { activeTrips: -1, todayTrips: 1, todayEarnings: earnings }
     });
 
-    console.log(`[DEBUG] Trip ${id} marked as delivered`);
+    // Ensure activeTrips doesn't go negative
+    await Captain.updateOne(
+      { _id: captain._id, activeTrips: { $lt: 0 } },
+      { $set: { activeTrips: 0 } }
+    );
+
+    console.log(`[DEBUG] Trip ${id} marked as ${completionStatus}`);
 
     // Notify user via sockets immediately
     const io = getIO();
@@ -253,8 +298,13 @@ const listNearbyTrips = async (req, res) => {
       return res.status(400).json({ message: 'Latitude and longitude are required' });
     }
 
-    const latitude = parseFloat(lat);
-    const longitude = parseFloat(lng);
+    const coords = validateCoordinates(lat, lng);
+    if (!coords) {
+      return res.status(400).json({ success: false, message: 'Invalid coordinates. Latitude must be between -90 and 90, longitude between -180 and 180.' });
+    }
+
+    const latitude = coords.lat;
+    const longitude = coords.lng;
     const radiusKm = parseFloat(radius);
 
     console.log(`[CaptainTrips] Searching for trips near captain ${captain._id} at (${latitude}, ${longitude}) within ${radiusKm}km`);
@@ -854,13 +904,16 @@ const resendOtp = async (req, res) => {
     const updateField = phase === 'pickup' ? 'otpPickupHash' : 'otpDropHash';
     await Model.findByIdAndUpdate(id, { [updateField]: newOtpHash });
 
-    console.log(`[CaptainTrips] OTP resent for ${type} trip ${id}, phase: ${phase}`);
+    // Only log OTP in development for debugging
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(`[CaptainTrips] OTP resent for ${type} trip ${id}, phase: ${phase}, otp: ${newOtp}`);
+    } else {
+      console.log(`[CaptainTrips] OTP resent for ${type} trip ${id}, phase: ${phase}`);
+    }
 
-    res.json({ 
+    res.json({
       success: true,
-      message: 'OTP resent successfully',
-      otp: newOtp,
-      phase: phase
+      message: 'OTP resent successfully'
     });
   } catch (error) {
     console.error('Resend OTP error:', error);

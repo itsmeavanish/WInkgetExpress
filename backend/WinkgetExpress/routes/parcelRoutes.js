@@ -27,7 +27,7 @@ router.post(
   authorize("admin"),
   adminCreateParcel
 );
-router.get("/", getAllIndiaParcel);
+router.get("/", auth, getAllIndiaParcel);
 router.get("/pending-truck", auth, getPendingParcelsForTruck);
 router.get("/history", auth, getParcelHistory);
 router.get("/:id", auth, getParcel);

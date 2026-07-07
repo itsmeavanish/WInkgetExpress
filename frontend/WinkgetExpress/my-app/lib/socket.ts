@@ -40,12 +40,11 @@ export const connectSocket = async (token?: string): Promise<Socket | null> => {
     
     socket = io(socketUrl, {
       auth: { token: authToken },
-      transports: ['websocket', 'polling'], // Fallback to polling if websocket fails
-      upgrade: true, // Allow transport upgrades
+      transports: ['websocket'], // WebSocket only - no polling to avoid JWT exposure in HTTP headers
       reconnection: true,
       reconnectionDelay: 1000,
-      reconnectionDelayMax: 5000,
-      reconnectionAttempts: 5,
+      reconnectionDelayMax: 10000,
+      reconnectionAttempts: 50,
       autoConnect: true,
     });
 

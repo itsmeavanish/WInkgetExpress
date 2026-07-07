@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View, ActivityIndicator, Platform } from 'react-native';
+import { StyleSheet, View, Text, ActivityIndicator, Platform } from 'react-native';
 import { WebView } from 'react-native-webview';
+import { useNetwork } from './NetworkProvider';
 
 interface MapProps {
   pickup?: { lat: number; lng: number } | null;
@@ -303,6 +304,7 @@ const mapHtml = `
 export default function Map({ pickup, drop, currentLocation, vehicleType = 'bike', theme = 'light', style }: MapProps) {
   const webViewRef = useRef<any>(null);
   const [isLoaded, setIsLoaded] = useState(false);
+  const { isConnected } = useNetwork();
 
   const triggerUpdate = () => {
     const lat = currentLocation?.lat || 0;
@@ -339,6 +341,15 @@ export default function Map({ pickup, drop, currentLocation, vehicleType = 'bike
       triggerUpdate();
     }
   }, [currentLocation?.lat, currentLocation?.lng, pickup?.lat, pickup?.lng, drop?.lat, drop?.lng, vehicleType, theme, isLoaded]);
+
+  if (!isConnected) {
+    return (
+      <View style={[styles.container, styles.offlinePlaceholder, style]}>
+        <Text style={styles.offlineIcon}>&#x1F5FA;</Text>
+        <Text style={styles.offlineText}>Map unavailable offline</Text>
+      </View>
+    );
+  }
 
   if (Platform.OS === 'web') {
     return (
@@ -412,5 +423,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: 'rgba(255,255,255,0.05)',
+  },
+  offlinePlaceholder: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#F3F4F6',
+  },
+  offlineIcon: {
+    fontSize: 48,
+    marginBottom: 12,
+  },
+  offlineText: {
+    fontSize: 14,
+    color: '#6B7280',
+    fontWeight: '500',
   },
 });

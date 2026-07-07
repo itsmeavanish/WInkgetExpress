@@ -4,7 +4,10 @@ const dotenv = require('dotenv');
 dotenv.config()
 
 async function connectDB() {
-	const uri = process.env.MONGO_URI || "mongodb+srv://avanishupadhyay633:2jqrvQmQwiOgLslp@cluster0.c80t1.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0"
+	if (!process.env.MONGO_URI) {
+		throw new Error('MONGO_URI environment variable is required');
+	}
+	const uri = process.env.MONGO_URI;
 	try {
 		await mongoose.connect(uri, { dbName: 'winkget' });
 		console.log('MongoDB connected');

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -99,17 +99,6 @@ export default function EarningsScreen() {
   const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  // Refresh data and show navbar when this screen is focused
-  useFocusEffect(
-    useCallback(() => {
-      setNavbarVisible(true);
-      // Refresh earnings data when screen gains focus
-      fetchDashboardData();
-      return () => {
-        setNavbarVisible(true);
-      };
-    }, [setNavbarVisible, fetchDashboardData])
-  );
   const [earnings, setEarnings] = useState({
     today: 0,
     week: 0,
@@ -166,9 +155,9 @@ export default function EarningsScreen() {
     }
   };
 
-  const fetchDashboardData = useCallback(async () => {
+  const fetchDashboardData = useCallback(async (showFullLoader = false) => {
     try {
-      setLoading(true);
+      if (showFullLoader) setLoading(true);
 
       // Fire all 3 requests in parallel for maximum speed
       const [balanceResult, earningsResult, tripsResult] = await Promise.allSettled([
@@ -322,14 +311,24 @@ export default function EarningsScreen() {
     }
   }, []);
 
-  useEffect(() => {
-    fetchDashboardData();
-  }, [fetchDashboardData]);
+  // Refresh data and show navbar when this screen is focused
+  const isFirstLoad = useRef(true);
+  useFocusEffect(
+    useCallback(() => {
+      setNavbarVisible(true);
+      // Show full loading spinner only on initial load, not on re-focus
+      fetchDashboardData(isFirstLoad.current);
+      isFirstLoad.current = false;
+      return () => {
+        setNavbarVisible(true);
+      };
+    }, [setNavbarVisible, fetchDashboardData])
+  );
 
-  const onRefresh = () => {
+  const onRefresh = useCallback(() => {
     setIsRefreshing(true);
-    fetchDashboardData();
-  };
+    fetchDashboardData(false);
+  }, [fetchDashboardData]);
 
   const filteredTrips = useMemo(() => {
     if (!trips?.length) return [];
@@ -355,7 +354,7 @@ export default function EarningsScreen() {
         new Date(b.updatedAt || b.createdAt).getTime() -
         new Date(a.updatedAt || a.createdAt).getTime()
     );
-  }, [trips, filterPeriod, getStartDate]);
+  }, [trips, filterPeriod]);
 
   const weeklyDailyEarnings = useMemo(() => {
     const daily = [0, 0, 0, 0, 0, 0, 0]; // Mon to Sun
@@ -598,7 +597,7 @@ export default function EarningsScreen() {
         style={styles.scrollContent}
         onScroll={handleScroll}
         scrollEventThrottle={16}
-        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={fetchDashboardData} />}
+        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} />}
       >
         {/* Total Earnings Card */}
         <LinearGradient

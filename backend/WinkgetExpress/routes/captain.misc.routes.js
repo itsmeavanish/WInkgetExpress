@@ -11,6 +11,7 @@ router.use(protectCaptain);
 router.get('/stats', getStats);
 router.get('/earnings', getEarnings);
 router.get('/transactions', getTransactions);
+router.get('/wallet/transactions', getTransactions);
 router.get('/wallet/balance', getWalletBalance);
 router.get('/profile', getProfile);
 router.put('/profile', updateProfile);

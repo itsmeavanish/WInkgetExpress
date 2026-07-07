@@ -1,5 +1,6 @@
 const express = require("express");
 const router = express.Router();
+const { authenticate, authorize } = require("../middleware/ExpressAdminMiddleware");
 const {
   getAgentById,
   getAgents,
@@ -10,7 +11,7 @@ const {
 router.get("/:id", getAgentById);
 router.get("/", getAgents);
 
-// Approve agent
-router.patch("/:id/approve", approveAgent);
+// Approve agent (admin-only)
+router.patch("/:id/approve", authenticate, authorize("superadmin"), approveAgent);
 
 module.exports = router;

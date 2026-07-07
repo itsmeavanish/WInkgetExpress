@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 
 const pointSchema = new mongoose.Schema(
   {
+    // TODO: Convert to GeoJSON { type: 'Point', coordinates: [lng, lat] } for $nearSphere queries
     lat: { type: Number, required: true },
     lng: { type: Number, required: true },
     address: { type: String, required: true, trim: true },
@@ -32,10 +33,14 @@ const packersMoveSchema = new mongoose.Schema(
     serviceName: { type: String, trim: true },
     status: { type: String, enum: ['pending', 'accepted', 'reached_pickup', 'in_transit', 'delivered', 'cancelled'], default: 'pending' },
     accepted: { type: Boolean, default: false },
-    captainRef: { type: mongoose.Schema.Types.ObjectId, ref: 'Agent', default: null },
+    captainRef: { type: mongoose.Schema.Types.ObjectId, ref: 'Captain', default: null },
   },
   { timestamps: { createdAt: true, updatedAt: true } }
 );
+
+packersMoveSchema.index({ status: 1, captainRef: 1, createdAt: -1 });
+packersMoveSchema.index({ captainRef: 1, status: 1, createdAt: -1 });
+packersMoveSchema.index({ userRef: 1, createdAt: -1 });
 
 module.exports = mongoose.model('PackersMove', packersMoveSchema);
 

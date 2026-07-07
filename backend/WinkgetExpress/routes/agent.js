@@ -67,9 +67,11 @@ router.get("/orders/nearby", auth, async (req, res) => {
     const longitude = parseFloat(lng);
     const range = parseFloat(rangeKm);
 
-    console.log(
-      `Fetching orders near ${latitude}, ${longitude} within ${range}km`
-    );
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(
+        `Fetching orders near ${latitude}, ${longitude} within ${range}km`
+      );
+    }
 
     // Get captain's vehicle type if not provided
     let captainVehicleType = vehicleType;
@@ -78,7 +80,9 @@ router.get("/orders/nearby", auth, async (req, res) => {
       captainVehicleType = captain?.vehicleType;
     }
 
-    console.log(`Captain vehicle type: ${captainVehicleType}`);
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(`Captain vehicle type: ${captainVehicleType}`);
+    }
 
     // Fetch pending orders from both models
     const [transportOrders, parcelOrders] = await Promise.all([
@@ -101,9 +105,11 @@ router.get("/orders/nearby", auth, async (req, res) => {
         : [],
     ]);
 
-    console.log(
-      `Found ${transportOrders.length} transport orders and ${parcelOrders.length} parcel orders`
-    );
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(
+        `Found ${transportOrders.length} transport orders and ${parcelOrders.length} parcel orders`
+      );
+    }
 
     // Combine and process all orders
     const allOrders = [
@@ -111,17 +117,19 @@ router.get("/orders/nearby", auth, async (req, res) => {
       ...parcelOrders.map((order) => ({ ...order, type: "parcel" })),
     ];
 
-    console.log(`Total orders before distance filtering: ${allOrders.length}`);
-    console.log(
-      "All orders:",
-      allOrders.map((o) => ({
-        id: o._id,
-        type: o.type,
-        pickup: o.pickup?.address,
-        vehicleType: o.vehicleType,
-        status: o.status,
-      }))
-    );
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(`Total orders before distance filtering: ${allOrders.length}`);
+      console.log(
+        "All orders:",
+        allOrders.map((o) => ({
+          id: o._id,
+          type: o.type,
+          pickup: o.pickup?.address,
+          vehicleType: o.vehicleType,
+          status: o.status,
+        }))
+      );
+    }
 
     // Filter nearby orders by distance
     const nearby = allOrders
@@ -138,16 +146,18 @@ router.get("/orders/nearby", auth, async (req, res) => {
       .filter((order) => order.distanceKm <= range)
       .sort((a, b) => a.distanceKm - b.distanceKm); // Sort nearest first
 
-    console.log(`Found ${nearby.length} orders within ${range}km range`);
-    console.log(
-      "Nearby orders:",
-      nearby.map((o) => ({
-        id: o._id,
-        type: o.type,
-        distance: o.distanceKm,
-        pickup: o.pickup.address,
-      }))
-    );
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(`Found ${nearby.length} orders within ${range}km range`);
+      console.log(
+        "Nearby orders:",
+        nearby.map((o) => ({
+          id: o._id,
+          type: o.type,
+          distance: o.distanceKm,
+          pickup: o.pickup.address,
+        }))
+      );
+    }
 
     return res.status(200).json({ orders: nearby });
   } catch (error) {
@@ -205,32 +215,26 @@ router.post("/orders/:id/accept", auth, async (req, res) => {
     const { id } = req.params;
     const captainId = req.user.id;
 
-    // Try to find in both models
-    let trip = await Transport.findById(id);
+    // Atomic accept: prevents race condition (TOCTOU) with findOneAndUpdate
+    let trip = await Transport.findOneAndUpdate(
+      { _id: id, status: 'pending', captainRef: null },
+      { status: 'accepted', captainRef: captainId, rideAccepted: true },
+      { new: true }
+    );
     let modelType = "transport";
 
     if (!trip) {
-      trip = await Parcel.findById(id);
+      trip = await Parcel.findOneAndUpdate(
+        { _id: id, status: 'pending', captainRef: null },
+        { status: 'accepted', captainRef: captainId, accepted: true },
+        { new: true }
+      );
       modelType = "parcel";
     }
 
     if (!trip) {
-      return res.status(404).json({ message: "Trip not found" });
+      return res.status(400).json({ success: false, message: 'Trip already taken or not found' });
     }
-
-    if (trip.status !== "pending") {
-      return res.status(400).json({ message: "Trip is no longer available" });
-    }
-
-    // Update trip status and assign captain
-    trip.captainRef = captainId;
-    if (modelType === "transport") {
-      trip.rideAccepted = true;
-    } else {
-      trip.accepted = true;
-    }
-    trip.status = "accepted";
-    await trip.save();
 
     // Invalidate captain cache
     await clearCaptainCache(String(captainId), "stats");
@@ -640,17 +644,17 @@ router.get("/earnings", auth, async (req, res) => {
         .lean(),
     ]);
 
-    // Combine and format earnings
+    // Combine and format earnings (apply 70% captain share after 30% platform commission)
     const earnings = [
       ...transportEarnings.map((trip) => ({
         id: trip._id,
-        amount: trip.fareEstimate || 0,
+        amount: Math.round((trip.fareEstimate || 0) * 0.7),
         date: trip.completedAt || new Date(),
         type: "transport",
       })),
       ...parcelEarnings.map((trip) => ({
         id: trip._id,
-        amount: trip.fareEstimate || 0,
+        amount: Math.round((trip.fareEstimate || 0) * 0.7),
         date: trip.updatedAt || new Date(),
         type: "parcel",
       })),
@@ -772,15 +776,19 @@ router.get("/earnings/summary", auth, async (req, res) => {
         ]),
       ]);
 
-    // Calculate totals
-    const todayTotal =
-      (todayEarnings[0][0]?.total || 0) + (todayEarnings[1][0]?.total || 0);
-    const weekTotal =
-      (weekEarnings[0][0]?.total || 0) + (weekEarnings[1][0]?.total || 0);
-    const monthTotal =
-      (monthEarnings[0][0]?.total || 0) + (monthEarnings[1][0]?.total || 0);
-    const totalAmount =
-      (totalEarnings[0][0]?.total || 0) + (totalEarnings[1][0]?.total || 0);
+    // Calculate totals (apply 70% captain share after 30% platform commission)
+    const todayTotal = Math.round(
+      ((todayEarnings[0][0]?.total || 0) + (todayEarnings[1][0]?.total || 0)) * 0.7
+    );
+    const weekTotal = Math.round(
+      ((weekEarnings[0][0]?.total || 0) + (weekEarnings[1][0]?.total || 0)) * 0.7
+    );
+    const monthTotal = Math.round(
+      ((monthEarnings[0][0]?.total || 0) + (monthEarnings[1][0]?.total || 0)) * 0.7
+    );
+    const totalAmount = Math.round(
+      ((totalEarnings[0][0]?.total || 0) + (totalEarnings[1][0]?.total || 0)) * 0.7
+    );
 
     return res.status(200).json({
       today: todayTotal,

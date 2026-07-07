@@ -2,8 +2,22 @@ require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 const path = require("path");
+const helmet = require('helmet'); // npm install helmet
+const rateLimit = require('express-rate-limit'); // npm install express-rate-limit
 const { connectDB } = require("./WinkgetExpress/config/db");
 const adminAuthRoutes = require("./WinkgetExpress/routes/AdminAuth");
+
+// Rate limiters for auth and OTP routes
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 20, // 20 attempts per window
+  message: { success: false, message: 'Too many attempts, please try again later' }
+});
+const otpLimiter = rateLimit({
+  windowMs: 5 * 60 * 1000, // 5 minutes
+  max: 5, // 5 OTP requests per 5 minutes
+  message: { success: false, message: 'Too many OTP requests, please try again later' }
+});
 
 const app = express();
 const http = require("http").createServer(app);
@@ -53,11 +67,14 @@ const corsOptions = {
   exposedHeaders: ["Set-Cookie"],
 };
 
+app.use(helmet());
 app.use(cors(corsOptions));
 app.options("*", cors(corsOptions));
-// Body size limit for image uploads (10MB — sufficient for base64 images)
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+// Global body size limit (1MB default for most routes)
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+// Higher limit middleware for upload routes (base64 images)
+const uploadBodyParser = express.json({ limit: '10mb' });
 app.use('/public', express.static(path.join(__dirname, 'public')));
 
 connectDB();
@@ -69,35 +86,37 @@ app.get("/health", (req, res) => res.json({ status: "ok" }));
 // Health endpoint under /api to match frontend baseURL that appends /api
 app.get("/api/health", (req, res) => res.json({ status: "ok" }));
 
-// Test endpoint to create a transport request
-app.post("/test/transport", (req, res) => {
-  const {
-    notifyCaptainsNewTransport,
-  } = require("./WinkgetExpress/utils/notificationService");
+// Test endpoint to create a transport request (disabled in production)
+if (process.env.NODE_ENV !== 'production') {
+  app.post("/test/transport", (req, res) => {
+    const {
+      notifyCaptainsNewTransport,
+    } = require("./WinkgetExpress/utils/notificationService");
 
-  const testTrip = {
-    id: "test_" + Date.now(),
-    vehicleType: req.body.vehicleType || "truck",
-    vehicleSubType: req.body.vehicleSubType || "truck_mini_van",
-    fareEstimate: 150,
-    pickup: { lat: 12.9716, lng: 77.5946, address: "Test Pickup Location" },
-    destination: { lat: 12.9352, lng: 77.6245, address: "Test Destination" },
-    distanceKm: 5.2,
-    status: "pending",
-    type: "transport",
-  };
+    const testTrip = {
+      id: "test_" + Date.now(),
+      vehicleType: req.body.vehicleType || "truck",
+      vehicleSubType: req.body.vehicleSubType || "truck_mini_van",
+      fareEstimate: 150,
+      pickup: { lat: 12.9716, lng: 77.5946, address: "Test Pickup Location" },
+      destination: { lat: 12.9352, lng: 77.6245, address: "Test Destination" },
+      distanceKm: 5.2,
+      status: "pending",
+      type: "transport",
+    };
 
-  notifyCaptainsNewTransport(testTrip.id, testTrip);
+    notifyCaptainsNewTransport(testTrip.id, testTrip);
 
-  res.json({
-    message: "Test transport request created",
-    trip: testTrip,
+    res.json({
+      message: "Test transport request created",
+      trip: testTrip,
+    });
   });
-});
+}
 
-// Load auth routes with logging
+// Load auth routes with rate limiting (includes profile image upload - higher limit)
 const authRoutes = require("./WinkgetExpress/routes/auth");
-app.use("/api/auth", authRoutes);
+app.use("/api/auth", authLimiter, uploadBodyParser, authRoutes);
 
 // Auth routes registered
 
@@ -128,26 +147,30 @@ app.use(
 
 app.use(
   "/api/v1/captain/auth",
+  otpLimiter,
   require("./WinkgetExpress/routes/captain.auth.routes")
 );
 app.use(
   "/api/v1/captain/trips",
   require("./WinkgetExpress/routes/captain.trip.routes")
 );
+// Captain misc routes include document uploads (base64) - use higher limit
 app.use(
   "/api/v1/captain",
+  uploadBodyParser,
   require("./WinkgetExpress/routes/captain.misc.routes")
 );
 
 app.use("/api/auth/agent", agentRoutes);
 app.use("/api/agents", require("./WinkgetExpress/routes/agents"));
 app.use("/api/agent", require("./WinkgetExpress/routes/agent"));
-app.use("/api/auth/admin", adminAuthRoutes);
+app.use("/api/auth/admin", authLimiter, adminAuthRoutes);
 
 // express admin routing
 
+// SOCKET_CORS_ORIGIN should be set in production to the actual client origin
 const io = new Server(http, {
-  cors: { origin: process.env.SOCKET_CORS_ORIGIN || "*" },
+  cors: { origin: process.env.SOCKET_CORS_ORIGIN || "http://localhost:3000" },
 });
 setIO(io);
 

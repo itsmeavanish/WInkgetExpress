@@ -157,6 +157,14 @@ export default function CaptainAuthScreen() {
       setError("Please enter phone and password");
       return;
     }
+    if (!/^\d{10}$/.test(phone)) {
+      setError("Phone number must be exactly 10 digits");
+      return;
+    }
+    if (password.length < 6) {
+      setError("Password must be at least 6 characters");
+      return;
+    }
 
     setLoading(true);
     setError("");
@@ -182,7 +190,6 @@ export default function CaptainAuthScreen() {
       await connectSocket(token);
 
       setSuccess("Login successful! Redirecting...");
-      setTimeout(() => router.replace("/(tabs)/home"), 1000);
     } catch (e: any) {
       // console.error("Login error:", e);
       setError(e.response?.data?.message || e.message || "Login failed");
@@ -203,6 +210,22 @@ export default function CaptainAuthScreen() {
       !servicesOffered.length
     ) {
       setError("Please fill all required fields");
+      return;
+    }
+    if (!/^\d{10}$/.test(phone)) {
+      setError("Phone number must be exactly 10 digits");
+      return;
+    }
+    if (password.length < 6) {
+      setError("Password must be at least 6 characters");
+      return;
+    }
+    if (!licenseNumber.trim()) {
+      setError("License number is required");
+      return;
+    }
+    if (!vehicleNumber.trim()) {
+      setError("Vehicle number is required");
       return;
     }
 
@@ -240,7 +263,6 @@ export default function CaptainAuthScreen() {
       await connectSocket(token);
 
       setSuccess("Signup successful! Redirecting...");
-      setTimeout(() => router.replace("/(tabs)/home"), 1000);
     } catch (e: any) {
       // console.error("Signup error:", e);
       setError(e.response?.data?.message || e.message || "Signup failed");
@@ -252,6 +274,10 @@ export default function CaptainAuthScreen() {
   const handleRequestOtp = async () => {
     if (!phone) {
       Alert.alert("Error", "Please enter phone number");
+      return;
+    }
+    if (!/^\d{10}$/.test(phone)) {
+      Alert.alert("Error", "Phone number must be exactly 10 digits");
       return;
     }
 

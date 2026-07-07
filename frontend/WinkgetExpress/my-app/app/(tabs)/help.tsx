@@ -286,221 +286,865 @@ export default function HelpScreen() {
 
   return (
     <View style={styles.container}>
-
       <ScrollView
         style={styles.scrollContent}
         onScroll={handleScroll}
         scrollEventThrottle={16}
         keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
       >
+        {/* Premium Hero Section */}
         <LinearGradient
           colors={['#002D9C', '#0F62FE', '#458FFF']}
           style={styles.heroCard}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
         >
-          <View style={styles.heroBgCircle} />
-          <Text style={styles.headerTitle}>Help Center</Text>
-          <Text style={styles.headerSubtitle}>We're here 24/7</Text>
-          <Text style={styles.heroGreeting}>Hi Captain 👋</Text>
-          <Text style={styles.heroTitle}>How can we help you today?</Text>
-          <View style={styles.searchBox}>
-            <Feather name="search" size={16} color="#64748B" />
-            <TextInput
-              placeholder="Search for help"
-              placeholderTextColor="#64748B"
-              style={styles.searchInput}
-            />
+          <View style={styles.heroPattern} />
+          <View style={styles.heroContent}>
+            <View style={styles.heroHeader}>
+              <View>
+                <Text style={styles.headerTitle}>Help & Support</Text>
+                <Text style={styles.headerSubtitle}>We're here for you, 24/7</Text>
+              </View>
+              <View style={styles.liveBadge}>
+                <View style={styles.liveDot} />
+                <Text style={styles.liveText}>Live</Text>
+              </View>
+            </View>
+
+            <Text style={styles.heroGreeting}>Hello, Captain! 👋</Text>
+            <Text style={styles.heroTitle}>How can we assist you?</Text>
+
+            {/* Premium Search Bar */}
+            <View style={styles.searchContainer}>
+              <View style={styles.searchBox}>
+                <Feather name="search" size={18} color={isDark ? '#94A3B8' : '#64748B'} />
+                <TextInput
+                  placeholder="Search help articles, FAQs..."
+                  placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                  style={styles.searchInput}
+                  value={searchQuery}
+                  onChangeText={setSearchQuery}
+                  onFocus={() => setSearchFocused(true)}
+                  onBlur={() => setSearchFocused(false)}
+                />
+                {searchQuery.length > 0 && (
+                  <TouchableOpacity onPress={() => setSearchQuery('')}>
+                    <Feather name="x" size={18} color={isDark ? '#64748B' : '#94A3B8'} />
+                  </TouchableOpacity>
+                )}
+              </View>
+            </View>
           </View>
         </LinearGradient>
 
-        <View style={styles.actionTilesRow}>
-          <TouchableOpacity style={styles.actionTile} >
-            <View style={[styles.actionIconBox, { backgroundColor: '#DBEAFE' }]}>
-              <Feather name="message-circle" size={20} color="#2563EB" />
-            </View>
-            <Text style={styles.actionTileText}>Chat</Text>
+        {/* Quick Action Cards - Premium Design */}
+        <View style={styles.quickActionsContainer}>
+          <TouchableOpacity style={[styles.quickAction, styles.quickActionPrimary]}>
+            <LinearGradient
+              colors={['rgba(37, 99, 235, 0.1)', 'rgba(59, 130, 246, 0.05)']}
+              style={styles.quickActionGradient}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+            >
+              <View style={[styles.quickActionIcon, { backgroundColor: '#2563EB' }]}>
+                <Feather name="message-circle" size={22} color="#FFFFFF" />
+              </View>
+              <View style={styles.quickActionContent}>
+                <Text style={styles.quickActionTitle}>Live Chat</Text>
+                <Text style={styles.quickActionSubtitle}>Get instant help</Text>
+              </View>
+              <Feather name="chevron-right" size={20} color="#2563EB" />
+            </LinearGradient>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.actionTile} >
-            <View style={[styles.actionIconBox, { backgroundColor: 'rgba(39, 174, 96, 0.15)' }]}>
-              <Feather name="phone" size={20} color="#27AE60" />
-            </View>
-            <Text style={styles.actionTileText}>Call</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.actionTile} >
-            <View style={[styles.actionIconBox, { backgroundColor: 'rgba(239, 68, 68, 0.15)' }]}>
-              <Feather name="alert-triangle" size={20} color="#EF4444" />
-            </View>
-            <Text style={styles.actionTileText}>SOS</Text>
-          </TouchableOpacity>
+
+          <View style={styles.quickActionsRow}>
+            <TouchableOpacity style={[styles.quickAction, styles.quickActionSmall]}>
+              <View style={[styles.quickActionIconSmall, { backgroundColor: 'rgba(22, 163, 74, 0.1)' }]}>
+                <Feather name="phone" size={20} color="#16A34A" />
+              </View>
+              <Text style={styles.quickActionTitleSmall}>Call Support</Text>
+              <Text style={styles.quickActionSubSmall}>24/7 Available</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity style={[styles.quickAction, styles.quickActionSmall]}>
+              <View style={[styles.quickActionIconSmall, { backgroundColor: 'rgba(239, 68, 68, 0.1)' }]}>
+                <Feather name="alert-octagon" size={20} color="#EF4444" />
+              </View>
+              <Text style={styles.quickActionTitleSmall}>Emergency</Text>
+              <Text style={styles.quickActionSubSmall}>SOS Hotline</Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
-        <TouchableOpacity style={styles.aiBanner}>
-          <LinearGradient colors={['#2563EB', '#38BDF8']} style={styles.aiIconBox} start={{x:0, y:0}} end={{x:1, y:1}}>
-            <Feather name="message-square" size={24} color="#FFF" />
-          </LinearGradient>
-          <View style={styles.aiTextCol}>
-            <Text style={styles.aiTitle}>DriveSmart AI Assistant</Text>
-            <Text style={styles.aiSub}>Get instant answers, 24/7</Text>
+        {/* AI Assistant - Premium Card */}
+        <TouchableOpacity style={styles.aiAssistantCard}>
+          <View style={styles.aiAssistantLeft}>
+            <LinearGradient
+              colors={['#7C3AED', '#A855F7', '#C084FC']}
+              style={styles.aiAssistantIcon}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+            >
+              <Feather name="zap" size={24} color="#FFFFFF" />
+            </LinearGradient>
+            <View style={styles.aiAssistantText}>
+              <Text style={styles.aiAssistantTitle}>AI Assistant</Text>
+              <Text style={styles.aiAssistantSubtitle}>Powered by DriveSmart AI • Instant answers</Text>
+            </View>
           </View>
-          <Feather name="chevron-right" size={16} color="#64748B" />
+          <View style={styles.aiAssistantBadge}>
+            <Text style={styles.aiAssistantBadgeText}>Try Now</Text>
+          </View>
         </TouchableOpacity>
 
-        <View style={styles.faqsSection}>
-          <Text style={styles.sectionTitle}>Quick help</Text>
-          <View style={styles.faqsCard}>
-            {[
-              "How do I withdraw my earnings?",
-              "When are weekly payouts processed?",
-              "What if a customer cancels mid-trip?",
-              "How to update my vehicle documents?",
-            ].map((f, i) => (
-              <TouchableOpacity key={i} style={[styles.faqRow, i !== 3 && styles.faqBorder]}>
-                <Text style={styles.faqText}>{f}</Text>
-                <Feather name="chevron-right" size={16} color="#64748B" />
-              </TouchableOpacity>
-            ))}
+        {/* Popular Topics */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Popular Topics</Text>
+            <TouchableOpacity>
+              <Text style={styles.sectionLink}>View All</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.topicsGrid}>
+            {faqCategories.map((category, index) => {
+              const iconName = faqIconMap[category.title] || 'help-circle';
+              const iconColor = faqColorMap[category.title] || '#2563EB';
+
+              return (
+                <TouchableOpacity
+                  key={index}
+                  style={styles.topicCard}
+                  onPress={() => openFaqModal(category.title)}
+                >
+                  <View style={[styles.topicIconContainer, { backgroundColor: iconColor + '15' }]}>
+                    <Feather name={iconName} size={22} color={iconColor} />
+                  </View>
+                  <Text style={styles.topicTitle}>{category.title}</Text>
+                  <Text style={styles.topicDescription}>{category.description}</Text>
+                  <View style={styles.topicArrow}>
+                    <Feather name="arrow-right" size={16} color={iconColor} />
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
           </View>
         </View>
 
-        <View style={styles.gridSection}>
-          <TouchableOpacity style={styles.gridTile}>
-            <Feather name="users" size={20} color="#2563EB" />
-            <Text style={styles.gridTileTitle}>Captain community</Text>
-            <Text style={styles.gridTileSub}>Ask peers</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.gridTile}>
-            <Feather name="mic" size={20} color="#2563EB" />
-            <Text style={styles.gridTileTitle}>Voice support</Text>
-            <Text style={styles.gridTileSub}>Hands-free</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.gridTile}>
-            <Feather name="shield" size={20} color="#2563EB" />
-            <Text style={styles.gridTileTitle}>Safety center</Text>
-            <Text style={styles.gridTileSub}>Stay protected</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.gridTile}>
-            <Feather name="file-text" size={20} color="#2563EB" />
-            <Text style={styles.gridTileTitle}>Report issue</Text>
-            <Text style={styles.gridTileSub}>Open a ticket</Text>
-          </TouchableOpacity>
-        </View>
+        {/* Recent Support Tickets */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Your Support Tickets</Text>
+            <TouchableOpacity>
+              <Text style={styles.sectionLink}>View All</Text>
+            </TouchableOpacity>
+          </View>
 
-        <View style={styles.ticketsSection}>
-          <View style={styles.ticketsCard}>
-            <Text style={styles.ticketsHeader}>Your open tickets</Text>
-            <View style={styles.ticketItem}>
-              <View>
-                <Text style={styles.ticketTitle}>#TK-5821 · Payout delay</Text>
-                <Text style={styles.ticketSub}>Updated 2h ago</Text>
+          <View style={styles.ticketsList}>
+            <View style={styles.ticketCard}>
+              <View style={styles.ticketHeader}>
+                <View style={styles.ticketIdContainer}>
+                  <Feather name="hash" size={14} color="#64748B" />
+                  <Text style={styles.ticketId}>TK-5821</Text>
+                </View>
+                <View style={[styles.ticketStatusBadge, { backgroundColor: 'rgba(234, 179, 8, 0.1)' }]}>
+                  <View style={[styles.ticketStatusDot, { backgroundColor: '#EAB308' }]} />
+                  <Text style={[styles.ticketStatusText, { color: '#EAB308' }]}>In Review</Text>
+                </View>
               </View>
-              <View style={styles.ticketBadge}>
-                <Text style={styles.ticketBadgeText}>In review</Text>
+              <Text style={styles.ticketTitle}>Payout Delay Issue</Text>
+              <Text style={styles.ticketDescription}>Weekly payout not received for last week</Text>
+              <View style={styles.ticketFooter}>
+                <View style={styles.ticketTime}>
+                  <Feather name="clock" size={12} color="#64748B" />
+                  <Text style={styles.ticketTimeText}>Updated 2h ago</Text>
+                </View>
+                <TouchableOpacity style={styles.ticketViewBtn}>
+                  <Text style={styles.ticketViewText}>View Details</Text>
+                  <Feather name="chevron-right" size={14} color="#2563EB" />
+                </TouchableOpacity>
               </View>
             </View>
+
+            {/* Empty State or Create New Ticket */}
+            <TouchableOpacity style={styles.createTicketCard}>
+              <View style={styles.createTicketIcon}>
+                <Feather name="plus-circle" size={20} color="#2563EB" />
+              </View>
+              <Text style={styles.createTicketText}>Create New Ticket</Text>
+              <Text style={styles.createTicketSub}>Report an issue or ask a question</Text>
+            </TouchableOpacity>
           </View>
         </View>
+
+        {/* Contact Support Section */}
+        <View style={styles.section}>
+          <View style={styles.contactSupportCard}>
+            <LinearGradient
+              colors={isDark ? ['#1E293B', '#0F172A'] : ['#F8FAFC', '#F1F5F9']}
+              style={styles.contactSupportGradient}
+            >
+              <View style={styles.contactSupportIcon}>
+                <Feather name="headphones" size={28} color="#2563EB" />
+              </View>
+              <Text style={styles.contactSupportTitle}>Still need help?</Text>
+              <Text style={styles.contactSupportSubtitle}>Our support team is ready to assist you</Text>
+              <View style={styles.contactMethods}>
+                <View style={styles.contactMethod}>
+                  <Feather name="mail" size={16} color="#64748B" />
+                  <Text style={styles.contactMethodText}>support@winkget.com</Text>
+                </View>
+                <View style={styles.contactMethod}>
+                  <Feather name="phone" size={16} color="#64748B" />
+                  <Text style={styles.contactMethodText}>1800-123-4567</Text>
+                </View>
+              </View>
+            </LinearGradient>
+          </View>
+        </View>
+
+        {/* Bottom Spacing */}
+        <View style={{ height: 120 }} />
       </ScrollView>
+
+      {/* FAQ Detail Modal */}
+      {selectedFaq && (
+        <Modal
+          visible={!!selectedFaq}
+          transparent
+          animationType="none"
+          onRequestClose={closeFaqModal}
+        >
+          <Animated.View style={[styles.modalOverlay, { opacity: modalOpacity }]}>
+            <TouchableOpacity style={styles.modalBackdrop} activeOpacity={1} onPress={closeFaqModal} />
+            <Animated.View style={[styles.modalContainer, { transform: [{ scale: modalScale }] }]}>
+              <View style={styles.modalContent}>
+                <View style={styles.modalHeader}>
+                  <View style={[styles.modalIconContainer, { backgroundColor: faqColorMap[selectedFaq] + '15' }]}>
+                    <Feather name={faqIconMap[selectedFaq] || 'help-circle'} size={24} color={faqColorMap[selectedFaq]} />
+                  </View>
+                  <Text style={styles.modalTitle}>{selectedFaq}</Text>
+                  <TouchableOpacity style={styles.modalCloseButton} onPress={closeFaqModal}>
+                    <Feather name="x" size={20} color={isDark ? '#E2E8F0' : '#1E293B'} />
+                  </TouchableOpacity>
+                </View>
+
+                <ScrollView style={styles.modalScrollView} showsVerticalScrollIndicator={false}>
+                  <View style={styles.modalBody}>
+                    {faqContent[selectedFaq]?.items.map((item, index) => {
+                      if (item === '') return <View key={index} style={styles.modalSpacer} />;
+                      const isQuestion = index % 3 === 0;
+                      return (
+                        <View key={index}>
+                          {isQuestion ? (
+                            <Text style={styles.modalQuestion}>{item}</Text>
+                          ) : (
+                            <Text style={styles.modalAnswer}>{item}</Text>
+                          )}
+                        </View>
+                      );
+                    })}
+                  </View>
+                </ScrollView>
+
+                <TouchableOpacity style={styles.modalButton} onPress={closeFaqModal}>
+                  <LinearGradient
+                    colors={['#2563EB', '#1D4ED8']}
+                    style={styles.modalButtonGradient}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                  >
+                    <Text style={styles.modalButtonText}>Got it, thanks!</Text>
+                  </LinearGradient>
+                </TouchableOpacity>
+              </View>
+            </Animated.View>
+          </Animated.View>
+        </Modal>
+      )}
     </View>
   );
 }
 
 const getStyles = (theme: "light" | "dark") => {
   const isDark = theme === "dark";
-  const bg = isDark ? "#0B0F19" : Colors.background;
-  const cardBg = isDark ? "#131926" : Colors.card;
-  const textPrimary = isDark ? "#E2E8F0" : Colors.text;
-  const textTitle = isDark ? "#FFFFFF" : Colors.text;
-  const textMuted = isDark ? "#94A3B8" : Colors.mutedText;
-  const borderColor = isDark ? "#1F2E4D" : Colors.border;
-  const innerBorder = isDark ? "#1A2333" : Colors.border;
+  const bg = isDark ? "#0B0F19" : "#F8FAFC";
+  const cardBg = isDark ? "#131926" : "#FFFFFF";
+  const textPrimary = isDark ? "#E2E8F0" : "#1E293B";
+  const textTitle = isDark ? "#FFFFFF" : "#0F172A";
+  const textMuted = isDark ? "#94A3B8" : "#64748B";
+  const borderColor = isDark ? "#1E293B" : "#E2E8F0";
 
   return StyleSheet.create({
-    container: { flex: 1, backgroundColor: bg },
-    scrollContainer: { flex: 1, backgroundColor: bg },
-    loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: bg },
-    headerGradient: { paddingTop: 64, paddingHorizontal: 20, paddingBottom: 24, borderBottomWidth: 1.5, borderColor: borderColor },
-    headerTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    backButton: { marginRight: 14, width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255, 255, 255, 0.08)', justifyContent: 'center', alignItems: 'center', borderWidth: 1.2, borderColor: 'rgba(255, 255, 255, 0.12)' },
-    leftHeader: { flex: 1 },
-    title: { fontSize: 26, fontWeight: 'bold', color: textTitle },
-    subtitle: { fontSize: 14, color: textMuted, marginTop: 4, fontWeight: '500' },
-    ticketButton: { flexDirection: 'row', alignItems: 'center', backgroundColor: cardBg, borderWidth: 1.5, borderColor: borderColor, paddingHorizontal: 16, paddingVertical: 10, borderRadius: Radius.md, gap: 8 },
-    ticketText: { fontSize: 14, fontWeight: '700', color: textPrimary },
-    profileCard: { flexDirection: 'row', backgroundColor: cardBg, marginHorizontal: 16, marginTop: 20, marginBottom: 20, padding: 18, borderRadius: Radius.lg, borderWidth: 1.5, borderColor: borderColor, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: isDark ? 0.2 : 0.15, shadowRadius: 8, elevation: 4, alignItems: 'center' },
-    profileAvatar: { width: 60, height: 60, borderRadius: 30, backgroundColor: isDark ? '#1C263F' : '#E0E7FF', borderWidth: 1.5, borderColor: borderColor, justifyContent: 'center', alignItems: 'center', marginRight: 16, overflow: 'hidden' },
-    profileAvatarImage: { width: '100%', height: '100%' },
-    avatarInner: { width: '100%', height: '100%', backgroundColor: cardBg, justifyContent: 'center', alignItems: 'center' },
-    profileContent: { flex: 1 },
-    profileName: { fontSize: 18, fontWeight: '800', color: textTitle, marginBottom: 8 },
-    profileDetailsRow: { flexDirection: 'column', gap: 6 },
-    profileDetailItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    profileDetails: { fontSize: 13, color: textMuted, fontWeight: '600' },
-    contactNumber: { fontSize: 13, color: textMuted, fontWeight: '600' },
-    searchBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: cardBg, marginHorizontal: 16, paddingHorizontal: 16, borderRadius: Radius.md, marginBottom: 24, borderWidth: 1.5, borderColor: borderColor, gap: 12 },
-    searchBarActive: { borderColor: '#2563EB', shadowColor: '#2563EB' },
-    searchInput: { flex: 1, paddingVertical: 14, fontSize: 15, color: textPrimary },
-    faqsSection: { flex: 1, paddingHorizontal: 16, paddingBottom: 120 },
-    faqsTitle: { fontSize: 16, fontWeight: '800', color: textMuted, marginBottom: 4, textTransform: 'uppercase', letterSpacing: 0.5 },
-    faqsSubtitle: { fontSize: 14, color: textMuted, marginBottom: 16 },
-    faqsList: { gap: 12 },
-    faqCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: cardBg, padding: 16, borderRadius: Radius.lg, borderWidth: 1.5, borderColor: borderColor, shadowColor: '#000' },
-    faqIconContainer: { width: 44, height: 44, borderRadius: 22, justifyContent: 'center', alignItems: 'center', marginRight: 16 },
-    faqContent: { flex: 1 },
-    faqCardTitle: { fontSize: 15, fontWeight: '700', color: textTitle, marginBottom: 4 },
-    faqDescription: { fontSize: 13, color: textMuted },
-    modalOverlay: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(9, 13, 26, 0.85)' },
-    modalBackdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
-    modalContainer: { width: SCREEN_WIDTH * 0.92, maxWidth: 500, maxHeight: '80%', zIndex: 1000 },
-    modalContent: { backgroundColor: cardBg, borderRadius: Radius.lg, overflow: 'hidden', borderWidth: 1.5, borderColor: borderColor, shadowColor: '#000' },
-    modalHeader: { flexDirection: 'row', alignItems: 'center', padding: 18, borderBottomWidth: 1.5, borderBottomColor: borderColor, backgroundColor: bg },
-    modalIconContainer: { width: 40, height: 40, borderRadius: 20, justifyContent: 'center', alignItems: 'center', marginRight: 12 },
-    modalTitle: { flex: 1, fontSize: 18, fontWeight: '800', color: textTitle },
-    modalCloseButton: { width: 32, height: 32, borderRadius: 16, justifyContent: 'center', alignItems: 'center', backgroundColor: cardBg, borderWidth: 1.5, borderColor: borderColor },
-    modalScrollView: { maxHeight: 380 },
-    modalBody: { padding: 18 },
-    modalQuestion: { fontSize: 15, fontWeight: '800', color: textTitle, marginBottom: 8, marginTop: 12, lineHeight: 22 },
-    modalAnswer: { fontSize: 14, color: textMuted, lineHeight: 20, marginBottom: 16 },
-    modalSpacer: { height: 12 },
-    modalButton: { paddingVertical: 14, borderRadius: Radius.md, margin: 18, marginTop: 0, alignItems: 'center', justifyContent: 'center', shadowColor: '#2563EB' },
-    modalButtonText: { fontSize: 15, fontWeight: '700', color: '#FFFFFF' },
-    topBarLeft: { flex: 1 },
-    topBar: { paddingHorizontal: 20, paddingTop: 60, paddingBottom: 20, backgroundColor: isDark ? '#080E1B' : '#0F172A' },
-    topBarTitle: { fontSize: 24, fontWeight: '700', color: '#FFFFFF' },
-    topBarSubtitle: { fontSize: 14, color: 'rgba(255,255,255,0.7)', marginTop: 4 },
-    scrollContent: { flex: 1, backgroundColor: bg, paddingBottom: 110 },
-    heroCard: { paddingTop: Platform.OS === 'ios' ? 64 : 48, paddingBottom: 28, paddingHorizontal: 20, borderBottomLeftRadius: 32, borderBottomRightRadius: 32, position: 'relative', overflow: 'hidden' },
-    headerTitle: { fontSize: 28, fontWeight: "800", color: "#FFFFFF" },
-    headerSubtitle: { fontSize: 14, color: "rgba(255, 255, 255, 0.8)", marginTop: 4, marginBottom: 20 },
-    heroBgCircle: { position: 'absolute', right: -32, top: -32, width: 128, height: 128, borderRadius: 64, backgroundColor: 'rgba(255,255,255,0.1)' },
-    heroGreeting: { color: 'rgba(255,255,255,0.9)', fontSize: 12 },
-    heroTitle: { color: '#FFF', fontSize: 20, fontWeight: '700', marginTop: 4, lineHeight: 28 },
-    searchBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: isDark ? '#1C263F' : '#FFF', borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12, marginTop: 16, gap: 8 },
-    actionTilesRow: { flexDirection: 'row', paddingHorizontal: 20, gap: 12, marginTop: 24 },
-    actionTile: { flex: 1, backgroundColor: cardBg, borderRadius: 16, padding: 16, alignItems: 'center', shadowColor: '#0F172A', borderWidth: 1.5, borderColor: borderColor },
-    actionIconBox: { width: 44, height: 44, borderRadius: 16, justifyContent: 'center', alignItems: 'center', marginBottom: 8 },
-    actionTileText: { fontSize: 12, fontWeight: '600', color: textPrimary },
-    aiBanner: { flexDirection: 'row', alignItems: 'center', backgroundColor: cardBg, marginHorizontal: 20, marginTop: 20, padding: 20, borderRadius: 24, shadowColor: '#0F172A', borderWidth: 1.5, borderColor: borderColor },
-    aiIconBox: { width: 48, height: 48, borderRadius: 16, justifyContent: 'center', alignItems: 'center' },
-    aiTextCol: { flex: 1, marginLeft: 12 },
-    aiTitle: { fontSize: 15, fontWeight: '700', color: textTitle },
-    aiSub: { fontSize: 12, color: textMuted, marginTop: 2 },
-    faqRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 16, paddingHorizontal: 20 },
-    faqBorder: { borderBottomWidth: 1.5, borderBottomColor: innerBorder },
-    faqText: { fontSize: 14, fontWeight: '600', color: textPrimary },
-    gridSection: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 20, gap: 12, marginTop: 24 },
-    gridTile: { width: '48%', backgroundColor: cardBg, borderRadius: 20, padding: 16, borderWidth: 1.5, borderColor: borderColor, shadowColor: '#0F172A' },
-    gridTileTitle: { fontSize: 14, fontWeight: '600', color: textTitle, marginTop: 12 },
-    gridTileSub: { fontSize: 11, color: textMuted, marginTop: 2 },
-    ticketsSection: { paddingHorizontal: 20, marginTop: 24, marginBottom: 40 },
-    ticketsCard: { backgroundColor: cardBg, borderRadius: 24, padding: 20, shadowColor: '#0F172A', borderWidth: 1.5, borderColor: borderColor },
-    ticketsHeader: { fontSize: 12, color: textMuted, marginBottom: 12 },
-    ticketItem: { backgroundColor: bg, borderRadius: 16, padding: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderWidth: 1.5, borderColor: borderColor },
-    ticketTitle: { fontSize: 14, fontWeight: '600', color: textPrimary },
-    ticketSub: { fontSize: 11, color: textMuted, marginTop: 2 },
-    ticketBadge: { backgroundColor: 'rgba(217, 119, 6, 0.15)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12 },
-    ticketBadgeText: { color: '#D97706', fontSize: 10, fontWeight: '600' },
-    sectionTitle: { fontSize: 14, fontWeight: '600', color: textTitle, marginBottom: 12 },
-    faqsCard: { backgroundColor: cardBg, borderRadius: 24, shadowColor: '#0F172A', borderWidth: 1.5, borderColor: borderColor }
+    container: {
+      flex: 1,
+      backgroundColor: bg
+    },
+    scrollContent: {
+      flex: 1,
+      backgroundColor: bg,
+    },
+    loadingContainer: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      backgroundColor: bg
+    },
+    // Hero Section - Premium
+    heroCard: {
+      paddingTop: Platform.OS === 'ios' ? 60 : 48,
+      paddingBottom: 32,
+      paddingHorizontal: 20,
+      position: 'relative',
+      overflow: 'hidden',
+    },
+    heroPattern: {
+      position: 'absolute',
+      right: -50,
+      top: -50,
+      width: 200,
+      height: 200,
+      borderRadius: 100,
+      backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    },
+    heroContent: {
+      position: 'relative',
+      zIndex: 1,
+    },
+    heroHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'flex-start',
+      marginBottom: 24,
+    },
+    headerTitle: {
+      fontSize: 28,
+      fontWeight: '800',
+      color: '#FFFFFF',
+      letterSpacing: -0.5,
+    },
+    headerSubtitle: {
+      fontSize: 13,
+      color: 'rgba(255, 255, 255, 0.75)',
+      marginTop: 4,
+      fontWeight: '500',
+    },
+    liveBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: 'rgba(16, 185, 129, 0.2)',
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 12,
+      gap: 6,
+    },
+    liveDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: '#10B981',
+    },
+    liveText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: '#10B981',
+      textTransform: 'uppercase',
+      letterSpacing: 0.5,
+    },
+    heroGreeting: {
+      fontSize: 14,
+      color: 'rgba(255, 255, 255, 0.85)',
+      fontWeight: '500',
+      marginBottom: 8,
+    },
+    heroTitle: {
+      fontSize: 24,
+      fontWeight: '700',
+      color: '#FFFFFF',
+      marginBottom: 20,
+      lineHeight: 32,
+    },
+    searchContainer: {
+      marginTop: 8,
+    },
+    searchBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: 'rgba(255, 255, 255, 0.15)',
+      borderRadius: 14,
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      gap: 12,
+      borderWidth: 1,
+      borderColor: 'rgba(255, 255, 255, 0.1)',
+    },
+    searchInput: {
+      flex: 1,
+      fontSize: 15,
+      color: '#FFFFFF',
+      fontWeight: '500',
+    },
+    quickActionsContainer: {
+      paddingHorizontal: 20,
+      marginTop: -20,
+      gap: 12,
+    },
+    quickAction: {
+      borderRadius: 20,
+      overflow: 'hidden',
+      backgroundColor: cardBg,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: isDark ? 0.3 : 0.08,
+      shadowRadius: 12,
+      elevation: 5,
+    },
+    quickActionPrimary: {
+      marginBottom: 8,
+    },
+    quickActionGradient: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      padding: 20,
+      gap: 16,
+    },
+    quickActionIcon: {
+      width: 52,
+      height: 52,
+      borderRadius: 16,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    quickActionContent: {
+      flex: 1,
+    },
+    quickActionTitle: {
+      fontSize: 17,
+      fontWeight: '700',
+      color: textTitle,
+      marginBottom: 4,
+    },
+    quickActionSubtitle: {
+      fontSize: 13,
+      color: textMuted,
+      fontWeight: '500',
+    },
+    quickActionsRow: {
+      flexDirection: 'row',
+      gap: 12,
+    },
+    quickActionSmall: {
+      flex: 1,
+      padding: 16,
+    },
+    quickActionIconSmall: {
+      width: 44,
+      height: 44,
+      borderRadius: 12,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginBottom: 12,
+    },
+    quickActionTitleSmall: {
+      fontSize: 15,
+      fontWeight: '700',
+      color: textTitle,
+      marginBottom: 4,
+    },
+    quickActionSubSmall: {
+      fontSize: 12,
+      color: textMuted,
+      fontWeight: '500',
+    },
+    aiAssistantCard: {
+      marginHorizontal: 20,
+      marginTop: 20,
+      backgroundColor: cardBg,
+      borderRadius: 20,
+      padding: 18,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      borderWidth: 1.5,
+      borderColor: borderColor,
+      shadowColor: '#7C3AED',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: isDark ? 0.2 : 0.1,
+      shadowRadius: 12,
+      elevation: 4,
+    },
+    aiAssistantLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flex: 1,
+      gap: 14,
+    },
+    aiAssistantIcon: {
+      width: 48,
+      height: 48,
+      borderRadius: 14,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    aiAssistantText: {
+      flex: 1,
+    },
+    aiAssistantTitle: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: textTitle,
+      marginBottom: 3,
+    },
+    aiAssistantSubtitle: {
+      fontSize: 12,
+      color: textMuted,
+      fontWeight: '500',
+    },
+    aiAssistantBadge: {
+      backgroundColor: 'rgba(124, 58, 237, 0.1)',
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: 10,
+    },
+    aiAssistantBadgeText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: '#7C3AED',
+    },
+    section: {
+      marginTop: 32,
+      paddingHorizontal: 20,
+    },
+    sectionHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 16,
+    },
+    sectionTitle: {
+      fontSize: 20,
+      fontWeight: '800',
+      color: textTitle,
+    },
+    sectionLink: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: '#2563EB',
+    },
+    topicsGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 12,
+    },
+    topicCard: {
+      width: '48%',
+      backgroundColor: cardBg,
+      borderRadius: 18,
+      padding: 18,
+      borderWidth: 1.5,
+      borderColor: borderColor,
+      position: 'relative',
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: isDark ? 0.2 : 0.04,
+      shadowRadius: 8,
+      elevation: 2,
+    },
+    topicIconContainer: {
+      width: 48,
+      height: 48,
+      borderRadius: 14,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginBottom: 12,
+    },
+    topicTitle: {
+      fontSize: 15,
+      fontWeight: '700',
+      color: textTitle,
+      marginBottom: 6,
+      lineHeight: 20,
+    },
+    topicDescription: {
+      fontSize: 12,
+      color: textMuted,
+      lineHeight: 16,
+      marginBottom: 8,
+    },
+    topicArrow: {
+      position: 'absolute',
+      bottom: 16,
+      right: 16,
+    },
+    ticketsList: {
+      gap: 12,
+    },
+    ticketCard: {
+      backgroundColor: cardBg,
+      borderRadius: 18,
+      padding: 18,
+      borderWidth: 1.5,
+      borderColor: borderColor,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: isDark ? 0.2 : 0.04,
+      shadowRadius: 8,
+      elevation: 2,
+    },
+    ticketHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 12,
+    },
+    ticketIdContainer: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+    },
+    ticketId: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: textMuted,
+    },
+    ticketStatusBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 10,
+      gap: 6,
+    },
+    ticketStatusDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+    },
+    ticketStatusText: {
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    ticketTitle: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: textTitle,
+      marginBottom: 6,
+    },
+    ticketDescription: {
+      fontSize: 14,
+      color: textMuted,
+      lineHeight: 20,
+      marginBottom: 12,
+    },
+    ticketFooter: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingTop: 12,
+      borderTopWidth: 1,
+      borderTopColor: borderColor,
+    },
+    ticketTime: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    ticketTimeText: {
+      fontSize: 12,
+      color: textMuted,
+      fontWeight: '500',
+    },
+    ticketViewBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+    },
+    ticketViewText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: '#2563EB',
+    },
+    createTicketCard: {
+      backgroundColor: isDark ? 'rgba(37, 99, 235, 0.05)' : 'rgba(37, 99, 235, 0.03)',
+      borderRadius: 18,
+      padding: 20,
+      alignItems: 'center',
+      borderWidth: 1.5,
+      borderColor: isDark ? 'rgba(37, 99, 235, 0.2)' : 'rgba(37, 99, 235, 0.15)',
+      borderStyle: 'dashed',
+    },
+    createTicketIcon: {
+      marginBottom: 12,
+    },
+    createTicketText: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: '#2563EB',
+      marginBottom: 4,
+    },
+    createTicketSub: {
+      fontSize: 13,
+      color: textMuted,
+      textAlign: 'center',
+    },
+    contactSupportCard: {
+      marginTop: 20,
+      borderRadius: 20,
+      overflow: 'hidden',
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: isDark ? 0.2 : 0.06,
+      shadowRadius: 12,
+      elevation: 4,
+    },
+    contactSupportGradient: {
+      padding: 24,
+      alignItems: 'center',
+    },
+    contactSupportIcon: {
+      width: 64,
+      height: 64,
+      borderRadius: 20,
+      backgroundColor: 'rgba(37, 99, 235, 0.1)',
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginBottom: 16,
+    },
+    contactSupportTitle: {
+      fontSize: 20,
+      fontWeight: '800',
+      color: textTitle,
+      marginBottom: 8,
+    },
+    contactSupportSubtitle: {
+      fontSize: 14,
+      color: textMuted,
+      textAlign: 'center',
+      marginBottom: 20,
+    },
+    contactMethods: {
+      width: '100%',
+      gap: 12,
+    },
+    contactMethod: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 10,
+      backgroundColor: isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.03)',
+      padding: 14,
+      borderRadius: 12,
+    },
+    contactMethodText: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: textPrimary,
+    },
+    modalOverlay: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    },
+    modalBackdrop: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+    },
+    modalContainer: {
+      width: SCREEN_WIDTH * 0.92,
+      maxWidth: 480,
+      maxHeight: '85%',
+      zIndex: 1000,
+    },
+    modalContent: {
+      backgroundColor: cardBg,
+      borderRadius: 24,
+      overflow: 'hidden',
+      borderWidth: 1.5,
+      borderColor: borderColor,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: isDark ? 0.4 : 0.2,
+      shadowRadius: 24,
+      elevation: 10,
+    },
+    modalHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      padding: 20,
+      borderBottomWidth: 1.5,
+      borderBottomColor: borderColor,
+      gap: 14,
+    },
+    modalIconContainer: {
+      width: 48,
+      height: 48,
+      borderRadius: 14,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    modalTitle: {
+      flex: 1,
+      fontSize: 18,
+      fontWeight: '800',
+      color: textTitle,
+    },
+    modalCloseButton: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.03)',
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    modalScrollView: {
+      maxHeight: 400,
+    },
+    modalBody: {
+      padding: 20,
+    },
+    modalQuestion: {
+      fontSize: 15,
+      fontWeight: '700',
+      color: textTitle,
+      marginBottom: 8,
+      marginTop: 12,
+      lineHeight: 22,
+    },
+    modalAnswer: {
+      fontSize: 14,
+      color: textMuted,
+      lineHeight: 22,
+      marginBottom: 16,
+    },
+    modalSpacer: {
+      height: 12,
+    },
+    modalButton: {
+      margin: 20,
+      marginTop: 0,
+      borderRadius: 14,
+      overflow: 'hidden',
+      shadowColor: '#2563EB',
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.3,
+      shadowRadius: 8,
+      elevation: 4,
+    },
+    modalButtonGradient: {
+      paddingVertical: 16,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    modalButtonText: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: '#FFFFFF',
+    },
   });
 };

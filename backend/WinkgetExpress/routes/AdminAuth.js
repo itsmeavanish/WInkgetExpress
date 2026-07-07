@@ -11,8 +11,17 @@ const {
 } = require("../controllers/authController");
 const { loginAdmin } = require("../controllers/authController");
 
-// Create superadmin manually (no auth)
-router.post("/superadmin", createSuperadmin);
+// Bootstrap auth middleware - requires BOOTSTRAP_SECRET header for initial setup
+const bootstrapAuth = (req, res, next) => {
+  const secret = req.headers['x-bootstrap-secret'];
+  if (secret !== process.env.BOOTSTRAP_SECRET) {
+    return res.status(403).json({ success: false, message: 'Unauthorized' });
+  }
+  next();
+};
+
+// Create superadmin (protected by bootstrap secret)
+router.post("/superadmin", bootstrapAuth, createSuperadmin);
 
 // Login shared by superadmin and admin
 router.post("/login", loginAdmin);

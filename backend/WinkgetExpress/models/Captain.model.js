@@ -43,6 +43,7 @@ const captainSchema = new Schema({
   },
   password: {
     type: String,
+    select: false,
   },
   vehicleType: {
     type: String,
@@ -105,10 +106,12 @@ const captainSchema = new Schema({
     type: Number,
     default: 0,
   },
+  // Deprecated: Use dashboard controller's computed values instead
   todayEarnings: {
     type: Number,
     default: 0,
   },
+  // Deprecated: Use dashboard controller's computed values instead
   todayTrips: {
     type: Number,
     default: 0,
@@ -131,6 +134,8 @@ const captainSchema = new Schema({
     type: String,
     default: null,
   },
+  otpHash: { type: String, default: null },
+  otpExpiry: { type: Date, default: null },
 }, {
   timestamps: true,
 });
@@ -138,7 +143,7 @@ const captainSchema = new Schema({
 // Create 2dsphere index for geospatial queries
 captainSchema.index({ location: '2dsphere' });
 
-const Captain = mongoose.model('Agents', captainSchema);
+const Captain = mongoose.model('Captain', captainSchema, 'agents');
 
 module.exports = { Captain };
 

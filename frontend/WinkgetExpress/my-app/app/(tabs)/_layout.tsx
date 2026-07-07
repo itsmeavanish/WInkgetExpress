@@ -40,12 +40,21 @@ export default function TabLayout() {
 
   // Update animation when visibility changes
   useEffect(() => {
-    Animated.spring(translateY, {
-      toValue: isVisible ? 0 : 120,
-      useNativeDriver: true,
-      tension: 50,
-      friction: 7,
-    }).start();
+    if (isVisible) {
+      Animated.spring(translateY, {
+        toValue: 0,
+        useNativeDriver: true,
+        tension: 50,
+        friction: 7,
+      }).start();
+    } else {
+      // Hide quickly so it doesn't block Accept/Reject buttons
+      Animated.timing(translateY, {
+        toValue: 120,
+        duration: 200,
+        useNativeDriver: true,
+      }).start();
+    }
   }, [isVisible]);
 
   function CustomTabBar({ state, descriptors, navigation }: any) {
@@ -67,7 +76,10 @@ export default function TabLayout() {
     ];
 
     return (
-      <Animated.View style={[styles.tabBarContainer, { transform: [{ translateY }] }]}>
+      <Animated.View
+        style={[styles.tabBarContainer, { transform: [{ translateY }] }]}
+        pointerEvents={isVisible ? 'auto' : 'none'}
+      >
         {tabs.map((tab) => {
           const isActive = activeRouteName === tab.name;
           const { Icon, label, name } = tab;
@@ -135,7 +147,7 @@ const getStyles = (theme: "light" | "dark") => {
       shadowRadius: 16,
       elevation: 8,
       paddingHorizontal: 4,
-      zIndex: 9999,
+      zIndex: 99,
     },
     tabItem: {
       alignItems: "center",

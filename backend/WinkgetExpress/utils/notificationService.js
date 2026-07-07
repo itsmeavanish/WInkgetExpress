@@ -2,16 +2,32 @@ const { getIO } = require('./socket');
 const { Captain } = require('../models/Captain.model');
 const axios = require('axios');
 
+// Fix 7: Push notifications with geo-filter
 async function sendPushToCaptains(tripData) {
 	try {
-		const filter = { expoPushToken: { $ne: null } };
+		const query = {
+			expoPushToken: { $ne: null },
+			isActive: true,
+			isApproved: true,
+		};
+
 		if (tripData.vehicleSubType) {
-			filter.vehicleSubType = tripData.vehicleSubType;
+			query.vehicleSubType = tripData.vehicleSubType;
 		} else if (tripData.vehicleType) {
-			filter.vehicleType = tripData.vehicleType;
+			query.vehicleType = tripData.vehicleType;
 		}
-		
-		const captains = await Captain.find(filter);
+
+		// Fix 7: If pickup location provided, filter by 15km radius
+		if (tripData.pickupLat && tripData.pickupLng) {
+			query.location = {
+				$nearSphere: {
+					$geometry: { type: 'Point', coordinates: [tripData.pickupLng, tripData.pickupLat] },
+					$maxDistance: 15000 // 15km in meters
+				}
+			};
+		}
+
+		const captains = await Captain.find(query);
 		const messages = [];
 
 		for (const captain of captains) {
@@ -47,11 +63,16 @@ async function sendPushToCaptains(tripData) {
 
 function notifyCaptainsNewParcel(parcelId, meta) {
 	console.log('[notify] New parcel available:', parcelId, meta);
-	
+
+	// Fix 9: Normalize trip data shape - always include both id and _id
 	const tripData = {
-		id: parcelId,
+		id: parcelId.toString(),
+		_id: parcelId.toString(),
 		...meta,
-		type: 'parcel'
+		type: 'parcel',
+		// Fix 7: Pass pickup coords for geo-filtered push
+		pickupLat: meta.pickup?.lat || null,
+		pickupLng: meta.pickup?.lng || null,
 	};
 
 	const io = getIO();
@@ -63,7 +84,7 @@ function notifyCaptainsNewParcel(parcelId, meta) {
 		}
 		console.log('[socket] Broadcasted new parcel to captains');
 	}
-	
+
 	// Send push notifications
 	sendPushToCaptains(tripData);
 }
@@ -71,11 +92,16 @@ function notifyCaptainsNewParcel(parcelId, meta) {
 function notifyCaptainsNewTransport(transportId, meta) {
 	console.log('[notify] New transport available:', transportId, meta);
 	console.log('[notify] Transport vehicle type:', meta.vehicleType);
-	
+
+	// Fix 9: Normalize trip data shape - always include both id and _id
 	const tripData = {
-		id: transportId,
+		id: transportId.toString(),
+		_id: transportId.toString(),
 		...meta,
-		type: 'transport'
+		type: 'transport',
+		// Fix 7: Pass pickup coords for geo-filtered push
+		pickupLat: meta.pickup?.lat || null,
+		pickupLng: meta.pickup?.lng || null,
 	};
 
 	const io = getIO();
@@ -98,12 +124,17 @@ function notifyCaptainsNewTransport(transportId, meta) {
 
 function notifyCaptainsNewPackers(packersId, meta) {
 	console.log('[notify] New packers available:', packersId, meta);
-	
+
+	// Fix 9: Normalize trip data shape - always include both id and _id
 	const tripData = {
-		id: packersId,
+		id: packersId.toString(),
+		_id: packersId.toString(),
 		...meta,
 		type: 'packers',
-		vehicleType: 'truck'
+		vehicleType: 'truck',
+		// Fix 7: Pass pickup coords for geo-filtered push
+		pickupLat: meta.pickup?.lat || null,
+		pickupLng: meta.pickup?.lng || null,
 	};
 
 	const io = getIO();
@@ -118,8 +149,101 @@ function notifyCaptainsNewPackers(packersId, meta) {
 	sendPushToCaptains(tripData);
 }
 
+// Fix 8: findAndAssignNearbyCaptains - used by captainMatching.js
+async function findAndAssignNearbyCaptains(tripRequest) {
+	const {
+		serviceType,
+		pickup,
+		vehicleType,
+		vehicleSubType,
+	} = tripRequest;
+
+	const query = {
+		isActive: true,
+		isApproved: true,
+		vehicleType: vehicleType,
+		activeTrips: 0,
+	};
+
+	if (vehicleSubType) {
+		query.vehicleSubType = vehicleSubType;
+	}
+
+	// Geo-filter by 10km radius if pickup location has coordinates
+	if (pickup && pickup.lat && pickup.lng) {
+		query.location = {
+			$nearSphere: {
+				$geometry: { type: 'Point', coordinates: [pickup.lng, pickup.lat] },
+				$maxDistance: 10000 // 10km
+			}
+		};
+	}
+
+	const captains = await Captain.find(query).limit(10);
+
+	if (captains.length === 0) {
+		return null;
+	}
+
+	// Notify nearby captains via socket
+	const io = getIO();
+	const tripData = {
+		id: tripRequest.tripId || null,
+		_id: tripRequest.tripId || null,
+		type: serviceType,
+		pickup,
+		vehicleType,
+		vehicleSubType,
+		fareEstimate: tripRequest.fareEstimate,
+	};
+
+	if (io) {
+		for (const captain of captains) {
+			io.of('/captain').to(`captain_${captain._id}`).emit('new-trip', tripData);
+		}
+	}
+
+	// Send push notifications to nearby captains
+	sendPushToCaptains({
+		...tripData,
+		pickupLat: pickup?.lat,
+		pickupLng: pickup?.lng,
+	});
+
+	// Return the first (nearest) captain as the assigned one
+	return captains[0];
+}
+
+// Fix 8: handleCaptainAcceptance - used by captainMatching.js
+async function handleCaptainAcceptance(captainId, tripData) {
+	try {
+		const captain = await Captain.findById(captainId);
+		if (!captain) {
+			return { success: false, error: 'Captain not found' };
+		}
+
+		// Notify other captains that this trip is taken
+		const io = getIO();
+		if (io) {
+			const tripId = tripData.tripId || tripData._id || tripData.id;
+			io.of('/captain').to('available_captains').emit('trip:cancelled', {
+				tripId,
+				reason: 'accepted_by_other'
+			});
+		}
+
+		return { success: true, captainId, tripData };
+	} catch (error) {
+		console.error('[notificationService] handleCaptainAcceptance error:', error.message);
+		return { success: false, error: error.message };
+	}
+}
+
 module.exports = {
+	sendPushToCaptains,
 	notifyCaptainsNewParcel,
 	notifyCaptainsNewTransport,
-	notifyCaptainsNewPackers
+	notifyCaptainsNewPackers,
+	findAndAssignNearbyCaptains,
+	handleCaptainAcceptance
 };

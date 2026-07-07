@@ -1,17 +1,12 @@
 const Transport = require('../models/Transport');
 const { getIO } = require('../utils/socket');
 const { clearCaptainCache } = require('../utils/redis');
+const { calculateDistance } = require('../utils/geo');
 
+// Wrapper to match existing call sites: haversineKm({lat, lng}, {lat, lng})
+// Uses 1.4 road multiplier for approximate road distance
 function haversineKm(a, b) {
-	const toRad = (d) => (d * Math.PI) / 180;
-	const R = 6371;
-	const dLat = toRad(b.lat - a.lat);
-	const dLon = toRad(b.lng - a.lng);
-	const lat1 = toRad(a.lat);
-	const lat2 = toRad(b.lat);
-	const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
-	const straightLine = 2 * R * Math.asin(Math.sqrt(h));
-	return straightLine * 1.4; // 1.4 multiplier for approximate road distance (Rapido-like)
+	return calculateDistance(a.lat, a.lng, b.lat, b.lng, 1.4);
 }
 
 function estimateFareKm(distanceKm, vehicleType = 'bike', typeOfDelivery = 'standard') {

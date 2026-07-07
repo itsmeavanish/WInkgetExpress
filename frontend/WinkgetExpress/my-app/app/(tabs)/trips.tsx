@@ -47,22 +47,38 @@ export default function TripsScreen() {
     totalEarnings: 0,
   });
 
-  // Refresh data and show navbar when this screen is focused
-  useFocusEffect(
-    useCallback(() => {
-      setNavbarVisible(true);
-      // Refresh trips data when screen gains focus
-      fetchTrips();
-      return () => {
-        setNavbarVisible(true);
-      };
-    }, [setNavbarVisible, fetchTrips])
-  );
-
   const fetchTrips = useCallback(async () => {
     try {
       const response = await captainTripApi.getAllTrips();
-      const tripsList = response?.data?.trips || [];
+
+      // Handle multiple API response formats (same as earnings screen)
+      let rawTrips: any[] = [];
+      if (response?.data) {
+        if (Array.isArray(response.data)) {
+          rawTrips = response.data;
+        } else if (Array.isArray(response.data.trips)) {
+          rawTrips = response.data.trips;
+        } else if (Array.isArray(response.data.data)) {
+          rawTrips = response.data.data;
+        } else if (Array.isArray(response.data.results)) {
+          rawTrips = response.data.results;
+        }
+      }
+
+      // Normalize trip data to ensure consistent field names
+      const tripsList: Trip[] = rawTrips.map((t: any) => ({
+        _id: t._id || t.id || "",
+        sourceModel: t.sourceModel || t.type || "",
+        createdAt: t.createdAt || new Date().toISOString(),
+        type: t.type || t.sourceModel || "",
+        status: t.status || "unknown",
+        fare: Number(t.fare || 0),
+        fareEstimate: Number(t.fareEstimate || 0),
+        pickup: t.pickup ? { address: t.pickup.address || "Pickup location", lat: t.pickup.lat || 0, lng: t.pickup.lng || 0 } : null,
+        delivery: t.delivery ? { address: t.delivery.address || "Drop-off location", lat: t.delivery.lat || 0, lng: t.delivery.lng || 0 } : null,
+        vehicleType: t.vehicleType || null,
+      }));
+
       setTrips(tripsList);
 
       // Compute statistics based on retrieved trips
@@ -87,9 +103,17 @@ export default function TripsScreen() {
     }
   }, []);
 
-  useEffect(() => {
-    fetchTrips();
-  }, [fetchTrips]);
+  // Refresh data and show navbar when this screen is focused
+  useFocusEffect(
+    useCallback(() => {
+      setNavbarVisible(true);
+      // Refresh trips data when screen gains focus
+      fetchTrips();
+      return () => {
+        setNavbarVisible(true);
+      };
+    }, [setNavbarVisible, fetchTrips])
+  );
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
@@ -200,7 +224,7 @@ export default function TripsScreen() {
         <View style={styles.cardDivider} />
 
         <View style={styles.cardFooter}>
-          <Text style={styles.tripIdText}>ID: {item._id.substring(item._id.length - 8).toUpperCase()}</Text>
+          <Text style={styles.tripIdText}>ID: {(item._id || "").slice(-8).toUpperCase() || "N/A"}</Text>
           <View style={styles.fareContainer}>
             <Text style={styles.fareLabel}>Earnings (70%):</Text>
             <Text style={styles.fareAmount}>
@@ -263,7 +287,7 @@ export default function TripsScreen() {
         <FlatList
           data={trips}
           renderItem={renderTripCard}
-          keyExtractor={(item) => item._id}
+          keyExtractor={(item, index) => item._id || `trip-${index}`}
           ListHeaderComponent={renderHeader}
           ListEmptyComponent={renderEmpty}
           contentContainerStyle={trips.length === 0 ? styles.listContentEmpty : styles.listContent}

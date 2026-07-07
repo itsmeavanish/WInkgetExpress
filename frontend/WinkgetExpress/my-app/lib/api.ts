@@ -1,13 +1,16 @@
 import axios from 'axios';
 import * as SecureStore from './secureStore';
 import { API_CONFIG } from '../config/api';
+import { getCached, setCache, invalidateCache, deduplicatedRequest } from './apiCache';
 
-
-
+// Re-export cache utilities for use by consumers (e.g., AuthContext on logout)
+export { invalidateCache } from './apiCache';
 
 const API_BASE = (process.env.EXPO_PUBLIC_API_BASE && process.env.EXPO_PUBLIC_API_BASE.trim()) || process.env.EXPO_PUBLIC_API_BASE || API_CONFIG.BASE_URL;
 
-console.log('XXXX---API_BASE---XXXX', API_BASE);
+// Unauthorized callback for triggering logout from context
+let unauthorizedCallback: (() => void) | null = null;
+export const setUnauthorizedCallback = (cb: () => void) => { unauthorizedCallback = cb; };
 
 // Create ONE main axios instance for the captain API
 export const captainApi = axios.create({
@@ -29,6 +32,22 @@ export const setCaptainApiToken = (token: string) => {
 // Function to clear auth token (called on logout)
 export const clearCaptainApiToken = () => {
   delete captainApi.defaults.headers.common['Authorization'];
+  // Clear all cached data on logout
+  invalidateCache();
+};
+
+// Helper to get token from SecureStore
+const getToken = async (key: string): Promise<string | null> => {
+  try {
+    return await SecureStore.getItemAsync(key);
+  } catch {
+    return null;
+  }
+};
+
+// Helper to save token to SecureStore
+const saveToken = async (token: string) => {
+  await SecureStore.setItemAsync('captainToken', token);
 };
 
 // Add request interceptor to include auth token
@@ -55,18 +74,34 @@ captainApi.interceptors.request.use(
   }
 );
 
-// Add response interceptor to handle auth errors
+// Add response interceptor to handle auth errors with token refresh
 captainApi.interceptors.response.use(
   (response) => response,
   async (error) => {
-    if (error.response?.status === 401) {
+    if (error.response?.status === 401 && !error.config._retry) {
+      error.config._retry = true;
+
+      // Attempt token refresh
+      const refreshToken = await getToken('refreshToken');
+      if (refreshToken) {
+        try {
+          const { data } = await axios.post(`${API_BASE}/api/v1/captain/auth/refresh-token`, { refreshToken });
+          await saveToken(data.token);
+          setCaptainApiToken(data.token);
+          error.config.headers.Authorization = `Bearer ${data.token}`;
+          return captainApi(error.config);
+        } catch (refreshError) {
+          // Refresh failed, fall through to logout
+        }
+      }
+
       // Token expired or invalid, clear storage
       await SecureStore.deleteItemAsync('captainToken');
       await SecureStore.deleteItemAsync('captainProfile');
       // Also clear the default header in the running app instance
       clearCaptainApiToken();
-      // You might want to emit an event here to trigger navigation
-      // console.error('Auth Error (401): Token is invalid or expired. User logged out.');
+      // Trigger logout via callback
+      unauthorizedCallback?.();
     }
     return Promise.reject(error);
   }
@@ -75,35 +110,109 @@ captainApi.interceptors.response.use(
 // API methods
 export const captainAuthApi = {
   signup: (data: any) => captainApi.post('/auth/signup', data),
-  loginPassword: (data: any) => captainApi.post('/auth/login-password', data),
+  loginPassword: async (data: any) => {
+    // Clear stale caches from any previous session
+    invalidateCache();
+    return captainApi.post('/auth/login-password', data);
+  },
   requestOtp: (data: any) => captainApi.post('/auth/login-otp-request', data),
-  verifyOtp: (data: any) => captainApi.post('/auth/login-otp-verify', data),
+  verifyOtp: async (data: any) => {
+    // Clear stale caches from any previous session on successful login
+    invalidateCache();
+    return captainApi.post('/auth/login-otp-verify', data);
+  },
 };
+
+// --- Cache TTL constants (milliseconds) ---
+const CACHE_TTL = {
+  STATS: 30_000,       // 30 seconds
+  EARNINGS: 60_000,    // 60 seconds
+  PROFILE: 300_000,    // 5 minutes
+  ALL_TRIPS: 30_000,   // 30 seconds (per page)
+  WALLET: 60_000,      // 60 seconds
+} as const;
 
 export const captainTripApi = {
   getNearbyTrips: (params: any) => captainApi.get('/trips/nearby-trips', { params }),
-  acceptTrip: (tripId: string, tripType: string = 'transport') => captainApi.post(`/trips/${tripType}/${tripId}/accept`),
+
+  // --- Mutations with cache invalidation ---
+
+  acceptTrip: async (tripId: string, tripType: string = 'transport') => {
+    const response = await captainApi.post(`/trips/${tripType}/${tripId}/accept`);
+    invalidateCache('stats');
+    return response;
+  },
+
   reachedPickup: (tripId: string, tripType: string = 'transport') => captainApi.post(`/trips/${tripType}/${tripId}/reached-pickup`),
 
-  // --- RENAMED ---
-  // Renamed from 'verifyOtp' to 'startTrip' to match the call in home.tsx
   verifyOtp: (tripId: string, tripType: string, data: any) => captainApi.post(`/trips/${tripType}/${tripId}/verify-otp`, data),
 
-  reachedDestination: (tripId: string, tripType: string = 'transport') => captainApi.post(`/trips/${tripType}/${tripId}/reached-destination`),
+  reachedDestination: async (tripId: string, tripType: string = 'transport', data?: any) => {
+    const response = await captainApi.post(`/trips/${tripType}/${tripId}/reached-destination`, data);
+    // Trip complete — invalidate stats, earnings, and wallet caches
+    invalidateCache('stats');
+    invalidateCache('earnings');
+    invalidateCache('wallet');
+    return response;
+  },
+
   resendOtp: (tripId: string, tripType: string, data: any) => captainApi.post(`/trips/${tripType}/${tripId}/resend-otp`, data),
-  getEarnings: () => captainApi.get('/earnings'),
+
+  // --- Cached & deduplicated GET endpoints ---
+
+  getEarnings: () => deduplicatedRequest('earnings', async () => {
+    const cached = getCached<any>('earnings', CACHE_TTL.EARNINGS);
+    if (cached) return { data: cached, status: 200, statusText: 'OK', headers: {}, config: {} as any };
+    const response = await captainApi.get('/earnings');
+    setCache('earnings', response.data);
+    return response;
+  }),
+
   getTransactions: () => captainApi.get('/transactions'),
-  getProfile: () => captainApi.get('/profile'),
-  updateProfile: (data: any) => captainApi.put('/profile', data),
+
+  getProfile: () => deduplicatedRequest('profile', async () => {
+    const cached = getCached<any>('profile', CACHE_TTL.PROFILE);
+    if (cached) return { data: cached, status: 200, statusText: 'OK', headers: {}, config: {} as any };
+    const response = await captainApi.get('/profile');
+    setCache('profile', response.data);
+    return response;
+  }),
+
+  updateProfile: (data: any) => {
+    invalidateCache('profile');
+    return captainApi.put('/profile', data);
+  },
+
   updatePushToken: (token: string) => captainApi.put('/push-token', { token }),
-  getWalletBalance: () => captainApi.get('/trips/wallet/balance'),
+
+  getWalletBalance: () => deduplicatedRequest('wallet', async () => {
+    const cached = getCached<any>('wallet', CACHE_TTL.WALLET);
+    if (cached) return { data: cached, status: 200, statusText: 'OK', headers: {}, config: {} as any };
+    const response = await captainApi.get('/trips/wallet/balance');
+    setCache('wallet', response.data);
+    return response;
+  }),
+
   getWalletTransactions: () => captainApi.get('/wallet/transactions'),
-  getCaptainStats: () => captainApi.get('/stats'),
+
+  getCaptainStats: () => deduplicatedRequest('stats', async () => {
+    const cached = getCached<any>('stats', CACHE_TTL.STATS);
+    if (cached) return { data: cached, status: 200, statusText: 'OK', headers: {}, config: {} as any };
+    const response = await captainApi.get('/stats');
+    setCache('stats', response.data);
+    return response;
+  }),
+
   getTripDetails: (tripId: string) => captainApi.get(`/trips/details/${tripId}`),
 
-  // --- FIXED ---
-  // Changed from 'captainApi1' to 'captainApi'
-  getAllTrips: () => captainApi.get('/trips/all-trips?limit=1000')
+  getAllTrips: (page = 1, limit = 50) => deduplicatedRequest(`allTrips_p${page}`, async () => {
+    const cacheKey = `allTrips_p${page}_l${limit}`;
+    const cached = getCached<any>(cacheKey, CACHE_TTL.ALL_TRIPS);
+    if (cached) return { data: cached, status: 200, statusText: 'OK', headers: {}, config: {} as any };
+    const response = await captainApi.get(`/trips/all-trips?page=${page}&limit=${limit}`);
+    setCache(cacheKey, response.data);
+    return response;
+  }),
 };
 
 // Helper to upload a document

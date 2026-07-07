@@ -2,16 +2,11 @@ const mongoose = require('mongoose');
 const PackersMove = require('../models/PackersMove');
 const { notifyCaptainsNewPackers } = require('../utils/notificationService');
 const { clearCaptainCache } = require('../utils/redis');
+const { calculateDistance } = require('../utils/geo');
 
+// Wrapper to match existing call sites: haversineKm({lat, lng}, {lat, lng})
 function haversineKm(a, b) {
-  const toRad = (d) => (d * Math.PI) / 180;
-  const R = 6371;
-  const dLat = toRad(b.lat - a.lat);
-  const dLon = toRad(b.lng - a.lng);
-  const lat1 = toRad(a.lat);
-  const lat2 = toRad(b.lat);
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(h));
+  return calculateDistance(a.lat, a.lng, b.lat, b.lng, 1.0);
 }
 
 function estimateFare(distanceKm, selectedItems = {}) {

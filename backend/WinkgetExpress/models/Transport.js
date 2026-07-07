@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 
 const pointSchema = new mongoose.Schema(
 	{
+		// TODO: Convert to GeoJSON { type: 'Point', coordinates: [lng, lat] } for $nearSphere queries
 		lat: { type: Number, required: true },
 		lng: { type: Number, required: true },
 		address: { type: String, required: true, trim: true },
@@ -32,6 +33,10 @@ const transportSchema = new mongoose.Schema(
 	},
 	{ timestamps: { createdAt: true, updatedAt: true } }
 );
+
+transportSchema.index({ status: 1, captainRef: 1, createdAt: -1 });
+transportSchema.index({ captainRef: 1, status: 1, createdAt: -1 });
+transportSchema.index({ userRef: 1, createdAt: -1 });
 
 module.exports = mongoose.model('Transport', transportSchema);
 

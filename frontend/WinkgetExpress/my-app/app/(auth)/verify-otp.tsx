@@ -13,10 +13,12 @@ import { ArrowLeft } from 'lucide-react-native';
 import { captainAuthApi, setCaptainApiToken } from '../../lib/api';
 import * as SecureStore from '../../lib/secureStore';
 import { connectSocket } from '../../lib/socket';
+import { useAuth } from '@/context/AuthContext';
 import { Colors, Spacing, Radius } from '../../constants/colors';
 
 export default function VerifyOtpScreen() {
   const router = useRouter();
+  const { login } = useAuth();
   const { phone } = useLocalSearchParams<{ phone: string }>();
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
   const [loading, setLoading] = useState(false);
@@ -25,6 +27,15 @@ export default function VerifyOtpScreen() {
   const [activeInput, setActiveInput] = useState<number | null>(null);
 
   const inputRefs = useRef<(TextInput | null)[]>([]);
+
+  // Redirect back if phone param is missing (invalid navigation)
+  useEffect(() => {
+    if (!phone) {
+      Alert.alert('Error', 'Phone number is missing. Please try again.', [
+        { text: 'OK', onPress: () => router.back() }
+      ]);
+    }
+  }, [phone, router]);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -75,18 +86,26 @@ export default function VerifyOtpScreen() {
 
       // Save token and profile
       const token = response.data.token;
+      const captainData = response.data.captain;
+
       await SecureStore.setItemAsync('captainToken', token);
-      await SecureStore.setItemAsync('captainProfile', JSON.stringify(response.data.captain));
+      await SecureStore.setItemAsync('captainProfile', JSON.stringify(captainData));
 
       // Set token on API instance
       setCaptainApiToken(token);
 
+      // Update auth context
+      await login({
+        id: captainData.id || captainData._id,
+        name: captainData.name || captainData.fullName,
+        email: captainData.phone || phone || '',
+        token: token,
+      });
+
       // Connect socket
       await connectSocket(token);
 
-      Alert.alert('Success', 'OTP verified successfully!', [
-        { text: 'OK', onPress: () => router.replace('/(tabs)/home') }
-      ]);
+      // Navigation is handled by _layout.tsx when isAuthenticated becomes true
     } catch (error: any) {
       Alert.alert('Error', error.response?.data?.message || 'OTP verification failed');
     } finally {
@@ -119,7 +138,7 @@ export default function VerifyOtpScreen() {
         </TouchableOpacity>
         <Text style={styles.title}>Verification Code</Text>
         <Text style={styles.subtitle}>
-          Enter the 6-digit code sent to +91 {phone}
+          Enter the 6-digit code sent to +91 {phone || '**********'}
         </Text>
       </View>
 

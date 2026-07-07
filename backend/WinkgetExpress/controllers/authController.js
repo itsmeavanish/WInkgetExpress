@@ -5,6 +5,12 @@ const Agent = require("../models/Agent");
 const Superadmin = require("../models/Superadmin");
 const ExpressAdmin = require("../models/ExpressAdmin");
 
+const JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET) {
+  console.error('FATAL: JWT_SECRET environment variable is required');
+  process.exit(1);
+}
+
 async function register(req, res) {
   try {
     const { name, email, password, phone, address } = req.body;
@@ -33,7 +39,7 @@ async function register(req, res) {
         email: user.email,
         role: user.role,
       },
-      process.env.JWT_SECRET || "dev_secret",
+      JWT_SECRET,
       { expiresIn: "7d" }
     );
 
@@ -103,7 +109,7 @@ async function login(req, res) {
         email: user.email,
         role: user.role,
       },
-      process.env.JWT_SECRET || "dev_secret",
+      JWT_SECRET,
       { expiresIn: "7d" }
     );
 
@@ -365,9 +371,9 @@ async function CaptainLogin(req, res) {
     // Generate JWT only for approved agents
     const token = jwt.sign(
       { id: agent._id, email: agent.email },
-      process.env.JWT_SECRET || "dev_secret",
+      JWT_SECRET,
       {
-        expiresIn: "2h",
+        expiresIn: "7d",
       }
     );
 
@@ -396,7 +402,7 @@ function signToken(user) {
     email: user.email,
     name: user.name,
   };
-  const secret = process.env.JWT_SECRET || "dev_secret";
+  const secret = JWT_SECRET;
   const expiresIn = "7d";
   return jwt.sign(payload, secret, { expiresIn });
 }

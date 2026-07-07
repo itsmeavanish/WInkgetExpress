@@ -66,6 +66,7 @@ export async function playRingtone() {
       htmlAudio = audio;
 
       await audio.play();
+      playLock = false;
 
       return;
     }

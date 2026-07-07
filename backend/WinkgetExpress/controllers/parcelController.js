@@ -2,18 +2,11 @@ const mongoose = require("mongoose");
 const Parcel = require("../models/Parcel");
 const Agent = require("../models/Agent");
 const { clearCaptainCache } = require('../utils/redis');
+const { calculateDistance } = require('../utils/geo');
 
+// Wrapper to match existing call sites: haversineKm({lat, lng}, {lat, lng})
 function haversineKm(a, b) {
-  const toRad = (d) => (d * Math.PI) / 180;
-  const R = 6371;
-  const dLat = toRad(b.lat - a.lat);
-  const dLon = toRad(b.lng - a.lng);
-  const lat1 = toRad(a.lat);
-  const lat2 = toRad(b.lat);
-  const h =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(h));
+  return calculateDistance(a.lat, a.lng, b.lat, b.lng, 1.0);
 }
 
 function estimateFareKm(distanceKm, vehicleType = "bike", typeOfDelivery = "standard") {
@@ -312,12 +305,14 @@ async function getParcelHistory(req, res) {
   try {
     const { serviceType = "parcel" } = req.query;
 
-    console.log(
-      "Fetching parcel history for user:",
-      req.user.id,
-      "serviceType:",
-      serviceType
-    );
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(
+        "Fetching parcel history for user:",
+        req.user.id,
+        "serviceType:",
+        serviceType
+      );
+    }
 
     // Build query filter
     let filter = { userRef: req.user.id };
@@ -327,14 +322,18 @@ async function getParcelHistory(req, res) {
       filter.vehicleType = serviceType;
     }
 
-    console.log("Query filter:", filter);
+    if (process.env.NODE_ENV !== 'production') {
+      console.log("Query filter:", filter);
+    }
 
     const parcels = await Parcel.find(filter)
       .sort({ createdAt: -1 })
       .limit(50)
       .select("-otp.code -otp.expiresAt"); // Exclude sensitive OTP data
 
-    console.log("Found parcels:", parcels.length);
+    if (process.env.NODE_ENV !== 'production') {
+      console.log("Found parcels:", parcels.length);
+    }
 
     return res.json({ parcels });
   } catch (err) {
@@ -400,16 +399,20 @@ async function updateParcelStatus(req, res) {
 
 async function getParcelTracking(req, res) {
   try {
-    console.log(
-      "Fetching parcel tracking for ID:",
-      req.params.id,
-      "user:",
-      req.user.id
-    );
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(
+        "Fetching parcel tracking for ID:",
+        req.params.id,
+        "user:",
+        req.user.id
+      );
+    }
 
     // Validate ObjectId format
     if (!req.params.id || !mongoose.Types.ObjectId.isValid(req.params.id)) {
-      console.log("Invalid ObjectId format:", req.params.id);
+      if (process.env.NODE_ENV !== 'production') {
+        console.log("Invalid ObjectId format:", req.params.id);
+      }
       return res.status(400).json({ message: "Invalid parcel ID format" });
     }
 
@@ -418,26 +421,32 @@ async function getParcelTracking(req, res) {
     ); // Exclude sensitive OTP data
 
     if (!parcel) {
-      console.log("Parcel not found for ID:", req.params.id);
+      if (process.env.NODE_ENV !== 'production') {
+        console.log("Parcel not found for ID:", req.params.id);
+      }
       return res.status(404).json({ message: "Not found" });
     }
 
     if (parcel.userRef.toString() !== req.user.id) {
-      console.log(
-        "Access denied for user:",
-        req.user.id,
-        "parcel belongs to:",
-        parcel.userRef.toString()
-      );
+      if (process.env.NODE_ENV !== 'production') {
+        console.log(
+          "Access denied for user:",
+          req.user.id,
+          "parcel belongs to:",
+          parcel.userRef.toString()
+        );
+      }
       return res.status(403).json({ message: "Forbidden" });
     }
 
-    console.log(
-      "Successfully found parcel:",
-      parcel._id,
-      "status:",
-      parcel.status
-    );
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(
+        "Successfully found parcel:",
+        parcel._id,
+        "status:",
+        parcel.status
+      );
+    }
     return res.json(parcel);
   } catch (err) {
     console.error("Error fetching parcel tracking:", err);

@@ -5,6 +5,12 @@ const { generateOtp, hashOtp, verifyOtp } = require('../utils/otp.helpers');
 const { getValidServicesForVehicle, validateServicesForVehicle } = require('../utils/captain.validators');
 const { getProfileCache, setProfileCache, clearCaptainCache } = require('../utils/redis');
 
+const JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET) {
+  console.error('FATAL: JWT_SECRET environment variable is required');
+  process.exit(1);
+}
+
 const signupCaptain = async (req, res) => {
   try {
     console.log('Signup request received:', req.body);
@@ -57,7 +63,7 @@ const signupCaptain = async (req, res) => {
     // Generate JWT token
     const token = jwt.sign(
       { captainId: captain._id, role: 'captain' },
-      process.env.JWT_SECRET || 'fallback-secret',
+      JWT_SECRET,
       { expiresIn: '7d' }
     );
 
@@ -100,9 +106,17 @@ const requestOtp = async (req, res) => {
     const otp = generateOtp();
     const otpHash = hashOtp(otp);
 
-    // Store OTP hash in captain document (you might want to add an otpHash field)
-    // For now, we'll simulate sending the OTP
-    console.log(`OTP for ${phone}: ${otp}`);
+    // Store OTP hash and expiry in captain document
+    captain.otpHash = otpHash;
+    captain.otpExpiry = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes
+    await captain.save();
+
+    // Log OTP in non-production environments for testing
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(`OTP for ${phone}: ${otp}`);
+    }
+
+    // TODO: Integrate SMS provider (MSG91/Twilio) to send OTP
 
     res.json({ message: 'OTP sent successfully' });
   } catch (error) {
@@ -124,16 +138,40 @@ const verifyOtpAndLogin = async (req, res) => {
       return res.status(404).json({ message: 'Captain not found' });
     }
 
-    // For now, we'll simulate OTP verification
-    // In a real implementation, you'd verify against stored hash
+    // Validate OTP format
     if (otp.length !== 6) {
       return res.status(400).json({ message: 'Invalid OTP format' });
     }
 
+    // Verify OTP hash exists (was requested)
+    if (!captain.otpHash) {
+      return res.status(400).json({ message: 'OTP expired or not requested' });
+    }
+
+    // Check OTP expiry
+    if (captain.otpExpiry && Date.now() > new Date(captain.otpExpiry).getTime()) {
+      // Clear expired OTP
+      captain.otpHash = undefined;
+      captain.otpExpiry = undefined;
+      await captain.save();
+      return res.status(400).json({ message: 'OTP expired, please request a new one' });
+    }
+
+    // Verify OTP against stored hash
+    const isOtpValid = verifyOtp(otp, captain.otpHash);
+    if (!isOtpValid) {
+      return res.status(400).json({ message: 'Invalid OTP' });
+    }
+
+    // Clear OTP after successful verification (single use)
+    captain.otpHash = undefined;
+    captain.otpExpiry = undefined;
+    await captain.save();
+
     // Generate JWT token
     const token = jwt.sign(
       { captainId: captain._id, role: 'captain' },
-      process.env.JWT_SECRET || 'fallback-secret',
+      JWT_SECRET,
       { expiresIn: '7d' }
     );
 
@@ -182,7 +220,7 @@ const loginWithPassword = async (req, res) => {
     // Generate JWT token
     const token = jwt.sign(
       { captainId: captain._id, role: 'captain' },
-      process.env.JWT_SECRET || 'fallback-secret',
+      JWT_SECRET,
       { expiresIn: '7d' }
     );
 
@@ -347,6 +385,35 @@ const updatePushToken = async (req, res) => {
   }
 };
 
+const refreshToken = async (req, res) => {
+  try {
+    const { token } = req.body;
+    if (!token) {
+      return res.status(400).json({ success: false, message: 'Token is required' });
+    }
+
+    // Verify the existing token (allow expired tokens for refresh)
+    let decoded;
+    try {
+      decoded = jwt.verify(token, JWT_SECRET, { ignoreExpiration: true });
+    } catch (err) {
+      return res.status(401).json({ success: false, message: 'Invalid token' });
+    }
+
+    // Check token isn't too old (max 30 days)
+    const tokenAge = Date.now() / 1000 - decoded.iat;
+    if (tokenAge > 30 * 24 * 60 * 60) {
+      return res.status(401).json({ success: false, message: 'Token too old, please login again' });
+    }
+
+    // Issue new token
+    const newToken = jwt.sign({ id: decoded.id }, JWT_SECRET, { expiresIn: '7d' });
+    res.status(200).json({ success: true, token: newToken });
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+};
+
 module.exports = {
   signupCaptain,
   requestOtp,
@@ -354,6 +421,7 @@ module.exports = {
   loginWithPassword,
   getProfile,
   updateProfile,
-  updatePushToken
+  updatePushToken,
+  refreshToken
 };
 

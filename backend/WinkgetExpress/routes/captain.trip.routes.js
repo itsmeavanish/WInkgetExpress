@@ -159,11 +159,12 @@ router.get('/all-trips', async (req, res) => {
     const Transport = require('../models/Transport');
     const PackersMove = require('../models/PackersMove');
 
-    // Fetch in parallel (only common projection to reduce payload)
+    // Fetch in parallel with database-level sorting, skip, limit, and lean for performance
+    const projection = 'createdAt pickup delivery fare fareEstimate status paymentStatus vehicleType receiverName receiverContact';
     const [parcels, transports, packers] = await Promise.all([
-      Parcel.find(parcelQuery).select('createdAt pickup delivery fare fareEstimate status paymentStatus vehicleType receiverName receiverContact').lean(),
-      Transport.find(transportQuery).select('createdAt pickup delivery fare fareEstimate status paymentStatus vehicleType receiverName receiverContact').lean(),
-      PackersMove.find(packersQuery).select('createdAt pickup delivery fare fareEstimate status paymentStatus vehicleType receiverName receiverContact').lean(),
+      Parcel.find(parcelQuery).select(projection).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
+      Transport.find(transportQuery).select(projection).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
+      PackersMove.find(packersQuery).select(projection).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
     ]);
 
     // Normalizer: map each doc to unified trip shape
@@ -192,25 +193,20 @@ router.get('/all-trips', async (req, res) => {
       ...packers.map((p) => normalize(p, 'packers')),
     ];
 
-    // Sort by createdAt desc (newest first) — fallback to _id if createdAt missing
+    // Sort merged results by createdAt desc (newest first) and take top `limit`
+    // DB-level skip/limit already applied per collection for performance
     merged = merged.sort((a, b) => {
       const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0;
       const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0;
       return tb - ta;
-    });
-
-    // Total count before pagination
-    const total = merged.length;
-
-    // Apply pagination in-memory (since we pulled all; if you expect huge results, do DB-level pagination per model instead)
-    const paginated = merged.slice(skip, skip + limit);
+    }).slice(0, limit);
 
     return res.json({
       success: true,
-      total,
+      total: merged.length,
       page,
       limit,
-      trips: paginated,
+      trips: merged,
     });
   } catch (error) {
     // console.error('[ERROR] getAllTrips:', error);

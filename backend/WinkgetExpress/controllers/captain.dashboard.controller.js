@@ -86,7 +86,7 @@ exports.getStats = async (req, res) => {
     res.status(500).json({
       success: false,
       message: 'Internal server error',
-      data: { todayEarnings: 0, todayTrips: 0, rating: req?.captain?.rating || 0 },
+      // Don't include data field on errors — frontend should check success flag
     });
   }
 };
@@ -146,7 +146,11 @@ exports.getEarnings = async (req, res) => {
     });
   } catch (e) {
     console.error('getEarnings error:', e.message);
-    res.status(500).json({ success: false, data: { today: 0, week: 0, month: 0, total: 0 } });
+    res.status(500).json({
+      success: false,
+      message: 'Internal server error',
+      // Don't include data field on errors — frontend should check success flag
+    });
   }
 };
 
@@ -181,7 +185,11 @@ exports.getTransactions = async (req, res) => {
     res.status(200).json({ success: true, data: txns });
   } catch (e) {
     console.error('getTransactions error:', e.message);
-    res.status(500).json({ success: false, data: [] });
+    res.status(500).json({
+      success: false,
+      message: 'Internal server error',
+      // Don't include data field on errors — frontend should check success flag
+    });
   }
 };
 
@@ -195,19 +203,29 @@ exports.getWalletBalance = async (req, res) => {
     const captainIdStr = String(captainId);
 
     const cached = await getWalletCache(captainIdStr);
-    if (cached && cached.balance > 0) {
+    if (cached !== null && cached !== undefined) {
       return res.status(200).json({ success: true, data: cached });
     }
 
     // Reuse computeEarnings with no date filter (all time)
     const allTime = await computeEarnings(captainId, null);
-    const walletData = { balance: allTime.earnings, transfersLeft: 3 };
+    const walletData = {
+      balance: allTime.earnings, // TODO: Subtract withdrawals when ledger is implemented
+      totalEarnings: allTime.earnings,
+      pendingWithdrawals: 0,
+      transfersLeft: 3, // TODO: Make dynamic based on actual transfer history
+      lastUpdated: new Date().toISOString()
+    };
 
     await setWalletCache(captainIdStr, walletData);
 
     res.status(200).json({ success: true, data: walletData });
   } catch (e) {
     console.error('getWalletBalance error:', e.message);
-    res.status(500).json({ success: false, data: { balance: 0, transfersLeft: 3 } });
+    res.status(500).json({
+      success: false,
+      message: 'Internal server error',
+      // Don't include data field on errors — frontend should check success flag
+    });
   }
 };

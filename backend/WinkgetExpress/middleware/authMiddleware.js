@@ -1,5 +1,10 @@
 const jwt = require('jsonwebtoken');
 
+if (!process.env.JWT_SECRET) {
+  console.error('FATAL: JWT_SECRET environment variable is required');
+  process.exit(1);
+}
+
 function authMiddleware(req, res, next) {
 	try {
 		const authHeader = req.headers['authorization'] || '';
@@ -13,7 +18,7 @@ function authMiddleware(req, res, next) {
 			return res.status(401).json({ message: 'No token provided' });
 		}
 		
-		const decoded = jwt.verify(token, process.env.JWT_SECRET || 'dev_secret');
+		const decoded = jwt.verify(token, process.env.JWT_SECRET);
 		console.log('[AuthMiddleware] Token verified successfully for user:', decoded.id);
 		req.user = { id: decoded.id, role: decoded.role };
 		next();

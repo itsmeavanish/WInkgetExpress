@@ -4,7 +4,7 @@ const {
   requestOtp,
   verifyOtpAndLogin,
   loginWithPassword,
-  getProfile
+  refreshToken
 } = require('../controllers/captain.auth.controller');
 const { protectCaptain } = require('../middleware/auth.middleware');
 
@@ -22,8 +22,10 @@ router.post('/login-otp-request', requestOtp);
 // POST /api/v1/captain/auth/login-otp-verify
 router.post('/login-otp-verify', verifyOtpAndLogin);
 
-// GET /api/v1/captain/auth/profile (protected)
-router.get('/profile', protectCaptain, getProfile);
+// POST /api/v1/captain/auth/refresh-token
+router.post('/refresh-token', refreshToken);
+
+// Profile endpoint moved to captain.misc.routes.js
 
 module.exports = router;
 

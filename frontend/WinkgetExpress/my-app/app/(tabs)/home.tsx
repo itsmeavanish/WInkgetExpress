@@ -18,6 +18,7 @@ import {
   PanResponder,
   FlatList,
   KeyboardAvoidingView,
+  useWindowDimensions,
 } from "react-native";
 import { useRouter, useFocusEffect } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
@@ -25,6 +26,7 @@ import * as Location from "expo-location";
 import * as SecureStore from "../../lib/secureStore";
 import { Feather } from "@expo/vector-icons";
 import * as NotificationService from "../../lib/notifications";
+import { showRichNotification } from "../../lib/notifications";
 
 import { Colors, Radius, Spacing } from "@/constants/colors";
 import { Fonts } from "@/constants/theme";
@@ -47,8 +49,6 @@ import LoadingSpinner from "@/components/LoadingSpinner";
 import Map from "../../components/Map";
 
 import Svg, { Circle as SvgCircle, Path, Line as SvgLine } from "react-native-svg";
-
-const { width, height } = Dimensions.get("window");
 
 // Coords validation helper
 const validateCoordinate = (lat: any, lng: any) => {
@@ -114,6 +114,7 @@ export default function CaptainHome() {
   const { theme, isDark } = useAppTheme();
   const styles = useThemeStyles(getStyles);
   const { handleScroll } = useScrollNavbar();
+  const { width, height } = useWindowDimensions();
 
   // state hooks
   const [isOnline, setIsOnline] = useState(false);
@@ -159,8 +160,12 @@ export default function CaptainHome() {
       return availableTrips;
     }
     return [...availableTrips].sort((a, b) => {
-      const distA = calculateDistanceKm(currentLocation.lat, currentLocation.lng, a.pickup.lat, a.pickup.lng);
-      const distB = calculateDistanceKm(currentLocation.lat, currentLocation.lng, b.pickup.lat, b.pickup.lng);
+      const distA = (a.pickup?.lat && a.pickup?.lng)
+        ? calculateDistanceKm(currentLocation.lat, currentLocation.lng, a.pickup.lat, a.pickup.lng)
+        : Infinity;
+      const distB = (b.pickup?.lat && b.pickup?.lng)
+        ? calculateDistanceKm(currentLocation.lat, currentLocation.lng, b.pickup.lat, b.pickup.lng)
+        : Infinity;
       return distA - distB;
     });
   }, [availableTrips, sortByNearest, currentLocation]);
@@ -325,6 +330,7 @@ export default function CaptainHome() {
   /* -------------------------
      Fetch stats & earnings
      ------------------------ */
+  const prevRatingRef = useRef(rating);
   const fetchCaptainStats = useCallback(async () => {
     try {
       const [statsRes, walletRes] = await Promise.allSettled([
@@ -335,9 +341,20 @@ export default function CaptainHome() {
       if (statsRes.status === 'fulfilled') {
         const stats = statsRes.value?.data?.data;
         if (stats) {
+          const newRating = Number(stats.rating || 5.0);
+          const oldRating = prevRatingRef.current;
+
           setEarnings(Number(stats.todayEarnings || 0));
           setTodayTrips(Number(stats.todayTrips || 0));
-          setRating(Number(stats.rating || 5.0));
+          setRating(newRating);
+          prevRatingRef.current = newRating;
+
+          // Notify if rating improved by 0.1 or more
+          if (newRating > oldRating && (newRating - oldRating) >= 0.1) {
+            showRichNotification('rating_improved', {
+              rating: newRating,
+            });
+          }
         }
       }
 
@@ -374,6 +391,9 @@ export default function CaptainHome() {
     }
   }, []);
 
+  // Ref to throttle reverse geocoding (max once per 60s or 500m movement)
+  const lastGeocodedRef = useRef({ time: 0, lat: 0, lng: 0 });
+
   // Continuous live location watching and reverse-geocoding
   useEffect(() => {
     let locationSubscription: any = null;
@@ -399,18 +419,28 @@ export default function CaptainHome() {
             const nextLocation = { lat: validation.latitude, lng: validation.longitude };
             setCurrentLocation(nextLocation);
 
-            // Reverse geocode to get live city name
-            try {
-              const reverse = await Location.reverseGeocodeAsync({
-                latitude: validation.latitude,
-                longitude: validation.longitude,
-              });
-              if (reverse && reverse.length > 0 && mounted) {
-                const liveCity = reverse[0].city || reverse[0].subregion || reverse[0].district || "Bangalore";
-                setCity(liveCity);
+            // Reverse geocode only if >60s elapsed OR captain moved >500m
+            const now = Date.now();
+            const lastGeo = lastGeocodedRef.current;
+            const timeSinceLastGeocode = now - lastGeo.time;
+            const distSinceLastGeocode = lastGeo.lat !== 0
+              ? calculateDistanceKm(lastGeo.lat, lastGeo.lng, validation.latitude, validation.longitude)
+              : Infinity;
+
+            if (timeSinceLastGeocode > 60000 || distSinceLastGeocode > 0.5) {
+              try {
+                const reverse = await Location.reverseGeocodeAsync({
+                  latitude: validation.latitude,
+                  longitude: validation.longitude,
+                });
+                if (reverse && reverse.length > 0 && mounted) {
+                  const liveCity = reverse[0].city || reverse[0].subregion || reverse[0].district || "Bangalore";
+                  setCity(liveCity);
+                }
+                lastGeocodedRef.current = { time: now, lat: validation.latitude, lng: validation.longitude };
+              } catch (gErr) {
+                // console.warn("Reverse geocode failed:", gErr);
               }
-            } catch (gErr) {
-              // console.warn("Reverse geocode failed:", gErr);
             }
 
             // Emit location to socket if online
@@ -612,6 +642,12 @@ export default function CaptainHome() {
         setAvailableTrips((prev) => prev.filter((t) => t.id !== tripId));
         setAvailableTripsCount((prev) => Math.max(0, prev - 1));
 
+        // Show beautiful notification for trip acceptance
+        showRichNotification('trip_accepted', {
+          pickupAddress: targetTrip.pickup?.address,
+          fare: targetTrip.fareEstimate || targetTrip.fare,
+        });
+
         handleTripAcceptance(targetTrip);
       } catch (error) {
         // console.error("[ERROR] handleAcceptTrip:", error);
@@ -641,6 +677,10 @@ export default function CaptainHome() {
         }
 
         setCurrentTrip((prev: any) => ({ ...prev, status: "reached_pickup" }));
+
+        // Show beautiful notification
+        showRichNotification('trip_arrived');
+
         setAlertState({
           visible: true,
           title: "Arrived at Pickup",
@@ -692,6 +732,12 @@ export default function CaptainHome() {
         } catch (hErr) { }
         setCurrentTrip((prev: any) => ({ ...prev, status: "in_transit" }));
         setOtp("");
+
+        // Show beautiful notification
+        showRichNotification('trip_started', {
+          dropAddress: currentTrip.delivery?.address,
+        });
+
         setAlertState({
           visible: true,
           title: "Trip Started",
@@ -751,6 +797,36 @@ export default function CaptainHome() {
           completionMessage = "Long-distance shipment completed. Reliable service!";
         }
 
+        // Calculate earnings for this trip
+        const tripEarnings = Math.round((currentTrip.fareEstimate || currentTrip.fare || 0) * 0.7);
+        const newTripCount = todayTrips + 1;
+
+        // Show beautiful notification for trip completion
+        showRichNotification('trip_completed', {
+          earnings: tripEarnings,
+          tripCount: newTripCount,
+        });
+
+        // Check if daily goal achieved (₹2500)
+        const DAILY_GOAL = 2500;
+        const newEarnings = earnings + tripEarnings;
+        if (earnings < DAILY_GOAL && newEarnings >= DAILY_GOAL) {
+          // Daily goal just achieved!
+          setTimeout(() => {
+            showRichNotification('daily_goal_achieved', {
+              goalAmount: DAILY_GOAL,
+              earnings: newEarnings,
+            });
+          }, 2000); // Show after 2 seconds
+        } else if (newEarnings >= 1000 && newEarnings % 500 < tripEarnings) {
+          // Earnings milestone (every ₹500)
+          setTimeout(() => {
+            showRichNotification('earnings_milestone', {
+              earnings: newEarnings,
+            });
+          }, 2000);
+        }
+
         setAlertState({
           visible: true,
           title: completionTitle,
@@ -770,16 +846,15 @@ export default function CaptainHome() {
         });
       }
     },
-    [currentTrip, fetchCaptainStats]
+    [currentTrip, fetchCaptainStats, todayTrips, earnings]
   );
 
   const handleCloseTripModal = useCallback(() => {
     if (currentTrip?.status === "pending" || !currentTrip?.status) {
       setCurrentTrip(null);
-    } else {
-      // In active states, keep currentTrip but close sheets or minimized state
-      setCurrentTrip(null);
     }
+    // For active trips (accepted/in_transit/reached_pickup), do NOT null out currentTrip
+    // — only close the UI overlay without losing trip state
     setOtp("");
   }, [currentTrip]);
 
@@ -962,14 +1037,14 @@ export default function CaptainHome() {
         socketInstance.off?.("stats:updated");
       }
     };
-  }, [token, currentLocation, fetchCaptainStats, currentTrip]);
+  }, [token, fetchCaptainStats, currentTrip]);
 
-  // Polling fallback
+  // Polling fallback (socket events handle real-time; this is just a safety net)
   useEffect(() => {
     if (!isOnline) return;
     const id = setInterval(() => {
       fetchNearbyTrips();
-    }, 2000);
+    }, 20000);
     return () => clearInterval(id);
   }, [isOnline, fetchNearbyTrips]);
 
@@ -1225,11 +1300,23 @@ export default function CaptainHome() {
       try {
         const trip = sortedNewTrips[0];
         const fare = trip.fareEstimate || trip.fare || 150;
-        const serviceLabel = String(trip.sourceModel || trip.type || "transport").replace(/_/g, " ").toUpperCase();
-        NotificationService.scheduleLocalNotification(
-          "New Trip Assignment! 🚗",
-          `${serviceLabel} request available. Est. Fare: ₹${fare}`
-        );
+        const serviceType = trip.sourceModel || trip.type || "transport";
+        const serviceLabel = String(serviceType).replace(/_/g, " ");
+
+        // Calculate distance to pickup
+        let distanceStr = "Nearby";
+        if (currentLocation && trip.pickup?.lat && trip.pickup?.lng) {
+          const dist = calculateDistanceKm(currentLocation.lat, currentLocation.lng, trip.pickup.lat, trip.pickup.lng);
+          distanceStr = `${dist.toFixed(1)} km`;
+        }
+
+        // Show beautiful rich notification
+        showRichNotification('trip_nearby', {
+          fare,
+          distance: distanceStr,
+          serviceName: serviceLabel,
+          pickupAddress: trip.pickup?.address,
+        });
       } catch (err) {}
 
       if (nextActive) {
@@ -1379,7 +1466,7 @@ export default function CaptainHome() {
               onPress={() => router.push("/(tabs)/profile")}
             >
               <View style={styles.avatarCircle}>
-                <Text style={styles.avatarText}>AK</Text>
+                <Text style={styles.avatarText}>{captain?.name?.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2) || 'CP'}</Text>
               </View>
               <View>
                 <Text style={styles.greetingText}>Good Morning 👋</Text>
@@ -1493,7 +1580,8 @@ export default function CaptainHome() {
             {availableTrips.length > 0 ? (
               <View style={styles.inlineJobBoardList}>
                 {sortedTrips.map((trip) => {
-                  const distanceToPickup = currentLocation
+                  if (!trip || !trip.pickup) return null;
+                  const distanceToPickup = (currentLocation && trip.pickup?.lat && trip.pickup?.lng)
                     ? calculateDistanceKm(currentLocation.lat, currentLocation.lng, trip.pickup.lat, trip.pickup.lng).toFixed(1)
                     : "4.6";
                   const tripDistance = (trip.pickup?.lat && trip.pickup?.lng && trip.delivery?.lat && trip.delivery?.lng)
@@ -1590,16 +1678,19 @@ export default function CaptainHome() {
             <Feather name="droplet" size={16} color="#B8860B" />
             <Text style={styles.widgetLabel}>Petrol</Text>
             <Text style={styles.widgetVal}>₹104.8</Text>
+            <Text style={{ fontSize: 8, color: '#94A3B8', marginTop: 2 }}>Sample</Text>
           </View>
           <View style={styles.widgetCard}>
             <Feather name="sun" size={16} color="#38BDF8" />
             <Text style={styles.widgetLabel}>Weather</Text>
             <Text style={styles.widgetVal}>28°C</Text>
+            <Text style={{ fontSize: 8, color: '#94A3B8', marginTop: 2 }}>Sample</Text>
           </View>
           <View style={styles.widgetCard}>
             <Feather name="zap" size={16} color="#2563EB" />
             <Text style={styles.widgetLabel}>Peak</Text>
             <Text style={styles.widgetVal}>1.6x</Text>
+            <Text style={{ fontSize: 8, color: '#94A3B8', marginTop: 2 }}>Sample</Text>
           </View>
         </View>
 
@@ -1829,7 +1920,7 @@ export default function CaptainHome() {
                     case 'accepted': return 'HEADING TO PICKUP';
                     case 'reached_pickup': return 'AT PICKUP POINT';
                     case 'in_transit': return 'TRIP IN PROGRESS';
-                    default: return currentTrip.status.toUpperCase().replace('_', ' ');
+                    default: return (currentTrip.status || 'ACTIVE').toUpperCase().replace(/_/g, ' ');
                   }
                 })()}
               </Text>
@@ -2101,8 +2192,21 @@ export default function CaptainHome() {
 
                   setShowEndRideEarlyModal(false);
 
-                  // Call complete trip (which calls reachedDestination)
-                  await handleCompleteTrip(currentTrip.id);
+                  // Call complete trip with early termination reason
+                  const reason = endRideReason === 'Other' ? customEndReason : endRideReason;
+                  try {
+                    const isSimulated = String(currentTrip.id).startsWith("sim_");
+                    if (!isSimulated) {
+                      const tripType = currentTrip.type || "transport";
+                      await captainTripApi.reachedDestination(currentTrip.id, tripType, { earlyEndReason: reason });
+                      await fetchCaptainStats();
+                    }
+                    setCurrentTrip(null);
+                    setOtp("");
+                  } catch (error: any) {
+                    // Fallback: try standard completion if the endpoint doesn't support reason param
+                    await handleCompleteTrip(currentTrip.id);
+                  }
 
                   // Clean up reasons
                   setEndRideReason("");
