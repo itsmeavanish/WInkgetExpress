@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect } from "react";
 import { Stack, useRouter } from "expo-router";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
@@ -25,16 +25,11 @@ function CaptainNavigationHandler() {
   const { isAuthenticated, loading, token } = useAuth();
   const { isDark } = useAppTheme();
   const router = useRouter();
-  const hasNavigated = useRef(false);
-  const lastAuthState = useRef<boolean | null>(null);
 
   useEffect(() => {
     if (!loading) {
       if (token) {
-        // // console.log('[AUTH] Token restored and applied ✅');
         setCaptainApiToken(token);
-      } else {
-        // // console.log('[AUTH] No token found ❌');
       }
     }
   }, [token, loading]);
@@ -46,11 +41,10 @@ function CaptainNavigationHandler() {
     } else {
       router.replace("/(auth)");
     }
-  }, [loading, isAuthenticated, router]);
+  }, [loading, isAuthenticated]);
 
   if (loading) return <LoadingScreen />;
 
-  // Stack-based navigation
   return (
     <>
       <StatusBar style={isDark ? "light" : "dark"} />
@@ -59,6 +53,7 @@ function CaptainNavigationHandler() {
           headerShown: false,
         }}
       >
+        <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
         <Stack.Screen

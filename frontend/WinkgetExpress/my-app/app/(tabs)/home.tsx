@@ -649,14 +649,28 @@ export default function CaptainHome() {
         });
 
         handleTripAcceptance(targetTrip);
-      } catch (error) {
-        // console.error("[ERROR] handleAcceptTrip:", error);
-        setAlertState({
-          visible: true,
-          title: "Request Failed",
-          message: "Could not accept this trip. Please try again or check your connection.",
-          type: 'error',
-        });
+      } catch (error: any) {
+        const status = error?.response?.status;
+        const serverMsg = error?.response?.data?.message;
+
+        let title = "Request Failed";
+        let message = "Could not accept this trip. Please try again or check your connection.";
+
+        if (status === 400) {
+          title = "Trip Unavailable";
+          message = "This trip has already been taken by another captain.";
+          setActiveOffer(null);
+          setAvailableTrips((prev) => prev.filter((t) => t.id !== tripId));
+          setAvailableTripsCount((prev) => Math.max(0, prev - 1));
+        } else if (status === 403) {
+          title = "Cannot Accept";
+          message = serverMsg || "Your account may be offline or not approved.";
+        } else if (status === 401) {
+          title = "Session Expired";
+          message = "Please log in again to continue.";
+        }
+
+        setAlertState({ visible: true, title, message, type: 'error' });
       }
     },
     [currentTrip, fetchCaptainStats, handleTripAcceptance]

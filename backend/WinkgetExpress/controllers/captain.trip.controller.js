@@ -27,7 +27,7 @@ const getModelByType = (type) => {
     case 'transport': return Transport;
     case 'parcel': return Parcel;
     case 'packers': return PackersMove;
-    default: throw new Error('Invalid trip type');
+    default: return null;
   }
 };
 
@@ -40,18 +40,19 @@ const acceptTrip = async (req, res) => {
     const captain = req.captain;
     const Model = getModelByType(type);
 
-    // Check captain is approved and active before allowing trip acceptance
+    if (!Model) {
+      return res.status(400).json({ success: false, message: `Invalid trip type: ${type}` });
+    }
+
+    // Check captain is approved before allowing trip acceptance
     // Note: treat undefined/null as true for backward compatibility with old captain records
     if (captain.isApproved === false) {
       return res.status(403).json({ success: false, message: 'Captain not approved' });
     }
-    if (captain.isActive === false) {
-      return res.status(403).json({ success: false, message: 'Captain is offline' });
-    }
 
     // ✅ Only allow accepting unclaimed trips
     const trip = await Model.findOneAndUpdate(
-      { _id: id, status: "pending", captainRef: null },
+      { _id: id, status: "pending", $or: [{ captainRef: null }, { captainRef: { $exists: false } }] },
       { status: "accepted", captainRef: captain._id },
       { new: true }
     );
@@ -146,6 +147,7 @@ const reachedPickup = async (req, res) => {
     const { id, type } = req.params;
     const captain = req.captain;
     const Model = getModelByType(type);
+    if (!Model) return res.status(400).json({ success: false, message: `Invalid trip type: ${type}` });
     const trip = await Model.findOneAndUpdate(
       { _id: id, captainRef: captain._id, status: 'accepted' },
       { status: 'reached_pickup' },
@@ -176,6 +178,7 @@ const verifyTripOtp = async (req, res) => {
     const { otp, phase } = req.body;
     const captain = req.captain;
     const Model = getModelByType(type);
+    if (!Model) return res.status(400).json({ success: false, message: `Invalid trip type: ${type}` });
 
     const trip = await Model.findOne({ _id: id, captainRef: captain._id });
     if (!trip) return res.status(404).json({ success: false, message: 'Trip not found' });
@@ -222,6 +225,7 @@ const reachedDestination = async (req, res) => {
     const { id, type } = req.params;
     const captain = req.captain;
     const Model = getModelByType(type);
+    if (!Model) return res.status(400).json({ success: false, message: `Invalid trip type: ${type}` });
 
     console.log(`[DEBUG] Completing trip via reachedDestination for ${id}`);
 

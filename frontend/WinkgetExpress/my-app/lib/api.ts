@@ -15,7 +15,7 @@ export const setUnauthorizedCallback = (cb: () => void) => { unauthorizedCallbac
 // Create ONE main axios instance for the captain API
 export const captainApi = axios.create({
   baseURL: `${API_BASE}/api/v1/captain`,
-  timeout: 10000,
+  timeout: 30000,
 });
 
 /* * REMOVED captainApi1
@@ -89,6 +89,7 @@ captainApi.interceptors.response.use(
           if (data.token) {
             await saveToken(data.token);
             setCaptainApiToken(data.token);
+            error.config.headers = error.config.headers || {};
             error.config.headers.Authorization = `Bearer ${data.token}`;
             return captainApi(error.config);
           }
@@ -140,9 +141,19 @@ export const captainTripApi = {
   // --- Mutations with cache invalidation ---
 
   acceptTrip: async (tripId: string, tripType: string = 'transport') => {
-    const response = await captainApi.post(`/trips/${tripType}/${tripId}/accept`);
-    invalidateCache('stats');
-    return response;
+    const url = `/trips/${tripType}/${tripId}/accept`;
+    try {
+      const response = await captainApi.post(url);
+      invalidateCache('stats');
+      return response;
+    } catch (error: any) {
+      if (error.code === 'ECONNABORTED' || error.message?.includes('timeout')) {
+        const retryResponse = await captainApi.post(url, undefined, { timeout: 45000 });
+        invalidateCache('stats');
+        return retryResponse;
+      }
+      throw error;
+    }
   },
 
   reachedPickup: (tripId: string, tripType: string = 'transport') => captainApi.post(`/trips/${tripType}/${tripId}/reached-pickup`),

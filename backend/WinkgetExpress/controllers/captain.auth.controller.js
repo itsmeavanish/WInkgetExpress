@@ -406,8 +406,12 @@ const refreshToken = async (req, res) => {
       return res.status(401).json({ success: false, message: 'Token too old, please login again' });
     }
 
-    // Issue new token
-    const newToken = jwt.sign({ id: decoded.id }, JWT_SECRET, { expiresIn: '7d' });
+    // Issue new token — preserve the captainId claim used by protectCaptain middleware
+    const captainId = decoded.captainId || decoded.id;
+    if (!captainId) {
+      return res.status(401).json({ success: false, message: 'Invalid token payload' });
+    }
+    const newToken = jwt.sign({ captainId, role: 'captain' }, JWT_SECRET, { expiresIn: '7d' });
     res.status(200).json({ success: true, token: newToken });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Server error' });
