@@ -7,6 +7,9 @@ import {
   StyleSheet,
   Alert,
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft } from 'lucide-react-native';
@@ -130,65 +133,75 @@ export default function VerifyOtpScreen() {
   };
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={() => router.back()} activeOpacity={0.7}>
-          <ArrowLeft size={24} color={Colors.white} />
-          <Text style={styles.backButtonText}>Back</Text>
-        </TouchableOpacity>
-        <Text style={styles.title}>Verification Code</Text>
-        <Text style={styles.subtitle}>
-          Enter the 6-digit code sent to +91 {phone || '**********'}
-        </Text>
-      </View>
-
-      <View style={styles.otpContainer}>
-        {otp.map((digit, index) => (
-          <TextInput
-            key={index}
-            ref={ref => { inputRefs.current[index] = ref; }}
-            style={[
-              styles.otpInput,
-              activeInput === index && styles.otpInputActive,
-              digit !== '' && styles.otpInputFilled,
-            ]}
-            value={digit}
-            onChangeText={(value) => handleOtpChange(value, index)}
-            onKeyPress={(e) => handleKeyPress(e, index)}
-            onFocus={() => setActiveInput(index)}
-            onBlur={() => setActiveInput(null)}
-            keyboardType="numeric"
-            maxLength={1}
-            textAlign="center"
-          />
-        ))}
-      </View>
-
-      <View style={styles.resendContainer}>
-        {canResend ? (
-          <TouchableOpacity onPress={handleResendOtp} disabled={loading} activeOpacity={0.7}>
-            <Text style={styles.resendText}>Resend OTP</Text>
-          </TouchableOpacity>
-        ) : (
-          <Text style={styles.timerText}>
-            Resend code in <Text style={styles.timerCount}>{resendTimer}s</Text>
-          </Text>
-        )}
-      </View>
-
-      <TouchableOpacity
-        style={[styles.verifyButton, loading && styles.verifyButtonDisabled]}
-        onPress={handleVerifyOtp}
-        disabled={loading}
-        activeOpacity={0.8}
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+    >
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        bounces={false}
       >
-        {loading ? (
-          <ActivityIndicator color={Colors.white} />
-        ) : (
-          <Text style={styles.verifyButtonText}>Verify & Continue</Text>
-        )}
-      </TouchableOpacity>
-    </View>
+        <View style={styles.header}>
+          <TouchableOpacity style={styles.backButton} onPress={() => router.back()} activeOpacity={0.7}>
+            <ArrowLeft size={24} color={Colors.white} />
+            <Text style={styles.backButtonText}>Back</Text>
+          </TouchableOpacity>
+          <Text style={styles.title}>Verification Code</Text>
+          <Text style={styles.subtitle}>
+            Enter the 6-digit code sent to +91 {phone || '**********'}
+          </Text>
+        </View>
+
+        <View style={styles.otpContainer}>
+          {otp.map((digit, index) => (
+            <TextInput
+              key={index}
+              ref={ref => { inputRefs.current[index] = ref; }}
+              style={[
+                styles.otpInput,
+                activeInput === index && styles.otpInputActive,
+                digit !== '' && styles.otpInputFilled,
+              ]}
+              value={digit}
+              onChangeText={(value) => handleOtpChange(value, index)}
+              onKeyPress={(e) => handleKeyPress(e, index)}
+              onFocus={() => setActiveInput(index)}
+              onBlur={() => setActiveInput(null)}
+              keyboardType="numeric"
+              maxLength={1}
+              textAlign="center"
+            />
+          ))}
+        </View>
+
+        <View style={styles.resendContainer}>
+          {canResend ? (
+            <TouchableOpacity onPress={handleResendOtp} disabled={loading} activeOpacity={0.7}>
+              <Text style={styles.resendText}>Resend OTP</Text>
+            </TouchableOpacity>
+          ) : (
+            <Text style={styles.timerText}>
+              Resend code in <Text style={styles.timerCount}>{resendTimer}s</Text>
+            </Text>
+          )}
+        </View>
+
+        <TouchableOpacity
+          style={[styles.verifyButton, loading && styles.verifyButtonDisabled]}
+          onPress={handleVerifyOtp}
+          disabled={loading}
+          activeOpacity={0.8}
+        >
+          {loading ? (
+            <ActivityIndicator color={Colors.white} />
+          ) : (
+            <Text style={styles.verifyButtonText}>Verify & Continue</Text>
+          )}
+        </TouchableOpacity>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -196,6 +209,9 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
+  },
+  scrollContent: {
+    flexGrow: 1,
     padding: Spacing.lg,
   },
   header: {

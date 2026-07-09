@@ -6,7 +6,7 @@ const { generateOtp, hashOtp, verifyOtp } = require('../utils/otp.helpers');
 const { Captain } = require('../models/Captain.model');
 const { getIO } = require('../utils/socket');
 const { clearCaptainCache } = require('../utils/redis');
-/*corrected*/
+const { SERVICE_CONFIG, getServiceTypeFromTransport } = require('../utils/serviceConfig');
 
 // Platform commission configuration
 const PLATFORM_COMMISSION = 0.30;
@@ -75,8 +75,9 @@ const acceptTrip = async (req, res) => {
     await Model.findByIdAndUpdate(id, {
       ...booleanFlags,
       otp: {
-        code: pickupOtp, // single field for now
-        expiresAt: new Date(Date.now() + 30 * 60 * 1000), // 30 min expiry
+        code: pickupOtp,
+        dropCode: dropOtp,
+        expiresAt: new Date(Date.now() + 30 * 60 * 1000),
         verified: false,
         attempts: 0,
       },
@@ -92,7 +93,18 @@ const acceptTrip = async (req, res) => {
     console.log(`[ACCEPT] Trip ${id} accepted by captain ${captain._id}`);
     console.log(`[ACCEPT] Pickup OTP: ${pickupOtp}, Drop OTP: ${dropOtp}`);
 
-    const updatedTrip = await Model.findById(id);
+    const updatedTrip = await Model.findById(id).populate('userRef', 'name phone');
+
+    // Determine service config for this trip type
+    let serviceType = null;
+    if (type === 'transport' && updatedTrip.vehicleType) {
+      serviceType = getServiceTypeFromTransport(updatedTrip.vehicleType);
+    } else if (type === 'parcel') {
+      serviceType = updatedTrip.vehicleType === 'truck' || updatedTrip.vehicleType === 'admin' ? 'all_india_parcel' : 'local_parcel';
+    } else if (type === 'packers') {
+      serviceType = 'packers_movers';
+    }
+    const svcConfig = serviceType ? SERVICE_CONFIG[serviceType] : null;
 
     // Notify user via sockets immediately
     const io = getIO();
@@ -106,7 +118,7 @@ const acceptTrip = async (req, res) => {
         vehicleNumber: captain.vehicleNumber,
         driverVehiclePhotoUrl: captain.driverVehiclePhotoUrl
       };
-      
+
       const payload = {
         ride: {
           ...updatedTrip.toObject(),
@@ -123,11 +135,23 @@ const acceptTrip = async (req, res) => {
     await clearCaptainCache(String(captain._id), 'stats');
     await clearCaptainCache(String(captain._id), 'wallet');
 
+    // Extract user info from populated userRef
+    const userData = updatedTrip.userRef ? {
+      name: updatedTrip.userRef.name || null,
+      phone: updatedTrip.userRef.phone || null,
+    } : null;
+
     return res.json({
       success: true,
       message: "Trip accepted successfully",
       trip: updatedTrip,
       otps: { pickup: pickupOtp, drop: dropOtp },
+      user: userData,
+      serviceConfig: svcConfig ? {
+        requiresDropOtp: svcConfig.otpAtDrop,
+        maxDistanceKm: svcConfig.maxDistanceKm,
+        serviceType: serviceType,
+      } : null,
     });
   } catch (error) {
     console.error("acceptTrip error:", error);
@@ -229,9 +253,12 @@ const reachedDestination = async (req, res) => {
 
     console.log(`[DEBUG] Completing trip via reachedDestination for ${id}`);
 
-    // Use correct completion status: 'completed' for transport, 'delivered' for parcel/packers
-    const completionStatus = type === 'transport' ? 'completed' : 'delivered';
     const activeStatus = type === 'transport' ? 'in_progress' : 'in_transit';
+
+    // For transport (bike/cab): complete directly - no drop OTP needed
+    // For parcel/packers: set intermediate status 'reached_destination' requiring drop OTP
+    const requiresDropOtp = type !== 'transport';
+    const completionStatus = requiresDropOtp ? 'reached_destination' : 'completed';
 
     // Build update object
     const updateObj = { status: completionStatus };
@@ -252,18 +279,20 @@ const reachedDestination = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Trip not found or invalid status' });
     }
 
-    const fare = Number(trip.fareEstimate || 0);
-    const earnings = Math.round(fare * CAPTAIN_SHARE);
+    // Only process earnings for direct completion (transport/bike/cab)
+    if (!requiresDropOtp) {
+      const fare = Number(trip.fareEstimate || 0);
+      const earnings = Math.round(fare * CAPTAIN_SHARE);
 
-    await Captain.findByIdAndUpdate(captain._id, {
-      $inc: { activeTrips: -1, todayTrips: 1, todayEarnings: earnings }
-    });
+      await Captain.findByIdAndUpdate(captain._id, {
+        $inc: { activeTrips: -1, todayTrips: 1, todayEarnings: earnings }
+      });
 
-    // Ensure activeTrips doesn't go negative
-    await Captain.updateOne(
-      { _id: captain._id, activeTrips: { $lt: 0 } },
-      { $set: { activeTrips: 0 } }
-    );
+      await Captain.updateOne(
+        { _id: captain._id, activeTrips: { $lt: 0 } },
+        { $set: { activeTrips: 0 } }
+      );
+    }
 
     console.log(`[DEBUG] Trip ${id} marked as ${completionStatus}`);
 
@@ -274,14 +303,15 @@ const reachedDestination = async (req, res) => {
       console.log(`[REACHED-DESTINATION-SOCKET] Emitted ride-updated to ride:${id}`);
     }
 
-    // Invalidate stats & wallet cache since trip earnings changed
+    // Invalidate stats & wallet cache
     await clearCaptainCache(String(captain._id), 'stats');
     await clearCaptainCache(String(captain._id), 'wallet');
 
     res.json({
       success: true,
-      message: 'Trip completed successfully',
-      trip
+      message: requiresDropOtp ? 'Reached destination. Verify drop OTP to complete.' : 'Trip completed successfully',
+      trip,
+      requiresDropOtp,
     });
   } catch (error) {
     console.error('reachedDestination error:', error);
@@ -290,6 +320,59 @@ const reachedDestination = async (req, res) => {
       message: 'Internal Server Error while completing trip',
       error: error.message
     });
+  }
+};
+
+/* ---------------------------
+   Verify Drop OTP (Parcel/Packers completion)
+---------------------------- */
+const verifyDropOtp = async (req, res) => {
+  try {
+    const { id, type } = req.params;
+    const { otp } = req.body;
+    const captain = req.captain;
+    const Model = getModelByType(type);
+    if (!Model) return res.status(400).json({ success: false, message: `Invalid trip type: ${type}` });
+
+    const trip = await Model.findOne({ _id: id, captainRef: captain._id, status: 'reached_destination' });
+    if (!trip) return res.status(404).json({ success: false, message: 'Trip not found or not at destination' });
+
+    // Validate OTP against stored drop OTP
+    const storedOtp = trip.otp && trip.otp.dropCode ? trip.otp.dropCode : null;
+    if (storedOtp && otp !== storedOtp) {
+      return res.status(400).json({ success: false, message: 'Invalid drop OTP' });
+    }
+
+    // Complete the delivery
+    const completionStatus = type === 'parcel' ? 'delivered' : 'delivered';
+    const updatedTrip = await Model.findByIdAndUpdate(id, { status: completionStatus }, { new: true });
+
+    // Process earnings
+    const fare = Number(updatedTrip.fareEstimate || 0);
+    const earnings = Math.round(fare * CAPTAIN_SHARE);
+
+    await Captain.findByIdAndUpdate(captain._id, {
+      $inc: { activeTrips: -1, todayTrips: 1, todayEarnings: earnings }
+    });
+
+    await Captain.updateOne(
+      { _id: captain._id, activeTrips: { $lt: 0 } },
+      { $set: { activeTrips: 0 } }
+    );
+
+    // Notify user via sockets
+    const io = getIO();
+    if (io) {
+      io.to(`ride:${id}`).emit('ride-updated', { ride: updatedTrip });
+    }
+
+    await clearCaptainCache(String(captain._id), 'stats');
+    await clearCaptainCache(String(captain._id), 'wallet');
+
+    res.json({ success: true, message: 'Delivery completed successfully', trip: updatedTrip });
+  } catch (error) {
+    console.error('verifyDropOtp error:', error);
+    res.status(500).json({ success: false, message: error.message });
   }
 };
 
@@ -936,5 +1019,6 @@ module.exports = {
   reachedPickup,
   verifyTripOtp,
   reachedDestination,
+  verifyDropOtp,
   resendOtp
 };

@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, ScrollView, RefreshControl, Animated, TextInput, Linking, Alert, KeyboardAvoidingView, Platform, Image } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, ScrollView, RefreshControl, Animated, TextInput, Linking, KeyboardAvoidingView, Platform, Image } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Alert } from '../utils/alert';
+import { showToast } from '../utils/notification';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Spacing, Radius } from '../constants/colors';
 import { Ionicons } from '@expo/vector-icons';
@@ -35,6 +37,13 @@ const STATUS_CONFIG = {
     icon: '🚚',
     bgColor: '#E6F0FF',
     description: 'Your parcel is on the way'
+  },
+  reached_destination: {
+    label: 'At Destination',
+    color: '#8B5CF6',
+    icon: '🏁',
+    bgColor: '#F3E8FF',
+    description: 'Captain arrived at delivery point'
   },
   delivered: {
     label: 'Delivered',
@@ -92,7 +101,32 @@ export default function ParcelTrackingScreen() {
         }
       }
 
-      setParcel(normalized);
+      setParcel((prev) => {
+        if (prev && prev.status !== normalized.status) {
+          let title = 'Delivery Status Update';
+          let message = `Your parcel status is: ${normalized.status}.`;
+          
+          if (normalized.status === 'accepted') {
+            title = 'Driver Assigned';
+            message = 'A captain is arriving for pickup.';
+          } else if (normalized.status === 'reached_pickup') {
+            title = 'Driver Arrived';
+            message = 'Captain has arrived at pickup point.';
+          } else if (normalized.status === 'in_transit' || normalized.status === 'in_progress' || normalized.status === 'picked_up') {
+            title = 'Parcel Picked Up';
+            message = 'Captain has picked up your parcel.';
+          } else if (normalized.status === 'completed' || normalized.status === 'delivered') {
+            title = 'Delivery Completed';
+            message = 'Your parcel was delivered successfully!';
+          } else if (normalized.status === 'cancelled') {
+            title = 'Trip Cancelled';
+            message = 'This request has been cancelled.';
+          }
+          
+          showToast.status(title, message);
+        }
+        return normalized;
+      });
       Animated.timing(fadeAnim, {
         toValue: 1,
         duration: 500,
@@ -261,280 +295,280 @@ export default function ParcelTrackingScreen() {
       </View>
 
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={{ flex: 1 }}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
       >
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        <Animated.View style={[styles.content, { opacity: fadeAnim }]}>
-          {/* Status Card */}
-          <View style={[styles.statusCard, { backgroundColor: statusConfig.bgColor }]}>
-            <View style={styles.statusHeader}>
-              <View style={styles.statusIconContainer}>
-                <Text style={styles.statusEmoji}>{statusConfig.icon}</Text>
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          <Animated.View style={[styles.content, { opacity: fadeAnim }]}>
+            {/* Status Card */}
+            <View style={[styles.statusCard, { backgroundColor: statusConfig.bgColor }]}>
+              <View style={styles.statusHeader}>
+                <View style={styles.statusIconContainer}>
+                  <Text style={styles.statusEmoji}>{statusConfig.icon}</Text>
+                </View>
+                <View style={styles.statusInfo}>
+                  <Text style={[styles.statusLabel, { color: statusConfig.color }]}>
+                    {statusConfig.label}
+                  </Text>
+                  <Text style={styles.statusDescription}>{statusConfig.description}</Text>
+                </View>
               </View>
-              <View style={styles.statusInfo}>
-                <Text style={[styles.statusLabel, { color: statusConfig.color }]}>
-                  {statusConfig.label}
-                </Text>
-                <Text style={styles.statusDescription}>{statusConfig.description}</Text>
+              <View style={styles.statusFooter}>
+                <Text style={styles.statusDate}>Created: {formatDate(parcel.createdAt)}</Text>
               </View>
             </View>
-            <View style={styles.statusFooter}>
-              <Text style={styles.statusDate}>Created: {formatDate(parcel.createdAt)}</Text>
-            </View>
-          </View>
 
-          {/* Captain Details (if accepted) - Moved to top */}
-          {parcel.status === "accepted" && parcel.captainRef && (
-            <View style={styles.card}>
-              <View style={styles.cardHeader}>
-                <Ionicons name="person-circle" size={20} color={Colors.primary} />
-                <Text style={styles.cardTitle}>Captain Details</Text>
-              </View>
-              <View style={styles.captainContainer}>
-                <View style={styles.captainRow}>
-                  {parcel.captainRef.driverVehiclePhotoUrl ? (
-                    <Image 
-                      source={{ uri: parcel.captainRef.driverVehiclePhotoUrl }} 
-                      style={styles.captainAvatarImage}
-                    />
-                  ) : (
-                    <View style={styles.captainAvatar}>
-                      <Ionicons name="person" size={22} color="#fff" />
-                    </View>
-                  )}
-                  <View style={styles.captainInfo}>
-                    <Text style={styles.captainName}>
-                      {parcel.captainRef.fullName ||
-                        parcel.captainRef.name ||
-                        parcel.captainRef.username ||
-                        "Assigned Captain"}
-                    </Text>
-                    {parcel.captainRef.vehicleNumber && (
-                      <View style={styles.captainInfoRow}>
-                        <Ionicons name="car-outline" size={14} color={Colors.mutedText} />
-                        <Text style={styles.captainMeta}>
-                          {parcel.captainRef.vehicleNumber}
-                        </Text>
+            {/* Captain Details */}
+            {['accepted', 'reached_pickup', 'in_transit', 'reached_destination'].includes(parcel.status) && parcel.captainRef && (
+              <View style={styles.card}>
+                <View style={styles.cardHeader}>
+                  <Ionicons name="person-circle" size={20} color={Colors.primary} />
+                  <Text style={styles.cardTitle}>Captain Details</Text>
+                </View>
+                <View style={styles.captainContainer}>
+                  <View style={styles.captainRow}>
+                    {parcel.captainRef.driverVehiclePhotoUrl ? (
+                      <Image
+                        source={{ uri: parcel.captainRef.driverVehiclePhotoUrl }}
+                        style={styles.captainAvatarImage}
+                      />
+                    ) : (
+                      <View style={styles.captainAvatar}>
+                        <Ionicons name="person" size={22} color="#fff" />
                       </View>
                     )}
-                    {(parcel.captainRef.phone || parcel.captainRef.mobile || parcel.captainRef.contact) && (
-                      <View style={styles.captainInfoRow}>
-                        <Ionicons name="call-outline" size={14} color={Colors.mutedText} />
-                        <Text style={styles.captainMeta}>
-                          {parcel.captainRef.phone || parcel.captainRef.mobile || parcel.captainRef.contact}
-                        </Text>
-                      </View>
+                    <View style={styles.captainInfo}>
+                      <Text style={styles.captainName}>
+                        {parcel.captainRef.fullName ||
+                          parcel.captainRef.name ||
+                          parcel.captainRef.username ||
+                          "Assigned Captain"}
+                      </Text>
+                      {parcel.captainRef.vehicleNumber && (
+                        <View style={styles.captainInfoRow}>
+                          <Ionicons name="car-outline" size={14} color={Colors.mutedText} />
+                          <Text style={styles.captainMeta}>
+                            {parcel.captainRef.vehicleNumber}
+                          </Text>
+                        </View>
+                      )}
+                      {(parcel.captainRef.phone || parcel.captainRef.mobile || parcel.captainRef.contact) && (
+                        <View style={styles.captainInfoRow}>
+                          <Ionicons name="call-outline" size={14} color={Colors.mutedText} />
+                          <Text style={styles.captainMeta}>
+                            {parcel.captainRef.phone || parcel.captainRef.mobile || parcel.captainRef.contact}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                    {(parcel.captainRef.phone || parcel.captainRef.mobile) && (
+                      <TouchableOpacity
+                        style={styles.callBtn}
+                        onPress={() =>
+                          Linking.openURL(
+                            `tel:${parcel.captainRef.phone || parcel.captainRef.mobile}`
+                          )
+                        }
+                      >
+                        <Ionicons name="call" size={18} color="#fff" />
+                      </TouchableOpacity>
                     )}
                   </View>
-                  {(parcel.captainRef.phone || parcel.captainRef.mobile) && (
-                    <TouchableOpacity
-                      style={styles.callBtn}
-                      onPress={() =>
-                        Linking.openURL(
-                          `tel:${parcel.captainRef.phone || parcel.captainRef.mobile}`
-                        )
-                      }
-                    >
-                      <Ionicons name="call" size={18} color="#fff" />
-                    </TouchableOpacity>
-                  )}
+                  <Text style={styles.captainSubtext}>
+                    Captain has accepted your order
+                  </Text>
                 </View>
-                <Text style={styles.captainSubtext}>
-                  Captain has accepted your order
+              </View>
+            )}
+
+            {/* Route Map */}
+            {['accepted', 'reached_pickup', 'in_transit', 'reached_destination'].includes(parcel.status) && (
+              <View style={styles.card}>
+                <View style={styles.cardHeader}>
+                  <Ionicons name="map" size={20} color={Colors.primary} />
+                  <Text style={styles.cardTitle}>Route Map</Text>
+                </View>
+                <Image
+                  source={require('../assets/images/mapdummy.jpg')}
+                  style={styles.mapImage}
+                  resizeMode="cover"
+                />
+              </View>
+            )}
+
+            {/* Route Card */}
+            <View style={styles.card}>
+              <View style={styles.cardHeader}>
+                <Ionicons name="location" size={20} color={Colors.primary} />
+                <Text style={styles.cardTitle}>Route Details</Text>
+              </View>
+              <View style={styles.routeContainer}>
+                <View style={styles.routePoint}>
+                  <View style={[styles.routeDot, { backgroundColor: '#34C759' }]} />
+                  <View style={styles.routeInfo}>
+                    <Text style={styles.routeLabel}>Pickup</Text>
+                    <Text style={styles.routeAddress}>{parcel.pickup?.address}</Text>
+                  </View>
+                </View>
+                <View style={styles.routePoint}>
+                  <View style={[styles.routeDot, { backgroundColor: '#FF3B30' }]} />
+                  <View style={styles.routeInfo}>
+                    <Text style={styles.routeLabel}>Delivery</Text>
+                    <Text style={styles.routeAddress}>{parcel.delivery?.address}</Text>
+                  </View>
+                </View>
+              </View>
+            </View>
+
+            {/* Receiver Card */}
+            <View style={styles.card}>
+              <View style={styles.cardHeader}>
+                <Ionicons name="person" size={20} color={Colors.primary} />
+                <Text style={styles.cardTitle}>Receiver Information</Text>
+              </View>
+              <View style={styles.infoGrid}>
+                <View style={styles.infoItem}>
+                  <Text style={styles.infoLabel}>Name</Text>
+                  <Text style={styles.infoValue}>{parcel.receiverName}</Text>
+                </View>
+                <View style={styles.infoItem}>
+                  <Text style={styles.infoLabel}>Phone</Text>
+                  <Text style={styles.infoValue}>{parcel.receiverContact}</Text>
+                </View>
+              </View>
+            </View>
+
+            {/* Package Details Card */}
+            <View style={styles.card}>
+              <View style={styles.cardHeader}>
+                <Ionicons name="cube" size={20} color={Colors.primary} />
+                <Text style={styles.cardTitle}>Package Details</Text>
+              </View>
+              <View style={styles.infoGrid}>
+                <View style={styles.infoItem}>
+                  <Text style={styles.infoLabel}>Package Category</Text>
+                  <Text style={styles.infoValue}>{parcel.package?.name || '-'}</Text>
+                </View>
+                <View style={styles.infoItem}>
+                  <Text style={styles.infoLabel}>Package Size</Text>
+                  <Text style={styles.infoValue}>{getSizeWithWeight(parcel.package?.size) || '-'}</Text>
+                </View>
+                {parcel.package?.weight && (
+                  <View style={styles.infoItem}>
+                    <Text style={styles.infoLabel}>Weight</Text>
+                    <Text style={styles.infoValue}>{parcel.package.weight}</Text>
+                  </View>
+                )}
+                {parcel.package?.value && (
+                  <View style={styles.infoItem}>
+                    <Text style={styles.infoLabel}>Declared Value (₹)</Text>
+                    <Text style={styles.infoValue}>₹{parcel.package.value}</Text>
+                  </View>
+                )}
+                {(parcel.package?.length || parcel.package?.width || parcel.package?.height) && (
+                  <View style={styles.infoItem}>
+                    <Text style={styles.infoLabel}>Dimensions</Text>
+                    <Text style={styles.infoValue}>
+                      {(() => {
+                        const dims = [
+                          parcel.package.length ? `${parcel.package.length}cm` : null,
+                          parcel.package.width ? `${parcel.package.width}cm` : null,
+                          parcel.package.height ? `${parcel.package.height}cm` : null
+                        ].filter(Boolean);
+                        return dims.length > 0 ? dims.join(' × ') : '-';
+                      })()}
+                    </Text>
+                  </View>
+                )}
+                {parcel.package?.description && (
+                  <View style={styles.infoItem}>
+                    <Text style={styles.infoLabel}>Description</Text>
+                    <Text style={styles.infoValue}>{parcel.package.description}</Text>
+                  </View>
+                )}
+                {parcel.serviceName !== 'All India Parcel' && (
+                  <View style={styles.infoItem}>
+                    <Text style={styles.infoLabel}>Vehicle</Text>
+                    <Text style={styles.infoValue}>
+                      {parcel.vehicleType === 'truck' && parcel.vehicleSubType
+                        ? parcel.vehicleSubType
+                        : parcel.vehicleType}
+                    </Text>
+                  </View>
+                )}
+                {parcel.typeOfDelivery && (
+                  <View style={styles.infoItem}>
+                    <Text style={styles.infoLabel}>Delivery Type</Text>
+                    <Text style={styles.infoValue}>{parcel.typeOfDelivery === 'express' ? 'Express' : 'Standard'}</Text>
+                  </View>
+                )}
+                <View style={styles.infoItem}>
+                  <Text style={styles.infoLabel}>Fare</Text>
+                  <Text style={styles.infoValue}>₹{typeof parcel.fareEstimate === 'number' ? parcel.fareEstimate.toFixed(2) : parcel.fareEstimate}</Text>
+                </View>
+              </View>
+            </View>
+
+
+            {/* OTP Verification (only when delivered) */}
+            {parcel.status === "delivered" && !parcel.otp?.verified && (
+              <View style={styles.card}>
+                <View style={styles.cardHeader}>
+                  <Ionicons name="shield-checkmark" size={20} color={Colors.primary} />
+                  <Text style={styles.cardTitle}>Verify Delivery</Text>
+                </View>
+                <Text style={styles.otpDescription}>
+                  Enter the OTP provided by the captain to confirm delivery
                 </Text>
+                <TextInput
+                  style={styles.otpInput}
+                  placeholder="Enter 6-digit OTP"
+                  keyboardType="numeric"
+                  value={otp}
+                  onChangeText={setOtp}
+                  maxLength={6}
+                />
+                <TouchableOpacity style={styles.primaryBtn} onPress={onVerifyOtp}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <Ionicons name="checkmark" size={16} color="#fff" />
+                    <Text style={styles.primaryBtnTxt}>Verify OTP</Text>
+                  </View>
+                </TouchableOpacity>
               </View>
-            </View>
-          )}
+            )}
 
-          {/* Map Image (if accepted) */}
-          {parcel.status === "accepted" && (
-            <View style={styles.card}>
-              <View style={styles.cardHeader}>
-                <Ionicons name="map" size={20} color={Colors.primary} />
-                <Text style={styles.cardTitle}>Route Map</Text>
+            {/* Payment Confirmation (only when OTP verified) */}
+            {parcel.status === "delivered" && parcel.otp?.verified && (
+              <View style={styles.card}>
+                <View style={styles.cardHeader}>
+                  <Ionicons name="card" size={20} color={Colors.primary} />
+                  <Text style={styles.cardTitle}>Confirm Payment</Text>
+                </View>
+                <Text style={styles.paymentDescription}>
+                  Confirm payment to complete the delivery
+                </Text>
+                <TouchableOpacity style={styles.successBtn} onPress={onConfirmDelivery}>
+                  <Ionicons name="checkmark-circle" size={16} color="#fff" />
+                  <Text style={styles.successBtnTxt}>Confirm Payment & Complete</Text>
+                </TouchableOpacity>
               </View>
-              <Image 
-                source={require('../assets/images/mapdummy.jpg')} 
-                style={styles.mapImage}
-                resizeMode="cover"
-              />
-            </View>
-          )}
+            )}
 
-          {/* Route Card */}
-          <View style={styles.card}>
-            <View style={styles.cardHeader}>
-              <Ionicons name="location" size={20} color={Colors.primary} />
-              <Text style={styles.cardTitle}>Route Details</Text>
-            </View>
-            <View style={styles.routeContainer}>
-              <View style={styles.routePoint}>
-                <View style={[styles.routeDot, { backgroundColor: '#34C759' }]} />
-                <View style={styles.routeInfo}>
-                  <Text style={styles.routeLabel}>Pickup</Text>
-                  <Text style={styles.routeAddress}>{parcel.pickup?.address}</Text>
-                </View>
-              </View>
-              <View style={styles.routePoint}>
-                <View style={[styles.routeDot, { backgroundColor: '#FF3B30' }]} />
-                <View style={styles.routeInfo}>
-                  <Text style={styles.routeLabel}>Delivery</Text>
-                  <Text style={styles.routeAddress}>{parcel.delivery?.address}</Text>
-                </View>
-              </View>
-            </View>
-          </View>
-
-          {/* Receiver Card */}
-          <View style={styles.card}>
-            <View style={styles.cardHeader}>
-              <Ionicons name="person" size={20} color={Colors.primary} />
-              <Text style={styles.cardTitle}>Receiver Information</Text>
-            </View>
-            <View style={styles.infoGrid}>
-              <View style={styles.infoItem}>
-                <Text style={styles.infoLabel}>Name</Text>
-                <Text style={styles.infoValue}>{parcel.receiverName}</Text>
-              </View>
-              <View style={styles.infoItem}>
-                <Text style={styles.infoLabel}>Phone</Text>
-                <Text style={styles.infoValue}>{parcel.receiverContact}</Text>
-              </View>
-            </View>
-          </View>
-
-          {/* Package Details Card */}
-          <View style={styles.card}>
-            <View style={styles.cardHeader}>
-              <Ionicons name="cube" size={20} color={Colors.primary} />
-              <Text style={styles.cardTitle}>Package Details</Text>
-            </View>
-            <View style={styles.infoGrid}>
-              <View style={styles.infoItem}>
-                <Text style={styles.infoLabel}>Package Category</Text>
-                <Text style={styles.infoValue}>{parcel.package?.name || '-'}</Text>
-              </View>
-              <View style={styles.infoItem}>
-                <Text style={styles.infoLabel}>Package Size</Text>
-                <Text style={styles.infoValue}>{getSizeWithWeight(parcel.package?.size) || '-'}</Text>
-              </View>
-              {parcel.package?.weight && (
-                <View style={styles.infoItem}>
-                  <Text style={styles.infoLabel}>Weight</Text>
-                  <Text style={styles.infoValue}>{parcel.package.weight}</Text>
-                </View>
-              )}
-              {parcel.package?.value && (
-                <View style={styles.infoItem}>
-                  <Text style={styles.infoLabel}>Declared Value (₹)</Text>
-                  <Text style={styles.infoValue}>₹{parcel.package.value}</Text>
-                </View>
-              )}
-              {(parcel.package?.length || parcel.package?.width || parcel.package?.height) && (
-                <View style={styles.infoItem}>
-                  <Text style={styles.infoLabel}>Dimensions</Text>
-                  <Text style={styles.infoValue}>
-                    {(() => {
-                      const dims = [
-                        parcel.package.length ? `${parcel.package.length}cm` : null,
-                        parcel.package.width ? `${parcel.package.width}cm` : null,
-                        parcel.package.height ? `${parcel.package.height}cm` : null
-                      ].filter(Boolean);
-                      return dims.length > 0 ? dims.join(' × ') : '-';
-                    })()}
-                  </Text>
-                </View>
-              )}
-              {parcel.package?.description && (
-                <View style={styles.infoItem}>
-                  <Text style={styles.infoLabel}>Description</Text>
-                  <Text style={styles.infoValue}>{parcel.package.description}</Text>
-                </View>
-              )}
-              {parcel.serviceName !== 'All India Parcel' && (
-                <View style={styles.infoItem}>
-                  <Text style={styles.infoLabel}>Vehicle</Text>
-                  <Text style={styles.infoValue}>
-                    {parcel.vehicleType === 'truck' && parcel.vehicleSubType
-                      ? parcel.vehicleSubType
-                      : parcel.vehicleType}
-                  </Text>
-                </View>
-              )}
-              {parcel.typeOfDelivery && (
-                <View style={styles.infoItem}>
-                  <Text style={styles.infoLabel}>Delivery Type</Text>
-                  <Text style={styles.infoValue}>{parcel.typeOfDelivery === 'express' ? 'Express' : 'Standard'}</Text>
-                </View>
-              )}
-              <View style={styles.infoItem}>
-                <Text style={styles.infoLabel}>Fare</Text>
-                <Text style={styles.infoValue}>₹{typeof parcel.fareEstimate === 'number' ? parcel.fareEstimate.toFixed(2) : parcel.fareEstimate}</Text>
-              </View>
-            </View>
-          </View>
-
-
-          {/* OTP Verification (only when delivered) */}
-          {parcel.status === "delivered" && !parcel.otp?.verified && (
-            <View style={styles.card}>
-              <View style={styles.cardHeader}>
-                <Ionicons name="shield-checkmark" size={20} color={Colors.primary} />
-                <Text style={styles.cardTitle}>Verify Delivery</Text>
-              </View>
-              <Text style={styles.otpDescription}>
-                Enter the OTP provided by the captain to confirm delivery
-              </Text>
-              <TextInput
-                style={styles.otpInput}
-                placeholder="Enter 6-digit OTP"
-                keyboardType="numeric"
-                value={otp}
-                onChangeText={setOtp}
-                maxLength={6}
-              />
-              <TouchableOpacity style={styles.primaryBtn} onPress={onVerifyOtp}>
-                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <Ionicons name="checkmark" size={16} color="#fff" />
-                  <Text style={styles.primaryBtnTxt}>Verify OTP</Text>
-                </View>
+            {/* Action Buttons */}
+            <View style={styles.actionContainer}>
+              <TouchableOpacity style={styles.refreshBtn} onPress={() => fetchData()} disabled={refreshing}>
+                <Ionicons name="refresh" size={16} color={Colors.text} />
+                <Text style={styles.refreshBtnTxt}>{refreshing ? "Refreshing..." : "Refresh"}</Text>
               </TouchableOpacity>
             </View>
-          )}
-
-          {/* Payment Confirmation (only when OTP verified) */}
-          {parcel.status === "delivered" && parcel.otp?.verified && (
-            <View style={styles.card}>
-              <View style={styles.cardHeader}>
-                <Ionicons name="card" size={20} color={Colors.primary} />
-                <Text style={styles.cardTitle}>Confirm Payment</Text>
-              </View>
-              <Text style={styles.paymentDescription}>
-                Confirm payment to complete the delivery
-              </Text>
-              <TouchableOpacity style={styles.successBtn} onPress={onConfirmDelivery}>
-                <Ionicons name="checkmark-circle" size={16} color="#fff" />
-                <Text style={styles.successBtnTxt}>Confirm Payment & Complete</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-
-          {/* Action Buttons */}
-          <View style={styles.actionContainer}>
-            <TouchableOpacity style={styles.refreshBtn} onPress={() => fetchData()} disabled={refreshing}>
-              <Ionicons name="refresh" size={16} color={Colors.text} />
-              <Text style={styles.refreshBtnTxt}>{refreshing ? "Refreshing..." : "Refresh"}</Text>
-            </TouchableOpacity>
-          </View>
-        </Animated.View>
-      </ScrollView>
+          </Animated.View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

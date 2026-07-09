@@ -10,6 +10,16 @@ const pointSchema = new mongoose.Schema(
 	{ _id: false }
 );
 
+const otpSchema = new mongoose.Schema(
+	{
+		code: { type: String },
+		expiresAt: { type: Date },
+		verified: { type: Boolean, default: false },
+		attempts: { type: Number, default: 0 },
+	},
+	{ _id: false }
+);
+
 const transportSchema = new mongoose.Schema(
 	{
 		userRef: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
@@ -24,6 +34,7 @@ const transportSchema = new mongoose.Schema(
 		rideAccepted: { type: Boolean, default: false },
 		status: { type: String, enum: ['pending', 'accepted', 'reached_pickup', 'in_progress', 'completed', 'cancelled'], default: 'pending' },
 		paymentStatus: { type: String, enum: ['unpaid', 'paid', 'refunded'], default: 'unpaid' },
+		otp: { type: otpSchema, default: () => ({}) },
 		completionOtp: { type: String },
 		rejectionReason: { type: String },
 		cancellationReason: { type: String },

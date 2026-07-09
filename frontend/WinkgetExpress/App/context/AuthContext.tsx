@@ -15,8 +15,7 @@ import {
   logoutUser as apiLogout,
 } from "../services/authService";
 
-const DEFAULT_BASE = 'http://10.227.42.139:5000';
-const BASE_URL = process.env.EXPO_PUBLIC_API_BASE || DEFAULT_BASE;
+const BASE_URL = process.env.EXPO_PUBLIC_API_BASE || 'https://winkgetexpress-lk56.onrender.com';
 
 type Role = "user" | "captain" | null;
 

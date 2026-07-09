@@ -41,23 +41,23 @@ export default function ProfileScreen() {
 		useCallback(() => {
 			// Reset to profile view when screen is focused
 			setActiveView('profile');
-			
+
 			const refreshProfileData = async () => {
 				try {
 					// // console.log('Profile screen focused - fetching user data from database...');
 					setRefreshing(true);
-					
+
 					// Always fetch fresh data from backend API
 					await refreshProfile();
-					
+
 					// Longer delay to ensure React state updates have fully propagated in AuthContext
 					await new Promise(resolve => setTimeout(resolve, 300));
-					
+
 					// Force component re-render by updating trigger and cache key
 					// This ensures the UI updates even if React hasn't detected the state change yet
 					setRefreshTrigger(prev => prev + 1);
 					setImageCacheKey(Date.now());
-					
+
 					// // console.log('Profile data refreshed successfully - UI will update automatically');
 				} catch (err) {
 					// console.error('Failed to refresh profile:', err);
@@ -68,7 +68,7 @@ export default function ProfileScreen() {
 					setRefreshing(false);
 				}
 			};
-			
+
 			// Refresh whenever screen comes into focus, regardless of activeView
 			// This ensures data is fresh after returning from edit-profile or any other screen
 			refreshProfileData();
@@ -81,7 +81,7 @@ export default function ProfileScreen() {
 	};
 
 	const handleMenuPress = (item) => {
-		switch(item) {
+		switch (item) {
 			case 'help':
 				router.push('/help');
 				break;
@@ -110,179 +110,179 @@ export default function ProfileScreen() {
 
 	const renderProfileContent = () => {
 		return (
-		<ScrollView style={styles.profileContent} showsVerticalScrollIndicator={false}>
-			<Text style={styles.heading}>Profile</Text>
-			
-			{/* User Info Card - Enhanced Beautiful Design */}
-			<TouchableOpacity 
-				key={`user-info-${refreshTrigger}-${user?.id || user?.email || 'default'}`}
-				style={styles.userInfoCard}
-				activeOpacity={0.95}
-				onPress={() => router.push('/edit-profile')}
-			>
-				<View style={styles.userInfoTop}>
-					<View style={styles.userInfoLeft}>
-						<View style={styles.profilePhotoContainer}>
-							{user?.profileImage ? (
-								<ExpoImage 
-									key={`profile-img-${user.profileImage}-${refreshTrigger}-${imageCacheKey}`}
-									source={{ 
-										uri: (() => {
-											// Add cache bust parameters to ensure fresh image loads
-											// Include profileImage URL in the cache bust to detect URL changes
-											const baseUrl = user.profileImage.split('?')[0];
-											const urlHash = user.profileImage.split('/').pop() || '';
-											// Use imageCacheKey and refreshTrigger for cache busting
-											return `${baseUrl}?v=${imageCacheKey}&refresh=${refreshTrigger}&hash=${urlHash.substring(0, 8)}`;
-										})(),
-										cacheKey: `profile-${user.profileImage?.split('/').pop() || 'default'}-${imageCacheKey}-${refreshTrigger}`
-									}} 
-									style={styles.profilePhotoSmall}
-									contentFit="cover"
-									transition={200}
-									cachePolicy="memory-disk"
-									onError={(error) => {
-										// console.error('Profile image load error:', error);
-									}}
-									onLoad={() => {
-										// // console.log('Profile image loaded successfully:', user.profileImage);
-									}}
-								/>
-							) : (
-								<View style={styles.profilePhotoPlaceholderSmall}>
-									<Ionicons name="person" size={36} color={Colors.primary} />
-								</View>
-							)}
+			<ScrollView style={styles.profileContent} showsVerticalScrollIndicator={false}>
+				<Text style={styles.heading}>Profile</Text>
+
+				{/* User Info Card - Enhanced Beautiful Design */}
+				<TouchableOpacity
+					key={`user-info-${refreshTrigger}-${user?.id || user?.email || 'default'}`}
+					style={styles.userInfoCard}
+					activeOpacity={0.95}
+					onPress={() => router.push('/edit-profile')}
+				>
+					<View style={styles.userInfoTop}>
+						<View style={styles.userInfoLeft}>
+							<View style={styles.profilePhotoContainer}>
+								{user?.profileImage ? (
+									<ExpoImage
+										key={`profile-img-${user.profileImage}-${refreshTrigger}-${imageCacheKey}`}
+										source={{
+											uri: (() => {
+												// Add cache bust parameters to ensure fresh image loads
+												// Include profileImage URL in the cache bust to detect URL changes
+												const baseUrl = user.profileImage.split('?')[0];
+												const urlHash = user.profileImage.split('/').pop() || '';
+												// Use imageCacheKey and refreshTrigger for cache busting
+												return `${baseUrl}?v=${imageCacheKey}&refresh=${refreshTrigger}&hash=${urlHash.substring(0, 8)}`;
+											})(),
+											cacheKey: `profile-${user.profileImage?.split('/').pop() || 'default'}-${imageCacheKey}-${refreshTrigger}`
+										}}
+										style={styles.profilePhotoSmall}
+										contentFit="cover"
+										transition={200}
+										cachePolicy="memory-disk"
+										onError={(error) => {
+											// console.error('Profile image load error:', error);
+										}}
+										onLoad={() => {
+											// // console.log('Profile image loaded successfully:', user.profileImage);
+										}}
+									/>
+								) : (
+									<View style={styles.profilePhotoPlaceholderSmall}>
+										<Ionicons name="person" size={36} color={Colors.primary} />
+									</View>
+								)}
+							</View>
+							<View style={styles.userInfoText}>
+								<Text style={styles.userName}>{user?.name || 'User Name'}</Text>
+								<Text style={styles.userPhone}>{user?.phone || user?.email || '-'}</Text>
+							</View>
 						</View>
-						<View style={styles.userInfoText}>
-							<Text style={styles.userName}>{user?.name || 'User Name'}</Text>
-							<Text style={styles.userPhone}>{user?.phone || user?.email || '-'}</Text>
+						<View style={styles.editIndicator}>
+							<Ionicons name="chevron-forward" size={22} color={Colors.primary} />
 						</View>
 					</View>
-					<View style={styles.editIndicator}>
-						<Ionicons name="chevron-forward" size={22} color={Colors.primary} />
-					</View>
+					<View style={styles.userInfoDivider} />
+					<TouchableOpacity
+						style={styles.userInfoBottom}
+						activeOpacity={0.7}
+						onPress={() => { }}
+					>
+						<View style={styles.userInfoBottomLeft}>
+							<View style={styles.ratingIconContainer}>
+								<Ionicons name="star" size={18} color="#FFD700" />
+							</View>
+							<Text style={styles.userRating}>5.00 My Rating</Text>
+						</View>
+						<Ionicons name="chevron-forward" size={18} color={Colors.mutedText} />
+					</TouchableOpacity>
+				</TouchableOpacity>
+
+				{/* Menu Items List */}
+				<View style={styles.menuSection}>
+					<TouchableOpacity
+						style={styles.menuItem}
+						onPress={() => handleMenuPress('help')}
+						activeOpacity={0.7}
+					>
+						<View style={styles.menuItemLeft}>
+							<View style={styles.menuIconContainer}>
+								<Ionicons name="help-circle-outline" size={22} color={Colors.text} />
+							</View>
+							<Text style={styles.menuItemText}>Help</Text>
+						</View>
+						<Ionicons name="chevron-forward" size={20} color={Colors.mutedText} />
+					</TouchableOpacity>
+
+					<View style={styles.menuDivider} />
+
+					<TouchableOpacity
+						style={styles.menuItem}
+						onPress={() => handleMenuPress('parcel')}
+						activeOpacity={0.7}
+					>
+						<View style={styles.menuItemLeft}>
+							<View style={styles.menuIconContainer}>
+								<Ionicons name="cube-outline" size={22} color={Colors.text} />
+							</View>
+							<Text style={styles.menuItemText}>Parcels</Text>
+						</View>
+						<Ionicons name="chevron-forward" size={20} color={Colors.mutedText} />
+					</TouchableOpacity>
+
+					<View style={styles.menuDivider} />
+
+					<TouchableOpacity
+						style={styles.menuItem}
+						onPress={() => handleMenuPress('myrides')}
+						activeOpacity={0.7}
+					>
+						<View style={styles.menuItemLeft}>
+							<View style={styles.menuIconContainer}>
+								<Ionicons name="time-outline" size={22} color={Colors.text} />
+							</View>
+							<Text style={styles.menuItemText}>My Rides</Text>
+						</View>
+						<Ionicons name="chevron-forward" size={20} color={Colors.mutedText} />
+					</TouchableOpacity>
+
+					<View style={styles.menuDivider} />
+
+					<TouchableOpacity
+						style={styles.menuItem}
+						onPress={() => handleMenuPress('packers')}
+						activeOpacity={0.7}
+					>
+						<View style={styles.menuItemLeft}>
+							<View style={styles.menuIconContainer}>
+								<Ionicons name="home-outline" size={22} color={Colors.text} />
+							</View>
+							<Text style={styles.menuItemText}>Packers and Movers</Text>
+						</View>
+						<Ionicons name="chevron-forward" size={20} color={Colors.mutedText} />
+					</TouchableOpacity>
+
+					<View style={styles.menuDivider} />
+
+					<TouchableOpacity
+						style={styles.menuItem}
+						onPress={() => handleMenuPress('safety')}
+						activeOpacity={0.7}
+					>
+						<View style={styles.menuItemLeft}>
+							<View style={styles.menuIconContainer}>
+								<Ionicons name="shield-checkmark-outline" size={22} color={Colors.text} />
+							</View>
+							<Text style={styles.menuItemText}>Safety</Text>
+						</View>
+						<Ionicons name="chevron-forward" size={20} color={Colors.mutedText} />
+					</TouchableOpacity>
+
+					<View style={styles.menuDivider} />
+
+					<TouchableOpacity
+						style={styles.menuItem}
+						onPress={() => handleMenuPress('logout')}
+						activeOpacity={0.7}
+					>
+						<View style={styles.menuItemLeft}>
+							<View style={styles.menuIconContainer}>
+								<Ionicons name="log-out-outline" size={22} color={Colors.text} />
+							</View>
+							<Text style={styles.menuItemText}>Logout</Text>
+						</View>
+						<Ionicons name="chevron-forward" size={20} color={Colors.mutedText} />
+					</TouchableOpacity>
 				</View>
-				<View style={styles.userInfoDivider} />
-				<TouchableOpacity 
-					style={styles.userInfoBottom}
-					activeOpacity={0.7}
-					onPress={() => {}}
-				>
-					<View style={styles.userInfoBottomLeft}>
-						<View style={styles.ratingIconContainer}>
-							<Ionicons name="star" size={18} color="#FFD700" />
-						</View>
-						<Text style={styles.userRating}>5.00 My Rating</Text>
-					</View>
-					<Ionicons name="chevron-forward" size={18} color={Colors.mutedText} />
-				</TouchableOpacity>
-			</TouchableOpacity>
-			
-			{/* Menu Items List */}
-			<View style={styles.menuSection}>
-								<TouchableOpacity 
-					style={styles.menuItem}
-					onPress={() => handleMenuPress('help')}
-					activeOpacity={0.7}
-								>
-					<View style={styles.menuItemLeft}>
-						<View style={styles.menuIconContainer}>
-							<Ionicons name="help-circle-outline" size={22} color={Colors.text} />
-							</View>
-						<Text style={styles.menuItemText}>Help</Text>
-					</View>
-					<Ionicons name="chevron-forward" size={20} color={Colors.mutedText} />
-				</TouchableOpacity>
-
-				<View style={styles.menuDivider} />
-
-										<TouchableOpacity 
-					style={styles.menuItem}
-					onPress={() => handleMenuPress('parcel')}
-					activeOpacity={0.7}
-				>
-					<View style={styles.menuItemLeft}>
-						<View style={styles.menuIconContainer}>
-							<Ionicons name="cube-outline" size={22} color={Colors.text} />
-									</View>
-						<Text style={styles.menuItemText}>Parcels</Text>
-								</View>
-					<Ionicons name="chevron-forward" size={20} color={Colors.mutedText} />
-									</TouchableOpacity>
-
-				<View style={styles.menuDivider} />
-
-									<TouchableOpacity 
-					style={styles.menuItem}
-					onPress={() => handleMenuPress('myrides')}
-					activeOpacity={0.7}
-				>
-					<View style={styles.menuItemLeft}>
-						<View style={styles.menuIconContainer}>
-							<Ionicons name="time-outline" size={22} color={Colors.text} />
-								</View>
-						<Text style={styles.menuItemText}>My Rides</Text>
-							</View>
-					<Ionicons name="chevron-forward" size={20} color={Colors.mutedText} />
-			</TouchableOpacity>
-
-				<View style={styles.menuDivider} />
-
-								<TouchableOpacity
-					style={styles.menuItem}
-					onPress={() => handleMenuPress('packers')}
-									activeOpacity={0.7}
-								>
-					<View style={styles.menuItemLeft}>
-						<View style={styles.menuIconContainer}>
-							<Ionicons name="home-outline" size={22} color={Colors.text} />
-						</View>
-						<Text style={styles.menuItemText}>Packers and Movers</Text>
-									</View>
-					<Ionicons name="chevron-forward" size={20} color={Colors.mutedText} />
-								</TouchableOpacity>
-
-				<View style={styles.menuDivider} />
-								
-								<TouchableOpacity
-					style={styles.menuItem}
-					onPress={() => handleMenuPress('safety')}
-									activeOpacity={0.7}
-								>
-					<View style={styles.menuItemLeft}>
-						<View style={styles.menuIconContainer}>
-							<Ionicons name="shield-checkmark-outline" size={22} color={Colors.text} />
-						</View>
-						<Text style={styles.menuItemText}>Safety</Text>
-									</View>
-					<Ionicons name="chevron-forward" size={20} color={Colors.mutedText} />
-								</TouchableOpacity>
-
-				<View style={styles.menuDivider} />
-							
-							<TouchableOpacity
-					style={styles.menuItem}
-					onPress={() => handleMenuPress('logout')}
-								activeOpacity={0.7}
-							>
-					<View style={styles.menuItemLeft}>
-						<View style={styles.menuIconContainer}>
-							<Ionicons name="log-out-outline" size={22} color={Colors.text} />
-						</View>
-						<Text style={styles.menuItemText}>Logout</Text>
-					</View>
-					<Ionicons name="chevron-forward" size={20} color={Colors.mutedText} />
-							</TouchableOpacity>
-						</View>
-		</ScrollView>
+			</ScrollView>
 		);
 	};
 
 
 	const renderHistoryView = () => {
 		const renderContent = () => {
-			switch(historyType) {
+			switch (historyType) {
 				case 'parcel':
 					return <ParcelHistory serviceType="parcel" />;
 				case 'transport':
@@ -297,16 +297,16 @@ export default function ProfileScreen() {
 		return (
 			<View style={styles.historyContainer}>
 				<View style={styles.historyHeader}>
-					<TouchableOpacity 
+					<TouchableOpacity
 						style={styles.backButton}
 						onPress={() => setActiveView('profile')}
 					>
 						<Ionicons name="arrow-back" size={24} color={Colors.text} />
 					</TouchableOpacity>
 					<Text style={styles.historyTitle}>
-						{historyType === 'parcel' ? 'Parcel History' : 
-						 historyType === 'transport' ? 'My Rides' : 
-						 'Packers & Movers'}
+						{historyType === 'parcel' ? 'Parcel History' :
+							historyType === 'transport' ? 'My Rides' :
+								'Packers & Movers'}
 					</Text>
 					<View style={styles.placeholder} />
 				</View>
@@ -316,25 +316,25 @@ export default function ProfileScreen() {
 	};
 
 	if (activeView === 'history') {
-	return (
-		<SafeAreaView style={styles.container} edges={['top']}>
-			<KeyboardAvoidingView 
-				style={styles.keyboardContainer}
-				behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-				keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
-			>
-				<LoadingOverlay visible={refreshing} />
-				{renderHistoryView()}
-			</KeyboardAvoidingView>
-		</SafeAreaView>
-	);
+		return (
+			<SafeAreaView style={styles.container} edges={['top']}>
+				<KeyboardAvoidingView
+					style={styles.keyboardContainer}
+					behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+					keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+				>
+					<LoadingOverlay visible={refreshing} />
+					{renderHistoryView()}
+				</KeyboardAvoidingView>
+			</SafeAreaView>
+		);
 	}
 
 	return (
 		<SafeAreaView style={styles.container} edges={['top']}>
-			<KeyboardAvoidingView 
+			<KeyboardAvoidingView
 				style={styles.keyboardContainer}
-				behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+				behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
 				keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
 			>
 				<LoadingOverlay visible={refreshing} />
@@ -347,10 +347,10 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
 	container: { flex: 1, backgroundColor: Colors.background },
 	keyboardContainer: { flex: 1 },
-	heading: { 
-		fontSize: 22, 
-		fontWeight: '800', 
-		color: Colors.text, 
+	heading: {
+		fontSize: 22,
+		fontWeight: '800',
+		color: Colors.text,
 		marginBottom: Spacing.lg,
 		paddingHorizontal: Spacing.lg
 	},
@@ -416,10 +416,10 @@ const styles = StyleSheet.create({
 		width: 70,
 		height: 70,
 		borderRadius: 35,
-		backgroundColor: '#F0FDF4',
+		backgroundColor: Colors.primaryLight,
 		borderWidth: 3,
 		borderColor: Colors.primary,
-		alignItems: 'center', 
+		alignItems: 'center',
 		justifyContent: 'center',
 		shadowColor: Colors.primary,
 		shadowOffset: { width: 0, height: 4 },
@@ -497,7 +497,7 @@ const styles = StyleSheet.create({
 	menuItemLeft: {
 		flexDirection: 'row',
 		alignItems: 'center',
-		flex: 1 
+		flex: 1
 	},
 	menuIconContainer: {
 		marginRight: Spacing.md
@@ -534,21 +534,23 @@ const styles = StyleSheet.create({
 	},
 	historyTitle: {
 		fontSize: 18,
-		fontWeight: '800', 
+		fontWeight: '800',
 		color: Colors.text
 	},
 	placeholder: {
 		width: 40,
 		height: 40
 	},
-    card: { backgroundColor: '#fff', borderWidth: 1, borderColor: Colors.border, borderRadius: Radius.lg, padding: Spacing.lg, marginBottom: Spacing.lg,
-        shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.08, shadowRadius: 12, elevation: 2 },
-	label: { 
-		color: Colors.mutedText, 
-		marginTop: 8 
+	card: {
+		backgroundColor: '#fff', borderWidth: 1, borderColor: Colors.border, borderRadius: Radius.lg, padding: Spacing.lg, marginBottom: Spacing.lg,
+		shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.08, shadowRadius: 12, elevation: 2
 	},
-	value: { 
-		color: Colors.text, 
+	label: {
+		color: Colors.mutedText,
+		marginTop: 8
+	},
+	value: {
+		color: Colors.text,
 		fontWeight: '700',
 		flex: 1
 	},
@@ -601,11 +603,11 @@ const styles = StyleSheet.create({
 	editActionBtn: {
 		padding: 4
 	},
-	btn: { 
-		backgroundColor: Colors.primary, 
-		padding: Spacing.lg, 
-		borderRadius: Radius.lg, 
-		alignItems: 'center', 
+	btn: {
+		backgroundColor: Colors.primary,
+		padding: Spacing.lg,
+		borderRadius: Radius.lg,
+		alignItems: 'center',
 		justifyContent: 'center',
 		flexDirection: 'row',
 		marginTop: Spacing.md,
@@ -616,12 +618,12 @@ const styles = StyleSheet.create({
 		shadowRadius: 8,
 		elevation: 4
 	},
-	btnTxt: { 
-		color: '#fff', 
+	btnTxt: {
+		color: '#fff',
 		fontWeight: '700',
 		fontSize: 16
 	},
-	historyContainer: { 
+	historyContainer: {
 		flex: 1,
 		backgroundColor: Colors.background
 	},
@@ -633,7 +635,7 @@ const styles = StyleSheet.create({
 		alignItems: 'center',
 		marginBottom: Spacing.xl
 	},
-	profilePhotoContainer: {
+	profilePhotoContainerDetails: {
 		position: 'relative',
 		marginBottom: Spacing.md
 	},
@@ -643,14 +645,14 @@ const styles = StyleSheet.create({
 		borderRadius: 60,
 		borderWidth: 4,
 		borderColor: Colors.primary,
-		backgroundColor: '#F0FDF4',
+		backgroundColor: Colors.primaryLight,
 		overflow: 'hidden'
 	},
 	profilePhotoPlaceholder: {
 		width: 120,
 		height: 120,
 		borderRadius: 60,
-		backgroundColor: '#F0FDF4',
+		backgroundColor: Colors.primaryLight,
 		borderWidth: 4,
 		borderColor: Colors.primary,
 		alignItems: 'center',
@@ -741,7 +743,7 @@ const styles = StyleSheet.create({
 		width: 60,
 		height: 60,
 		borderRadius: 30,
-		backgroundColor: '#F0FDF4',
+		backgroundColor: Colors.primaryLight,
 		alignItems: 'center',
 		justifyContent: 'center',
 		marginBottom: Spacing.sm
@@ -804,14 +806,14 @@ const styles = StyleSheet.create({
 		borderRadius: 60,
 		borderWidth: 4,
 		borderColor: Colors.primary,
-		backgroundColor: '#F0FDF4',
+		backgroundColor: Colors.primaryLight,
 		overflow: 'hidden'
 	},
 	editProfilePhotoPlaceholder: {
 		width: 120,
 		height: 120,
 		borderRadius: 60,
-		backgroundColor: '#F0FDF4',
+		backgroundColor: Colors.primaryLight,
 		borderWidth: 4,
 		borderColor: Colors.primary,
 		alignItems: 'center',

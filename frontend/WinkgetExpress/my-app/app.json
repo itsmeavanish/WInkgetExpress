@@ -66,6 +66,7 @@
     },
     "extra": {
       "router": {},
+      "EXPO_PUBLIC_ORS_API_KEY": "eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6IjQzOWRhNWIxY2NiMTRiNmU5MWNiYmJlOGJhMDcwOTNjIiwiaCI6Im11cm11cjY0In0=",
       "eas": {
         "projectId": "6c404fc5-a8a7-4d14-affa-853802934826"
       }

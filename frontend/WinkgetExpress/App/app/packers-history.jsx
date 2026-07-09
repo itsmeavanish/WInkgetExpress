@@ -25,7 +25,7 @@ export default function PackersHistoryScreen() {
         try {
             if (showRefresh) setRefreshing(true);
             else setLoading(true);
-            
+
             // // console.log('Loading Packers & Movers history...');
             const data = await getPackersHistory();
             setBookings(data.bookings || []);
@@ -73,10 +73,10 @@ export default function PackersHistoryScreen() {
     const renderBookingItem = ({ item }) => {
         const statusConfig = getStatusConfig(item.status);
         const totalItems = getTotalItems(item.selectedItems);
-        
+
         return (
-            <TouchableOpacity 
-                style={styles.bookingCard} 
+            <TouchableOpacity
+                style={styles.bookingCard}
                 onPress={() => onBookingPress(item._id)}
             >
                 <View style={styles.bookingHeader}>
@@ -86,7 +86,7 @@ export default function PackersHistoryScreen() {
                         <Text style={styles.statusText}>{statusConfig.label}</Text>
                     </View>
                 </View>
-                
+
                 <View style={styles.bookingDetails}>
                     <Text style={styles.routeText}>
                         {item.pickup?.address?.split(',')[0]} → {item.delivery?.address?.split(',')[0]}
@@ -98,7 +98,7 @@ export default function PackersHistoryScreen() {
                         Items: {totalItems} • ₹{item.fareEstimate?.toFixed?.(2) || item.fareEstimate}
                     </Text>
                 </View>
-                
+
                 <View style={styles.bookingFooter}>
                     <Text style={styles.dateText}>{formatDate(item.createdAt)}</Text>
                     <Text style={styles.serviceText}>Packers & Movers</Text>
@@ -112,9 +112,9 @@ export default function PackersHistoryScreen() {
             <Text style={styles.emptyIcon}>🏠</Text>
             <Text style={styles.emptyTitle}>No Packers & Movers History</Text>
             <Text style={styles.emptyDescription}>
-                You haven't created any Packers & Movers bookings yet
+                You haven&apos;t created any Packers & Movers bookings yet
             </Text>
-            <TouchableOpacity 
+            <TouchableOpacity
                 style={styles.createButton}
                 onPress={() => router.push('/')}
             >
@@ -130,7 +130,7 @@ export default function PackersHistoryScreen() {
     return (
         <SafeAreaView style={styles.container} edges={['top']}>
             <View style={styles.header}>
-                <TouchableOpacity 
+                <TouchableOpacity
                     style={styles.backButton}
                     onPress={() => router.back()}
                 >
@@ -161,9 +161,9 @@ export default function PackersHistoryScreen() {
 }
 
 const styles = StyleSheet.create({
-    container: { 
-        flex: 1, 
-        backgroundColor: Colors.background 
+    container: {
+        flex: 1,
+        backgroundColor: Colors.background
     },
     header: {
         flexDirection: 'row',
@@ -194,8 +194,8 @@ const styles = StyleSheet.create({
         width: 40,
         height: 40
     },
-    listContainer: { 
-        padding: Spacing.lg 
+    listContainer: {
+        padding: Spacing.lg
     },
     bookingCard: {
         backgroundColor: '#fff',

@@ -6,8 +6,7 @@ export function haversineKm(a, b) {
 	const lat1 = toRad(a.lat);
 	const lat2 = toRad(b.lat);
 	const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
-	const straightLine = 2 * R * Math.asin(Math.sqrt(h));
-	return straightLine * 1.4; // 1.4 multiplier for approximate road distance (Rapido-like)
+	return 2 * R * Math.asin(Math.sqrt(h));
 }
 
 export function estimateFareKm(distanceKm, vehicleType = 'bike', typeOfDelivery = 'standard') {

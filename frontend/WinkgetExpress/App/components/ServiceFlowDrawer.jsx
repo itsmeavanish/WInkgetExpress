@@ -3,6 +3,7 @@ import React, { forwardRef, useImperativeHandle, useRef, useState, useEffect } f
 import { View, Text, StyleSheet, TouchableOpacity, Modal, Animated, Easing, ScrollView, TextInput, Dimensions, Image, ActivityIndicator, Platform, KeyboardAvoidingView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Alert } from '../utils/alert';
+import { showToast } from '../utils/notification';
 
 import { Gesture, GestureDetector, Directions } from 'react-native-gesture-handler';
 import { Colors, Spacing, Radius } from '../constants/colors';
@@ -206,7 +207,7 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
     const [isResizing, setIsResizing] = useState(false);
     const [startY, setStartY] = useState(0);
     const [startHeight, setStartHeight] = useState(0);
-    
+
     // Screen dimensions
     const screenHeight = Dimensions.get('window').height;
     const minHeight = screenHeight * 0.2; // 20% minimum for freestyle
@@ -215,7 +216,7 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
     // Map configuration
     // const mapTilerKey = process.env.EXPO_PUBLIC_MAPTILER_KEY;
 
-const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
+    const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
 
     const tileUrl = mapTilerKey
         ? `https://api.maptiler.com/maps/streets/512/{z}/{x}/{y}.png?key=${mapTilerKey}`
@@ -257,7 +258,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
         if (onAddressEdit) {
             onAddressEdit(editingAddress, address);
         }
-        
+
         // Update contextRef.current with the new address
         if (contextRef.current) {
             if (editingAddress === 'pickup') {
@@ -266,13 +267,13 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                 contextRef.current.delivery = address;
             }
         }
-        
+
         // Trigger re-render to update all components and recalculate fare
         setAddressUpdateTrigger(prev => prev + 1);
-        
+
         // Reset estimated fare to trigger recalculation
         setEstimatedFare(null);
-        
+
         setEditingAddress(null);
         setEditSearch('');
         setEditResults([]);
@@ -322,7 +323,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
             await cancelTransport(pendingTransportId);
             setWaitingForCaptain(false);
             setPendingTransportId(null);
-            Alert.alert('Cancelled', 'Your ride request has been cancelled.');
+            showToast.warning('Booking Cancelled', 'Your request has been cancelled.');
             close();
         } catch (e) {
             Alert.alert('Failed', e?.message || 'Could not cancel the ride.');
@@ -330,7 +331,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
             setLoading(false);
         }
     };
-    
+
     // Packers & Movers specific state
     const [packersStep, setPackersStep] = useState(0); // 0: receiver info, 1: item selection
     const [packersPreviousStep, setPackersPreviousStep] = useState(0); // Track previous step when going to review
@@ -380,7 +381,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
     });
 
     const [transportForm, setTransportForm] = useState({ vehicleSubType: 'mini_truck' });
-    const [packersForm, setPackersForm] = useState({ 
+    const [packersForm, setPackersForm] = useState({
         receiverName: '',
         receiverPhone: '',
         receiverAddress: '',
@@ -401,7 +402,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
         containerType: '',
         size: '',
     });
-    
+
     // Truck & Cab booking step state
     const [truckStep, setTruckStep] = useState(0); // 0: vehicle selection, 1: receiver details, 2: review
     const [cabStep, setCabStep] = useState(0); // 0: cab selection
@@ -424,13 +425,13 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
 
     const open = (ctx, preselectedService = null) => {
         const context = ctx || {};
-        
+
         // Check if both pickup and delivery addresses are filled
         if (!context.pickup || !context.delivery) {
             Alert.alert('Missing Addresses', 'Please select both pickup and delivery addresses before opening the service drawer.');
             return;
         }
-        
+
         contextRef.current = context;
         setSelectedTruckVehicle(null);
         setTruckStep(0);
@@ -444,14 +445,14 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
         setIsResizing(false); // Reset resizing state
         setIsDragging(false); // Reset dragging state
         setVisible(true);
-        
+
         // If a service is preselected, set it and skip to appropriate step
         if (preselectedService) {
             setService(preselectedService);
             // For bike and cab, go directly to review (step 2)
             if (preselectedService === 'bike') {
                 setStep(2);
-            } 
+            }
             // For truck, go to vehicle selection (step 1, truckStep 0)
             else if (preselectedService === 'truck') {
                 setStep(1);
@@ -471,14 +472,14 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
             setStep(0);
             setService(null);
         }
-        
+
         // Start with drawer off-screen (below the screen)
         translateY.setValue(400);
-        
+
         requestAnimationFrame(() => {
             Animated.timing(translateY, { toValue: 0, duration: 300, easing: Easing.out(Easing.ease), useNativeDriver: true }).start();
         });
-        
+
         // Fetch route when drawer opens
         if (context.pickup && context.delivery) {
             fetchRoute(context.pickup, context.delivery);
@@ -499,7 +500,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
             containerType: '',
             contentTypes: [],
         });
-        
+
         // Reset All India Parcel form
         setAllIndiaForm({
             pkgType: 'Documents',
@@ -519,7 +520,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
             containerType: '',
             size: '',
         });
-        
+
         // Reset Truck form
         setTruckForm({
             senderName: '',
@@ -536,7 +537,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
         });
         setSelectedTruckVehicle(null);
         setTruckStep(0);
-        
+
         // Reset Packers form
         setPackersForm({
             receiverName: '',
@@ -548,7 +549,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
         setItemSearchQuery('');
         setPackersStep(0);
         setPackersPreviousStep(0);
-        
+
         // Reset drawer states
         setDrawerStates({
             categoryOpen: false,
@@ -567,15 +568,15 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
             containerOpen: false,
             contentOpen: false,
         });
-        
+
         // Reset content modal
         setContentModalVisible(false);
         setCurrentContentForm(null);
-        
+
         // Reset step and service
         setStep(0);
         setService(null);
-        
+
         // Reset fare estimate
         setEstimatedFare(null);
         setAutoCalculateFare(false);
@@ -584,7 +585,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
     const close = () => {
         setIsResizing(false); // Reset resizing state
         setIsDragging(false); // Reset dragging state
-        
+
         Animated.timing(translateY, { toValue: 400, duration: 250, easing: Easing.in(Easing.ease), useNativeDriver: true }).start(() => {
             setVisible(false);
             // Reset all forms after drawer is closed
@@ -593,7 +594,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
             if (onAddressEdit) {
                 try {
                     onAddressEdit('delivery', { lat: null, lng: null, address: '' });
-                } catch (_) {}
+                } catch (_) { }
             }
             onClose && onClose();
         });
@@ -610,7 +611,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
         if (onAddressEdit) {
             try {
                 onAddressEdit('delivery', { lat: null, lng: null, address: '' });
-            } catch (_) {}
+            } catch (_) { }
         }
         onClose && onClose();
     };
@@ -619,7 +620,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
 
     // Track the starting height when gesture begins
     const startHeightRef = useRef(0);
-    
+
     // Touch handlers for resizing
     const handleTouchStart = (event) => {
         const touch = event.nativeEvent.touches[0];
@@ -632,17 +633,17 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
             scrollViewRef.current.setNativeProps({ scrollEnabled: false });
         }
     };
-    
+
     const handleTouchMove = (event) => {
         if (!isResizing) return;
-        
+
         const touch = event.nativeEvent.touches[0];
         const deltaY = startY - touch.pageY; // Inverted: drag up = positive delta
         const newHeight = startHeight + deltaY;
-        
+
         // Apply limits with smooth resistance
         let clampedHeight = Math.max(minHeight, Math.min(maxHeight, newHeight));
-        
+
         // Add resistance at edges
         if (newHeight < minHeight) {
             const resistance = (minHeight - newHeight) * 0.3;
@@ -651,48 +652,48 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
             const resistance = (newHeight - maxHeight) * 0.3;
             clampedHeight = maxHeight + resistance;
         }
-        
+
         const newDrawerHeight = clampedHeight / screenHeight;
         setDrawerHeight(newDrawerHeight);
     };
-    
+
     const handleTouchEnd = () => {
         if (!isResizing) return;
-        
+
         setIsResizing(false);
         setIsDragging(true); // Re-enable pan gesture
-        
+
         // Re-enable scrolling after resize
         if (scrollViewRef.current) {
             scrollViewRef.current.setNativeProps({ scrollEnabled: true });
         }
-        
+
         // Snap back to limits if dragged beyond
         const currentHeight = drawerHeight * screenHeight;
         let finalHeight = currentHeight;
-        
+
         if (currentHeight < minHeight) {
             finalHeight = minHeight;
         } else if (currentHeight > maxHeight) {
             finalHeight = maxHeight;
         }
-        
+
         if (finalHeight !== currentHeight) {
             const finalDrawerHeight = finalHeight / screenHeight;
             setDrawerHeight(finalDrawerHeight);
         }
     };
-    
+
     // Fling gesture handlers for fast swipe up/down to open/close drawer
     const MIN_FLING_VELOCITY = 800; // Minimum velocity for fling to trigger (px/s)
-    
+
     // Helper function to handle drawer open/close based on fling direction
     const handleFlingDirection = (direction) => {
         if (isResizing) return; // Don't handle flings while resizing
-        
+
         const currentHeight = drawerHeight * screenHeight;
         let targetHeight;
-        
+
         if (direction === 'up') {
             // Swipe up - open to max height
             targetHeight = maxHeight;
@@ -702,25 +703,25 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
         } else {
             return; // Unknown direction
         }
-        
+
         const targetDrawerHeight = targetHeight / screenHeight;
         setDrawerHeight(targetDrawerHeight);
     };
-    
+
     // Fling gesture for swipe up (open drawer) and swipe down (close drawer)
     const flingGesture = Gesture.Fling()
         .enabled(!isResizing) // Disable when resizing
         .direction(Directions.UP | Directions.DOWN)
         .onEnd((event) => {
             if (isResizing) return;
-            
+
             // Check velocity threshold - fling gestures already have velocity built-in
             // but we add an extra check for minimum velocity
             const velocity = event.velocityY || 0;
             if (Math.abs(velocity) < MIN_FLING_VELOCITY) {
                 return; // Velocity too low, ignore
             }
-            
+
             // Determine direction based on velocity
             if (velocity < 0) {
                 // Negative velocity = swipe up (opens drawer)
@@ -738,15 +739,19 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
         }
     };
 
-    // Function to handle input focus - scroll to show input above keyboard
-    const handleInputFocus = () => {
-        if (scrollViewRef.current) {
-            // Small delay to ensure keyboard is shown, then scroll to bottom
+    const handleInputFocus = (event) => {
+        if (scrollViewRef.current && event?.nativeEvent?.target) {
             setTimeout(() => {
-                if (scrollViewRef.current) {
-                    scrollViewRef.current.scrollToEnd({ animated: true });
-                }
-            }, 300);
+                event?.target?.measureLayout?.(
+                    scrollViewRef.current,
+                    (x, y) => {
+                        scrollViewRef.current?.scrollTo({ y: Math.max(0, y - 120), animated: true });
+                    },
+                    () => {
+                        scrollViewRef.current?.scrollToEnd({ animated: true });
+                    }
+                );
+            }, 350);
         }
     };
 
@@ -813,7 +818,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
 
     const getFilteredItems = () => {
         if (!itemSearchQuery) return HOUSEHOLD_ITEMS;
-        return HOUSEHOLD_ITEMS.filter(item => 
+        return HOUSEHOLD_ITEMS.filter(item =>
             item.name.toLowerCase().includes(itemSearchQuery.toLowerCase())
         );
     };
@@ -828,7 +833,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
             setParcelForm((prev) => {
                 const currentTypes = prev.contentTypes || [];
                 const isSelected = currentTypes.includes(contentKey);
-                
+
                 if (isSelected) {
                     // Remove from selection
                     return {
@@ -847,7 +852,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
             setAllIndiaForm((prev) => {
                 const currentTypes = prev.contentTypes || [];
                 const isSelected = currentTypes.includes(contentKey);
-                
+
                 if (isSelected) {
                     // Remove from selection
                     return {
@@ -944,7 +949,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
         setTruckForm((prev) => {
             const currentTypes = prev.contentTypes || [];
             const isSelected = currentTypes.includes(contentKey);
-            
+
             if (isSelected) {
                 return {
                     ...prev,
@@ -995,7 +1000,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
         setAllIndiaForm((prev) => {
             const currentTypes = prev.contentTypes || [];
             const isSelected = currentTypes.includes(contentKey);
-            
+
             if (isSelected) {
                 return {
                     ...prev,
@@ -1013,20 +1018,20 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
     // Reusable drawer component
     const renderDrawerSelector = (title, isOpen, onToggle, options, selectedValue, onSelect, iconName) => {
         const selectedOption = options.find(opt => opt.key === selectedValue);
-        
+
         return (
             <View>
                 <Text style={styles.fieldLabel}>{title}</Text>
-                <TouchableOpacity 
+                <TouchableOpacity
                     style={styles.drawerSelector}
                     onPress={onToggle}
                 >
                     <View style={styles.drawerSelectorContent}>
                         <View style={styles.drawerSelectorLeft}>
-                            <Ionicons 
-                                name={iconName} 
-                                size={20} 
-                                color={selectedValue ? Colors.primary : Colors.mutedText} 
+                            <Ionicons
+                                name={iconName}
+                                size={20}
+                                color={selectedValue ? Colors.primary : '#94A3B8'}
                             />
                             <Text style={[
                                 styles.drawerSelectorText,
@@ -1035,10 +1040,10 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                                 {selectedOption ? selectedOption.label : `Select ${title.toLowerCase()}`}
                             </Text>
                         </View>
-                        <Ionicons 
-                            name={isOpen ? "chevron-up" : "chevron-down"} 
-                            size={20} 
-                            color={Colors.mutedText} 
+                        <Ionicons
+                            name={isOpen ? "chevron-up" : "chevron-down"}
+                            size={20}
+                            color="#94A3B8"
                         />
                     </View>
                 </TouchableOpacity>
@@ -1055,10 +1060,10 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                                 onPress={() => onSelect(option.key)}
                             >
                                 <View style={styles.drawerOptionContent}>
-                                    <Ionicons 
-                                        name={option.icon} 
-                                        size={20} 
-                                        color={selectedValue === option.key ? '#fff' : Colors.primary} 
+                                    <Ionicons
+                                        name={option.icon}
+                                        size={20}
+                                        color={selectedValue === option.key ? '#fff' : Colors.primary}
                                     />
                                     <Text style={[
                                         styles.drawerOptionText,
@@ -1159,26 +1164,26 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
     // Auto calculate fare when form is complete
     const checkAndCalculateFare = async () => {
         if (!autoCalculateFare) return;
-        
+
         const { pickup, delivery } = contextRef.current;
         if (!pickup || !delivery) return;
 
         let shouldCalculate = false;
 
         if (service === 'local_parcel') {
-            shouldCalculate = parcelForm.size && 
-                            validateName(parcelForm.receiverName) && validatePhone(parcelForm.receiverContact) &&
-                            parcelForm.contentTypes && parcelForm.contentTypes.length > 0;
+            shouldCalculate = parcelForm.size &&
+                validateName(parcelForm.receiverName) && validatePhone(parcelForm.receiverContact) &&
+                parcelForm.contentTypes && parcelForm.contentTypes.length > 0;
         } else if (service === 'all_india_parcel') {
-            shouldCalculate = validateWeight(allIndiaForm.weight) && 
-                            validateName(allIndiaForm.senderName) && validatePhone(allIndiaForm.senderPhone) &&
-                            validateName(allIndiaForm.receiverName) && validatePhone(allIndiaForm.receiverPhone) &&
-                            allIndiaForm.contentTypes && allIndiaForm.contentTypes.length > 0;
+            shouldCalculate = validateWeight(allIndiaForm.weight) &&
+                validateName(allIndiaForm.senderName) && validatePhone(allIndiaForm.senderPhone) &&
+                validateName(allIndiaForm.receiverName) && validatePhone(allIndiaForm.receiverPhone) &&
+                allIndiaForm.contentTypes && allIndiaForm.contentTypes.length > 0;
         } else if (service === 'truck') {
             shouldCalculate = selectedTruckVehicle && validateName(truckForm.receiverName) && validatePhone(truckForm.receiverPhone);
         } else if (service === 'packers') {
-            shouldCalculate = validateName(packersForm.receiverName) && validatePhone(packersForm.receiverPhone) && 
-                            getTotalSelectedItems() > 0;
+            shouldCalculate = validateName(packersForm.receiverName) && validatePhone(packersForm.receiverPhone) &&
+                getTotalSelectedItems() > 0;
         } else if (service === 'bike' || service === 'cab') {
             // For cab, require a selected cab type
             shouldCalculate = service === 'bike' ? true : !!selectedCabType;
@@ -1227,19 +1232,19 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
             <View>
                 <View style={styles.compactHeader}>
                     <Text style={styles.compactSubtitle}>
-                        {selectedTruckVehicle 
-                            ? `Currently selected: ${selectedTruckVehicle.name}` 
+                        {selectedTruckVehicle
+                            ? `Currently selected: ${selectedTruckVehicle.name}`
                             : 'Select the perfect vehicle for your cargo needs'
                         }
                     </Text>
                 </View>
-                
+
                 <View style={styles.compactVehicleGrid}>
                     {TRUCK_VEHICLES.map((vehicle) => (
-                        <TouchableOpacity 
+                        <TouchableOpacity
                             key={vehicle.id}
                             style={[
-                                styles.compactVehicleCard, 
+                                styles.compactVehicleCard,
                                 selectedTruckVehicle?.id === vehicle.id ? styles.compactVehicleCardActive : null
                             ]}
                             onPress={() => {
@@ -1249,7 +1254,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                             }}
                         >
                             <Image source={vehicle.iconSource} style={styles.compactVehicleIcon} resizeMode="contain" />
-                            
+
                             <View style={styles.compactVehicleContent}>
                                 <Text style={[
                                     styles.compactVehicleName,
@@ -1257,7 +1262,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                                 ]}>
                                     {vehicle.name}
                                 </Text>
-                                
+
                                 <View style={styles.compactVehicleSpecs}>
                                     <View style={styles.compactSpecItem}>
                                         <Ionicons name="scale-outline" size={14} color={Colors.mutedText} />
@@ -1265,13 +1270,13 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                                     </View>
                                     <View style={styles.compactSpecItem}>
                                         <Ionicons name="resize-outline" size={14} color={Colors.mutedText} />
-                                        <Text style={styles.compactSpecText}>{vehicle.vehicleLengthFt}' × {vehicle.vehicleWidthFt}'</Text>
+                                        <Text style={styles.compactSpecText}>{vehicle.vehicleLengthFt}&apos; × {vehicle.vehicleWidthFt}&apos;</Text>
                                     </View>
                                 </View>
-                                
+
                                 {/* Pricing hidden per requirement */}
                             </View>
-                            
+
                             {selectedTruckVehicle?.id === vehicle.id && (
                                 <View style={styles.compactSelectedIndicator}>
                                     <Ionicons name="checkmark-circle" size={20} color="#fff" />
@@ -1287,23 +1292,23 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
     const renderEstimateFare = () => {
         return (
             <View style={styles.estimateFareContainer}>
-                <TouchableOpacity 
-                    style={[styles.estimateFareBtn, fareLoading ? styles.estimateFareBtnDisabled : null]} 
+                <TouchableOpacity
+                    style={[styles.estimateFareBtn, fareLoading ? styles.estimateFareBtnDisabled : null]}
                     onPress={estimateFare}
                     disabled={fareLoading}
                 >
                     <View style={styles.estimateFareBtnContent}>
-                        <Ionicons 
-                            name={fareLoading ? "hourglass-outline" : "calculator-outline"} 
-                            size={20} 
-                            color={fareLoading ? Colors.mutedText : '#fff'} 
+                        <Ionicons
+                            name={fareLoading ? "hourglass-outline" : "calculator-outline"}
+                            size={20}
+                            color={fareLoading ? Colors.mutedText : '#fff'}
                         />
                         <Text style={styles.estimateFareBtnText}>
                             {fareLoading ? 'Calculating...' : 'Estimate Fare'}
                         </Text>
                     </View>
                 </TouchableOpacity>
-                
+
                 {estimatedFare && (
                     <View style={styles.fareDisplay}>
                         <View style={styles.fareDisplayHeader}>
@@ -1440,14 +1445,14 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                 };
                 const created = await createParcel(payload);
                 onSuccess && onSuccess({ type: 'parcel', id: created?._id });
-                if (onAddressEdit) { try { onAddressEdit('delivery', { lat: null, lng: null, address: '' }); } catch (_) {} }
+                if (onAddressEdit) { try { onAddressEdit('delivery', { lat: null, lng: null, address: '' }); } catch (_) { } }
                 // keep internal state in sync
                 contextRef.current.delivery = null;
                 setAddressUpdateTrigger(prev => prev + 1);
-                Alert.alert('Parcel created', 'Your parcel has been created successfully.');
+                showToast.success('Parcel Booked', 'Your local parcel delivery has been confirmed.');
                 close();
             } else if (service === 'all_india_parcel') {
-            const weightNum = Number(allIndiaForm.weight) || 0;
+                const weightNum = Number(allIndiaForm.weight) || 0;
                 if (!allIndiaForm.weight || !allIndiaForm.senderName || !allIndiaForm.senderPhone || !allIndiaForm.receiverName || !allIndiaForm.receiverPhone) {
                     Alert.alert('Missing fields', 'Fill all required fields'); setLoading(false); return;
                 }
@@ -1466,7 +1471,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                 if (!validateWeight(allIndiaForm.weight)) {
                     Alert.alert('Invalid weight', 'Weight must be between 0.1 and 50 kg.'); setLoading(false); return;
                 }
-                
+
                 if (!allIndiaForm.contentTypes || allIndiaForm.contentTypes.length === 0) {
                     Alert.alert('Missing content', 'Please select at least one content type'); setLoading(false); return;
                 }
@@ -1475,9 +1480,9 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                 const payload = {
                     pickup: { lat: pickup.lat, lng: pickup.lng, address: pickup.address },
                     delivery: { lat: delivery.lat, lng: delivery.lng, address: delivery.address },
-                    package: { 
-                        name: 'All India Parcel', 
-                        size: allIndiaForm.dimensions || 'standard', 
+                    package: {
+                        name: 'All India Parcel',
+                        size: allIndiaForm.dimensions || 'standard',
                         // Save weight as a string like "12kg" or "450g"
                         weight: `${allIndiaForm.weight}${allIndiaForm.weightUnit || 'kg'}`,
                         description: allIndiaForm.contentTypes?.join(', ') || '',
@@ -1498,10 +1503,10 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                 };
                 const created = await createParcel(payload);
                 onSuccess && onSuccess({ type: 'parcel', id: created?._id });
-                if (onAddressEdit) { try { onAddressEdit('delivery', { lat: null, lng: null, address: '' }); } catch (_) {} }
+                if (onAddressEdit) { try { onAddressEdit('delivery', { lat: null, lng: null, address: '' }); } catch (_) { } }
                 contextRef.current.delivery = null;
                 setAddressUpdateTrigger(prev => prev + 1);
-                Alert.alert('Success', 'Your All India Parcel has been created.');
+                showToast.success('Parcel Booked', 'Your All India Parcel delivery has been confirmed.');
                 close();
             } else if (service === 'bike' || service === 'cab') {
                 const vehicleType = service;
@@ -1551,8 +1556,9 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                                     pollingRef.current = null;
                                 }
                                 setWaitingForCaptain(false);
+                                showToast.success('Ride Confirmed', 'A captain has accepted your request. Your ride is confirmed!');
                                 onSuccess && onSuccess({ type: 'transport', id: created._id });
-                                if (onAddressEdit) { try { onAddressEdit('delivery', { lat: null, lng: null, address: '' }); } catch (_) {} }
+                                if (onAddressEdit) { try { onAddressEdit('delivery', { lat: null, lng: null, address: '' }); } catch (_) { } }
                                 contextRef.current.delivery = null;
                                 setAddressUpdateTrigger(prev => prev + 1);
                                 close();
@@ -1574,8 +1580,9 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                                 clearInterval(pollingRef.current);
                                 pollingRef.current = null;
                                 setWaitingForCaptain(false);
+                                showToast.success('Ride Confirmed', 'A captain has accepted your request. Your ride is confirmed!');
                                 onSuccess && onSuccess({ type: 'transport', id: created._id });
-                                if (onAddressEdit) { try { onAddressEdit('delivery', { lat: null, lng: null, address: '' }); } catch (_) {} }
+                                if (onAddressEdit) { try { onAddressEdit('delivery', { lat: null, lng: null, address: '' }); } catch (_) { } }
                                 contextRef.current.delivery = null;
                                 setAddressUpdateTrigger(prev => prev + 1);
                                 close();
@@ -1585,7 +1592,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                         }
                     }, 3000);
                 } else {
-                    Alert.alert('Request created', 'Your request has been placed.');
+                    showToast.success('Ride Booked', 'Your request has been placed.');
                 }
             } else if (service === 'truck') {
                 if (!selectedTruckVehicle) {
@@ -1601,16 +1608,16 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                 if (!validatePhone(receiverPhone)) {
                     Alert.alert('Invalid Phone', 'Phone number must have at least 10 digits'); setLoading(false); return;
                 }
-                
+
                 const km = haversineKm(pickup, delivery);
                 const fare = selectedTruckVehicle.baseFare + (km * selectedTruckVehicle.perKmRate);
                 const payload = {
                     pickup: { lat: pickup.lat, lng: pickup.lng, address: pickup.address },
                     delivery: { lat: delivery.lat, lng: delivery.lng, address: delivery.address },
-                    package: { 
-                        name: 'Truck Booking', 
-                        size: 'standard', 
-                        weight: 0, 
+                    package: {
+                        name: 'Truck Booking',
+                        size: 'standard',
+                        weight: 0,
                         description: 'Truck booking service',
                         contentTypes: [],
                         containerType: '',
@@ -1627,16 +1634,16 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                 };
                 const created = await createParcel(payload);
                 onSuccess && onSuccess({ type: 'parcel', id: created?._id });
-                if (onAddressEdit) { try { onAddressEdit('delivery', { lat: null, lng: null, address: '' }); } catch (_) {} }
+                if (onAddressEdit) { try { onAddressEdit('delivery', { lat: null, lng: null, address: '' }); } catch (_) { } }
                 contextRef.current.delivery = null;
                 setAddressUpdateTrigger(prev => prev + 1);
-                Alert.alert('Success', `Your ${selectedTruckVehicle.name} booking has been created.`);
+                showToast.success('Ride Booked', `Your ${selectedTruckVehicle.name} delivery has been confirmed.`);
                 close();
             } else if (service === 'packers') {
                 const { receiverName, receiverPhone, receiverAddress, additionalNotes } = packersForm;
                 if (!receiverName || !receiverPhone) {
-                    Alert.alert('Missing fields', 'Please enter receiver name and phone number'); 
-                    setLoading(false); 
+                    Alert.alert('Missing fields', 'Please enter receiver name and phone number');
+                    setLoading(false);
                     return;
                 }
                 if (!validateName(receiverName)) {
@@ -1645,14 +1652,14 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                 if (!validatePhone(receiverPhone)) {
                     Alert.alert('Invalid Phone', 'Phone number must have at least 10 digits'); setLoading(false); return;
                 }
-                
+
                 const totalItems = getTotalSelectedItems();
                 if (totalItems === 0) {
-                    Alert.alert('No items selected', 'Please select at least one item to move'); 
-                    setLoading(false); 
+                    Alert.alert('No items selected', 'Please select at least one item to move');
+                    setLoading(false);
                     return;
                 }
-                
+
                 // Get server-side estimate to keep parity with backend
                 let fare = 0;
                 try {
@@ -1665,7 +1672,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                     const distanceFare = km * 25;
                     fare = baseFare + itemFare + distanceFare;
                 }
-                
+
                 // Create items description
                 const itemsDescription = Object.entries(selectedItems)
                     .map(([itemId, qty]) => {
@@ -1673,7 +1680,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                         return `${qty} ${item?.name}`;
                     })
                     .join(', ');
-                
+
                 const payload = {
                     pickup: { lat: pickup.lat, lng: pickup.lng, address: pickup.address },
                     delivery: { lat: delivery.lat, lng: delivery.lng, address: delivery.address },
@@ -1688,17 +1695,17 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
 
                 const created = await createPackersBooking(payload);
                 onSuccess && onSuccess({ type: 'packers', id: created?._id });
-                if (onAddressEdit) { try { onAddressEdit('delivery', { lat: null, lng: null, address: '' }); } catch (_) {} }
+                if (onAddressEdit) { try { onAddressEdit('delivery', { lat: null, lng: null, address: '' }); } catch (_) { } }
                 contextRef.current.delivery = null;
                 setAddressUpdateTrigger(prev => prev + 1);
-                Alert.alert('Success', 'Your Packers & Movers booking has been created successfully.');
+                showToast.success('Service Request Submitted', 'Your Packers & Movers delivery has been confirmed.');
                 try {
                     const { router } = require('expo-router');
                     // navigate to packers tracking
                     router.push({ pathname: '/packers-tracking', params: { id: created?._id } });
                 } catch (e) {
                     // fallback to closing drawer if router not available
-                close();
+                    close();
                 }
             }
         } catch (e) {
@@ -1711,175 +1718,182 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
     const renderDetails = () => {
         if (service === 'local_parcel') {
             return (
-                <TouchableOpacity 
-                    style={styles.formContainer} 
-                    activeOpacity={1} 
+                <TouchableOpacity
+                    style={styles.formContainer}
+                    activeOpacity={1}
                     onPress={closeAllDrawers}
                 >
                     <View>
-                    {/* Container Type Drawer Selector - Moved to top */}
-                    {renderDrawerSelector(
-                        'Container Type',
-                        drawerStates.containerOpen,
-                        () => toggleDrawer('containerOpen'),
-                        CONTAINER_TYPES,
-                        parcelForm.containerType,
-                        selectContainer,
-                        'archive-outline'
-                    )}
-                    {parcelForm.containerType === 'Custom' && (
-                        <TextInput 
-                            style={styles.input}
-                            placeholder="Specify container details"
-                            placeholderTextColor="#C0C0C0"
-                            value={parcelForm.customContainer || ''}
-                            onChangeText={(t) => setParcelForm((s) => ({ ...s, customContainer: t }))}
-                            onFocus={handleInputFocus}
-                        />
-                    )}
+                        {/* Container Type Drawer Selector - Moved to top */}
+                        {renderDrawerSelector(
+                            'Container Type',
+                            drawerStates.containerOpen,
+                            () => toggleDrawer('containerOpen'),
+                            CONTAINER_TYPES,
+                            parcelForm.containerType,
+                            selectContainer,
+                            'archive-outline'
+                        )}
+                        {parcelForm.containerType === 'Custom' && (
+                            <TextInput
+                                style={styles.input}
+                                placeholder="Specify container details"
+                                placeholderTextColor="#C0C0C0"
+                                value={parcelForm.customContainer || ''}
+                                onChangeText={(t) => setParcelForm((s) => ({ ...s, customContainer: t }))}
+                                onFocus={handleInputFocus}
+                            />
+                        )}
 
-                    {/* Package Category Drawer Selector */}
-                    {/* Package Category removed per requirement */}
+                        {/* Package Category Drawer Selector */}
+                        {/* Package Category removed per requirement */}
 
-                    {/* Package Content Selection Button */}
-                    <Text style={styles.fieldLabel}>Package Content</Text>
-                    <TouchableOpacity 
-                        style={styles.contentSelectionButton}
-                        onPress={() => openContentModal('local')}
-                    >
-                        <View style={styles.contentSelectionButtonContent}>
-                            <Ionicons name="cube-outline" size={20} color={Colors.primary} />
-                            <Text style={styles.contentSelectionButtonText}>
-                                {parcelForm.contentTypes && parcelForm.contentTypes.length > 0 
-                                    ? `${parcelForm.contentTypes.length} content type${parcelForm.contentTypes.length > 1 ? 's' : ''} selected`
-                                    : 'Select package content'
-                                }
-                            </Text>
-                            <Ionicons name="chevron-forward" size={16} color={Colors.mutedText} />
-                        </View>
-                    </TouchableOpacity>
-                    
-                    {/* Selected Content Summary */}
-                    {parcelForm.contentTypes && parcelForm.contentTypes.length > 0 && (
-                        <View style={styles.selectedContentSummary}>
-                            <Text style={styles.selectedContentTitle}>
-                                Selected: {parcelForm.contentTypes.length} content type{parcelForm.contentTypes.length > 1 ? 's' : ''}
-                            </Text>
-                            <View style={styles.selectedContentTags}>
-                                {parcelForm.contentTypes.map((contentKey) => {
-                                    const content = PACKAGE_CONTENTS.find(c => c.key === contentKey);
-                                    return (
-                                        <View key={contentKey} style={styles.selectedContentTag}>
-                                            <Ionicons name={content?.icon} size={14} color={Colors.primary} />
-                                            <Text style={styles.selectedContentTagText}>{content?.label}</Text>
-                                        </View>
-                                    );
-                                })}
+                        {/* Package Content Selection Button */}
+                        <Text style={styles.fieldLabel}>Package Content</Text>
+                        <TouchableOpacity
+                            style={styles.contentSelectionButton}
+                            onPress={() => openContentModal('local')}
+                        >
+                            <View style={styles.contentSelectionButtonContent}>
+                                <Ionicons
+                                    name="cube-outline"
+                                    size={20}
+                                    color={(parcelForm.contentTypes && parcelForm.contentTypes.length > 0) ? Colors.primary : '#94A3B8'}
+                                />
+                                <Text style={[
+                                    styles.contentSelectionButtonText,
+                                    (!parcelForm.contentTypes || parcelForm.contentTypes.length === 0) && styles.contentSelectionButtonTextPlaceholder
+                                ]}>
+                                    {parcelForm.contentTypes && parcelForm.contentTypes.length > 0
+                                        ? `${parcelForm.contentTypes.length} content type${parcelForm.contentTypes.length > 1 ? 's' : ''} selected`
+                                        : 'Select package content'
+                                    }
+                                </Text>
+                                <Ionicons name="chevron-forward" size={16} color="#94A3B8" />
                             </View>
-                        </View>
-                    )}
-                    {parcelForm.contentTypes?.includes('Other') && (
-                        <TextInput 
-                            style={styles.input}
-                            placeholder="Describe other content"
-                            placeholderTextColor="#C0C0C0"
-                            value={parcelForm.otherContentText || ''}
-                            onChangeText={(t) => setParcelForm((s) => ({ ...s, otherContentText: t }))}
-                            onFocus={handleInputFocus}
-                        />
-                    )}
+                        </TouchableOpacity>
 
-                    {/* Package Size Drawer Selector */}
-                    {renderDrawerSelector(
-                        'Package Size',
-                        drawerStates.sizeOpen,
-                        () => toggleDrawer('sizeOpen'),
-                        PACKAGE_SIZES,
-                        parcelForm.size,
-                        selectSize,
-                        'resize-outline'
-                    )}
+                        {/* Selected Content Summary */}
+                        {parcelForm.contentTypes && parcelForm.contentTypes.length > 0 && (
+                            <View style={styles.selectedContentSummary}>
+                                <Text style={styles.selectedContentTitle}>
+                                    Selected: {parcelForm.contentTypes.length} content type{parcelForm.contentTypes.length > 1 ? 's' : ''}
+                                </Text>
+                                <View style={styles.selectedContentTags}>
+                                    {parcelForm.contentTypes.map((contentKey) => {
+                                        const content = PACKAGE_CONTENTS.find(c => c.key === contentKey);
+                                        return (
+                                            <View key={contentKey} style={styles.selectedContentTag}>
+                                                <Ionicons name={content?.icon} size={14} color={Colors.primary} />
+                                                <Text style={styles.selectedContentTagText}>{content?.label}</Text>
+                                            </View>
+                                        );
+                                    })}
+                                </View>
+                            </View>
+                        )}
+                        {parcelForm.contentTypes?.includes('Other') && (
+                            <TextInput
+                                style={styles.input}
+                                placeholder="Describe other content"
+                                placeholderTextColor="#C0C0C0"
+                                value={parcelForm.otherContentText || ''}
+                                onChangeText={(t) => setParcelForm((s) => ({ ...s, otherContentText: t }))}
+                                onFocus={handleInputFocus}
+                            />
+                        )}
 
-                    {/* Declared Value */}
-                    <Text style={styles.fieldLabel}>Declared Value (₹)</Text>
-                    <TextInput 
-                        style={[
-                            styles.input,
-                            parcelForm.value && !validateDeclaredValue(parcelForm.value) ? styles.inputError : null
-                        ]} 
-                        placeholder="Declared Value (₹)" 
-                        placeholderTextColor="#C0C0C0"
-                        keyboardType="numeric" 
-                        value={parcelForm.value} 
-                        onChangeText={(t) => {
-                            const formatted = formatNumericInput(t);
-                            setParcelForm((s) => ({ ...s, value: formatted }));
-                        }}
-                        onFocus={handleInputFocus}
-                        maxLength={10}
-                    />
-                    {parcelForm.value && !validateDeclaredValue(parcelForm.value) && (
-                        <Text style={styles.errorText}>Please enter a valid amount</Text>
-                    )}
+                        {/* Package Size Drawer Selector */}
+                        {renderDrawerSelector(
+                            'Package Size',
+                            drawerStates.sizeOpen,
+                            () => toggleDrawer('sizeOpen'),
+                            PACKAGE_SIZES,
+                            parcelForm.size,
+                            selectSize,
+                            'resize-outline'
+                        )}
 
-                    {/* Receiver Details */}
-                    <Text style={styles.sectionTitle}>Receiver Details</Text>
-                    <Text style={styles.fieldLabel}>Receiver Name</Text>
-                    <TextInput 
-                        style={[
-                            styles.input,
-                            parcelForm.receiverName && !validateName(parcelForm.receiverName) ? styles.inputError : null
-                        ]} 
-                        placeholder="Receiver Name" 
-                        placeholderTextColor="#C0C0C0"
-                        value={parcelForm.receiverName} 
-                        onChangeText={(t) => setParcelForm((s) => ({ ...s, receiverName: t }))} 
-                        onFocus={handleInputFocus}
-                        maxLength={50}
-                    />
-                    {parcelForm.receiverName && !validateName(parcelForm.receiverName) && (
-                        <Text style={styles.errorText}>Name must be at least 2 characters</Text>
-                    )}
-
-                    <Text style={styles.fieldLabel}>Receiver Contact</Text>
-                    <View style={styles.phoneInputContainer}>
-                        <Text style={styles.phonePrefix}>+91</Text>
-                        <TextInput 
+                        {/* Declared Value */}
+                        <Text style={styles.fieldLabel}>Declared Value (₹)</Text>
+                        <TextInput
                             style={[
-                                styles.phoneInput,
-                                parcelForm.receiverContact && !validatePhone(parcelForm.receiverContact) ? styles.inputError : null
-                            ]} 
-                            placeholder="10-digit number" 
+                                styles.input,
+                                parcelForm.value && !validateDeclaredValue(parcelForm.value) ? styles.inputError : null
+                            ]}
+                            placeholder="Declared Value (₹)"
                             placeholderTextColor="#C0C0C0"
-                            keyboardType="phone-pad"
-                            value={parcelForm.receiverContact} 
+                            keyboardType="numeric"
+                            value={parcelForm.value}
                             onChangeText={(t) => {
-                                const formatted = formatPhoneInput(t);
-                                setParcelForm((s) => ({ ...s, receiverContact: formatted }));
+                                const formatted = formatNumericInput(t);
+                                setParcelForm((s) => ({ ...s, value: formatted }));
                             }}
                             onFocus={handleInputFocus}
                             maxLength={10}
                         />
-                    </View>
-                    {parcelForm.receiverContact && !validatePhone(parcelForm.receiverContact) && (
-                        <Text style={styles.errorText}>Phone number must have at least 10 digits</Text>
-                    )}
+                        {parcelForm.value && !validateDeclaredValue(parcelForm.value) && (
+                            <Text style={styles.errorText}>Please enter a valid amount</Text>
+                        )}
+
+                        {/* Receiver Details */}
+                        <Text style={styles.sectionTitle}>Receiver Details</Text>
+                        <Text style={styles.fieldLabel}>Receiver Name</Text>
+                        <TextInput
+                            style={[
+                                styles.input,
+                                parcelForm.receiverName && !validateName(parcelForm.receiverName) ? styles.inputError : null
+                            ]}
+                            placeholder="Receiver Name"
+                            placeholderTextColor="#C0C0C0"
+                            value={parcelForm.receiverName}
+                            onChangeText={(t) => setParcelForm((s) => ({ ...s, receiverName: t }))}
+                            onFocus={handleInputFocus}
+                            maxLength={50}
+                        />
+                        {parcelForm.receiverName && !validateName(parcelForm.receiverName) && (
+                            <Text style={styles.errorText}>Name must be at least 2 characters</Text>
+                        )}
+
+                        <Text style={styles.fieldLabel}>Receiver Contact</Text>
+                        <View style={styles.phoneInputContainer}>
+                            <Text style={styles.phonePrefix}>+91</Text>
+                            <TextInput
+                                style={[
+                                    styles.phoneInput,
+                                    parcelForm.receiverContact && !validatePhone(parcelForm.receiverContact) ? styles.inputError : null
+                                ]}
+                                placeholder="10-digit number"
+                                placeholderTextColor="#C0C0C0"
+                                keyboardType="phone-pad"
+                                value={parcelForm.receiverContact}
+                                onChangeText={(t) => {
+                                    const formatted = formatPhoneInput(t);
+                                    setParcelForm((s) => ({ ...s, receiverContact: formatted }));
+                                }}
+                                onFocus={handleInputFocus}
+                                maxLength={10}
+                            />
+                        </View>
+                        {parcelForm.receiverContact && !validatePhone(parcelForm.receiverContact) && (
+                            <Text style={styles.errorText}>Phone number must have at least 10 digits</Text>
+                        )}
                     </View>
                 </TouchableOpacity>
             );
         }
         if (service === 'all_india_parcel') {
             return (
-                <TouchableOpacity 
-                    style={styles.formContainer} 
-                    activeOpacity={1} 
+                <TouchableOpacity
+                    style={styles.formContainer}
+                    activeOpacity={1}
                     onPress={closeAllAllIndiaDrawers}
                 >
                     <View>
                         {/* Enhanced Package Details */}
                         <View style={styles.enhancedSection}>
                             <Text style={styles.enhancedSectionTitle}>Package Details</Text>
-                            
+
                             {/* Container Type - Moved to top */}
                             {renderDrawerSelector(
                                 'Container Type',
@@ -1891,7 +1905,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                                 'archive-outline'
                             )}
                             {allIndiaForm.containerType === 'Custom' && (
-                                <TextInput 
+                                <TextInput
                                     style={styles.input}
                                     placeholder="Specify container details"
                                     placeholderTextColor="#C0C0C0"
@@ -1899,9 +1913,9 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                                     onChangeText={(t) => setAllIndiaForm((s) => ({ ...s, customContainer: t }))}
                                 />
                             )}
-                            
+
                             {/* Package Category removed per requirement */}
-                            
+
                             {/* Weight Input */}
                             <Text style={styles.fieldLabel}>Weight</Text>
                             <View style={styles.weightInputContainer}>
@@ -1950,25 +1964,32 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                             {allIndiaForm.weight && !validateWeight(allIndiaForm.weight) && (
                                 <Text style={styles.errorText}>Weight must be greater than 0</Text>
                             )}
-                            
+
                             {/* Content Types Selection Button */}
                             <Text style={styles.fieldLabel}>Content Types</Text>
-                            <TouchableOpacity 
+                            <TouchableOpacity
                                 style={styles.contentSelectionButton}
                                 onPress={() => openContentModal('allIndia')}
                             >
                                 <View style={styles.contentSelectionButtonContent}>
-                                    <Ionicons name="cube-outline" size={20} color={Colors.primary} />
-                                    <Text style={styles.contentSelectionButtonText}>
-                                        {allIndiaForm.contentTypes && allIndiaForm.contentTypes.length > 0 
+                                    <Ionicons
+                                        name="cube-outline"
+                                        size={20}
+                                        color={(allIndiaForm.contentTypes && allIndiaForm.contentTypes.length > 0) ? Colors.primary : '#94A3B8'}
+                                    />
+                                    <Text style={[
+                                        styles.contentSelectionButtonText,
+                                        (!allIndiaForm.contentTypes || allIndiaForm.contentTypes.length === 0) && styles.contentSelectionButtonTextPlaceholder
+                                    ]}>
+                                        {allIndiaForm.contentTypes && allIndiaForm.contentTypes.length > 0
                                             ? `${allIndiaForm.contentTypes.length} content type${allIndiaForm.contentTypes.length > 1 ? 's' : ''} selected`
                                             : 'Select content types'
                                         }
                                     </Text>
-                                    <Ionicons name="chevron-forward" size={16} color={Colors.mutedText} />
+                                    <Ionicons name="chevron-forward" size={16} color="#94A3B8" />
                                 </View>
                             </TouchableOpacity>
-                            
+
                             {/* Selected Content Summary */}
                             {allIndiaForm.contentTypes && allIndiaForm.contentTypes.length > 0 && (
                                 <View style={styles.selectedContentSummary}>
@@ -1989,7 +2010,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                                 </View>
                             )}
                             {allIndiaForm.contentTypes?.includes('Other') && (
-                                <TextInput 
+                                <TextInput
                                     style={styles.input}
                                     placeholder="Describe other content"
                                     placeholderTextColor="#C0C0C0"
@@ -1997,9 +2018,9 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                                     onChangeText={(t) => setAllIndiaForm((s) => ({ ...s, otherContentText: t }))}
                                 />
                             )}
-                            
+
                             {/* Package Size removed per requirement */}
-                            
+
                             {/* Dimensions - Badge Display */}
                             <Text style={styles.fieldLabel}>Dimensions</Text>
                             <View style={styles.dimensionsBadgeContainer}>
@@ -2010,20 +2031,20 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                                     </Text>
                                 </View>
                             </View>
-                            
+
                             {/* Individual Dimensions */}
                             <View style={styles.dimensionsRow}>
                                 <View style={styles.dimensionInput}>
                                     <Text style={styles.fieldLabel}>Length (cm)</Text>
-                                    <TextInput 
+                                    <TextInput
                                         style={[
                                             styles.input,
                                             allIndiaForm.length && !validateDimension(allIndiaForm.length) ? styles.inputError : null
-                                        ]} 
-                                        placeholder="Length" 
+                                        ]}
+                                        placeholder="Length"
                                         placeholderTextColor="#C0C0C0"
-                                        keyboardType="numeric" 
-                                        value={allIndiaForm.length} 
+                                        keyboardType="numeric"
+                                        value={allIndiaForm.length}
                                         onChangeText={(t) => {
                                             const formatted = formatNumericInput(t);
                                             setAllIndiaForm((s) => ({ ...s, length: formatted }));
@@ -2036,15 +2057,15 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                                 </View>
                                 <View style={styles.dimensionInput}>
                                     <Text style={styles.fieldLabel}>Width (cm)</Text>
-                                    <TextInput 
+                                    <TextInput
                                         style={[
                                             styles.input,
                                             allIndiaForm.width && !validateDimension(allIndiaForm.width) ? styles.inputError : null
-                                        ]} 
-                                        placeholder="Width" 
+                                        ]}
+                                        placeholder="Width"
                                         placeholderTextColor="#C0C0C0"
-                                        keyboardType="numeric" 
-                                        value={allIndiaForm.width} 
+                                        keyboardType="numeric"
+                                        value={allIndiaForm.width}
                                         onChangeText={(t) => {
                                             const formatted = formatNumericInput(t);
                                             setAllIndiaForm((s) => ({ ...s, width: formatted }));
@@ -2057,15 +2078,15 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                                 </View>
                                 <View style={styles.dimensionInput}>
                                     <Text style={styles.fieldLabel}>Height (cm)</Text>
-                                    <TextInput 
+                                    <TextInput
                                         style={[
                                             styles.input,
                                             allIndiaForm.height && !validateDimension(allIndiaForm.height) ? styles.inputError : null
-                                        ]} 
-                                        placeholder="Height" 
+                                        ]}
+                                        placeholder="Height"
                                         placeholderTextColor="#C0C0C0"
-                                        keyboardType="numeric" 
-                                        value={allIndiaForm.height} 
+                                        keyboardType="numeric"
+                                        value={allIndiaForm.height}
                                         onChangeText={(t) => {
                                             const formatted = formatNumericInput(t);
                                             setAllIndiaForm((s) => ({ ...s, height: formatted }));
@@ -2078,39 +2099,39 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                                 </View>
                             </View>
                         </View>
-                        
+
                         {/* Enhanced Sender Details */}
                         <View style={styles.enhancedSection}>
                             <Text style={styles.enhancedSectionTitle}>Sender Details</Text>
-                            
+
                             <Text style={styles.fieldLabel}>Sender Name</Text>
-                            <TextInput 
+                            <TextInput
                                 style={[
                                     styles.input,
                                     allIndiaForm.senderName && !validateName(allIndiaForm.senderName) ? styles.inputError : null
-                                ]} 
-                                placeholder="Sender Name" 
+                                ]}
+                                placeholder="Sender Name"
                                 placeholderTextColor="#C0C0C0"
-                                value={allIndiaForm.senderName} 
+                                value={allIndiaForm.senderName}
                                 onChangeText={(t) => setAllIndiaForm((s) => ({ ...s, senderName: t }))}
                                 maxLength={50}
                             />
                             {allIndiaForm.senderName && !validateName(allIndiaForm.senderName) && (
                                 <Text style={styles.errorText}>Name must be at least 2 characters</Text>
                             )}
-                            
+
                             <Text style={styles.fieldLabel}>Sender Phone</Text>
                             <View style={styles.phoneInputContainer}>
                                 <Text style={styles.phonePrefix}>+91</Text>
-                                <TextInput 
+                                <TextInput
                                     style={[
                                         styles.phoneInput,
                                         allIndiaForm.senderPhone && !validatePhone(allIndiaForm.senderPhone) ? styles.inputError : null
-                                    ]} 
-                                    placeholder="10-digit number" 
+                                    ]}
+                                    placeholder="10-digit number"
                                     placeholderTextColor="#C0C0C0"
-                                    keyboardType="phone-pad" 
-                                    value={allIndiaForm.senderPhone} 
+                                    keyboardType="phone-pad"
+                                    value={allIndiaForm.senderPhone}
                                     onChangeText={(t) => {
                                         const formatted = formatPhoneInput(t);
                                         setAllIndiaForm((s) => ({ ...s, senderPhone: formatted }));
@@ -2122,39 +2143,39 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                                 <Text style={styles.errorText}>Phone number must have at least 10 digits</Text>
                             )}
                         </View>
-                        
+
                         {/* Enhanced Receiver Details */}
                         <View style={styles.enhancedSection}>
                             <Text style={styles.enhancedSectionTitle}>Receiver Details</Text>
-                            
+
                             <Text style={styles.fieldLabel}>Receiver Name</Text>
-                            <TextInput 
+                            <TextInput
                                 style={[
                                     styles.input,
                                     allIndiaForm.receiverName && !validateName(allIndiaForm.receiverName) ? styles.inputError : null
-                                ]} 
-                                placeholder="Receiver Name" 
+                                ]}
+                                placeholder="Receiver Name"
                                 placeholderTextColor="#C0C0C0"
-                                value={allIndiaForm.receiverName} 
+                                value={allIndiaForm.receiverName}
                                 onChangeText={(t) => setAllIndiaForm((s) => ({ ...s, receiverName: t }))}
                                 maxLength={50}
                             />
                             {allIndiaForm.receiverName && !validateName(allIndiaForm.receiverName) && (
                                 <Text style={styles.errorText}>Name must be at least 2 characters</Text>
                             )}
-                            
+
                             <Text style={styles.fieldLabel}>Receiver Phone</Text>
                             <View style={styles.phoneInputContainer}>
                                 <Text style={styles.phonePrefix}>+91</Text>
-                                <TextInput 
+                                <TextInput
                                     style={[
                                         styles.phoneInput,
                                         allIndiaForm.receiverPhone && !validatePhone(allIndiaForm.receiverPhone) ? styles.inputError : null
-                                    ]} 
-                                    placeholder="10-digit number" 
+                                    ]}
+                                    placeholder="10-digit number"
                                     placeholderTextColor="#C0C0C0"
-                                    keyboardType="phone-pad" 
-                                    value={allIndiaForm.receiverPhone} 
+                                    keyboardType="phone-pad"
+                                    value={allIndiaForm.receiverPhone}
                                     onChangeText={(t) => {
                                         const formatted = formatPhoneInput(t);
                                         setAllIndiaForm((s) => ({ ...s, receiverPhone: formatted }));
@@ -2166,43 +2187,43 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                                 <Text style={styles.errorText}>Phone number must have at least 10 digits</Text>
                             )}
                         </View>
-                        
+
                         {/* Enhanced Delivery Type Selection */}
                         <View style={styles.enhancedSection}>
                             <Text style={styles.enhancedSectionTitle}>Delivery Options</Text>
                             <View style={styles.enhancedDeliveryTypeContainer}>
                                 {[
-                                    { 
-                                        key: 'standard', 
-                                        label: 'Standard Delivery', 
-                                        description: '3-5 days', 
+                                    {
+                                        key: 'standard',
+                                        label: 'Standard Delivery',
+                                        description: '3-5 days',
                                         icon: 'time-outline',
                                         color: '#10B981'
                                     },
-                                    { 
-                                        key: 'express', 
-                                        label: 'Express Delivery', 
-                                        description: '1-2 days (+50%)', 
+                                    {
+                                        key: 'express',
+                                        label: 'Express Delivery',
+                                        description: '1-2 days (+50%)',
                                         icon: 'flash-outline',
                                         color: Colors.primary
                                     }
                                 ].map((option) => (
-                                    <TouchableOpacity 
-                                        key={option.key} 
+                                    <TouchableOpacity
+                                        key={option.key}
                                         style={[
-                                            styles.enhancedDeliveryTypeCard, 
+                                            styles.enhancedDeliveryTypeCard,
                                             allIndiaForm.typeOfDelivery === option.key ? styles.enhancedDeliveryTypeCardActive : null
-                                        ]} 
+                                        ]}
                                         onPress={() => setAllIndiaForm((s) => ({ ...s, typeOfDelivery: option.key }))}
                                     >
                                         <View style={[
                                             styles.enhancedDeliveryTypeIconContainer,
                                             { backgroundColor: allIndiaForm.typeOfDelivery === option.key ? option.color : '#F3F4F6' }
                                         ]}>
-                                            <Ionicons 
-                                                name={option.icon} 
-                                                size={24} 
-                                                color={allIndiaForm.typeOfDelivery === option.key ? '#fff' : option.color} 
+                                            <Ionicons
+                                                name={option.icon}
+                                                size={24}
+                                                color={allIndiaForm.typeOfDelivery === option.key ? '#fff' : option.color}
                                             />
                                         </View>
                                         <View style={styles.enhancedDeliveryTypeContent}>
@@ -2233,16 +2254,15 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                 // Show receiver details form
                 return (
                     <View>
-                        <Text style={styles.sectionTitle}>Receiver Details</Text>
                         <Text style={styles.fieldLabel}>Receiver Name *</Text>
-                        <TextInput 
+                        <TextInput
                             style={[
                                 styles.input,
                                 truckForm.receiverName && !validateName(truckForm.receiverName) ? styles.inputError : null
-                            ]} 
-                            placeholder="Enter receiver name" 
+                            ]}
+                            placeholder="Enter receiver name"
                             placeholderTextColor="#C0C0C0"
-                            value={truckForm.receiverName} 
+                            value={truckForm.receiverName}
                             onChangeText={(t) => setTruckForm((s) => ({ ...s, receiverName: t }))}
                             maxLength={50}
                         />
@@ -2253,15 +2273,15 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                         <Text style={styles.fieldLabel}>Receiver Phone *</Text>
                         <View style={styles.phoneInputContainer}>
                             <Text style={styles.phonePrefix}>+91</Text>
-                            <TextInput 
+                            <TextInput
                                 style={[
                                     styles.phoneInput,
                                     truckForm.receiverPhone && !validatePhone(truckForm.receiverPhone) ? styles.inputError : null
-                                ]} 
-                                placeholder="10-digit number" 
+                                ]}
+                                placeholder="10-digit number"
                                 placeholderTextColor="#C0C0C0"
                                 keyboardType="phone-pad"
-                                value={truckForm.receiverPhone} 
+                                value={truckForm.receiverPhone}
                                 onChangeText={(t) => {
                                     const formatted = formatPhoneInput(t);
                                     setTruckForm((s) => ({ ...s, receiverPhone: formatted }));
@@ -2286,18 +2306,17 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
         }
         if (service === 'packers') {
             if (packersStep === 0) {
-            return (
-                <View>
-                        <Text style={styles.sectionTitle}>Receiver Information</Text>
+                return (
+                    <View>
                         <Text style={styles.fieldLabel}>Receiver Name *</Text>
-                        <TextInput 
+                        <TextInput
                             style={[
                                 styles.input,
                                 packersForm.receiverName && !validateName(packersForm.receiverName) ? styles.inputError : null
-                            ]} 
-                            placeholder="Enter receiver name" 
+                            ]}
+                            placeholder="Enter receiver name"
                             placeholderTextColor="#C0C0C0"
-                            value={packersForm.receiverName} 
+                            value={packersForm.receiverName}
                             onChangeText={(t) => setPackersForm((s) => ({ ...s, receiverName: t }))}
                             maxLength={50}
                         />
@@ -2308,15 +2327,15 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                         <Text style={styles.fieldLabel}>Receiver Phone *</Text>
                         <View style={styles.phoneInputContainer}>
                             <Text style={styles.phonePrefix}>+91</Text>
-                            <TextInput 
+                            <TextInput
                                 style={[
                                     styles.phoneInput,
                                     packersForm.receiverPhone && !validatePhone(packersForm.receiverPhone) ? styles.inputError : null
-                                ]} 
-                                placeholder="10-digit number" 
+                                ]}
+                                placeholder="10-digit number"
                                 placeholderTextColor="#C0C0C0"
                                 keyboardType="phone-pad"
-                                value={packersForm.receiverPhone} 
+                                value={packersForm.receiverPhone}
                                 onChangeText={(t) => {
                                     const formatted = formatPhoneInput(t);
                                     setPackersForm((s) => ({ ...s, receiverPhone: formatted }));
@@ -2329,33 +2348,31 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                         )}
 
                         <Text style={styles.fieldLabel}>Receiver Address</Text>
-                        <TextInput 
-                            style={[styles.input, styles.multiline]} 
-                            placeholder="Enter receiver address (optional)" 
+                        <TextInput
+                            style={[styles.input, styles.multiline]}
+                            placeholder="Enter receiver address (optional)"
                             placeholderTextColor="#C0C0C0"
                             multiline
-                            value={packersForm.receiverAddress} 
-                            onChangeText={(t) => setPackersForm((s) => ({ ...s, receiverAddress: t }))} 
+                            value={packersForm.receiverAddress}
+                            onChangeText={(t) => setPackersForm((s) => ({ ...s, receiverAddress: t }))}
                         />
 
                         <Text style={styles.fieldLabel}>Additional Notes</Text>
-                        <TextInput 
-                            style={[styles.input, styles.multiline]} 
-                            placeholder="Any special instructions (optional)" 
+                        <TextInput
+                            style={[styles.input, styles.multiline]}
+                            placeholder="Any special instructions (optional)"
                             placeholderTextColor="#C0C0C0"
                             multiline
-                            value={packersForm.additionalNotes} 
-                            onChangeText={(t) => setPackersForm((s) => ({ ...s, additionalNotes: t }))} 
+                            value={packersForm.additionalNotes}
+                            onChangeText={(t) => setPackersForm((s) => ({ ...s, additionalNotes: t }))}
                         />
-                        
-                        
+
+
                     </View>
                 );
             } else if (packersStep === 1) {
                 return (
                     <View>
-                        <Text style={styles.sectionTitle}>Select Items to Move</Text>
-                        
                         {/* Search Bar */}
                         <View style={styles.searchContainer}>
                             <Ionicons name="search-outline" size={20} color={Colors.mutedText} style={styles.searchIcon} />
@@ -2379,21 +2396,21 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                                         <Text style={styles.itemName}>{item.name}</Text>
                                         <Text style={styles.itemCategory}>{item.category}</Text>
                                     </View>
-                                    
+
                                     <View style={styles.quantitySelector}>
-                                        <TouchableOpacity 
+                                        <TouchableOpacity
                                             style={styles.quantityBtn}
                                             onPress={() => updateItemQuantity(item.id, -1)}
                                             disabled={!selectedItems[item.id]}
                                         >
                                             <Ionicons name="remove" size={16} color={selectedItems[item.id] ? Colors.primary : Colors.mutedText} />
-                            </TouchableOpacity>
-                                        
+                                        </TouchableOpacity>
+
                                         <Text style={styles.quantityText}>
                                             {selectedItems[item.id] || 0}
                                         </Text>
-                                        
-                                        <TouchableOpacity 
+
+                                        <TouchableOpacity
                                             style={styles.quantityBtn}
                                             onPress={() => updateItemQuantity(item.id, 1)}
                                         >
@@ -2401,8 +2418,8 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                                         </TouchableOpacity>
                                     </View>
                                 </View>
-                        ))}
-                    </View>
+                            ))}
+                        </View>
 
                         {/* Selected Items Summary */}
                         {getTotalSelectedItems() > 0 && (
@@ -2410,8 +2427,8 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                                 <Text style={styles.summaryTitle}>Selected Items: {getTotalSelectedItems()}</Text>
                             </View>
                         )}
-                </View>
-            );
+                    </View>
+                );
             }
         }
         return null;
@@ -2424,10 +2441,10 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
             const opt = PACKAGE_SIZES.find(o => o.key === sizeKey);
             if (!opt) return sizeKey;
             return opt.key === 'S' ? 'S (0-2kg)'
-                 : opt.key === 'M' ? 'M (2-20kg)'
-                 : opt.key === 'L' ? 'L (20-50kg)'
-                 : opt.key === 'XL' ? 'XL (above 50kg)'
-                 : opt.label || sizeKey;
+                : opt.key === 'M' ? 'M (2-20kg)'
+                    : opt.key === 'L' ? 'L (20-50kg)'
+                        : opt.key === 'XL' ? 'XL (above 50kg)'
+                            : opt.label || sizeKey;
         };
         const renderRow = (label, value) => (
             <View style={styles.reviewRow}>
@@ -2570,8 +2587,8 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                                     Seats: {selectedCabType.seats} | Base: ₹{selectedCabType.baseFare} + ₹{selectedCabType.perKmRate}/km
                                 </Text>
                             </View>
-                            <TouchableOpacity 
-                                style={styles.changeVehicleBtn} 
+                            <TouchableOpacity
+                                style={styles.changeVehicleBtn}
                                 onPress={() => { setStep(1); }}
                             >
                                 <Text style={styles.changeVehicleBtnText}>Change</Text>
@@ -2588,7 +2605,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                             <View style={styles.selectedVehicleDetails}>
                                 <Text style={styles.selectedVehicleNameLarge}>{selectedTruckVehicle.name}</Text>
                                 <Text style={styles.selectedVehicleCapacityLarge}>
-                                    Capacity: {selectedTruckVehicle.capacityPayloadKg}kg | Size: {selectedTruckVehicle.vehicleLengthFt}' × {selectedTruckVehicle.vehicleWidthFt}'
+                                    Capacity: {selectedTruckVehicle.capacityPayloadKg}kg | Size: {selectedTruckVehicle.vehicleLengthFt}&apos; × {selectedTruckVehicle.vehicleWidthFt}&apos;
                                 </Text>
                                 {/* Pricing hidden per requirement */}
                                 {pickup && delivery && (
@@ -2634,7 +2651,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                 {service === 'packers' && (
                     <View style={styles.reviewBox}>
                         <Text style={styles.sectionTitle}>Items to Move</Text>
-                                    {Object.entries(selectedItems).map(([itemId, qty]) => {
+                        {Object.entries(selectedItems).map(([itemId, qty]) => {
                             const item = HOUSEHOLD_ITEMS.find(i => i.id === itemId);
                             return (
                                 <View key={itemId}>
@@ -2660,12 +2677,12 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                             </View>
                             <Text style={styles.fareReviewAmount}>₹{estimatedFare.amount.toFixed(2)}</Text>
                             <Text style={styles.fareReviewService}>
-                                Service: {service === 'local_parcel' ? 'Local Parcel' : 
-                                         service === 'all_india_parcel' ? 'All India Parcel' :
-                                         service === 'bike' ? 'Bike Ride' :
-                                         service === 'cab' ? 'Cab Booking' :
-                                         service === 'truck' ? 'Truck Booking' :
-                                         service === 'packers' ? 'Packers & Movers' : service}
+                                Service: {service === 'local_parcel' ? 'Local Parcel' :
+                                    service === 'all_india_parcel' ? 'All India Parcel' :
+                                        service === 'bike' ? 'Bike Ride' :
+                                            service === 'cab' ? 'Cab Booking' :
+                                                service === 'truck' ? 'Truck Booking' :
+                                                    service === 'packers' ? 'Packers & Movers' : service}
                             </Text>
                         </View>
                     </View>
@@ -2685,8 +2702,8 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                 {/* Read before Booking */}
                 <View style={styles.reviewBox}>
                     <Text style={styles.sectionTitle}>Read before Booking</Text>
-                    <View style={styles.bulletRow}><View style={styles.bulletDot} /><Text style={styles.bulletText}>Fare doesn't include labour charges for loading & unloading</Text></View>
-                    
+                    <View style={styles.bulletRow}><View style={styles.bulletDot} /><Text style={styles.bulletText}>Fare doesn&apos;t include labour charges for loading & unloading</Text></View>
+
                     {/* Show time badge only for truck booking */}
                     {service === 'truck' && (
                         <View style={styles.timeBadgeContainer}>
@@ -2709,14 +2726,14 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                             </View>
                         </View>
                     )}
-                    
+
                     {service === 'truck' && (
                         <View style={styles.bulletRow}><View style={styles.bulletDot} /><Text style={styles.bulletText}>₹ 3.5/min for additional loading/unloading time.</Text></View>
                     )}
                     <View style={styles.bulletRow}><View style={styles.bulletDot} /><Text style={styles.bulletText}>Fare may change if route or location changes.</Text></View>
                     <View style={styles.bulletRow}><View style={styles.bulletDot} /><Text style={styles.bulletText}>Parking charges to be paid by customer.</Text></View>
                     <View style={styles.bulletRow}><View style={styles.bulletDot} /><Text style={styles.bulletText}>Fare includes toll and permit charges, if any.</Text></View>
-                    <View style={styles.bulletRow}><View style={styles.bulletDot} /><Text style={styles.bulletText}>We don't allow overloading.</Text></View>
+                    <View style={styles.bulletRow}><View style={styles.bulletDot} /><Text style={styles.bulletText}>We don&apos;t allow overloading.</Text></View>
                 </View>
             </View>
         );
@@ -2724,19 +2741,19 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
 
     return (
         <Modal visible={visible} transparent animationType="fade" onRequestClose={close}>
-            <KeyboardAvoidingView 
+            <KeyboardAvoidingView
                 behavior={Platform.OS === 'ios' ? 'padding' : undefined}
                 style={{ flex: 1 }}
                 keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top : 0}
             >
                 <LoadingOverlay visible={loading} />
-                
+
                 {/* Map Background (replaced with static image) */}
                 <View style={styles.mapBackground}>
-                    <Image 
-                        source={require('../assets/images/mapdummy.jpg')} 
-                        style={styles.map} 
-                        resizeMode="cover" 
+                    <Image
+                        source={require('../assets/images/mapdummy.jpg')}
+                        style={styles.map}
+                        resizeMode="cover"
                     />
                 </View>
 
@@ -2751,26 +2768,26 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                                 <View style={styles.circleDrop} />
                             </View>
                             <View style={styles.addressContent}>
-                                <TouchableOpacity 
+                                <TouchableOpacity
                                     style={styles.addressRow}
                                     onPress={() => handleEditAddress('pickup')}
                                     activeOpacity={0.7}
                                 >
-                                    <View style={{flexDirection:'row', alignItems:'center', justifyContent:'space-between', gap:6, width:'100%'}} pointerEvents="none">
-                                        <Text style={[styles.pickupAddressText, {flex:1}]} numberOfLines={2}>
+                                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6, width: '100%' }} pointerEvents="none">
+                                        <Text style={[styles.pickupAddressText, { flex: 1 }]} numberOfLines={2}>
                                             {contextRef.current.pickup.address}
                                         </Text>
                                         <Ionicons name="create-outline" size={16} color={Colors.primary} />
                                     </View>
                                 </TouchableOpacity>
                                 <View style={styles.addressSeparator} />
-                                <TouchableOpacity 
+                                <TouchableOpacity
                                     style={styles.addressRow}
                                     onPress={() => handleEditAddress('delivery')}
                                     activeOpacity={0.7}
                                 >
-                                    <View style={{flexDirection:'row', alignItems:'center', justifyContent:'space-between', gap:6, width:'100%'}} pointerEvents="none">
-                                        <Text style={[styles.deliveryAddressText, {flex:1}]} numberOfLines={2}>
+                                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6, width: '100%' }} pointerEvents="none">
+                                        <Text style={[styles.deliveryAddressText, { flex: 1 }]} numberOfLines={2}>
                                             {contextRef.current.delivery.address}
                                         </Text>
                                         <Ionicons name="create-outline" size={16} color={Colors.primary} />
@@ -2780,7 +2797,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                         </View>
                     </View>
                 )}
-                
+
                 {/* Address Editing Modal */}
                 {editingAddress && (
                     <View style={styles.editModal}>
@@ -2809,8 +2826,8 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                                     ))}
                                 </ScrollView>
                             )}
-                            <TouchableOpacity 
-                                style={styles.cancelButton} 
+                            <TouchableOpacity
+                                style={styles.cancelButton}
                                 onPress={() => setEditingAddress(null)}
                             >
                                 <Text style={styles.cancelButtonText}>Cancel</Text>
@@ -2825,21 +2842,21 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                         <View style={styles.contentModalContent}>
                             <View style={styles.contentModalHeader}>
                                 <Text style={styles.contentModalTitle}>Select Package Content</Text>
-                                <TouchableOpacity 
-                                    style={styles.closeModalButton} 
+                                <TouchableOpacity
+                                    style={styles.closeModalButton}
                                     onPress={closeContentModal}
                                 >
                                     <Ionicons name="close" size={24} color={Colors.mutedText} />
                                 </TouchableOpacity>
                             </View>
-                            
+
                             <ScrollView style={styles.contentModalList}>
                                 {PACKAGE_CONTENTS.map((content) => {
-                                    const currentContentTypes = currentContentForm === 'local' 
-                                        ? parcelForm.contentTypes 
+                                    const currentContentTypes = currentContentForm === 'local'
+                                        ? parcelForm.contentTypes
                                         : allIndiaForm.contentTypes;
                                     const isSelected = currentContentTypes?.includes(content.key) || false;
-                                    
+
                                     return (
                                         <TouchableOpacity
                                             key={content.key}
@@ -2855,10 +2872,10 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                                                         <Ionicons name="checkmark" size={16} color="#fff" />
                                                     )}
                                                 </View>
-                                                <Ionicons 
-                                                    name={content.icon} 
-                                                    size={24} 
-                                                    color={Colors.primary} 
+                                                <Ionicons
+                                                    name={content.icon}
+                                                    size={24}
+                                                    color={Colors.primary}
                                                 />
                                                 <Text style={styles.contentModalItemText}>
                                                     {content.label}
@@ -2868,9 +2885,9 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                                     );
                                 })}
                             </ScrollView>
-                            
-                            <TouchableOpacity 
-                                style={styles.doneButton} 
+
+                            <TouchableOpacity
+                                style={styles.doneButton}
                                 onPress={closeContentModal}
                             >
                                 <Text style={styles.doneButtonText}>Done</Text>
@@ -2885,26 +2902,26 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                         <View style={styles.contentModalContent}>
                             <View style={styles.contentModalHeader}>
                                 <Text style={styles.contentModalTitle}>Restricted Items</Text>
-                                <TouchableOpacity 
-                                    style={styles.closeModalButton} 
+                                <TouchableOpacity
+                                    style={styles.closeModalButton}
                                     onPress={() => setRestrictedVisible(false)}
                                 >
                                     <Ionicons name="close" size={24} color={Colors.mutedText} />
                                 </TouchableOpacity>
                             </View>
-                            <View style={{paddingHorizontal: Spacing.xl, paddingVertical: Spacing.md}}>
+                            <View style={{ paddingHorizontal: Spacing.xl, paddingVertical: Spacing.md }}>
                                 <View style={styles.restrictedHeader}>
                                     <Ionicons name="alert-circle-outline" size={18} color={Colors.primary} />
                                     <Text style={styles.restrictedHeaderText}>Your order should not contain any of these restricted items</Text>
                                 </View>
                                 <View style={styles.restrictedListCols}>
                                     <View style={styles.restrictedCol}>
-                                        {['Pornographic Materials','Human Body Parts','Fire Arms','Livestock','Dangerous Goods','Illegal Goods','Precious Jewelleries','Stones and Gems','Lottery Tickets','Cigarettes & Alcohols'].map((t) => (
+                                        {['Pornographic Materials', 'Human Body Parts', 'Fire Arms', 'Livestock', 'Dangerous Goods', 'Illegal Goods', 'Precious Jewelleries', 'Stones and Gems', 'Lottery Tickets', 'Cigarettes & Alcohols'].map((t) => (
                                             <Text key={t} style={styles.restrictedItem}>• {t}</Text>
                                         ))}
                                     </View>
                                     <View style={styles.restrictedCol}>
-                                        {['Dry Ice','Explosives','Flammables','Pets & Animals','Hazardous Goods','Radioactive Materials','Currencies & Coins','Gambling Devices','Fire Extinguishers','Narcotics and Illegal Drugs'].map((t) => (
+                                        {['Dry Ice', 'Explosives', 'Flammables', 'Pets & Animals', 'Hazardous Goods', 'Radioactive Materials', 'Currencies & Coins', 'Gambling Devices', 'Fire Extinguishers', 'Narcotics and Illegal Drugs'].map((t) => (
                                             <Text key={t} style={styles.restrictedItem}>• {t}</Text>
                                         ))}
                                     </View>
@@ -2917,88 +2934,88 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                     </View>
                 )}
 
-                <Animated.View style={[styles.sheet, { 
-                    height: drawerHeight * screenHeight, 
+                <Animated.View style={[styles.sheet, {
+                    height: drawerHeight * screenHeight,
                     transform: [{ translateY }],
                     paddingBottom: Math.max(insets.bottom, Spacing.lg) // Add safe area bottom padding
                 }]}
-                
-                > 
-                <GestureDetector gesture={flingGesture}>
-                    <View style={styles.handleContainer}
-                    onTouchStart={handleTouchStart}
-                    onTouchMove={handleTouchMove}
-                    onTouchEnd={handleTouchEnd}
-                    >
-                        <View 
-                            style={[styles.handle, isResizing && styles.handleResizing]}
+
+                >
+                    <GestureDetector gesture={flingGesture}>
+                        <View style={styles.handleContainer}
+                            onTouchStart={handleTouchStart}
+                            onTouchMove={handleTouchMove}
+                            onTouchEnd={handleTouchEnd}
+                        >
+                            <View
+                                style={[styles.handle, isResizing && styles.handleResizing]}
                             // onTouchStart={handleTouchStart}
                             // onTouchMove={handleTouchMove}
                             // onTouchEnd={handleTouchEnd}
-                        />
-                        {/* Resize indicator */}
-                        {/* {isResizing && (
+                            />
+                            {/* Resize indicator */}
+                            {/* {isResizing && (
                             <Animated.View style={styles.resizeIndicator}>
                                 <Text style={styles.resizeText}>
                                     {Math.round(drawerHeight * 100)}% of screen
                                 </Text>
                             </Animated.View>
                         )} */}
-                    </View>
-                </GestureDetector>
-                
-                {/* Back Button - Now inside drawer */}
-                <TouchableOpacity style={styles.backButtonRelative} onPress={() => {
-                    if (step === 0) {
-                        // Close immediately without animation when at step 0
-                        closeImmediate();
-                    } else if (step === 1) {
-                        if (service === 'truck') {
-                            if (truckStep === 0) {
-                                setStep(0); // Go back to service selection
-                            } else if (truckStep === 1) {
-                                setTruckStep(0); // Go back to vehicle selection
-                            }
-                        } else if (service === 'packers') {
-                            if (packersStep === 1) {
-                                // From select items → go back to enter details
-                                setPackersStep(0);
+                        </View>
+                    </GestureDetector>
+
+                    {/* Back Button - Now inside drawer */}
+                    <TouchableOpacity style={styles.backButtonRelative} onPress={() => {
+                        if (step === 0) {
+                            // Close immediately without animation when at step 0
+                            closeImmediate();
+                        } else if (step === 1) {
+                            if (service === 'truck') {
+                                if (truckStep === 0) {
+                                    setStep(0); // Go back to service selection
+                                } else if (truckStep === 1) {
+                                    setTruckStep(0); // Go back to vehicle selection
+                                }
+                            } else if (service === 'packers') {
+                                if (packersStep === 1) {
+                                    // From select items → go back to enter details
+                                    setPackersStep(0);
+                                } else {
+                                    setStep(0);
+                                }
                             } else {
                                 setStep(0);
                             }
-                        } else {
-                            setStep(0);
-                        }
-                    } else if (step === 2) {
-                        if (service === 'packers') {
-                            if (packersPreviousStep === 1) {
-                                // Go back to select items step (step 1, packersStep 1)
+                        } else if (step === 2) {
+                            if (service === 'packers') {
+                                if (packersPreviousStep === 1) {
+                                    // Go back to select items step (step 1, packersStep 1)
+                                    setStep(1);
+                                    setPackersStep(1);
+                                    setPackersPreviousStep(0); // Reset
+                                } else {
+                                    // Go back to enter details step (step 1, packersStep 0)
+                                    setStep(1);
+                                    setPackersStep(0);
+                                }
+                            } else if (service === 'cab') {
+                                // Go back to cab type selection step
                                 setStep(1);
-                                setPackersStep(1);
-                                setPackersPreviousStep(0); // Reset
+                            } else if (service === 'bike') {
+                                // Bike goes directly to service selection (no intermediate step)
+                                setStep(0);
+                            } else if (service === 'truck') {
+                                setStep(1); // Go back to receiver details step
+                                setTruckStep(1);
                             } else {
-                                // Go back to enter details step (step 1, packersStep 0)
                                 setStep(1);
-                                setPackersStep(0);
                             }
-                        } else if (service === 'cab') {
-                            // Go back to cab type selection step
-                            setStep(1);
-                        } else if (service === 'bike') {
-                            // Bike goes directly to service selection (no intermediate step)
-                            setStep(0);
-                        } else if (service === 'truck') {
-                            setStep(1); // Go back to receiver details step
-                            setTruckStep(1);
-                        } else {
-                            setStep(1);
                         }
-                    }
-                }}>
-                    <Ionicons name="arrow-back" size={22} color="#fff" />
-                </TouchableOpacity>
-                
-                    <ScrollView 
+                    }}>
+                        <Ionicons name="arrow-back" size={22} color="#fff" />
+                    </TouchableOpacity>
+
+                    <ScrollView
                         ref={scrollViewRef}
                         contentContainerStyle={[styles.content, { flexGrow: 1 }]}
                         showsVerticalScrollIndicator={false}
@@ -3006,198 +3023,202 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
                         keyboardShouldPersistTaps="handled"
                         keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
                     >
-                    {renderTimeline()}
-                    {step === 0 ? (
-                        <View>
-                            <Text style={styles.title}>Select a Service</Text>
-                            <View style={styles.serviceGridCompact}>
-                                {SERVICES.map((s) => (
-                                    <TouchableOpacity 
-                                        key={s.key} 
-                                        style={[
-                                            styles.serviceCardCompact, 
-                                            service === s.key ? styles.serviceCardCompactActive : null
-                                        ]} 
-                                        onPress={() => {
-                                            setService(s.key);
-                                            setAutoCalculateFare(true);
-                                            if (s.key === 'bike') {
-                                                // For bike, go directly to review
-                                                setStep(2);
-                                            } else if (s.key === 'cab') {
-                                                // For cab, go to cab type selection first
-                                                setStep(1);
-                                                setCabStep(0);
-                                            } else if (s.key === 'truck') {
-                                                // For truck, go to vehicle selection
-                                                setStep(1);
-                                            } else {
-                                                // For other services, go to details form
-                                                setStep(1);
-                                            }
-                                        }}
-                                        activeOpacity={0.7}
-                                    >
-                                        <View style={[
-                                            styles.serviceIconCompact,
-                                            service === s.key ? styles.serviceIconCompactActive : null
-                                        ]}>
-                                            <Image source={
-                                              s.key === 'local_parcel' ? require('../assets/icons/localParcel.png') :
-                                              s.key === 'truck' ? require('../assets/icons/truckBooking.png') :
-                                              s.key === 'bike' ? require('../assets/icons/bikeBooking.png') :
-                                              s.key === 'cab' ? require('../assets/icons/cabBooking.png') :
-                                              s.key === 'all_india_parcel' ? require('../assets/icons/allIndiaParcel.png') :
-                                              s.key === 'packers' ? require('../assets/icons/packersAndMovers.png') :
-                                              null
-                                            } style={{width:32,height:32,resizeMode: 'contain', opacity: service === s.key ? 1 : 0.67}} />
-                                        </View>
-                                        <Text style={[
-                                            styles.serviceNameCompact, 
-                                            service === s.key ? styles.serviceNameCompactActive : null
-                                        ]}>
-                                            {s.label}
-                                        </Text>
-                                    </TouchableOpacity>
-                                ))}
-                            </View>
-                        </View>
-                    ) : step === 1 ? (
-                        <View>
-                            {service !== 'truck' && <Text style={styles.title}>Enter Details</Text>}
-                            {service === 'truck' && truckStep === 0 && <Text style={styles.title}>Choose Your Truck</Text>}
-                            {service === 'truck' && truckStep === 1 && <Text style={styles.title}>Receiver Details</Text>}
-                            {renderDetails()}
-                            {service !== 'truck' && (
-                                <View style={styles.rowBetween}>
-                                            {service === 'packers' ? (
-                                        <TouchableOpacity 
+                        {renderTimeline()}
+                        {step === 0 ? (
+                            <View>
+                                <Text style={styles.title}>Select a Service</Text>
+                                <View style={styles.serviceGridCompact}>
+                                    {SERVICES.map((s) => (
+                                        <TouchableOpacity
+                                            key={s.key}
                                             style={[
-                                                styles.primaryBtn, 
-                                                packersStep === 0 && (!packersForm.receiverName || !packersForm.receiverPhone || !validateName(packersForm.receiverName) || !validatePhone(packersForm.receiverPhone)) ? styles.primaryBtnDisabled : null,
-                                                packersStep === 1 && getTotalSelectedItems() === 0 ? styles.primaryBtnDisabled : null
-                                            ]} 
-                                            disabled={
-                                                (packersStep === 0 && (!packersForm.receiverName || !packersForm.receiverPhone || !validateName(packersForm.receiverName) || !validatePhone(packersForm.receiverPhone))) ||
-                                                (packersStep === 1 && getTotalSelectedItems() === 0)
-                                            }
+                                                styles.serviceCardCompact,
+                                                service === s.key ? styles.serviceCardCompactActive : null
+                                            ]}
                                             onPress={() => {
-                                                if (packersStep === 0) {
-                                                    setPackersStep(1);
-                                                } else if (packersStep === 1) {
-                                                    setPackersPreviousStep(1); // Track that we came from select items
+                                                setService(s.key);
+                                                setAutoCalculateFare(true);
+                                                if (s.key === 'bike') {
+                                                    // For bike, go directly to review
+                                                    setStep(2);
+                                                } else if (s.key === 'cab') {
+                                                    // For cab, go to cab type selection first
+                                                    setStep(1);
+                                                    setCabStep(0);
+                                                } else if (s.key === 'truck') {
+                                                    // For truck, go to vehicle selection
+                                                    setStep(1);
+                                                } else {
+                                                    // For other services, go to details form
+                                                    setStep(1);
+                                                }
+                                            }}
+                                            activeOpacity={0.7}
+                                        >
+                                            <View style={[
+                                                styles.serviceIconCompact,
+                                                service === s.key ? styles.serviceIconCompactActive : null
+                                            ]}>
+                                                <Image source={
+                                                    s.key === 'local_parcel' ? require('../assets/icons/localParcel.png') :
+                                                        s.key === 'truck' ? require('../assets/icons/truckBooking.png') :
+                                                            s.key === 'bike' ? require('../assets/icons/bikeBooking.png') :
+                                                                s.key === 'cab' ? require('../assets/icons/cabBooking.png') :
+                                                                    s.key === 'all_india_parcel' ? require('../assets/icons/allIndiaParcel.png') :
+                                                                        s.key === 'packers' ? require('../assets/icons/packersAndMovers.png') :
+                                                                            null
+                                                } style={{ width: 32, height: 32, resizeMode: 'contain', opacity: service === s.key ? 1 : 0.67 }} />
+                                            </View>
+                                            <Text style={[
+                                                styles.serviceNameCompact,
+                                                service === s.key ? styles.serviceNameCompactActive : null
+                                            ]}>
+                                                {s.label}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    ))}
+                                </View>
+                            </View>
+                        ) : step === 1 ? (
+                            <View>
+                                {service === 'local_parcel' && <Text style={styles.title}>Local Parcel</Text>}
+                                {service === 'all_india_parcel' && <Text style={styles.title}>All India Parcel</Text>}
+                                {service === 'truck' && truckStep === 0 && <Text style={styles.title}>Choose Your Truck</Text>}
+                                {service === 'truck' && truckStep === 1 && <Text style={styles.title}>Receiver Details</Text>}
+                                {service === 'cab' && <Text style={styles.title}>Choose Your Cab</Text>}
+                                {service === 'packers' && packersStep === 0 && <Text style={styles.title}>Receiver Details</Text>}
+                                {service === 'packers' && packersStep === 1 && <Text style={styles.title}>Select Items</Text>}
+                                {renderDetails()}
+                                {service !== 'truck' && (
+                                    <View style={styles.rowBetween}>
+                                        {service === 'packers' ? (
+                                            <TouchableOpacity
+                                                style={[
+                                                    styles.primaryBtn,
+                                                    packersStep === 0 && (!packersForm.receiverName || !packersForm.receiverPhone || !validateName(packersForm.receiverName) || !validatePhone(packersForm.receiverPhone)) ? styles.primaryBtnDisabled : null,
+                                                    packersStep === 1 && getTotalSelectedItems() === 0 ? styles.primaryBtnDisabled : null
+                                                ]}
+                                                disabled={
+                                                    (packersStep === 0 && (!packersForm.receiverName || !packersForm.receiverPhone || !validateName(packersForm.receiverName) || !validatePhone(packersForm.receiverPhone))) ||
+                                                    (packersStep === 1 && getTotalSelectedItems() === 0)
+                                                }
+                                                onPress={() => {
+                                                    if (packersStep === 0) {
+                                                        setPackersStep(1);
+                                                    } else if (packersStep === 1) {
+                                                        setPackersPreviousStep(1); // Track that we came from select items
+                                                        setStep(2);
+                                                    }
+                                                }}
+                                            >
+                                                <Text style={styles.primaryBtnTxt}>
+                                                    {packersStep === 0 ? 'Select Items' : 'Review'}
+                                                </Text>
+                                            </TouchableOpacity>
+
+                                        ) : service === 'local_parcel' ? (
+                                            <TouchableOpacity
+                                                style={[
+                                                    styles.primaryBtn,
+                                                    (!parcelForm.size || !parcelForm.receiverName || !parcelForm.receiverContact || !parcelForm.contentTypes || parcelForm.contentTypes.length === 0 || !validateName(parcelForm.receiverName) || !validatePhone(parcelForm.receiverContact)) ? styles.primaryBtnDisabled : null
+                                                ]}
+                                                disabled={!parcelForm.size || !parcelForm.receiverName || !parcelForm.receiverContact || !parcelForm.contentTypes || parcelForm.contentTypes.length === 0 || !validateName(parcelForm.receiverName) || !validatePhone(parcelForm.receiverContact)}
+                                                onPress={() => setStep(2)}
+                                            >
+                                                <Text style={styles.primaryBtnTxt}>Review</Text>
+                                            </TouchableOpacity>
+                                        ) : service === 'all_india_parcel' ? (
+                                            <TouchableOpacity
+                                                style={[
+                                                    styles.primaryBtn,
+                                                    (!allIndiaForm.weight || !allIndiaForm.senderName || !allIndiaForm.senderPhone || !allIndiaForm.receiverName || !allIndiaForm.receiverPhone || !allIndiaForm.contentTypes || allIndiaForm.contentTypes.length === 0 || !validateName(allIndiaForm.senderName) || !validatePhone(allIndiaForm.senderPhone) || !validateName(allIndiaForm.receiverName) || !validatePhone(allIndiaForm.receiverPhone) || !validateWeight(allIndiaForm.weight)) ? styles.primaryBtnDisabled : null
+                                                ]}
+                                                disabled={!allIndiaForm.weight || !allIndiaForm.senderName || !allIndiaForm.senderPhone || !allIndiaForm.receiverName || !allIndiaForm.receiverPhone || !allIndiaForm.contentTypes || allIndiaForm.contentTypes.length === 0 || !validateName(allIndiaForm.senderName) || !validatePhone(allIndiaForm.senderPhone) || !validateName(allIndiaForm.receiverName) || !validatePhone(allIndiaForm.receiverPhone) || !validateWeight(allIndiaForm.weight)}
+                                                onPress={() => setStep(2)}
+                                            >
+                                                <Text style={styles.primaryBtnTxt}>Review</Text>
+                                            </TouchableOpacity>
+                                        ) : (
+                                            <TouchableOpacity
+                                                style={styles.primaryBtn}
+                                                onPress={() => setStep(2)}
+                                            >
+                                                <Text style={styles.primaryBtnTxt}>Review</Text>
+                                            </TouchableOpacity>
+                                        )}
+                                    </View>
+                                )}
+
+                                {service === 'truck' && (
+                                    <View style={styles.rowBetween}>
+                                        <TouchableOpacity
+                                            style={[
+                                                styles.primaryBtn,
+                                                truckStep === 1 && (!truckForm.receiverName || !truckForm.receiverPhone || !validateName(truckForm.receiverName) || !validatePhone(truckForm.receiverPhone)) ? styles.primaryBtnDisabled : null
+                                            ]}
+                                            disabled={truckStep === 1 && (!truckForm.receiverName || !truckForm.receiverPhone || !validateName(truckForm.receiverName) || !validatePhone(truckForm.receiverPhone))}
+                                            onPress={() => {
+                                                if (truckStep === 0) {
+                                                    // This shouldn't happen as vehicle selection auto-advances
+                                                    setTruckStep(1);
+                                                } else if (truckStep === 1) {
                                                     setStep(2);
                                                 }
                                             }}
                                         >
                                             <Text style={styles.primaryBtnTxt}>
-                                                {packersStep === 0 ? 'Select Items' : 'Review'}
+                                                {truckStep === 0 ? 'Continue' : 'Review'}
                                             </Text>
                                         </TouchableOpacity>
-
-                                    ) : service === 'local_parcel' ? (
-                                        <TouchableOpacity 
-                                            style={[
-                                                styles.primaryBtn,
-                                                (!parcelForm.size || !parcelForm.receiverName || !parcelForm.receiverContact || !parcelForm.contentTypes || parcelForm.contentTypes.length === 0 || !validateName(parcelForm.receiverName) || !validatePhone(parcelForm.receiverContact)) ? styles.primaryBtnDisabled : null
-                                            ]} 
-                                            disabled={!parcelForm.size || !parcelForm.receiverName || !parcelForm.receiverContact || !parcelForm.contentTypes || parcelForm.contentTypes.length === 0 || !validateName(parcelForm.receiverName) || !validatePhone(parcelForm.receiverContact)}
-                                            onPress={() => setStep(2)}
-                                        >
-                                            <Text style={styles.primaryBtnTxt}>Review</Text>
-                                        </TouchableOpacity>
-                                    ) : service === 'all_india_parcel' ? (
-                                        <TouchableOpacity 
-                                            style={[
-                                                styles.primaryBtn,
-                                                (!allIndiaForm.weight || !allIndiaForm.senderName || !allIndiaForm.senderPhone || !allIndiaForm.receiverName || !allIndiaForm.receiverPhone || !allIndiaForm.contentTypes || allIndiaForm.contentTypes.length === 0 || !validateName(allIndiaForm.senderName) || !validatePhone(allIndiaForm.senderPhone) || !validateName(allIndiaForm.receiverName) || !validatePhone(allIndiaForm.receiverPhone) || !validateWeight(allIndiaForm.weight)) ? styles.primaryBtnDisabled : null
-                                            ]} 
-                                            disabled={!allIndiaForm.weight || !allIndiaForm.senderName || !allIndiaForm.senderPhone || !allIndiaForm.receiverName || !allIndiaForm.receiverPhone || !allIndiaForm.contentTypes || allIndiaForm.contentTypes.length === 0 || !validateName(allIndiaForm.senderName) || !validatePhone(allIndiaForm.senderPhone) || !validateName(allIndiaForm.receiverName) || !validatePhone(allIndiaForm.receiverPhone) || !validateWeight(allIndiaForm.weight)}
-                                            onPress={() => setStep(2)}
-                                        >
-                                            <Text style={styles.primaryBtnTxt}>Review</Text>
-                                        </TouchableOpacity>
-                                    ) : (
-                                        <TouchableOpacity 
-                                            style={styles.primaryBtn} 
-                                            onPress={() => setStep(2)}
-                                        >
-                                            <Text style={styles.primaryBtnTxt}>Review</Text>
-                                        </TouchableOpacity>
-                                    )}
-                                </View>
-                            )}
-                            
-                            {service === 'truck' && (
-                                <View style={styles.rowBetween}>
-                                    <TouchableOpacity 
-                                        style={[
-                                            styles.primaryBtn, 
-                                            truckStep === 1 && (!truckForm.receiverName || !truckForm.receiverPhone || !validateName(truckForm.receiverName) || !validatePhone(truckForm.receiverPhone)) ? styles.primaryBtnDisabled : null
-                                        ]} 
-                                        disabled={truckStep === 1 && (!truckForm.receiverName || !truckForm.receiverPhone || !validateName(truckForm.receiverName) || !validatePhone(truckForm.receiverPhone))}
+                                    </View>
+                                )}
+                            </View>
+                        ) : (
+                            <View>
+                                <View style={styles.reviewHeader}>
+                                    <Text style={styles.title}>Review</Text>
+                                    <TouchableOpacity
+                                        style={styles.editButton}
                                         onPress={() => {
-                                            if (truckStep === 0) {
-                                                // This shouldn't happen as vehicle selection auto-advances
+                                            if (service === 'packers') {
+                                                if (packersStep === 1) {
+                                                    setPackersStep(0);
+                                                } else {
+                                                    setStep(1);
+                                                }
+                                            } else if (service === 'truck') {
+                                                setStep(1);
                                                 setTruckStep(1);
-                                            } else if (truckStep === 1) {
-                                                setStep(2);
-                                            }
-                                        }}
-                                    >
-                                        <Text style={styles.primaryBtnTxt}>
-                                            {truckStep === 0 ? 'Continue' : 'Review'}
-                                        </Text>
-                                    </TouchableOpacity>
-                                </View>
-                            )}
-                        </View>
-                    ) : (
-                        <View>
-                            <View style={styles.reviewHeader}>
-                                <Text style={styles.title}>Review</Text>
-                                <TouchableOpacity 
-                                    style={styles.editButton}
-                                    onPress={() => {
-                                        if (service === 'packers') {
-                                            if (packersStep === 1) {
-                                                setPackersStep(0);
                                             } else {
                                                 setStep(1);
                                             }
-                                        } else if (service === 'truck') {
-                                            setStep(1);
-                                            setTruckStep(1);
-                                        } else {
-                                            setStep(1);
-                                        }
-                                    }}
-                                >
-                                    <Ionicons name="create-outline" size={18} color={Colors.primary} />
-                                    <Text style={styles.editButtonText}>Edit</Text>
-                                </TouchableOpacity>
+                                        }}
+                                    >
+                                        <Ionicons name="create-outline" size={18} color={Colors.primary} />
+                                        <Text style={styles.editButtonText}>Edit</Text>
+                                    </TouchableOpacity>
+                                </View>
+                                {renderReview()}
+                                <View style={styles.rowBetween}>
+                                    <TouchableOpacity style={styles.fullWidthBtn} onPress={submit}>
+                                        <Text style={styles.fullWidthBtnTxt}>Book Now</Text>
+                                    </TouchableOpacity>
+                                </View>
                             </View>
-                            {renderReview()}
-                            <View style={styles.rowBetween}>
-                                <TouchableOpacity style={styles.fullWidthBtn} onPress={submit}>
-                                    <Text style={styles.fullWidthBtnTxt}>Book Now</Text>
+                        )}
+                    </ScrollView>
+                    {waitingForCaptain && (
+                        <View style={styles.waitingOverlay}>
+                            <View style={styles.waitingCard}>
+                                <ActivityIndicator size="large" color={Colors.primary} />
+                                <Text style={styles.waitingTitle}>Waiting for a captain to accept…</Text>
+                                <Text style={styles.waitingSubtitle}>Your ride request has been sent. This may take a moment.</Text>
+                                <TouchableOpacity style={styles.cancelRideBtn} onPress={cancelPendingRide}>
+                                    <Text style={styles.cancelRideBtnText}>Cancel Ride</Text>
                                 </TouchableOpacity>
                             </View>
                         </View>
                     )}
-                    </ScrollView>
-                {waitingForCaptain && (
-                    <View style={styles.waitingOverlay}>
-                        <View style={styles.waitingCard}>
-                            <ActivityIndicator size="large" color={Colors.primary} />
-                            <Text style={styles.waitingTitle}>Waiting for a captain to accept…</Text>
-                            <Text style={styles.waitingSubtitle}>Your ride request has been sent. This may take a moment.</Text>
-                            <TouchableOpacity style={styles.cancelRideBtn} onPress={cancelPendingRide}>
-                                <Text style={styles.cancelRideBtnText}>Cancel Ride</Text>
-                            </TouchableOpacity>
-                        </View>
-                    </View>
-                )}
                 </Animated.View>
             </KeyboardAvoidingView>
         </Modal>
@@ -3206,7 +3227,7 @@ const mapTilerKey = Constants.expoConfig.extra.EXPO_PUBLIC_MAPTILER_KEY;
 
 // Helper function for address search
 async function searchPlaces(query) {
-    const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=5&addressdetails=1&countrycodes=in`;
+    const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=15&addressdetails=1&countrycodes=in`;
     const res = await fetch(url, { headers: { 'Accept-Language': 'en', 'User-Agent': 'WinkgetExpress/1.0' } });
     const contentType = res.headers.get('content-type');
     if (!contentType || !contentType.includes('application/json')) return [];
@@ -3230,16 +3251,16 @@ async function searchPlaces(query) {
 
 const styles = StyleSheet.create({
     // Map background styles
-    mapBackground: { 
-        position: 'absolute', 
-        top: 0, 
-        left: 0, 
-        right: 0, 
-        bottom: 0, 
-        zIndex: 1 
+    mapBackground: {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        zIndex: 1
     },
-    map: { 
-        flex: 1 
+    map: {
+        flex: 1
     },
     // Back button styles - Fixed position (old)
     backButton: {
@@ -3281,12 +3302,12 @@ const styles = StyleSheet.create({
         borderColor: '#fff',
     },
     // Address overlay styles
-    addressOverlay: { 
-        position: 'absolute', 
+    addressOverlay: {
+        position: 'absolute',
         top: 25, // Increased from 20 to 60 to avoid notch
-        left: Spacing.lg, 
-        right: Spacing.lg, 
-        zIndex: 12 
+        left: Spacing.lg,
+        right: Spacing.lg,
+        zIndex: 12
     },
     addressCard: {
         flexDirection: 'row',
@@ -3361,82 +3382,83 @@ const styles = StyleSheet.create({
         width: '100%'
     },
     // Address editing modal styles
-    editModal: { 
-        position: 'absolute', 
-        top: 0, 
-        left: 0, 
-        right: 0, 
-        bottom: 0, 
-        backgroundColor: 'rgba(0, 0, 0, 0.5)', 
-        zIndex: 20, 
-        justifyContent: 'center', 
-        alignItems: 'center' 
+    editModal: {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        backgroundColor: 'rgba(0, 0, 0, 0.5)',
+        zIndex: 20,
+        justifyContent: 'center',
+        alignItems: 'center'
     },
-    editModalContent: { 
-        backgroundColor: '#fff', 
-        borderRadius: Radius.lg, 
-        padding: Spacing.xl, 
-        width: '90%', 
-        maxHeight: '70%' 
+    editModalContent: {
+        backgroundColor: '#fff',
+        borderRadius: Radius.lg,
+        padding: Spacing.xl,
+        width: '90%',
+        maxHeight: '70%'
     },
-    editModalTitle: { 
-        fontSize: 18, 
-        fontWeight: '700', 
-        color: Colors.text, 
-        marginBottom: Spacing.lg, 
-        textAlign: 'center' 
+    editModalTitle: {
+        fontSize: 18,
+        fontWeight: '700',
+        color: Colors.text,
+        marginBottom: Spacing.lg,
+        textAlign: 'center'
     },
-    editInput: { 
-        backgroundColor: '#F8F9FA', // slightly lighter grey
-        borderWidth: 1, 
-        borderColor: '#D0E5FF', // lighter border shade
-        borderRadius: 4, // Changed to square-like appearance
-        padding: Spacing.md, 
-        fontSize: 16, 
-        marginBottom: Spacing.md 
+    editInput: {
+        backgroundColor: '#FFFFFF',
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        borderRadius: Radius.sm,
+        padding: Spacing.md,
+        fontSize: 16,
+        marginBottom: Spacing.sm,
+        fontFamily: 'Poppins'
     },
-    editResults: { 
-        maxHeight: 200, 
-        marginBottom: Spacing.lg 
+    editResults: {
+        maxHeight: 200,
+        marginBottom: Spacing.lg
     },
-    editResultItem: { 
-        padding: Spacing.md, 
-        borderBottomWidth: 1, 
-        borderBottomColor: Colors.border 
+    editResultItem: {
+        padding: Spacing.md,
+        borderBottomWidth: 1,
+        borderBottomColor: Colors.border
     },
-    editResultText: { 
-        fontSize: 14, 
-        color: Colors.text 
+    editResultText: {
+        fontSize: 14,
+        color: Colors.text
     },
-    cancelButton: { 
-        backgroundColor: Colors.border, 
-        padding: Spacing.md, 
-        borderRadius: Radius.md, 
-        alignItems: 'center' 
+    cancelButton: {
+        backgroundColor: Colors.border,
+        padding: Spacing.md,
+        borderRadius: Radius.md,
+        alignItems: 'center'
     },
-    cancelButtonText: { 
-        color: Colors.text, 
-        fontWeight: '600' 
+    cancelButtonText: {
+        color: Colors.text,
+        fontWeight: '600'
     },
     backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'transparent', zIndex: 5 },
-    sheet: { 
-        position: 'absolute', 
-        left: 0, 
-        right: 0, 
-        bottom: 0, 
-        backgroundColor: 'rgba(255,255,255,0.98)', 
-        borderTopLeftRadius: Radius.xl, 
-        borderTopRightRadius: Radius.xl, 
-        paddingTop: Spacing.lg, 
+    sheet: {
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        bottom: 0,
+        backgroundColor: 'rgba(255,255,255,0.98)',
+        borderTopLeftRadius: Radius.xl,
+        borderTopRightRadius: Radius.xl,
+        paddingTop: Spacing.lg,
         paddingBottom: Spacing.lg,
-        shadowColor: Colors.shadow, 
-        shadowOffset: { width: 0, height: -12 }, 
-        shadowOpacity: 0.2, 
-        shadowRadius: 24, 
-        zIndex: 15 
+        shadowColor: Colors.shadow,
+        shadowOffset: { width: 0, height: -12 },
+        shadowOpacity: 0.2,
+        shadowRadius: 24,
+        zIndex: 15
     },
     handleContainer: {
-        alignItems:'center',
+        alignItems: 'center',
         // paddingVertical: Spacing.xs,
         paddingHorizontal: Spacing.md,
         backgroundColor: 'transparent',
@@ -3444,10 +3466,10 @@ const styles = StyleSheet.create({
         minHeight: 40,
         justifyContent: "flex-start"
     },
-    handle: { 
-        width: 50, 
+    handle: {
+        width: 50,
         height: 3,
-        borderRadius: 3, 
+        borderRadius: 3,
         backgroundColor: Colors.border,
         shadowColor: '#333333',
         shadowOffset: { width: 0, height: 1 },
@@ -3528,23 +3550,25 @@ const styles = StyleSheet.create({
         fontWeight: '600',
         textAlign: 'center'
     },
-    content: { 
-        padding: Spacing.sm, 
-        paddingTop: 0, // Minimal padding for very small back button
-        paddingBottom: Spacing.xl * 2, // Extra bottom padding for keyboard
-        gap: Spacing.xs 
+    content: {
+        padding: Spacing.lg,
+        paddingTop: Spacing.md,
+        paddingBottom: Spacing.xl * 2,
+        gap: Spacing.md
     },
     title: { fontSize: 18, fontWeight: '800', color: Colors.text, marginBottom: Spacing.sm }, // Increased from 16 to 18
     sectionTitle: { fontSize: 16, fontWeight: '700', color: Colors.text, marginBottom: 6 }, // Increased from 14 to 16
-    fieldLabel: { fontSize: 14, fontWeight: '700', color: Colors.mutedText, marginBottom: 6, marginLeft: 2 }, // Increased from 12 to 14
+    fieldLabel: { fontSize: 14, fontWeight: '600', color: Colors.mutedText, marginBottom: 4, marginLeft: 2 }, // Clean semi-bold label
     grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    serviceBtn: { paddingVertical: 10, paddingHorizontal: 12, borderRadius: 18, borderWidth: 1, borderColor: Colors.border, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', gap: 8,
-        shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 8 },
+    serviceBtn: {
+        paddingVertical: 10, paddingHorizontal: 12, borderRadius: 18, borderWidth: 1, borderColor: Colors.border, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', gap: 8,
+        shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 8
+    },
     serviceBtnActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
     serviceTxt: { color: Colors.text },
     serviceIconWrap: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(74,222,128,0.08)' },
     serviceTxtActive: { color: '#fff', fontWeight: '700' },
-    primaryBtn: { 
+    primaryBtn: {
         backgroundColor: Colors.primary,
         paddingVertical: 18,
         paddingHorizontal: 28,
@@ -3559,29 +3583,29 @@ const styles = StyleSheet.create({
         shadowRadius: 10,
         elevation: 6
     },
-    primaryBtnDisabled: { 
-        opacity: 0.8,
-        backgroundColor: '#9CA3AF' // darker grey for better contrast
+    primaryBtnDisabled: {
+        opacity: 0.85,
+        backgroundColor: '#4ADE80'
     },
-    primaryBtnTxt: { 
+    primaryBtnTxt: {
         color: '#fff',
         fontWeight: '800',
         fontSize: 18
     },
     secondaryBtn: { backgroundColor: Colors.background, borderWidth: 1, borderColor: Colors.border, paddingVertical: 12, paddingHorizontal: 18, borderRadius: Radius.lg },
     secondaryBtnTxt: { color: Colors.text, fontWeight: '700' },
-    input: { 
-        backgroundColor: '#F8F9FA', // slightly lighter grey
+    input: {
+        backgroundColor: '#FFFFFF',
         borderWidth: 1,
-        borderColor: '#D0E5FF', // lighter border shade
-        borderRadius: 8, // Increased from 4 to 8
-        paddingHorizontal: Spacing.md, 
-        paddingVertical: Spacing.sm, 
-        marginBottom: Spacing.xs,
-        fontSize: 17, // Increased from 16
+        borderColor: '#E2E8F0',
+        borderRadius: Radius.sm,
+        paddingHorizontal: Spacing.md,
+        paddingVertical: Spacing.sm,
+        marginBottom: Spacing.sm,
+        fontSize: 17,
         color: Colors.text,
         minHeight: 48,
-        shadowColor: 'transparent', // remove shadow
+        shadowColor: 'transparent',
         fontFamily: 'Poppins',
     },
     inputError: {
@@ -3607,7 +3631,7 @@ const styles = StyleSheet.create({
     tagTxt: { color: Colors.text },
     tagTxtActive: { color: '#fff' },
     rowBetween: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: Spacing.sm },
-    timeline: { flexDirection: 'row', alignItems: 'center', marginBottom: Spacing.sm },
+    timeline: { flexDirection: 'row', alignItems: 'center', marginBottom: Spacing.lg },
     timelineRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 4, paddingHorizontal: Spacing.sm },
     timelineStep: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flex: 1 },
     timelineLabels: { flexDirection: 'row', alignItems: 'center' },
@@ -3622,8 +3646,10 @@ const styles = StyleSheet.create({
     connectorActive: { backgroundColor: Colors.primary },
     bulletLabel: { color: Colors.mutedText, textAlign: 'center', fontSize: 14 }, // Added fontSize 14
     bulletLabelActive: { color: Colors.text, fontWeight: '700', fontSize: 14 }, // Added fontSize 14
-    reviewBox: { backgroundColor: '#fff', borderWidth: 1, borderColor: Colors.border, borderRadius: Radius.md, padding: Spacing.md, marginBottom: Spacing.md,
-        shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.06, shadowRadius: 6 },
+    reviewBox: {
+        backgroundColor: '#fff', borderWidth: 1, borderColor: Colors.border, borderRadius: Radius.md, padding: Spacing.md, marginBottom: Spacing.md,
+        shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.06, shadowRadius: 6
+    },
     reviewRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', paddingVertical: 6 },
     reviewLabel: { color: Colors.mutedText, fontSize: 14 }, // Added fontSize 14
     reviewValue: { color: Colors.text, fontWeight: '600', flexShrink: 1, textAlign: 'right', fontSize: 15 }, // Added fontSize 15
@@ -3706,62 +3732,62 @@ const styles = StyleSheet.create({
     },
     // Estimate Fare Styles
     estimateFareContainer: { marginTop: Spacing.md, marginBottom: Spacing.sm },
-    estimateFareBtn: { 
-        backgroundColor: Colors.primary, 
-        borderRadius: Radius.lg, 
-        paddingVertical: 14, 
+    estimateFareBtn: {
+        backgroundColor: Colors.primary,
+        borderRadius: Radius.lg,
+        paddingVertical: 14,
         paddingHorizontal: 20,
         marginBottom: Spacing.md,
-        shadowColor: Colors.primary, 
-        shadowOffset: { width: 0, height: 4 }, 
-        shadowOpacity: 0.15, 
+        shadowColor: Colors.primary,
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.15,
         shadowRadius: 8,
         elevation: 4
     },
-    estimateFareBtnDisabled: { 
+    estimateFareBtnDisabled: {
         backgroundColor: '#9CA3AF', // darker grey for better contrast
-        shadowOpacity: 0.05 
+        shadowOpacity: 0.05
     },
-    estimateFareBtnContent: { 
-        flexDirection: 'row', 
-        alignItems: 'center', 
-        justifyContent: 'center', 
-        gap: 8 
+    estimateFareBtnContent: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8
     },
-    estimateFareBtnText: { 
-        color: '#fff', 
-        fontWeight: '700', 
-        fontSize: 16 
+    estimateFareBtnText: {
+        color: '#fff',
+        fontWeight: '700',
+        fontSize: 16
     },
-    fareDisplay: { 
-        backgroundColor: '#F0FDF4', 
-        borderWidth: 1, 
-        borderColor: Colors.primary, 
-        borderRadius: Radius.md, 
+    fareDisplay: {
+        backgroundColor: '#F0FDF4',
+        borderWidth: 1,
+        borderColor: Colors.primary,
+        borderRadius: Radius.md,
         padding: Spacing.md,
-        marginTop: Spacing.sm 
+        marginTop: Spacing.sm
     },
-    fareDisplayHeader: { 
-        flexDirection: 'row', 
-        alignItems: 'center', 
-        gap: 8, 
-        marginBottom: 8 
+    fareDisplayHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        marginBottom: 8
     },
-    fareLabel: { 
-        color: Colors.primary, 
-        fontWeight: '700', 
-        fontSize: 14 
+    fareLabel: {
+        color: Colors.primary,
+        fontWeight: '700',
+        fontSize: 14
     },
-    fareAmount: { 
-        color: Colors.text, 
-        fontWeight: '800', 
-        fontSize: 24, 
-        marginBottom: 4 
+    fareAmount: {
+        color: Colors.text,
+        fontWeight: '800',
+        fontSize: 24,
+        marginBottom: 4
     },
-    fareNote: { 
-        color: Colors.mutedText, 
-        fontSize: 12, 
-        fontStyle: 'italic' 
+    fareNote: {
+        color: Colors.mutedText,
+        fontSize: 12,
+        fontStyle: 'italic'
     },
     // Restricted banner styles
     restrictedBanner: {
@@ -3789,277 +3815,277 @@ const styles = StyleSheet.create({
     restrictedCol: { flex: 1 },
     restrictedItem: { color: Colors.text, marginBottom: 8 },
     // Review Page Fare Styles
-    fareReviewDisplay: { 
-        alignItems: 'center', 
-        padding: Spacing.md 
+    fareReviewDisplay: {
+        alignItems: 'center',
+        padding: Spacing.md
     },
-    fareReviewHeader: { 
-        flexDirection: 'row', 
-        alignItems: 'center', 
-        gap: 8, 
-        marginBottom: 12 
+    fareReviewHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        marginBottom: 12
     },
-    fareReviewLabel: { 
-        color: Colors.primary, 
-        fontWeight: '700', 
-        fontSize: 16 
+    fareReviewLabel: {
+        color: Colors.primary,
+        fontWeight: '700',
+        fontSize: 16
     },
-    fareReviewAmount: { 
-        color: Colors.text, 
-        fontWeight: '800', 
-        fontSize: 32, 
-        marginBottom: 8 
+    fareReviewAmount: {
+        color: Colors.text,
+        fontWeight: '800',
+        fontSize: 32,
+        marginBottom: 8
     },
-    fareReviewService: { 
-        color: Colors.mutedText, 
-        fontSize: 14, 
-        textAlign: 'center' 
+    fareReviewService: {
+        color: Colors.mutedText,
+        fontSize: 14,
+        textAlign: 'center'
     },
     // Truck Vehicle Selection Styles
-    subtitle: { 
-        color: Colors.mutedText, 
-        fontSize: 14, 
-        marginBottom: Spacing.lg, 
-        textAlign: 'center' 
+    subtitle: {
+        color: Colors.mutedText,
+        fontSize: 14,
+        marginBottom: Spacing.lg,
+        textAlign: 'center'
     },
-    vehicleGrid: { 
-        gap: Spacing.md, 
-        marginBottom: Spacing.lg 
+    vehicleGrid: {
+        gap: Spacing.md,
+        marginBottom: Spacing.lg
     },
-    vehicleCard: { 
-        backgroundColor: '#fff', 
-        borderRadius: Radius.lg, 
-        padding: Spacing.lg, 
-        borderWidth: 2, 
+    vehicleCard: {
+        backgroundColor: '#fff',
+        borderRadius: Radius.lg,
+        padding: Spacing.lg,
+        borderWidth: 2,
         borderColor: Colors.border,
-        shadowColor: Colors.shadow, 
-        shadowOffset: { width: 0, height: 2 }, 
-        shadowOpacity: 0.08, 
+        shadowColor: Colors.shadow,
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.08,
         shadowRadius: 8,
         elevation: 3
     },
-    vehicleCardActive: { 
-        borderColor: Colors.primary, 
+    vehicleCardActive: {
+        borderColor: Colors.primary,
         backgroundColor: '#f8f9ff',
         shadowOpacity: 0.15,
         elevation: 6
     },
-    vehicleCardHeader: { 
-        flexDirection: 'row', 
-        alignItems: 'center', 
-        marginBottom: Spacing.sm 
+    vehicleCardHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginBottom: Spacing.sm
     },
-    vehicleIcon: { 
-        fontSize: 32, 
-        marginRight: Spacing.md 
+    vehicleIcon: {
+        fontSize: 32,
+        marginRight: Spacing.md
     },
-    vehicleInfo: { 
-        flex: 1 
+    vehicleInfo: {
+        flex: 1
     },
-    vehicleName: { 
-        fontSize: 16, 
-        fontWeight: '700', 
-        color: Colors.text, 
-        marginBottom: 2 
+    vehicleName: {
+        fontSize: 16,
+        fontWeight: '700',
+        color: Colors.text,
+        marginBottom: 2
     },
-    vehicleNameActive: { 
-        color: Colors.primary 
+    vehicleNameActive: {
+        color: Colors.primary
     },
-    vehicleCapacity: { 
-        fontSize: 12, 
-        color: Colors.mutedText, 
-        fontWeight: '600' 
+    vehicleCapacity: {
+        fontSize: 12,
+        color: Colors.mutedText,
+        fontWeight: '600'
     },
-    vehicleDescription: { 
-        fontSize: 13, 
-        color: Colors.text, 
-        lineHeight: 18, 
-        marginBottom: Spacing.md 
+    vehicleDescription: {
+        fontSize: 13,
+        color: Colors.text,
+        lineHeight: 18,
+        marginBottom: Spacing.md
     },
-    vehicleSpecs: { 
-        flexDirection: 'row', 
-        justifyContent: 'space-between', 
+    vehicleSpecs: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
         marginBottom: Spacing.md,
         backgroundColor: '#f8f9fa',
         borderRadius: Radius.md,
         padding: Spacing.sm
     },
-    specItem: { 
-        alignItems: 'center', 
-        flex: 1 
+    specItem: {
+        alignItems: 'center',
+        flex: 1
     },
-    specLabel: { 
+    specLabel: {
         fontSize: 12, // Increased from 11 to 12
-        color: Colors.mutedText, 
-        fontWeight: '600', 
-        marginBottom: 2 
+        color: Colors.mutedText,
+        fontWeight: '600',
+        marginBottom: 2
     },
-    specValue: { 
-        fontSize: 12, 
-        color: Colors.text, 
-        fontWeight: '700' 
+    specValue: {
+        fontSize: 12,
+        color: Colors.text,
+        fontWeight: '700'
     },
-    vehicleUseCases: { 
-        marginTop: Spacing.sm 
+    vehicleUseCases: {
+        marginTop: Spacing.sm
     },
-    useCaseLabel: { 
-        fontSize: 12, 
-        color: Colors.mutedText, 
-        fontWeight: '600', 
-        marginBottom: 6 
+    useCaseLabel: {
+        fontSize: 12,
+        color: Colors.mutedText,
+        fontWeight: '600',
+        marginBottom: 6
     },
-    useCaseTags: { 
-        flexDirection: 'row', 
-        flexWrap: 'wrap', 
-        gap: 6 
+    useCaseTags: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 6
     },
-    useCaseTag: { 
-        backgroundColor: Colors.primary, 
-        paddingHorizontal: 8, 
-        paddingVertical: 4, 
-        borderRadius: 12 
+    useCaseTag: {
+        backgroundColor: Colors.primary,
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 12
     },
-    useCaseTagText: { 
-        color: '#fff', 
+    useCaseTagText: {
+        color: '#fff',
         fontSize: 12, // Increased from 11 to 12
-        fontWeight: '600' 
+        fontWeight: '600'
     },
     // Selected Vehicle Styles
-    selectedVehicleCard: { 
-        backgroundColor: '#f8f9ff', 
-        borderRadius: Radius.lg, 
-        padding: Spacing.lg, 
-        marginBottom: Spacing.lg, 
-        borderWidth: 1, 
-        borderColor: Colors.primary 
+    selectedVehicleCard: {
+        backgroundColor: '#f8f9ff',
+        borderRadius: Radius.lg,
+        padding: Spacing.lg,
+        marginBottom: Spacing.lg,
+        borderWidth: 1,
+        borderColor: Colors.primary
     },
-    selectedVehicleHeader: { 
-        flexDirection: 'row', 
-        alignItems: 'center' 
+    selectedVehicleHeader: {
+        flexDirection: 'row',
+        alignItems: 'center'
     },
-    selectedVehicleIcon: { 
-        fontSize: 24, 
-        marginRight: Spacing.md 
+    selectedVehicleIcon: {
+        fontSize: 24,
+        marginRight: Spacing.md
     },
-    selectedVehicleInfo: { 
-        flex: 1 
+    selectedVehicleInfo: {
+        flex: 1
     },
-    selectedVehicleName: { 
-        fontSize: 14, 
-        fontWeight: '700', 
-        color: Colors.primary, 
-        marginBottom: 2 
+    selectedVehicleName: {
+        fontSize: 14,
+        fontWeight: '700',
+        color: Colors.primary,
+        marginBottom: 2
     },
-    selectedVehicleCapacity: { 
-        fontSize: 12, 
-        color: Colors.mutedText 
+    selectedVehicleCapacity: {
+        fontSize: 12,
+        color: Colors.mutedText
     },
-    changeVehicleBtn: { 
-        backgroundColor: Colors.primary, 
-        paddingHorizontal: 12, 
-        paddingVertical: 6, 
-        borderRadius: Radius.md 
+    changeVehicleBtn: {
+        backgroundColor: Colors.primary,
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: Radius.md
     },
-    changeVehicleBtnText: { 
-        color: '#fff', 
-        fontSize: 12, 
-        fontWeight: '600' 
+    changeVehicleBtnText: {
+        color: '#fff',
+        fontSize: 12,
+        fontWeight: '600'
     },
     // Review Page Vehicle Styles
-    selectedVehicleReview: { 
-        flexDirection: 'row', 
-        alignItems: 'center', 
-        padding: Spacing.md 
+    selectedVehicleReview: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        padding: Spacing.md
     },
-    selectedVehicleIconLarge: { 
+    selectedVehicleIconLarge: {
         width: 60,
         height: 60,
-        marginRight: Spacing.lg 
+        marginRight: Spacing.lg
     },
-    selectedVehicleDetails: { 
-        flex: 1 
+    selectedVehicleDetails: {
+        flex: 1
     },
-    selectedVehicleNameLarge: { 
-        fontSize: 16, 
-        fontWeight: '800', 
-        color: Colors.text, 
-        marginBottom: 4 
+    selectedVehicleNameLarge: {
+        fontSize: 16,
+        fontWeight: '800',
+        color: Colors.text,
+        marginBottom: 4
     },
-    selectedVehicleCapacityLarge: { 
-        fontSize: 13, 
-        color: Colors.mutedText, 
-        marginBottom: 2 
+    selectedVehicleCapacityLarge: {
+        fontSize: 13,
+        color: Colors.mutedText,
+        marginBottom: 2
     },
-    selectedVehicleFareLarge: { 
-        fontSize: 13, 
-        color: Colors.primary, 
-        fontWeight: '600' 
+    selectedVehicleFareLarge: {
+        fontSize: 13,
+        color: Colors.primary,
+        fontWeight: '600'
     },
     // Delivery Type Selection Styles
-    deliveryTypeContainer: { 
-        flexDirection: 'row', 
+    deliveryTypeContainer: {
+        flexDirection: 'row',
         gap: Spacing.sm,
-        marginBottom: Spacing.md 
+        marginBottom: Spacing.md
     },
-    deliveryTypeCard: { 
+    deliveryTypeCard: {
         flex: 1,
-        backgroundColor: '#fff', 
-        borderRadius: Radius.md, 
-        padding: Spacing.sm, 
-        borderWidth: 2, 
+        backgroundColor: '#fff',
+        borderRadius: Radius.md,
+        padding: Spacing.sm,
+        borderWidth: 2,
         borderColor: Colors.border,
-        shadowColor: Colors.shadow, 
-        shadowOffset: { width: 0, height: 1 }, 
-        shadowOpacity: 0.06, 
+        shadowColor: Colors.shadow,
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.06,
         shadowRadius: 4,
         elevation: 2,
         alignItems: 'center',
         justifyContent: 'center',
         minHeight: 60
     },
-    deliveryTypeCardActive: { 
-        borderColor: Colors.primary, 
+    deliveryTypeCardActive: {
+        borderColor: Colors.primary,
         backgroundColor: '#f8f9ff',
         shadowOpacity: 0.12,
         elevation: 4
     },
-    deliveryTypeHeader: { 
-        flexDirection: 'row', 
-        alignItems: 'center', 
+    deliveryTypeHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
         marginBottom: 4,
         justifyContent: 'center'
     },
-    deliveryTypeRadio: { 
-        width: 16, 
-        height: 16, 
-        borderRadius: 8, 
-        borderWidth: 2, 
-        borderColor: Colors.border, 
+    deliveryTypeRadio: {
+        width: 16,
+        height: 16,
+        borderRadius: 8,
+        borderWidth: 2,
+        borderColor: Colors.border,
         marginRight: 6,
-        alignItems: 'center', 
-        justifyContent: 'center' 
+        alignItems: 'center',
+        justifyContent: 'center'
     },
-    deliveryTypeRadioActive: { 
-        borderColor: Colors.primary 
+    deliveryTypeRadioActive: {
+        borderColor: Colors.primary
     },
-    deliveryTypeRadioInner: { 
-        width: 8, 
-        height: 8, 
-        borderRadius: 4, 
-        backgroundColor: Colors.primary 
+    deliveryTypeRadioInner: {
+        width: 8,
+        height: 8,
+        borderRadius: 4,
+        backgroundColor: Colors.primary
     },
-    deliveryTypeLabel: { 
-        fontSize: 13, 
-        fontWeight: '600', 
-        color: Colors.text 
+    deliveryTypeLabel: {
+        fontSize: 13,
+        fontWeight: '600',
+        color: Colors.text
     },
-    deliveryTypeLabelActive: { 
-        color: Colors.primary, 
-        fontWeight: '700' 
+    deliveryTypeLabelActive: {
+        color: Colors.primary,
+        fontWeight: '700'
     },
-    deliveryTypeDescription: { 
+    deliveryTypeDescription: {
         fontSize: 12, // Increased from 11 to 12
-        color: Colors.mutedText, 
+        color: Colors.mutedText,
         textAlign: 'center',
         lineHeight: 15 // Increased from 14 to 15
     },
@@ -4067,12 +4093,12 @@ const styles = StyleSheet.create({
     searchContainer: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#F8F9FA', // slightly lighter grey
+        backgroundColor: '#FFFFFF',
         borderRadius: Radius.md,
         borderWidth: 1,
-        borderColor: '#D0E5FF', // lighter border shade
+        borderColor: '#E2E8F0',
         paddingHorizontal: Spacing.md,
-        marginBottom: Spacing.lg,
+        marginBottom: Spacing.sm,
         shadowColor: Colors.shadow,
         shadowOffset: { width: 0, height: 1 },
         shadowOpacity: 0.06,
@@ -4419,16 +4445,11 @@ const styles = StyleSheet.create({
     },
     // Drawer Selector Styles
     drawerSelector: {
-        backgroundColor: '#F8F9FA', // slightly lighter grey
-        borderRadius: 8, // Increased from 4 to 8
+        backgroundColor: '#FFFFFF',
+        borderRadius: Radius.sm,
         borderWidth: 1,
-        borderColor: '#D0E5FF', // lighter border shade
-        marginBottom: Spacing.md,
-        shadowColor: 'transparent',
-        shadowOffset: { width: 0, height: 0 },
-        shadowOpacity: 0,
-        shadowRadius: 0,
-        elevation: 0
+        borderColor: '#E2E8F0',
+        marginBottom: Spacing.sm,
     },
     drawerSelectorContent: {
         flexDirection: 'row',
@@ -4444,20 +4465,21 @@ const styles = StyleSheet.create({
         flex: 1
     },
     drawerSelectorText: {
-        fontSize: 17, // Increased from 16 to 17
-        fontWeight: '600'
+        fontSize: 17,
+        fontWeight: '600',
+        fontFamily: 'Poppins'
     },
     drawerSelectorTextSelected: {
-        color: Colors.text
+        color: '#0F172A'
     },
     drawerSelectorTextPlaceholder: {
-        color: '#C0C0C0' // Lighter placeholder color
+        color: '#94A3B8' // slate-400 placeholder
     },
     drawerDropdown: {
         backgroundColor: '#fff',
-        borderRadius: 8, // Increased from 4 to 8
+        borderRadius: Radius.sm,
         borderWidth: 1,
-        borderColor: '#D0E5FF', // lighter border shade
+        borderColor: '#E2E8F0',
         marginTop: -4,
         marginBottom: Spacing.md,
         shadowColor: Colors.shadow,
@@ -4524,7 +4546,7 @@ const styles = StyleSheet.create({
     enhancedTitle: {
         fontSize: 24,
         fontWeight: '800',
-        color: '#1E3A8A',
+        color: Colors.text,
         marginBottom: Spacing.sm,
         textAlign: 'center'
     },
@@ -4552,8 +4574,8 @@ const styles = StyleSheet.create({
         position: 'relative'
     },
     enhancedVehicleCardActive: {
-        borderColor: '#1E3A8A',
-        backgroundColor: '#F8FAFC',
+        borderColor: Colors.primary,
+        backgroundColor: '#F0FDF4',
         shadowOpacity: 0.2,
         elevation: 12
     },
@@ -4583,7 +4605,7 @@ const styles = StyleSheet.create({
         marginBottom: Spacing.sm
     },
     enhancedVehicleNameActive: {
-        color: '#1E3A8A'
+        color: Colors.primary
     },
     enhancedVehicleDescription: {
         fontSize: 14,
@@ -4629,7 +4651,7 @@ const styles = StyleSheet.create({
     enhancedPriceValue: {
         fontSize: 14,
         fontWeight: '700',
-        color: '#1E3A8A'
+        color: Colors.primary
     },
     enhancedUseCases: {
         flexDirection: 'row',
@@ -4655,7 +4677,7 @@ const styles = StyleSheet.create({
         padding: Spacing.xs
     },
     enhancedPrimaryBtn: {
-        backgroundColor: '#1E3A8A',
+        backgroundColor: Colors.primary,
         borderRadius: 16,
         paddingVertical: Spacing.lg,
         paddingHorizontal: Spacing.xl,
@@ -4663,7 +4685,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         gap: Spacing.sm,
-        shadowColor: '#1E3A8A',
+        shadowColor: Colors.primary,
         shadowOffset: { width: 0, height: 6 },
         shadowOpacity: 0.3,
         shadowRadius: 12,
@@ -4720,7 +4742,7 @@ const styles = StyleSheet.create({
         color: '#6B7280'
     },
     enhancedChangeVehicleBtn: {
-        backgroundColor: '#1E3A8A',
+        backgroundColor: Colors.primary,
         borderRadius: 8,
         paddingHorizontal: Spacing.md,
         paddingVertical: Spacing.sm,
@@ -4761,13 +4783,13 @@ const styles = StyleSheet.create({
     enhancedInputContainer: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#F9FAFB',
-        borderRadius: 12,
+        backgroundColor: '#FFFFFF',
+        borderRadius: Radius.sm,
         paddingHorizontal: Spacing.lg,
         paddingVertical: Spacing.sm,
-        marginBottom: Spacing.md,
+        marginBottom: Spacing.sm,
         borderWidth: 1,
-        borderColor: '#E5E7EB'
+        borderColor: '#E2E8F0'
     },
     enhancedInput: {
         flex: 1,
@@ -4927,13 +4949,13 @@ const styles = StyleSheet.create({
     serviceCardCompact: {
         width: '31%',
         aspectRatio: 1,
-        backgroundColor: '#F5F5F7',
-        borderRadius: Radius.md,
+        backgroundColor: '#FAFAFA',
+        borderRadius: Radius.lg,
         padding: Spacing.sm,
         alignItems: 'center',
         justifyContent: 'center',
-        borderWidth: 1,
-        borderColor: '#E5E7EB',
+        borderWidth: 0.5,
+        borderColor: '#E2E8F0',
         marginBottom: Spacing.sm,
     },
     serviceCardCompactActive: {
@@ -5002,8 +5024,8 @@ const styles = StyleSheet.create({
         alignItems: 'center'
     },
     compactVehicleCardActive: {
-        borderColor: '#1E3A8A',
-        backgroundColor: '#F8FAFC',
+        borderColor: Colors.primary,
+        backgroundColor: '#F0FDF4',
         shadowOpacity: 0.15,
         elevation: 6
     },
@@ -5022,7 +5044,7 @@ const styles = StyleSheet.create({
         marginBottom: Spacing.xs
     },
     compactVehicleNameActive: {
-        color: '#1E3A8A'
+        color: Colors.primary
     },
     compactVehicleSpecs: {
         flexDirection: 'row',
@@ -5045,7 +5067,7 @@ const styles = StyleSheet.create({
     compactPriceText: {
         fontSize: 12,
         fontWeight: '600',
-        color: '#1E3A8A'
+        color: Colors.primary
     },
     compactSelectedIndicator: {
         position: 'absolute',
@@ -5056,7 +5078,7 @@ const styles = StyleSheet.create({
         padding: 2
     },
     compactPrimaryBtn: {
-        backgroundColor: '#1E3A8A',
+        backgroundColor: Colors.primary,
         borderRadius: 12,
         paddingVertical: Spacing.md,
         paddingHorizontal: Spacing.lg,
@@ -5064,7 +5086,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         gap: Spacing.sm,
-        shadowColor: '#1E3A8A',
+        shadowColor: Colors.primary,
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.3,
         shadowRadius: 8,
@@ -5111,16 +5133,11 @@ const styles = StyleSheet.create({
     },
     // Content Selection Button Styles
     contentSelectionButton: {
-        backgroundColor: '#F8F9FA', // slightly lighter grey
-        borderRadius: 8, // Increased from 4 to 8
+        backgroundColor: '#FFFFFF',
+        borderRadius: Radius.sm,
         borderWidth: 1,
-        borderColor: '#D0E5FF', // lighter border shade
-        marginBottom: Spacing.md,
-        shadowColor: 'transparent',
-        shadowOffset: { width: 0, height: 0 },
-        shadowOpacity: 0,
-        shadowRadius: 0,
-        elevation: 0
+        borderColor: '#E2E8F0',
+        marginBottom: Spacing.sm,
     },
     contentSelectionButtonContent: {
         flexDirection: 'row',
@@ -5133,7 +5150,11 @@ const styles = StyleSheet.create({
         flex: 1,
         fontSize: 16,
         fontWeight: '600',
-        color: Colors.mutedText
+        color: '#0F172A',
+        fontFamily: 'Poppins'
+    },
+    contentSelectionButtonTextPlaceholder: {
+        color: '#94A3B8' // slate-400 placeholder
     },
     // Content Selection Modal Styles
     contentModal: {
@@ -5266,16 +5287,16 @@ const styles = StyleSheet.create({
         marginBottom: Spacing.xs
     },
     weightInput: {
-        flex: 1,
-        backgroundColor: '#F8F9FA', // slightly lighter grey
+        backgroundColor: '#FFFFFF',
         borderWidth: 1,
-        borderColor: '#D0E5FF', // lighter border shade
-        borderRadius: 8,
+        borderColor: '#E2E8F0',
+        borderRadius: Radius.sm,
         paddingHorizontal: Spacing.md,
-        paddingVertical: Spacing.sm,
         fontSize: 17,
         color: Colors.text,
-        minHeight: 48
+        height: 48,
+        flex: 1,
+        fontFamily: 'Poppins'
     },
     weightUnitSelector: {
         flexDirection: 'row',
@@ -5315,23 +5336,26 @@ const styles = StyleSheet.create({
     // Phone Input with +91 Prefix
     phoneInputContainer: {
         flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#F8F9FA', // slightly lighter grey
+        alignItems: 'stretch',
+        backgroundColor: '#FFFFFF',
         borderWidth: 1,
-        borderColor: '#D0E5FF', // lighter border shade
-        borderRadius: 8,
-        marginBottom: Spacing.xs,
+        borderColor: '#E2E8F0',
+        borderRadius: Radius.sm,
+        height: 54,
+        marginBottom: Spacing.sm,
         overflow: 'hidden'
     },
     phonePrefix: {
         paddingHorizontal: Spacing.md,
-        paddingVertical: Spacing.sm,
+        backgroundColor: '#F8FAFC',
+        borderRightWidth: 1.5,
+        borderRightColor: '#CBD5E1',
         fontSize: 17,
         fontWeight: '600',
-        color: Colors.primary,
-        backgroundColor: '#fff',
-        borderRightWidth: 1,
-        borderRightColor: '#D0E5FF' // lighter border shade
+        color: '#0F172A',
+        textAlignVertical: 'center',
+        includeFontPadding: false,
+        lineHeight: 54,
     },
     phoneInput: {
         flex: 1,
@@ -5394,6 +5418,8 @@ const styles = StyleSheet.create({
         marginHorizontal: Spacing.sm
     }
 });
+
+ServiceFlowDrawer.displayName = 'ServiceFlowDrawer';
 
 export default ServiceFlowDrawer;
 

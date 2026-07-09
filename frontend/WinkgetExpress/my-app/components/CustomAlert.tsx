@@ -1,14 +1,9 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Modal, TouchableOpacity, Animated, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, Modal, TouchableOpacity, Animated, Dimensions, Platform } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useAppTheme } from '@/context/ThemeContext';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-
-const newPrimaryColor = "#007AFF";
-const successColor = "#16A34A";
-const errorColor = "#EF4444";
-const warningColor = "#FBBF24";
 
 type AlertType = 'info' | 'warning' | 'error' | 'success';
 
@@ -34,19 +29,19 @@ export default function CustomAlert({
   onClose,
 }: CustomAlertProps) {
   const { isDark } = useAppTheme();
-  const scaleAnim = useRef(new Animated.Value(0)).current;
+  const scaleAnim = useRef(new Animated.Value(0.9)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (visible) {
-      scaleAnim.setValue(0);
+      scaleAnim.setValue(0.9);
       opacityAnim.setValue(0);
       Animated.parallel([
         Animated.spring(scaleAnim, {
           toValue: 1,
           useNativeDriver: true,
-          tension: 50,
-          friction: 7,
+          damping: 20,
+          stiffness: 300,
         }),
         Animated.timing(opacityAnim, {
           toValue: 1,
@@ -55,7 +50,7 @@ export default function CustomAlert({
         }),
       ]).start();
     } else {
-      scaleAnim.setValue(0);
+      scaleAnim.setValue(0.9);
       opacityAnim.setValue(0);
     }
   }, [visible]);
@@ -65,157 +60,91 @@ export default function CustomAlert({
       case 'success':
         return {
           icon: 'check-circle' as const,
-          iconColor: successColor,
-          bgColor: isDark ? '#1F2937' : '#F0FDF4',
-          borderColor: isDark ? '#16A34A' : successColor,
-          iconBg: isDark ? '#166534' : '#DCFCE7',
+          accentColor: '#10B981',
+          iconBg: isDark ? 'rgba(16, 185, 129, 0.15)' : 'rgba(16, 185, 129, 0.1)',
         };
       case 'error':
         return {
           icon: 'x-circle' as const,
-          iconColor: errorColor,
-          bgColor: isDark ? '#1F2937' : '#FEF2F2',
-          borderColor: isDark ? '#DC2626' : errorColor,
-          iconBg: isDark ? '#991B1B' : '#FEE2E2',
+          accentColor: '#EF4444',
+          iconBg: isDark ? 'rgba(239, 68, 68, 0.15)' : 'rgba(239, 68, 68, 0.1)',
         };
       case 'warning':
         return {
           icon: 'alert-triangle' as const,
-          iconColor: warningColor,
-          bgColor: isDark ? '#1F2937' : '#FFFBEB',
-          borderColor: isDark ? '#D97706' : warningColor,
-          iconBg: isDark ? '#92400E' : '#FEF3C7',
+          accentColor: '#F59E0B',
+          iconBg: isDark ? 'rgba(245, 158, 11, 0.15)' : 'rgba(245, 158, 11, 0.1)',
         };
       case 'info':
       default:
         return {
           icon: 'info' as const,
-          iconColor: newPrimaryColor,
-          bgColor: isDark ? '#1F2937' : '#EFF6FF',
-          borderColor: isDark ? '#3B82F6' : newPrimaryColor,
-          iconBg: isDark ? '#1E40AF' : '#DBEAFE',
+          accentColor: '#3B82F6',
+          iconBg: isDark ? 'rgba(59, 130, 246, 0.15)' : 'rgba(59, 130, 246, 0.1)',
         };
     }
   };
 
   const config = getTypeConfig();
-  
-  // Always ensure buttons have text
-  const defaultButtons = [
-    {
-      text: 'OK',
-      onPress: onClose,
-      style: 'default' as const,
-    },
-  ];
 
-  // Process buttons - ensure all have text
-  let processedButtons = buttons || defaultButtons;
-  
-  // Filter out buttons without text and ensure at least one button exists
-  processedButtons = processedButtons.filter(btn => btn && btn.text && btn.text.trim() !== '');
-  
-  // If no valid buttons, use default
-  if (processedButtons.length === 0) {
-    processedButtons = defaultButtons;
-  }
-  
-  // Ensure all buttons have proper text
-  processedButtons = processedButtons.map(btn => ({
-    ...btn,
-    text: btn.text || 'OK',
-  }));
-
-  // Final buttons to use
-  const finalButtons = processedButtons;
+  const defaultButtons = [{ text: 'OK', onPress: onClose, style: 'default' as const }];
+  let finalButtons = (buttons || defaultButtons).filter(btn => btn && btn.text && btn.text.trim() !== '');
+  if (finalButtons.length === 0) finalButtons = defaultButtons;
 
   if (!visible) return null;
 
   return (
-    <Modal
-      transparent
-      visible={visible}
-      animationType="none"
-      onRequestClose={onClose}
-    >
-      <Animated.View
-        style={[
-          styles.overlay,
-          {
-            opacity: opacityAnim,
-          },
-        ]}
-      >
-        <TouchableOpacity
-          style={styles.backdrop}
-          activeOpacity={1}
-          onPress={onClose}
-        />
-        <Animated.View
-          style={[
-            styles.alertContainer,
+    <Modal transparent visible={visible} animationType="none" onRequestClose={onClose}>
+      <Animated.View style={[styles.overlay, { opacity: opacityAnim }]}>
+        <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={onClose} />
+        <Animated.View style={[styles.alertContainer, { transform: [{ scale: scaleAnim }] }]}>
+          <View style={[
+            styles.alertContent,
             {
-              transform: [{ scale: scaleAnim }],
+              backgroundColor: isDark ? '#1C1C1E' : '#FFFFFF',
             },
-          ]}
-        >
-          <View
-            style={[
-              styles.alertContent,
-              { backgroundColor: config.bgColor, borderColor: config.borderColor },
-            ]}
-          >
+          ]}>
             <View style={[styles.iconContainer, { backgroundColor: config.iconBg }]}>
-              <Feather name={config.icon} size={36} color={config.iconColor} />
+              <Feather name={config.icon} size={28} color={config.accentColor} />
             </View>
 
             {title && (
-              <Text style={[styles.title, { color: isDark ? '#F9FAFB' : '#111827' }]}>{title}</Text>
+              <Text style={[styles.title, { color: isDark ? '#F5F5F7' : '#1C1C1E' }]}>{title}</Text>
             )}
 
-            {message && <Text style={[styles.message, { color: isDark ? '#D1D5DB' : '#6B7280' }]}>{message}</Text>}
-
-            {finalButtons && finalButtons.length > 0 && (
-              <View
-                style={
-                  finalButtons.length === 1
-                    ? styles.singleButtonContainer
-                    : styles.buttonContainer
-                }
-              >
-                {finalButtons.map((btn, index) => {
-                  const buttonText = btn?.text?.trim() || 'OK';
-                  return (
-                    <TouchableOpacity
-                      key={index}
-                      style={[
-                        styles.button,
-                        { backgroundColor: isDark ? '#2563EB' : newPrimaryColor },
-                        btn.style === 'cancel' && [styles.cancelButton, { backgroundColor: isDark ? '#1F2937' : '#F3F4F6', borderColor: isDark ? '#374151' : '#D1D5DB' }],
-                        btn.style === 'destructive' && styles.destructiveButton,
-                        finalButtons.length > 1 && index < finalButtons.length - 1 && styles.buttonMarginRight,
-                      ]}
-                      onPress={() => {
-                        if (btn.onPress) {
-                          btn.onPress();
-                        }
-                        onClose();
-                      }}
-                    >
-                      <Text
-                        style={[
-                          styles.buttonText,
-                          btn.style === 'cancel' && [styles.cancelButtonText, { color: isDark ? '#D1D5DB' : '#374151' }],
-                          btn.style === 'destructive' && styles.destructiveButtonText,
-                        ]}
-                      >
-                        {buttonText}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+            {message && (
+              <Text style={[styles.message, { color: isDark ? '#98989F' : '#6C6C70' }]}>{message}</Text>
             )}
+
+            <View style={finalButtons.length === 1 ? styles.singleButtonContainer : styles.buttonContainer}>
+              {finalButtons.map((btn, index) => {
+                const isCancel = btn.style === 'cancel';
+                const isDestructive = btn.style === 'destructive';
+
+                return (
+                  <TouchableOpacity
+                    key={index}
+                    style={[
+                      styles.button,
+                      isCancel && [styles.cancelButton, {
+                        backgroundColor: isDark ? '#2C2C2E' : '#F2F2F7',
+                      }],
+                      isDestructive && { backgroundColor: '#EF4444' },
+                      !isCancel && !isDestructive && { backgroundColor: config.accentColor },
+                    ]}
+                    onPress={() => { btn.onPress?.(); onClose(); }}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={[
+                      styles.buttonText,
+                      isCancel && { color: isDark ? '#F5F5F7' : '#1C1C1E' },
+                    ]}>
+                      {btn.text}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
           </View>
         </Animated.View>
       </Animated.View>
@@ -238,85 +167,70 @@ const styles = StyleSheet.create({
     bottom: 0,
   },
   alertContainer: {
-    width: SCREEN_WIDTH * 0.85,
-    maxWidth: 380,
-    zIndex: 1000,
+    width: SCREEN_WIDTH * 0.82,
+    maxWidth: 340,
   },
   alertContent: {
-    borderRadius: 16,
-    padding: 24,
+    borderRadius: 20,
+    paddingTop: 28,
+    paddingBottom: 28,
+    paddingHorizontal: 24,
     alignItems: 'center',
-    borderWidth: 1,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 5,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.15,
+        shadowRadius: 24,
+      },
+      android: {
+        elevation: 12,
+      },
+    }),
   },
   iconContainer: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 16,
   },
   title: {
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: '700',
-    marginBottom: 8,
+    marginBottom: 6,
     textAlign: 'center',
+    letterSpacing: -0.3,
   },
   message: {
-    fontSize: 15,
-    color: '#6B7280',
+    fontSize: 14,
     textAlign: 'center',
-    marginBottom: 20,
-    lineHeight: 22,
+    marginBottom: 24,
+    lineHeight: 20,
+    paddingHorizontal: 4,
   },
   buttonContainer: {
     width: '100%',
     flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 12,
+    gap: 10,
   },
   singleButtonContainer: {
     width: '100%',
-    justifyContent: 'center',
   },
   button: {
     flex: 1,
     paddingVertical: 14,
-    paddingHorizontal: 24,
-    borderRadius: 10,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: newPrimaryColor,
-    minWidth: 100,
-    minHeight: 44,
+    minHeight: 48,
   },
-  cancelButton: {
-    backgroundColor: '#F3F4F6',
-    borderWidth: 1,
-    borderColor: '#D1D5DB',
-  },
-  destructiveButton: {
-    backgroundColor: errorColor,
-  },
-  buttonMarginRight: {
-    marginRight: 8,
-  },
+  cancelButton: {},
   buttonText: {
     color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  cancelButtonText: {
-    color: '#374151',
-  },
-  destructiveButtonText: {
-    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '600',
+    letterSpacing: -0.2,
   },
 });
-

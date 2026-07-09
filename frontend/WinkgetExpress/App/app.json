@@ -7,6 +7,7 @@
     "icon": "./assets/images/winkget_express_banner.jpg",
     "scheme": "app",
     "userInterfaceStyle": "automatic",
+    "primaryColor": "#16A34A",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
@@ -18,12 +19,12 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#F5E6D3",
-        "foregroundImage": "./assets/images/winkget_express_banner.jpg",
+        "backgroundColor": "#F0FDF4",
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "edgeToEdgeEnabled": true,
+      "edgeToEdgeEnabled": false,
       "predictiveBackGestureEnabled": false,
       "permissions": [
         "android.permission.ACCESS_FINE_LOCATION",
@@ -31,7 +32,7 @@
         "android.permission.RECORD_AUDIO"
       ],
       "package": "com.akash_gupta05.App",
-      "windowSoftInputMode": "adjustResize"
+      "softwareKeyboardLayoutMode": "resize"
     },
     "web": {
       "output": "static",
@@ -44,7 +45,7 @@
         {
           "image": "./assets/images/winkget_express_banner.jpg",
           "resizeMode": "contain",
-          "backgroundColor": "#F5E6D3",
+          "backgroundColor": "#F0FDF4",
           "imageWidth": 300,
           "imageHeight": 300
         }
@@ -66,11 +67,11 @@
       "expo-font"
     ],
     "experiments": {
-      "typedRoutes": true,
-      "reactCompiler": true
+      "typedRoutes": true
     },
     "extra": {
       "router": {},
+      "EXPO_PUBLIC_ORS_API_KEY": "eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6IjQzOWRhNWIxY2NiMTRiNmU5MWNiYmJlOGJhMDcwOTNjIiwiaCI6Im11cm11cjY0In0=",
       "eas": {
         "projectId": "adbb2b9b-3411-459e-a55a-443b987ebf60"
       }

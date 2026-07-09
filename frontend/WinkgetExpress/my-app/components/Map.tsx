@@ -10,6 +10,7 @@ interface MapProps {
   vehicleType?: string;
   theme?: 'light' | 'dark';
   style?: any;
+  routeCoordinates?: { lat: number; lng: number }[] | null;
 }
 
 const mapHtml = `
@@ -268,8 +269,22 @@ const mapHtml = `
         if (dropMarker) { map.removeLayer(dropMarker); dropMarker = null; }
       }
 
-      // Curved route line (Rapido-style)
-      if (pLat && pLng && dLat && dLng && pLat !== 0 && pLng !== 0 && dLat !== 0 && dLng !== 0 && (pLat !== dLat || pLng !== dLng)) {
+      // Route line - use real route coordinates if available, else fallback to Bezier curve
+      if (window._routeCoords && window._routeCoords.length > 1) {
+        var routeColor = isDark ? '#60A5FA' : '#2563EB';
+        if (routeLine) {
+          routeLine.setLatLngs(window._routeCoords);
+          routeLine.setStyle({ color: routeColor });
+        } else {
+          routeLine = L.polyline(window._routeCoords, {
+            color: routeColor,
+            weight: 4,
+            opacity: 0.85,
+            lineCap: 'round',
+            lineJoin: 'round'
+          }).addTo(map);
+        }
+      } else if (pLat && pLng && dLat && dLng && pLat !== 0 && pLng !== 0 && dLat !== 0 && dLng !== 0 && (pLat !== dLat || pLng !== dLng)) {
         var curvedPoints = getCurvedPoints([pLat, pLng], [dLat, dLng], 30);
         var routeColor = isDark ? '#60A5FA' : '#000000';
         if (routeLine) {
@@ -295,16 +310,62 @@ const mapHtml = `
       }
     }
 
+    function updateRoute(coordsJson) {
+      try {
+        var coords = typeof coordsJson === 'string' ? JSON.parse(coordsJson) : coordsJson;
+        if (coords && coords.length > 1) {
+          window._routeCoords = coords.map(function(c) { return [c.lat, c.lng]; });
+        } else {
+          window._routeCoords = null;
+        }
+        // Re-draw the route line if map is ready
+        if (map && window._routeCoords) {
+          var isDark = currentTheme === 'dark';
+          var routeColor = isDark ? '#60A5FA' : '#2563EB';
+          if (routeLine) {
+            routeLine.setLatLngs(window._routeCoords);
+            routeLine.setStyle({ color: routeColor });
+          } else {
+            routeLine = L.polyline(window._routeCoords, {
+              color: routeColor,
+              weight: 4,
+              opacity: 0.85,
+              lineCap: 'round',
+              lineJoin: 'round'
+            }).addTo(map);
+          }
+        }
+      } catch(e) {
+        window._routeCoords = null;
+      }
+    }
+
     initMap();
   </script>
 </body>
 </html>
 `;
 
-export default function Map({ pickup, drop, currentLocation, vehicleType = 'bike', theme = 'light', style }: MapProps) {
+export default function Map({ pickup, drop, currentLocation, vehicleType = 'bike', theme = 'light', style, routeCoordinates }: MapProps) {
   const webViewRef = useRef<any>(null);
   const [isLoaded, setIsLoaded] = useState(false);
   const { isConnected } = useNetwork();
+
+  const triggerRouteUpdate = () => {
+    if (!isLoaded) return;
+    const routeJson = routeCoordinates && routeCoordinates.length > 1
+      ? JSON.stringify(routeCoordinates)
+      : 'null';
+
+    if (Platform.OS === 'web') {
+      if (webViewRef.current?.contentWindow?.updateRoute) {
+        webViewRef.current.contentWindow.updateRoute(routeJson);
+      }
+    } else if (webViewRef.current) {
+      const js = `if (window.updateRoute) { window.updateRoute(${routeJson}); } true;`;
+      webViewRef.current.injectJavaScript(js);
+    }
+  };
 
   const triggerUpdate = () => {
     const lat = currentLocation?.lat || 0;
@@ -321,11 +382,10 @@ export default function Map({ pickup, drop, currentLocation, vehicleType = 'bike
           if (webViewRef.current.contentWindow.updateMap) {
             webViewRef.current.contentWindow.updateMap(lat, lng, pLat, pLng, dLat, dLng, vehicleType, isDark);
           } else {
-            // Queue update if not fully initialized yet
             setTimeout(triggerUpdate, 200);
           }
         } catch (e) {
-          // console.warn("Failed to update web map directly:", e);
+          // ignore
         }
       }
     } else {
@@ -341,6 +401,10 @@ export default function Map({ pickup, drop, currentLocation, vehicleType = 'bike
       triggerUpdate();
     }
   }, [currentLocation?.lat, currentLocation?.lng, pickup?.lat, pickup?.lng, drop?.lat, drop?.lng, vehicleType, theme, isLoaded]);
+
+  useEffect(() => {
+    triggerRouteUpdate();
+  }, [routeCoordinates, isLoaded]);
 
   if (!isConnected) {
     return (

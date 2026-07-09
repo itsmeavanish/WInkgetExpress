@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
-import { Colors } from '../../constants/colors';
+import { Colors, Typography } from '../../constants/colors';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function TabsLayout() {
@@ -11,14 +11,20 @@ export default function TabsLayout() {
 				headerShown: false,
 				tabBarActiveTintColor: Colors.primary,
 				tabBarInactiveTintColor: Colors.mutedText,
-				tabBarStyle: { 
-					backgroundColor: Colors.background, 
-					borderTopColor: Colors.border, 
-					height: 60 + insets.bottom, // Add safe area bottom to height
-					paddingBottom: Math.max(insets.bottom, 8), // Use safe area bottom or minimum 8
-					paddingTop: 8
+				tabBarStyle: {
+					backgroundColor: Colors.card,
+					borderTopColor: Colors.border,
+					borderTopWidth: 1,
+					height: 56 + insets.bottom,
+					paddingBottom: Math.max(insets.bottom, 6),
+					paddingTop: 6,
+					elevation: 8,
+					shadowColor: Colors.shadowDark,
+					shadowOffset: { width: 0, height: -2 },
+					shadowOpacity: 1,
+					shadowRadius: 8,
 				},
-				tabBarLabelStyle: { fontSize: 12, fontWeight: '700' },
+				tabBarLabelStyle: { ...Typography.tabLabel },
 			}}
 			initialRouteName="explore"
 		>
@@ -43,5 +49,3 @@ export default function TabsLayout() {
 		</Tabs>
 	);
 }
-
-

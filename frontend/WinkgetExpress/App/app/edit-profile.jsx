@@ -9,6 +9,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { uploadProfileImage, updateProfile } from '../services/authService';
 import LoadingOverlay from '../components/LoadingOverlay';
 import { useAlert } from '../context/AlertContext';
+import { showToast } from '../utils/notification';
 
 export default function EditProfileScreen() {
 	const { user, refreshProfile, updateUser } = useAuth();
@@ -19,7 +20,7 @@ export default function EditProfileScreen() {
 	const [saving, setSaving] = useState(false);
 	const [localProfileImage, setLocalProfileImage] = useState(null);
 	const [imageCacheKey, setImageCacheKey] = useState(Date.now());
-	
+
 	const [editValues, setEditValues] = useState({
 		name: '',
 		address: ''
@@ -35,7 +36,7 @@ export default function EditProfileScreen() {
 					addressString = user.address;
 				} else if (typeof user.address === 'object' && user.address !== null) {
 					// If address is an object, try to extract street or join all parts
-					addressString = user.address.street || user.address.address || 
+					addressString = user.address.street || user.address.address ||
 						Object.values(user.address).filter(v => v && typeof v === 'string').join(', ') || '';
 				}
 			}
@@ -67,7 +68,7 @@ export default function EditProfileScreen() {
 	const handleImagePicker = async (source) => {
 		try {
 			let result;
-			
+
 			if (source === 'camera') {
 				const { status } = await ImagePicker.requestCameraPermissionsAsync();
 				if (status !== 'granted') {
@@ -122,9 +123,9 @@ export default function EditProfileScreen() {
 	const uploadImage = async (imageUri) => {
 		try {
 			setUploading(true);
-			
+
 			let base64Data;
-			
+
 			// Handle file:// or http:// URIs
 			if (imageUri.startsWith('data:')) {
 				base64Data = imageUri;
@@ -135,7 +136,7 @@ export default function EditProfileScreen() {
 					throw new Error('Failed to load image');
 				}
 				const blob = await response.blob();
-				
+
 				base64Data = await new Promise((resolve, reject) => {
 					const reader = new FileReader();
 					reader.onloadend = () => {
@@ -149,30 +150,30 @@ export default function EditProfileScreen() {
 					reader.readAsDataURL(blob);
 				});
 			}
-			
+
 			if (!base64Data || !base64Data.startsWith('data:image/')) {
 				throw new Error('Invalid image format');
 			}
-			
+
 			const sizeInMB = base64Data.length / (1024 * 1024);
 			if (sizeInMB > 5) {
 				throw new Error('Image is too large. Please select a smaller image.');
 			}
-			
+
 			// // console.log('Uploading image, size:', (base64Data.length / 1024).toFixed(2), 'KB');
-			
+
 			const res = await uploadProfileImage(base64Data);
-			
+
 			if (res && res.success) {
 				// Extract profile image URL from response
 				const newImageUrl = res.profileImage || res.user?.profileImage;
 				// // console.log('Upload response:', { profileImage: res.profileImage, userImage: res.user?.profileImage, fullRes: res });
-				
+
 				// Immediately update AuthContext with the returned user data if available
 				if (res.user) {
 					updateUser(res.user);
 				}
-				
+
 				if (!newImageUrl) {
 					// console.warn('No profile image URL in response:', res);
 					// Still refresh profile - the database should have the updated image
@@ -185,20 +186,18 @@ export default function EditProfileScreen() {
 					setImageCacheKey(Date.now());
 					// // console.log('Updated local profile image immediately:', cacheBustUrl);
 				}
-				
+
 				// Refresh profile to update user context with new profileImage from database
 				// This ensures the user state in context is updated with the latest profileImage
 				// // console.log('Refreshing profile after image upload...');
 				await refreshProfile();
-				
+
 				// Wait for React state to update in context
 				await new Promise(resolve => setTimeout(resolve, 300));
-				
-				showAlert(
+
+				showToast.success(
 					'Success!',
-					'Profile image updated successfully!',
-					[{ text: 'OK', onPress: () => hideAlert(), style: 'primary' }],
-					'success'
+					'Profile image updated successfully!'
 				);
 			} else {
 				// Revert to original image on failure
@@ -238,29 +237,20 @@ export default function EditProfileScreen() {
 				if (res.user) {
 					updateUser(res.user);
 				}
-				
+
 				// Also refresh from server to ensure we have the latest data
 				await refreshProfile();
-				
+
 				// Small delay to ensure state updates propagate
 				await new Promise(resolve => setTimeout(resolve, 300));
-				
-				showAlert(
+
+				showToast.success(
 					'Profile Updated!',
-					'Your profile has been updated successfully.',
-					[{ 
-						text: 'OK', 
-						onPress: () => {
-							hideAlert();
-							// Small delay to ensure alert closes smoothly before navigation
-							setTimeout(() => {
-								router.back();
-							}, 100);
-						}, 
-						style: 'primary' 
-					}],
-					'success'
+					'Your profile has been updated successfully.'
 				);
+				setTimeout(() => {
+					router.back();
+				}, 1500);
 			} else {
 				throw new Error(res?.error || 'Update failed');
 			}
@@ -274,203 +264,203 @@ export default function EditProfileScreen() {
 
 	return (
 		<SafeAreaView style={styles.container} edges={['top']}>
-			<KeyboardAvoidingView 
+			<KeyboardAvoidingView
 				style={styles.keyboardContainer}
-				behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+				behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
 				keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
 			>
 				<LoadingOverlay visible={uploading || saving} />
-				
+
 				{/* Header */}
 				<View style={styles.header}>
-				<TouchableOpacity 
-					style={styles.backButton}
-					onPress={() => router.back()}
-				>
-					<Ionicons name="arrow-back" size={24} color={Colors.text} />
-				</TouchableOpacity>
-				<Text style={styles.headerTitle}>Edit Profile</Text>
-				<View style={styles.placeholder} />
-			</View>
+					<TouchableOpacity
+						style={styles.backButton}
+						onPress={() => router.back()}
+					>
+						<Ionicons name="arrow-back" size={24} color={Colors.text} />
+					</TouchableOpacity>
+					<Text style={styles.headerTitle}>Edit Profile</Text>
+					<View style={styles.placeholder} />
+				</View>
 
-			<ScrollView 
-				style={styles.content}
-				showsVerticalScrollIndicator={false}
-				contentContainerStyle={styles.contentContainer}
-			>
-				{/* Profile Photo Section */}
-				<View style={styles.profilePhotoSection}>
-					<View style={styles.profilePhotoContainer}>
-						{(localProfileImage || user?.profileImage) ? (
-							<Image 
-								source={{ 
-									uri: localProfileImage || user.profileImage
-								}} 
-								style={styles.profilePhoto}
-								resizeMode="cover"
-								onError={(error) => {
-									// console.error('Image load error:', error);
-									// Fallback to user profile image if local image fails
-									if (localProfileImage && localProfileImage !== user?.profileImage) {
-										setLocalProfileImage(user?.profileImage || null);
-										setImageCacheKey(Date.now());
-									}
-								}}
-							/>
-						) : (
-							<View style={styles.profilePhotoPlaceholder}>
-								<Ionicons name="person" size={50} color={Colors.primary} />
-							</View>
-						)}
-						{uploading && (
-							<View style={styles.uploadingOverlay}>
-								<View style={styles.uploadingIndicator}>
-									<Ionicons name="cloud-upload" size={24} color="#fff" />
+				<ScrollView
+					style={styles.content}
+					showsVerticalScrollIndicator={false}
+					contentContainerStyle={styles.contentContainer}
+				>
+					{/* Profile Photo Section */}
+					<View style={styles.profilePhotoSection}>
+						<View style={styles.profilePhotoContainer}>
+							{(localProfileImage || user?.profileImage) ? (
+								<Image
+									source={{
+										uri: localProfileImage || user.profileImage
+									}}
+									style={styles.profilePhoto}
+									resizeMode="cover"
+									onError={(error) => {
+										// console.error('Image load error:', error);
+										// Fallback to user profile image if local image fails
+										if (localProfileImage && localProfileImage !== user?.profileImage) {
+											setLocalProfileImage(user?.profileImage || null);
+											setImageCacheKey(Date.now());
+										}
+									}}
+								/>
+							) : (
+								<View style={styles.profilePhotoPlaceholder}>
+									<Ionicons name="person" size={50} color={Colors.primary} />
 								</View>
-							</View>
-						)}
-						<TouchableOpacity 
-							style={[styles.editPhotoButton, (uploading || saving) && styles.editPhotoButtonDisabled]}
-							onPress={() => !uploading && !saving && setImageModalVisible(true)}
-							activeOpacity={0.7}
-							disabled={uploading || saving}
-						>
-							<Ionicons name="camera" size={18} color="#fff" />
-						</TouchableOpacity>
-					</View>
-					<Text style={styles.photoHint}>
-						{uploading ? 'Uploading...' : saving ? 'Saving...' : 'Tap camera icon to change photo'}
-					</Text>
-				</View>
-
-				{/* Name Field */}
-				<View style={styles.fieldContainer}>
-					<Text style={styles.fieldLabel}>Name *</Text>
-					<TextInput
-						style={styles.fieldInput}
-						value={editValues.name}
-						onChangeText={(text) => setEditValues({ ...editValues, name: text })}
-						placeholder="Enter name"
-						placeholderTextColor={Colors.mutedText}
-					/>
-				</View>
-
-				{/* Address Field */}
-				<View style={styles.fieldContainer}>
-					<Text style={styles.fieldLabel}>Address</Text>
-					<TextInput
-						style={[styles.fieldInput, styles.fieldInputMultiline]}
-						value={editValues.address || ''}
-						onChangeText={(text) => setEditValues({ 
-							...editValues, 
-							address: text
-						})}
-						placeholder="Enter address"
-						placeholderTextColor={Colors.mutedText}
-						multiline
-						numberOfLines={3}
-					/>
-				</View>
-
-				{/* Email Field - Non-editable */}
-				<View style={styles.fieldContainer}>
-					<Text style={styles.fieldLabel}>Email</Text>
-					<Text style={styles.fieldNonEditable}>{user?.email || '-'}</Text>
-				</View>
-
-				{/* Phone Field - Non-editable */}
-				{user?.phone && (
-					<View style={styles.fieldContainer}>
-						<Text style={styles.fieldLabel}>Phone</Text>
-						<Text style={styles.fieldNonEditable}>{user.phone}</Text>
-					</View>
-				)}
-
-				{/* Save Button */}
-				<TouchableOpacity
-					style={[styles.saveButton, (!editValues.name.trim() || saving) && styles.saveButtonDisabled]}
-					onPress={handleSave}
-					disabled={!editValues.name.trim() || saving}
-					activeOpacity={0.7}
-				>
-					<Text style={styles.saveButtonText}>
-						{saving ? 'Saving...' : 'Save Changes'}
-					</Text>
-				</TouchableOpacity>
-			</ScrollView>
-
-			{/* Image Picker Modal */}
-			<Modal
-				visible={imageModalVisible}
-				transparent={true}
-				animationType="slide"
-				onRequestClose={() => setImageModalVisible(false)}
-			>
-				<View style={styles.modalOverlay}>
-					<TouchableOpacity 
-						style={styles.modalOverlayTouchable}
-						activeOpacity={1}
-						onPress={() => setImageModalVisible(false)}
-					/>
-					<View style={styles.modalContent}>
-						{/* Modal Handle */}
-						<View style={styles.modalHandle} />
-						
-						<View style={styles.modalHeader}>
-							<Text style={styles.modalTitle}>Change Profile Photo</Text>
-							<TouchableOpacity 
-								onPress={() => setImageModalVisible(false)}
-								style={styles.modalCloseButton}
-								activeOpacity={0.7}
-							>
-								<Ionicons name="close" size={24} color={Colors.text} />
-							</TouchableOpacity>
-						</View>
-						
-						<Text style={styles.modalSubtitle}>Select a source to update your profile picture</Text>
-						
-						<View style={styles.modalOptions}>
+							)}
+							{uploading && (
+								<View style={styles.uploadingOverlay}>
+									<View style={styles.uploadingIndicator}>
+										<Ionicons name="cloud-upload" size={24} color="#fff" />
+									</View>
+								</View>
+							)}
 							<TouchableOpacity
-								style={styles.modalOption}
-								onPress={() => {
-									setImageModalVisible(false);
-									handleImagePicker('camera');
-								}}
+								style={[styles.editPhotoButton, (uploading || saving) && styles.editPhotoButtonDisabled]}
+								onPress={() => !uploading && !saving && setImageModalVisible(true)}
 								activeOpacity={0.7}
+								disabled={uploading || saving}
 							>
-							<View style={[styles.modalOptionIcon, styles.modalOptionIconCamera]}>
-								<Ionicons name="camera" size={32} color={Colors.primary} />
-							</View>
-							<Text style={styles.modalOptionText}>Take Photo</Text>
-							<Text style={styles.modalOptionSubtext}>Capture a new photo</Text>
-						</TouchableOpacity>
-						
-						<TouchableOpacity
-							style={styles.modalOption}
-							onPress={() => {
-								setImageModalVisible(false);
-								handleImagePicker('gallery');
-							}}
-							activeOpacity={0.7}
-						>
-							<View style={[styles.modalOptionIcon, styles.modalOptionIconGallery]}>
-								<Ionicons name="images" size={32} color={Colors.accent} />
-							</View>
-								<Text style={styles.modalOptionText}>Choose from Gallery</Text>
-								<Text style={styles.modalOptionSubtext}>Select an existing photo</Text>
+								<Ionicons name="camera" size={18} color="#fff" />
 							</TouchableOpacity>
 						</View>
-						
-						<TouchableOpacity
-							style={styles.modalCancelButton}
-							onPress={() => setImageModalVisible(false)}
-							activeOpacity={0.7}
-						>
-							<Text style={styles.modalCancelText}>Cancel</Text>
-						</TouchableOpacity>
+						<Text style={styles.photoHint}>
+							{uploading ? 'Uploading...' : saving ? 'Saving...' : 'Tap camera icon to change photo'}
+						</Text>
 					</View>
-				</View>
-			</Modal>
+
+					{/* Name Field */}
+					<View style={styles.fieldContainer}>
+						<Text style={styles.fieldLabel}>Name *</Text>
+						<TextInput
+							style={styles.fieldInput}
+							value={editValues.name}
+							onChangeText={(text) => setEditValues({ ...editValues, name: text })}
+							placeholder="Enter name"
+							placeholderTextColor={Colors.mutedText}
+						/>
+					</View>
+
+					{/* Address Field */}
+					<View style={styles.fieldContainer}>
+						<Text style={styles.fieldLabel}>Address</Text>
+						<TextInput
+							style={[styles.fieldInput, styles.fieldInputMultiline]}
+							value={editValues.address || ''}
+							onChangeText={(text) => setEditValues({
+								...editValues,
+								address: text
+							})}
+							placeholder="Enter address"
+							placeholderTextColor={Colors.mutedText}
+							multiline
+							numberOfLines={3}
+						/>
+					</View>
+
+					{/* Email Field - Non-editable */}
+					<View style={styles.fieldContainer}>
+						<Text style={styles.fieldLabel}>Email</Text>
+						<Text style={styles.fieldNonEditable}>{user?.email || '-'}</Text>
+					</View>
+
+					{/* Phone Field - Non-editable */}
+					{user?.phone && (
+						<View style={styles.fieldContainer}>
+							<Text style={styles.fieldLabel}>Phone</Text>
+							<Text style={styles.fieldNonEditable}>{user.phone}</Text>
+						</View>
+					)}
+
+					{/* Save Button */}
+					<TouchableOpacity
+						style={[styles.saveButton, (!editValues.name.trim() || saving) && styles.saveButtonDisabled]}
+						onPress={handleSave}
+						disabled={!editValues.name.trim() || saving}
+						activeOpacity={0.7}
+					>
+						<Text style={styles.saveButtonText}>
+							{saving ? 'Saving...' : 'Save Changes'}
+						</Text>
+					</TouchableOpacity>
+				</ScrollView>
+
+				{/* Image Picker Modal */}
+				<Modal
+					visible={imageModalVisible}
+					transparent={true}
+					animationType="slide"
+					onRequestClose={() => setImageModalVisible(false)}
+				>
+					<View style={styles.modalOverlay}>
+						<TouchableOpacity
+							style={styles.modalOverlayTouchable}
+							activeOpacity={1}
+							onPress={() => setImageModalVisible(false)}
+						/>
+						<View style={styles.modalContent}>
+							{/* Modal Handle */}
+							<View style={styles.modalHandle} />
+
+							<View style={styles.modalHeader}>
+								<Text style={styles.modalTitle}>Change Profile Photo</Text>
+								<TouchableOpacity
+									onPress={() => setImageModalVisible(false)}
+									style={styles.modalCloseButton}
+									activeOpacity={0.7}
+								>
+									<Ionicons name="close" size={24} color={Colors.text} />
+								</TouchableOpacity>
+							</View>
+
+							<Text style={styles.modalSubtitle}>Select a source to update your profile picture</Text>
+
+							<View style={styles.modalOptions}>
+								<TouchableOpacity
+									style={styles.modalOption}
+									onPress={() => {
+										setImageModalVisible(false);
+										handleImagePicker('camera');
+									}}
+									activeOpacity={0.7}
+								>
+									<View style={[styles.modalOptionIcon, styles.modalOptionIconCamera]}>
+										<Ionicons name="camera" size={32} color={Colors.primary} />
+									</View>
+									<Text style={styles.modalOptionText}>Take Photo</Text>
+									<Text style={styles.modalOptionSubtext}>Capture a new photo</Text>
+								</TouchableOpacity>
+
+								<TouchableOpacity
+									style={styles.modalOption}
+									onPress={() => {
+										setImageModalVisible(false);
+										handleImagePicker('gallery');
+									}}
+									activeOpacity={0.7}
+								>
+									<View style={[styles.modalOptionIcon, styles.modalOptionIconGallery]}>
+										<Ionicons name="images" size={32} color={Colors.accent} />
+									</View>
+									<Text style={styles.modalOptionText}>Choose from Gallery</Text>
+									<Text style={styles.modalOptionSubtext}>Select an existing photo</Text>
+								</TouchableOpacity>
+							</View>
+
+							<TouchableOpacity
+								style={styles.modalCancelButton}
+								onPress={() => setImageModalVisible(false)}
+								activeOpacity={0.7}
+							>
+								<Text style={styles.modalCancelText}>Cancel</Text>
+							</TouchableOpacity>
+						</View>
+					</View>
+				</Modal>
 			</KeyboardAvoidingView>
 		</SafeAreaView>
 	);
@@ -534,14 +524,14 @@ const styles = StyleSheet.create({
 		borderRadius: 60,
 		borderWidth: 4,
 		borderColor: Colors.primary,
-		backgroundColor: '#F0FDF4',
+		backgroundColor: Colors.primaryLight,
 		overflow: 'hidden'
 	},
 	profilePhotoPlaceholder: {
 		width: 120,
 		height: 120,
 		borderRadius: 60,
-		backgroundColor: '#F0FDF4',
+		backgroundColor: Colors.primaryLight,
 		borderWidth: 4,
 		borderColor: Colors.primary,
 		alignItems: 'center',
@@ -747,12 +737,12 @@ const styles = StyleSheet.create({
 		marginBottom: Spacing.md
 	},
 	modalOptionIconCamera: {
-		backgroundColor: '#F0FDF4',
+		backgroundColor: Colors.primaryLight,
 		borderWidth: 2,
 		borderColor: Colors.primary
 	},
 	modalOptionIconGallery: {
-		backgroundColor: '#F0FDF4',
+		backgroundColor: Colors.primaryLight,
 		borderWidth: 2,
 		borderColor: Colors.accent
 	},

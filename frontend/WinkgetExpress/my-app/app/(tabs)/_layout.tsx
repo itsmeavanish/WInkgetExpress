@@ -48,12 +48,8 @@ export default function TabLayout() {
         friction: 7,
       }).start();
     } else {
-      // Hide quickly so it doesn't block Accept/Reject buttons
-      Animated.timing(translateY, {
-        toValue: 120,
-        duration: 200,
-        useNativeDriver: true,
-      }).start();
+      // Hide instantly so it doesn't block Accept/Reject buttons
+      translateY.setValue(200);
     }
   }, [isVisible]);
 

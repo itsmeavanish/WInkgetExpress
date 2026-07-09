@@ -47,6 +47,7 @@ import { playRingtone, stopRingtone } from "../../lib/sound";
 import CustomAlert from "@/components/CustomAlert";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import Map from "../../components/Map";
+import { fetchRoute as fetchRoutingRoute } from "../../lib/routing";
 
 import Svg, { Circle as SvgCircle, Path, Line as SvgLine } from "react-native-svg";
 
@@ -146,6 +147,10 @@ export default function CaptainHome() {
   const [endRideReason, setEndRideReason] = useState("");
   const [customEndReason, setCustomEndReason] = useState("");
 
+  // Route and user contact states
+  const [routeCoordinates, setRouteCoordinates] = useState<{ lat: number; lng: number }[] | null>(null);
+  const [routeInfo, setRouteInfo] = useState<{ distanceKm: number; durationMin: number } | null>(null);
+
   // Custom states for trip acceptance and queuing
   const [activeOffer, setActiveOffer] = useState<any | null>(null);
   const mostRecentTrip = activeOffer;
@@ -169,6 +174,31 @@ export default function CaptainHome() {
       return distA - distB;
     });
   }, [availableTrips, sortByNearest, currentLocation]);
+
+  // Re-fetch route when trip status changes (pickup -> in_transit means navigate to destination)
+  useEffect(() => {
+    if (!currentTrip || !currentLocation) return;
+    const status = currentTrip.status;
+    if (status === 'in_transit' || status === 'in_progress') {
+      // Now heading to destination - fetch route to drop
+      if (currentTrip.delivery) {
+        fetchRoutingRoute(currentLocation, currentTrip.delivery).then(route => {
+          if (route) {
+            setRouteCoordinates(route.coordinates);
+            setRouteInfo({ distanceKm: route.distanceKm, durationMin: route.durationMin });
+          }
+        }).catch(() => {});
+      }
+    }
+  }, [currentTrip?.status]);
+
+  // Clear route state when trip is completed/cleared
+  useEffect(() => {
+    if (!currentTrip) {
+      setRouteCoordinates(null);
+      setRouteInfo(null);
+    }
+  }, [currentTrip]);
 
   // Hide the navigation tab bar when a trip request or active trip is shown to prevent overlapping
   useEffect(() => {
@@ -622,17 +652,36 @@ export default function CaptainHome() {
         } catch (hErr) { }
 
         const isSimulated = String(tripId).startsWith("sim_");
+        let userData: any = null;
+        let svcConfig: any = null;
         if (!isSimulated) {
           const tripType = targetTrip.type || "transport";
-          await captainTripApi.acceptTrip(tripId, tripType);
+          const response = await captainTripApi.acceptTrip(tripId, tripType);
+          userData = response?.data?.user || null;
+          svcConfig = response?.data?.serviceConfig || null;
           await fetchCaptainStats();
         } else {
-          // Local simulation update
-          setEarnings(prev => prev + 112); // add ₹112 (70% of 160)
+          setEarnings(prev => prev + 112);
           setTodayTrips(prev => prev + 1);
         }
 
-        setCurrentTrip({ ...targetTrip, status: "accepted" });
+        setCurrentTrip({
+          ...targetTrip,
+          status: "accepted",
+          userName: userData?.name || null,
+          userPhone: userData?.phone || null,
+          requiresDropOtp: svcConfig?.requiresDropOtp ?? (targetTrip.type !== 'transport'),
+        });
+
+        // Fetch real route from current location to pickup
+        if (currentLocation && targetTrip.pickup) {
+          fetchRoutingRoute(currentLocation, targetTrip.pickup).then(route => {
+            if (route) {
+              setRouteCoordinates(route.coordinates);
+              setRouteInfo({ distanceKm: route.distanceKm, durationMin: route.durationMin });
+            }
+          }).catch(() => {});
+        }
 
         // Clear all pending offers — captain is now busy with this trip
         setActiveOffer(null);
@@ -778,7 +827,23 @@ export default function CaptainHome() {
         const isSimulated = String(tripId).startsWith("sim_");
         if (!isSimulated) {
           const tripType = currentTrip.type || "transport";
-          await captainTripApi.reachedDestination(tripId, tripType);
+          if (currentTrip.status === "reached_destination" && otp.length === 4) {
+            await captainTripApi.verifyDropOtp(tripId, tripType, { otp });
+          } else {
+            const resp = await captainTripApi.reachedDestination(tripId, tripType);
+            if (resp.data?.requiresDropOtp) {
+              setCurrentTrip((prev: any) => prev ? { ...prev, status: "reached_destination" } : prev);
+              setOtp("");
+              try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning); } catch {}
+              setAlertState({
+                visible: true,
+                title: "Arrived at Destination",
+                message: "Ask the receiver for the 4-digit delivery code to complete the trip.",
+                type: 'info',
+              });
+              return;
+            }
+          }
           await fetchCaptainStats();
         }
 
@@ -860,7 +925,7 @@ export default function CaptainHome() {
         });
       }
     },
-    [currentTrip, fetchCaptainStats, todayTrips, earnings]
+    [currentTrip, otp, fetchCaptainStats, todayTrips, earnings]
   );
 
   const handleCloseTripModal = useCallback(() => {
@@ -1915,14 +1980,16 @@ export default function CaptainHome() {
             currentLocation={currentLocation}
             vehicleType={vehicleType}
             theme={theme}
+            routeCoordinates={routeCoordinates}
             style={StyleSheet.absoluteFillObject}
           />
         </View>
       )}
       {currentTrip && currentTrip.status !== "pending" && (
-        <KeyboardAvoidingView 
-          style={styles.activeTripDrawer} 
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
+        <KeyboardAvoidingView
+          style={styles.activeTripDrawer}
+          behavior="padding"
+          keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
         >
           <View style={styles.drawerHandle} />
           <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
@@ -1964,6 +2031,22 @@ export default function CaptainHome() {
             </View>
           </View>
 
+          {/* User Contact Strip - compact, shown after acceptance */}
+          {currentTrip.userName && (
+            <View style={styles.userContactStrip}>
+              <Feather name="user" size={16} color="#1A73E8" />
+              <Text style={styles.userContactName} numberOfLines={1}>{currentTrip.userName}</Text>
+              {currentTrip.userPhone && (
+                <TouchableOpacity
+                  style={styles.userCallBtn}
+                  onPress={() => Linking.openURL(`tel:${currentTrip.userPhone}`)}
+                >
+                  <Feather name="phone" size={14} color="#fff" />
+                </TouchableOpacity>
+              )}
+            </View>
+          )}
+
           <View style={styles.drawerDivider} />
 
           <View style={styles.activeTripMeta}>
@@ -1974,7 +2057,7 @@ export default function CaptainHome() {
             <View>
               <Text style={styles.detailsLabel}>TRIP DISTANCE</Text>
               <Text style={styles.activeTripPrice}>
-                {(() => {
+                {routeInfo ? `${routeInfo.distanceKm.toFixed(1)} km` : (() => {
                   if (currentTrip?.pickup?.lat && currentTrip?.pickup?.lng && currentTrip?.delivery?.lat && currentTrip?.delivery?.lng) {
                     return calculateDistanceKm(currentTrip.pickup.lat, currentTrip.pickup.lng, currentTrip.delivery.lat, currentTrip.delivery.lng).toFixed(1) + " km";
                   }
@@ -1982,6 +2065,12 @@ export default function CaptainHome() {
                 })()}
               </Text>
             </View>
+            {routeInfo && (
+              <View>
+                <Text style={styles.detailsLabel}>ETA</Text>
+                <Text style={styles.activeTripPrice}>{Math.round(routeInfo.durationMin)} min</Text>
+              </View>
+            )}
           </View>
 
           <View style={styles.activeTripActions}>
@@ -2030,18 +2119,25 @@ export default function CaptainHome() {
 
             {currentTrip.status === "in_transit" && (
               <View style={{ gap: 8 }}>
-                <TouchableOpacity
-                  style={styles.actionBtnPrimary}
-                  onPress={() => handleCompleteTrip(currentTrip.id)}
-                >
-                  <Text style={styles.actionBtnText}>COMPLETE TRIP</Text>
-                </TouchableOpacity>
+                {/* For bike/cab (no drop OTP): show COMPLETE TRIP directly */}
+                {/* For parcel/packers (needs drop OTP): show ARRIVED AT DESTINATION */}
+                {!currentTrip.requiresDropOtp ? (
+                  <TouchableOpacity
+                    style={styles.actionBtnPrimary}
+                    onPress={() => handleCompleteTrip(currentTrip.id)}
+                  >
+                    <Text style={styles.actionBtnText}>COMPLETE TRIP</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <TouchableOpacity
+                    style={styles.actionBtnPrimary}
+                    onPress={() => handleCompleteTrip(currentTrip.id)}
+                  >
+                    <Text style={styles.actionBtnText}>ARRIVED AT DESTINATION</Text>
+                  </TouchableOpacity>
+                )}
 
-                {(currentTrip.type === "transport" ||
-                  currentTrip.serviceType === "bike_ride" ||
-                  currentTrip.serviceType === "cab_booking" ||
-                  vehicleType === "bike" ||
-                  vehicleType === "cab") && (
+                {!currentTrip.requiresDropOtp && (
                     <TouchableOpacity
                       style={styles.endRideEarlyBtn}
                       onPress={() => {
@@ -2977,6 +3073,30 @@ const getStyles = (theme: "light" | "dark") => {
       backgroundColor: innerBorder,
       width: '100%',
       marginVertical: 14,
+    },
+    userContactStrip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: isDark ? '#1E3A5F' : '#EEF4FF',
+      borderRadius: 8,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      marginVertical: 8,
+      gap: 10,
+    },
+    userContactName: {
+      flex: 1,
+      fontSize: 14,
+      fontWeight: '600',
+      color: '#1F2937',
+    },
+    userCallBtn: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: '#22C55E',
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     timerBadge: {
       flexDirection: 'row',

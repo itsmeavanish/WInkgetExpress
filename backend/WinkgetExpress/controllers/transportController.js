@@ -2,6 +2,7 @@ const Transport = require('../models/Transport');
 const { getIO } = require('../utils/socket');
 const { clearCaptainCache } = require('../utils/redis');
 const { calculateDistance } = require('../utils/geo');
+const { getServiceTypeFromTransport, getConfigForService } = require('../utils/serviceConfig');
 
 // Wrapper to match existing call sites: haversineKm({lat, lng}, {lat, lng})
 // Uses 1.4 road multiplier for approximate road distance
@@ -29,6 +30,19 @@ async function create(req, res) {
 			return res.status(400).json({ message: 'Missing fields' });
 		}
 		const distanceKm = haversineKm(pickup, destination);
+
+		// Enforce distance limits per service type
+		const serviceType = getServiceTypeFromTransport(vehicleType);
+		const serviceConfig = serviceType ? getConfigForService(serviceType) : null;
+		if (serviceConfig && serviceConfig.maxDistanceKm && distanceKm > serviceConfig.maxDistanceKm) {
+			return res.status(400).json({
+				message: `${serviceConfig.label} is limited to ${serviceConfig.maxDistanceKm}km (intra-city only). Your distance: ${distanceKm.toFixed(1)}km.`,
+				code: 'DISTANCE_EXCEEDED',
+				maxAllowed: serviceConfig.maxDistanceKm,
+				actualDistance: Math.round(distanceKm * 10) / 10,
+			});
+		}
+
 		const fareEstimate = estimateFareKm(distanceKm, vehicleType);
 		const doc = await Transport.create({
 			userRef: req.user.id,
@@ -84,6 +98,19 @@ async function estimate(req, res) {
 			return res.status(400).json({ message: 'Missing coordinates' });
 		}
 		const distanceKm = haversineKm(pickup, destination);
+
+		// Enforce distance limits per service type
+		const serviceType = getServiceTypeFromTransport(vehicleType);
+		const serviceConfig = serviceType ? getConfigForService(serviceType) : null;
+		if (serviceConfig && serviceConfig.maxDistanceKm && distanceKm > serviceConfig.maxDistanceKm) {
+			return res.status(400).json({
+				message: `${serviceConfig.label} is limited to ${serviceConfig.maxDistanceKm}km (intra-city only). Your distance: ${distanceKm.toFixed(1)}km.`,
+				code: 'DISTANCE_EXCEEDED',
+				maxAllowed: serviceConfig.maxDistanceKm,
+				actualDistance: Math.round(distanceKm * 10) / 10,
+			});
+		}
+
 		const fare = estimateFareKm(distanceKm, vehicleType);
 		return res.json({ distanceKm, fare });
 	} catch (err) {

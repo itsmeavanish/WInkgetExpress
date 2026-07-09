@@ -17,6 +17,17 @@ const itemsSchema = new mongoose.Schema(
   { _id: false, strict: false }
 );
 
+const otpSchema = new mongoose.Schema(
+  {
+    code: { type: String },
+    dropCode: { type: String },
+    expiresAt: { type: Date },
+    verified: { type: Boolean, default: false },
+    attempts: { type: Number, default: 0 },
+  },
+  { _id: false }
+);
+
 const packersMoveSchema = new mongoose.Schema(
   {
     userRef: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
@@ -31,9 +42,10 @@ const packersMoveSchema = new mongoose.Schema(
     distanceKm: { type: Number, default: 0 },
     serviceType: { type: String, default: 'Packers & Movers' },
     serviceName: { type: String, trim: true },
-    status: { type: String, enum: ['pending', 'accepted', 'reached_pickup', 'in_transit', 'delivered', 'cancelled'], default: 'pending' },
+    status: { type: String, enum: ['pending', 'accepted', 'reached_pickup', 'in_transit', 'reached_destination', 'delivered', 'cancelled'], default: 'pending' },
     accepted: { type: Boolean, default: false },
     captainRef: { type: mongoose.Schema.Types.ObjectId, ref: 'Captain', default: null },
+    otp: { type: otpSchema, default: () => ({}) },
   },
   { timestamps: { createdAt: true, updatedAt: true } }
 );

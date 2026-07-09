@@ -28,6 +28,7 @@ const packageSchema = new mongoose.Schema(
 const otpSchema = new mongoose.Schema(
 	{
 		code: { type: String },
+		dropCode: { type: String },
 		expiresAt: { type: Date },
 		verified: { type: Boolean, default: false },
 		attempts: { type: Number, default: 0 },
@@ -50,7 +51,7 @@ const parcelSchema = new mongoose.Schema(
 		serviceName: { type: String, trim: true },
 		accepted: { type: Boolean, default: false },
 		captainRef: { type: mongoose.Schema.Types.ObjectId, ref: 'Captain', default: null },
-		status: { type: String, enum: ['pending', 'accepted', 'reached_pickup', 'in_transit', 'delivered', 'cancelled'], default: 'pending' },
+		status: { type: String, enum: ['pending', 'accepted', 'reached_pickup', 'in_transit', 'reached_destination', 'delivered', 'cancelled'], default: 'pending' },
 		otp: { type: otpSchema, default: () => ({}) },
 	},
 	{ timestamps: { createdAt: true, updatedAt: true } }

@@ -6,6 +6,7 @@ const {
   reachedPickup,
   verifyTripOtp,
   reachedDestination,
+  verifyDropOtp,
   resendOtp
 } = require('../controllers/captain.trip.controller');
 const { getWalletBalance } = require('../controllers/captain.dashboard.controller');
@@ -32,18 +33,18 @@ router.get('/details/:id', async (req, res) => {
     let tripDoc = null;
     let type = '';
 
-    // Check in Parcel
-    tripDoc = await Parcel.findById(id).lean();
+    // Check in Parcel (populate userRef for contact info)
+    tripDoc = await Parcel.findById(id).populate('userRef', 'name phone').lean();
     if (tripDoc) {
       type = 'parcel';
     } else {
       // Check in Transport
-      tripDoc = await Transport.findById(id).lean();
+      tripDoc = await Transport.findById(id).populate('userRef', 'name phone').lean();
       if (tripDoc) {
         type = 'transport';
       } else {
         // Check in PackersMove
-        tripDoc = await PackersMove.findById(id).lean();
+        tripDoc = await PackersMove.findById(id).populate('userRef', 'name phone').lean();
         if (tripDoc) {
           type = 'packers';
         }
@@ -78,6 +79,8 @@ router.get('/details/:id', async (req, res) => {
       vehicleType: tripDoc.vehicleType || null,
       receiverName: tripDoc.receiverName || tripDoc.receiver?.name || null,
       receiverContact: tripDoc.receiverContact || tripDoc.receiver?.phone || null,
+      userName: tripDoc.userRef?.name || null,
+      userPhone: tripDoc.userRef?.phone || null,
       raw: tripDoc
     };
 
@@ -102,6 +105,9 @@ router.post('/:type/:id/verify-otp', verifyTripOtp);
 
 // POST /api/v1/captain/trips/:type/:id/reached-destination
 router.post('/:type/:id/reached-destination', reachedDestination);
+
+// POST /api/v1/captain/trips/:type/:id/verify-drop-otp
+router.post('/:type/:id/verify-drop-otp', verifyDropOtp);
 
 // POST /api/v1/captain/trips/:type/:id/resend-otp
 router.post('/:type/:id/resend-otp', resendOtp);

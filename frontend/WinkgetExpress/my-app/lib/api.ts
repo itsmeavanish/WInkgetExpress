@@ -169,6 +169,14 @@ export const captainTripApi = {
     return response;
   },
 
+  verifyDropOtp: async (tripId: string, tripType: string, data: any) => {
+    const response = await captainApi.post(`/trips/${tripType}/${tripId}/verify-drop-otp`, data);
+    invalidateCache('stats');
+    invalidateCache('earnings');
+    invalidateCache('wallet');
+    return response;
+  },
+
   resendOtp: (tripId: string, tripType: string, data: any) => captainApi.post(`/trips/${tripType}/${tripId}/resend-otp`, data),
 
   // --- Cached & deduplicated GET endpoints ---

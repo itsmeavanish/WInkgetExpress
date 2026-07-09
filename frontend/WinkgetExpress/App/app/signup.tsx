@@ -1,7 +1,4 @@
-'use client'
-import React, { JSX } from "react";
-
-import { useState } from "react"
+import React, { useState } from "react";
 import {
   View,
   Text,
@@ -13,247 +10,356 @@ import {
   Platform,
   ScrollView,
   ActivityIndicator,
-  ImageBackground,
-} from "react-native"
-import { SafeAreaView } from "react-native-safe-area-context"
-import { useRouter } from "expo-router"
-import { useAuth } from "../context/AuthContext"
-import { Colors } from "../constants/colors"
-import { Ionicons } from "@expo/vector-icons"
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useRouter } from "expo-router";
+import { useAuth } from "../context/AuthContext";
+import { Colors, Spacing, Radius, Typography } from "../constants/colors";
+import { Ionicons } from "@expo/vector-icons";
 
-export default function SignupScreen(): JSX.Element {
-  const router = useRouter()
-  const { register } = useAuth()
+export default function SignupScreen() {
+  const router = useRouter();
+  const { register } = useAuth();
+  const insets = useSafeAreaInsets();
 
-  const [name, setName] = useState("")
-  const [email, setEmail] = useState("")
-  const [phone, setPhone] = useState("")
-  const [password, setPassword] = useState("")
-  const [confirmPassword, setConfirmPassword] = useState("")
-  const [loading, setLoading] = useState(false)
-  const [showPassword, setShowPassword] = useState(false)
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [loading, setLoading] = useState(false);
 
-  // Validation
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
   const validate = () => {
-    if (!name || !email || !phone || !password || !confirmPassword) {
-      Alert.alert("Missing fields", "Please fill all required fields")
-      return false
+    if (!name.trim() || !email.trim() || !phone.trim() || !password || !confirmPassword) {
+      Alert.alert("Missing Fields", "Please fill all the required fields.");
+      return false;
     }
     if (!/\S+@\S+\.\S+/.test(email)) {
-      Alert.alert("Invalid email", "Please enter a valid email")
-      return false
-    }
-    if (password !== confirmPassword) {
-      Alert.alert("Password mismatch", "Passwords do not match")
-      return false
+      Alert.alert("Invalid Email", "Please enter a valid email address.");
+      return false;
     }
     if (!/^\d{10,15}$/.test(phone)) {
-      Alert.alert("Invalid phone", "Please enter a valid phone number")
-      return false
+      Alert.alert("Invalid Phone", "Please enter a valid phone number (10 to 15 digits).");
+      return false;
     }
-    return true
-  }
+    if (password !== confirmPassword) {
+      Alert.alert("Password Mismatch", "Passwords do not match.");
+      return false;
+    }
+    if (password.length < 6) {
+      Alert.alert("Weak Password", "Password must be at least 6 characters long.");
+      return false;
+    }
+    if (!acceptedTerms) {
+      Alert.alert("Terms & Conditions", "You must accept the Terms & Conditions to proceed.");
+      return false;
+    }
+    return true;
+  };
 
-  // Submit handler
   const onSubmit = async () => {
-    if (!validate()) return
-    setLoading(true)
+    if (!validate()) return;
+    setLoading(true);
     try {
-      await register(name, email.trim(), password)
-      router.replace("/(tabs)/explore") // navigate directly to explore page
+      await register(name.trim(), email.trim(), password);
+      router.replace("/(tabs)/explore");
     } catch (e: any) {
-      Alert.alert("Signup failed", e?.response?.data?.message || e?.message || "Please try again")
+      Alert.alert("Signup Failed", e?.response?.data?.message || e?.message || "Please try again.");
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
+
+  const renderInput = (
+    icon: string,
+    placeholder: string,
+    value: string,
+    onChangeText: (text: string) => void,
+    options: {
+      label: string;
+      secure?: boolean;
+      showToggle?: boolean;
+      showPassword?: boolean;
+      onToggle?: () => void;
+      keyboardType?: any;
+      autoCapitalize?: any;
+    }
+  ) => (
+    <View>
+      <Text style={styles.inputLabel}>{options.label}</Text>
+      <View style={styles.inputContainer}>
+        <Ionicons
+          name={icon as any}
+          size={18}
+          color={Colors.placeholder}
+          style={styles.inputIcon}
+        />
+        <TextInput
+          style={styles.input}
+          placeholder={placeholder}
+          value={value}
+          onChangeText={onChangeText}
+          secureTextEntry={options.secure && !options.showPassword}
+          keyboardType={options.keyboardType || "default"}
+          autoCapitalize={options.autoCapitalize || "sentences"}
+          placeholderTextColor={Colors.placeholder}
+          selectionColor={Colors.accentLight}
+          cursorColor={Colors.primary}
+          underlineColorAndroid="transparent"
+        />
+        {options.showToggle && (
+          <TouchableOpacity
+            style={styles.eyeButton}
+            onPress={options.onToggle}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <Ionicons
+              name={options.showPassword ? "eye-off-outline" : "eye-outline"}
+              size={18}
+              color={Colors.mutedText}
+            />
+          </TouchableOpacity>
+        )}
+      </View>
+    </View>
+  );
 
   return (
-    <ImageBackground 
-      source={require('../assets/images/homebg.png')} 
-      style={styles.backgroundImage}
-      resizeMode="cover"
-    >
-      <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
-          style={styles.container}
+    <View style={[styles.safeArea, { paddingTop: insets.top }]}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        style={styles.container}
+      >
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
-          <ScrollView
-            contentContainerStyle={styles.scrollContent}
-            keyboardShouldPersistTaps="handled"
-          >
-          <View style={styles.formWrapper}>
-            <Text style={styles.title}>Create account</Text>
-            <Text style={styles.subtitle}>Join Winkget and start your journey</Text>
+          <View style={styles.card}>
+            <Text style={styles.title}>Create Account</Text>
+            <Text style={styles.subtitle}>Sign up to start booking rides and parcels</Text>
 
-            {/* User fields */}
-            <TextInput style={styles.input} placeholder="Full Name" value={name} onChangeText={setName} />
-            <TextInput
-              style={styles.input}
-              placeholder="Email"
-              value={email}
-              onChangeText={setEmail}
-              autoCapitalize="none"
-              keyboardType="email-address"
-            />
-            <TextInput
-              style={styles.input}
-              placeholder="Phone"
-              value={phone}
-              onChangeText={setPhone}
-              keyboardType="phone-pad"
-            />
-            <View style={styles.passwordContainer}>
-              <TextInput
-                style={styles.passwordInput}
-                placeholder="Password"
-                value={password}
-                onChangeText={setPassword}
-                secureTextEntry={!showPassword}
-              />
-              <TouchableOpacity
-                style={styles.eyeButton}
-                onPress={() => setShowPassword(!showPassword)}
-              >
-                <Ionicons
-                  name={showPassword ? "eye-off" : "eye"}
-                  size={20}
-                  color="#6B7280"
-                />
-              </TouchableOpacity>
-            </View>
-            <View style={styles.passwordContainer}>
-              <TextInput
-                style={styles.passwordInput}
-                placeholder="Confirm Password"
-                value={confirmPassword}
-                onChangeText={setConfirmPassword}
-                secureTextEntry={!showConfirmPassword}
-              />
-              <TouchableOpacity
-                style={styles.eyeButton}
-                onPress={() => setShowConfirmPassword(!showConfirmPassword)}
-              >
-                <Ionicons
-                  name={showConfirmPassword ? "eye-off" : "eye"}
-                  size={20}
-                  color="#6B7280"
-                />
-              </TouchableOpacity>
-            </View>
+            <View style={styles.divider} />
 
+            {renderInput("person-outline", "John Doe", name, setName, {
+              label: "Full Name",
+            })}
+
+            {renderInput("mail-outline", "you@example.com", email, setEmail, {
+              label: "Email",
+              keyboardType: "email-address",
+              autoCapitalize: "none",
+            })}
+
+            {renderInput("call-outline", "9876543210", phone, setPhone, {
+              label: "Phone Number",
+              keyboardType: "phone-pad",
+            })}
+
+            {renderInput("lock-closed-outline", "Min. 6 characters", password, setPassword, {
+              label: "Password",
+              secure: true,
+              showToggle: true,
+              showPassword,
+              onToggle: () => setShowPassword(!showPassword),
+            })}
+
+            {renderInput("lock-closed-outline", "Re-enter password", confirmPassword, setConfirmPassword, {
+              label: "Confirm Password",
+              secure: true,
+              showToggle: true,
+              showPassword: showConfirmPassword,
+              onToggle: () => setShowConfirmPassword(!showConfirmPassword),
+            })}
+
+            {/* Terms and Conditions */}
+            <TouchableOpacity
+              style={styles.termsContainer}
+              onPress={() => setAcceptedTerms(!acceptedTerms)}
+              activeOpacity={0.7}
+            >
+              <View style={[styles.checkbox, acceptedTerms && styles.checkboxActive]}>
+                {acceptedTerms && <Ionicons name="checkmark" size={13} color="#fff" />}
+              </View>
+              <Text style={styles.termsText}>
+                I agree to the{" "}
+                <Text style={styles.termsLink}>Terms & Conditions</Text>
+              </Text>
+            </TouchableOpacity>
+
+            {/* Submit Button */}
             <TouchableOpacity
               style={[styles.btn, loading && styles.btnDisabled]}
               disabled={loading}
               onPress={onSubmit}
+              activeOpacity={0.8}
             >
               {loading ? (
-                <ActivityIndicator color="#fff" />
+                <ActivityIndicator color="#fff" size="small" />
               ) : (
-                <Text style={styles.btnTxt}>Sign up</Text>
+                <View style={styles.btnContent}>
+                  <Text style={styles.btnTxt}>Create Account</Text>
+                  <Ionicons name="arrow-forward-outline" size={18} color="#fff" style={{ marginLeft: 8 }} />
+                </View>
               )}
             </TouchableOpacity>
 
-            <Text style={styles.switchTxt}>
-              Already have an account?{" "}
-              <Text onPress={() => router.push('/login')} style={styles.link}>
-                Login
-              </Text>
-            </Text>
+            {/* Navigation Switch */}
+            <View style={styles.switchRow}>
+              <Text style={styles.switchTxt}>Already have an account? </Text>
+              <TouchableOpacity onPress={() => router.push('/login')}>
+                <Text style={styles.link}>Login</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
-      </SafeAreaView>
-    </ImageBackground>
-  )
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
-  backgroundImage: { flex: 1 },
-  safeArea: { flex: 1, backgroundColor: "transparent" },
-  container: { 
-    flex: 1, 
-    backgroundColor: "transparent",
+  safeArea: {
+    flex: 1,
+    backgroundColor: Colors.background,
   },
-  scrollContent: { 
-    flexGrow: 1, 
-    padding: 24, 
-    paddingTop: 20,
-    paddingBottom: 50,
+  container: {
+    flex: 1,
   },
-  formWrapper: { flex: 1 },
-  title: { 
-    fontSize: 32, 
-    fontWeight: "800", 
-    color: "#1F2937", 
-    marginBottom: 8,
+  scrollContent: {
+    flexGrow: 1,
+    paddingHorizontal: Spacing.xl,
+    paddingVertical: Spacing.xxl,
+    justifyContent: "center",
+  },
+  card: {
+    backgroundColor: Colors.card,
+    borderRadius: Radius.xl,
+    padding: Spacing.xl,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    shadowColor: Colors.shadowDark,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 1,
+    shadowRadius: 16,
+    elevation: 3,
+  },
+  title: {
+    ...Typography.h1,
+    color: Colors.text,
     textAlign: "center",
+    marginBottom: Spacing.xs,
   },
   subtitle: {
-    fontSize: 16,
-    color: "#6B7280",
-    marginBottom: 32,
+    ...Typography.caption,
+    color: Colors.mutedText,
     textAlign: "center",
+    marginBottom: Spacing.lg,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: Colors.borderLight,
+    marginBottom: Spacing.xl,
+  },
+  inputLabel: {
+    ...Typography.label,
+    color: Colors.textSecondary,
+    marginBottom: Spacing.sm,
+    marginLeft: Spacing.xs,
+  },
+  inputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.inputBg,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    borderRadius: Radius.sm,
+    paddingHorizontal: Spacing.lg,
+    marginBottom: Spacing.lg,
+    height: 52,
+  },
+  inputIcon: {
+    marginRight: Spacing.md,
   },
   input: {
-    backgroundColor: '#F3F4F6', // Grey inputs
-    borderWidth: 0,              // No border
-    borderColor: 'transparent',
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 16,
-    fontSize: 16,
-    shadowColor: 'transparent', // Remove any shadow
-  },
-  passwordContainer: {
-    position: 'relative',
-    marginBottom: 16,
-  },
-  passwordInput: {
-    backgroundColor: '#F3F4F6',
-    borderWidth: 0,
-    borderColor: 'transparent',
-    borderRadius: 16,
-    padding: 16,
-    paddingRight: 50,
-    fontSize: 16,
-    shadowColor: 'transparent',
+    flex: 1,
+    ...Typography.body,
+    color: Colors.text,
+    height: '100%',
   },
   eyeButton: {
-    position: 'absolute',
-    right: 16,
-    top: '50%',
-    transform: [{ translateY: -10 }],
-    padding: 4,
+    padding: Spacing.sm,
+    marginRight: -Spacing.sm,
   },
-  btn: { 
+  termsContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: Spacing.sm,
+    marginBottom: Spacing.lg,
+    paddingHorizontal: Spacing.xs,
+  },
+  checkbox: {
+    width: 20,
+    height: 20,
+    borderRadius: Radius.xs,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: Spacing.md,
+    backgroundColor: Colors.card,
+  },
+  checkboxActive: {
     backgroundColor: Colors.primary,
-    padding: 16,
-    borderRadius: 16,
+    borderColor: Colors.primary,
+  },
+  termsText: {
+    ...Typography.caption,
+    color: Colors.mutedText,
+  },
+  termsLink: {
+    color: Colors.primary,
+    fontWeight: '600',
+  },
+  btn: {
+    backgroundColor: Colors.primary,
+    height: 52,
+    borderRadius: Radius.sm,
     alignItems: "center",
-    marginTop: 20,
+    justifyContent: "center",
     shadowColor: Colors.primary,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.3,
-    shadowRadius: 12,
-    elevation: 6,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 4,
   },
-  btnDisabled: { opacity: 0.7 },
-  btnTxt: { 
-    color: "#fff", 
-    fontWeight: "700",
-    fontSize: 18,
+  btnDisabled: { opacity: 0.6 },
+  btnContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  switchTxt: { 
-    marginTop: 24, 
-    color: "#6B7280",
-    textAlign: "center",
-    fontSize: 16,
+  btnTxt: {
+    ...Typography.button,
+    color: "#fff",
   },
-  link: { 
-    color: Colors.primary, 
-    fontWeight: "700",
+  switchRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: Spacing.xl,
+  },
+  switchTxt: {
+    ...Typography.caption,
+    color: Colors.mutedText,
+  },
+  link: {
+    ...Typography.captionMedium,
+    color: Colors.primary,
+    fontWeight: '600',
   },
 });

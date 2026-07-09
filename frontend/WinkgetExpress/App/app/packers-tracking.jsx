@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, ScrollView, RefreshControl, Animated, Linking, Image } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Alert } from '../utils/alert';
+import { showToast } from '../utils/notification';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getPackersById } from '../services/packersService';
 import { Colors, Spacing, Radius } from '../constants/colors';
@@ -56,16 +58,23 @@ const STATUS_CONFIG = {
     bgColor: '#E6F0FF',
     description: 'Your items are on the way'
   },
-  delivered: { 
-    label: 'Delivered', 
-    color: '#34C759', 
+  reached_destination: {
+    label: 'At Destination',
+    color: '#8B5CF6',
+    icon: '🏁',
+    bgColor: '#F3E8FF',
+    description: 'Captain arrived at delivery point'
+  },
+  delivered: {
+    label: 'Delivered',
+    color: '#34C759',
     icon: '📦',
     bgColor: '#E6F7E6',
     description: 'Successfully delivered'
   },
-  cancelled: { 
-    label: 'Cancelled', 
-    color: '#FF3B30', 
+  cancelled: {
+    label: 'Cancelled',
+    color: '#FF3B30',
     icon: '❌',
     bgColor: '#FFE6E6',
     description: 'Booking was cancelled'
@@ -100,7 +109,29 @@ export default function PackersTrackingScreen() {
         normalized.status = normalized.status.trim();
       }
       
-      setBooking(normalized);
+      setBooking((prev) => {
+        if (prev && prev.status !== normalized.status) {
+          let title = 'Booking Status Update';
+          let message = `Your packers booking status is: ${normalized.status}.`;
+          
+          if (normalized.status === 'accepted') {
+            title = 'Booking Confirmed';
+            message = 'A captain has accepted your booking request.';
+          } else if (normalized.status === 'in_transit') {
+            title = 'Trip Started';
+            message = 'Your packers move is in transit.';
+          } else if (normalized.status === 'completed') {
+            title = 'Delivery Completed';
+            message = 'Packers & movers order completed successfully.';
+          } else if (normalized.status === 'cancelled') {
+            title = 'Booking Cancelled';
+            message = 'This booking request has been cancelled.';
+          }
+          
+          showToast.status(title, message);
+        }
+        return normalized;
+      });
       Animated.timing(fadeAnim, {
         toValue: 1,
         duration: 500,
@@ -260,8 +291,8 @@ export default function PackersTrackingScreen() {
             </View>
           </View>
 
-          {/* Captain Details (if accepted) */}
-          {booking.status === 'accepted' && booking.captainRef && (
+          {/* Captain Details */}
+          {['accepted', 'reached_pickup', 'in_transit', 'reached_destination'].includes(booking.status) && booking.captainRef && (
             <View style={styles.card}>
               <View style={styles.cardHeader}>
                 <Ionicons name="person-circle" size={20} color={Colors.primary} />
@@ -316,8 +347,8 @@ export default function PackersTrackingScreen() {
             </View>
           )}
 
-          {/* Map Image (if accepted) */}
-          {booking.status === 'accepted' && (
+          {/* Route Map */}
+          {['accepted', 'reached_pickup', 'in_transit', 'reached_destination'].includes(booking.status) && (
             <View style={styles.card}>
               <View style={styles.cardHeader}>
                 <Ionicons name="map" size={20} color={Colors.primary} />

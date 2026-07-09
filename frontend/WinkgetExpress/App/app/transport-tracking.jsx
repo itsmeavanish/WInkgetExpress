@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, ScrollView, RefreshControl, Animated, Linking, Alert, Image } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, ScrollView, RefreshControl, Animated, Linking, Image } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Alert } from '../utils/alert';
+import { showToast } from '../utils/notification';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Spacing, Radius } from '../constants/colors';
 import { Ionicons } from '@expo/vector-icons';
@@ -117,7 +119,32 @@ export default function TransportTrackingScreen() {
         }
       }
       
-      setTrip(normalized);
+      setTrip((prev) => {
+        if (prev && prev.status !== normalized.status) {
+          let title = 'Ride Status Update';
+          let message = `Your ride status is: ${normalized.status}.`;
+          
+          if (normalized.status === 'accepted') {
+            title = 'Driver Assigned';
+            message = 'A captain is on the way to pick you up.';
+          } else if (normalized.status === 'reached_pickup') {
+            title = 'Driver Arrived';
+            message = 'Captain has reached the pickup point.';
+          } else if (normalized.status === 'in_transit' || normalized.status === 'in_progress') {
+            title = 'Trip Started';
+            message = 'Your ride is underway. Have a safe journey!';
+          } else if (normalized.status === 'completed' || normalized.status === 'delivered') {
+            title = 'Trip Completed';
+            message = 'Your ride has finished successfully.';
+          } else if (normalized.status === 'cancelled') {
+            title = 'Trip Cancelled';
+            message = 'This ride request has been cancelled.';
+          }
+          
+          showToast.status(title, message);
+        }
+        return normalized;
+      });
       Animated.timing(fadeAnim, {
         toValue: 1,
         duration: 500,

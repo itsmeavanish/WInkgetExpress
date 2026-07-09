@@ -3,6 +3,7 @@ const Parcel = require("../models/Parcel");
 const Agent = require("../models/Agent");
 const { clearCaptainCache } = require('../utils/redis');
 const { calculateDistance } = require('../utils/geo');
+const { getServiceTypeFromParcel, getConfigForService } = require('../utils/serviceConfig');
 
 // Wrapper to match existing call sites: haversineKm({lat, lng}, {lat, lng})
 function haversineKm(a, b) {
@@ -65,6 +66,22 @@ async function createParcel(req, res) {
       fareEstimate == null
     )
       return res.status(400).json({ message: "Missing fields" });
+
+    // Enforce distance limits per service type
+    if (pickup.lat && pickup.lng && delivery.lat && delivery.lng) {
+      const distanceKm = haversineKm(pickup, delivery);
+      const serviceType = getServiceTypeFromParcel(vehicleType);
+      const serviceConfig = serviceType ? getConfigForService(serviceType) : null;
+      if (serviceConfig && serviceConfig.maxDistanceKm && distanceKm > serviceConfig.maxDistanceKm) {
+        return res.status(400).json({
+          message: `${serviceConfig.label} is limited to ${serviceConfig.maxDistanceKm}km (intra-city only). Your distance: ${distanceKm.toFixed(1)}km.`,
+          code: 'DISTANCE_EXCEEDED',
+          maxAllowed: serviceConfig.maxDistanceKm,
+          actualDistance: Math.round(distanceKm * 10) / 10,
+        });
+      }
+    }
+
     const otp = generateOtp();
     const doc = await Parcel.create({
       userRef: req.user.id,
