@@ -88,6 +88,10 @@ export async function getCaptainById(id) {
 }
 
 // MapTiler geocoding suggestions helper
+export async function cancelParcel(id) {
+  return request(`/api/parcel/${id}`, { method: "DELETE" });
+}
+
 export async function getPlaceSuggestions(query) {
   if (!query || query.trim().length < 3) return [];
   // Prefer MapTiler if key provided; otherwise fallback to Nominatim

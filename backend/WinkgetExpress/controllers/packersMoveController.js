@@ -3,6 +3,9 @@ const PackersMove = require('../models/PackersMove');
 const { notifyCaptainsNewPackers } = require('../utils/notificationService');
 const { clearCaptainCache } = require('../utils/redis');
 const { calculateDistance } = require('../utils/geo');
+const { getIO } = require('../utils/socket');
+const { emitTripCancellation } = require('../sockets/captain.socket');
+const { Captain } = require('../models/Captain.model');
 
 // Wrapper to match existing call sites: haversineKm({lat, lng}, {lat, lng})
 function haversineKm(a, b) {
@@ -116,6 +119,46 @@ async function updateStatus(req, res) {
   }
 }
 
-module.exports = { estimate, create, getById, getHistory, updateStatus };
+async function cancelPackers(req, res) {
+  try {
+    const { id } = req.params;
+    const doc = await PackersMove.findById(id);
+    if (!doc) return res.status(404).json({ message: 'Not found' });
+    if (String(doc.userRef) !== String(req.user.id))
+      return res.status(403).json({ message: 'Forbidden' });
+    if (['delivered', 'cancelled'].includes(doc.status))
+      return res.status(400).json({ message: 'Cannot cancel a completed order' });
+
+    const captainId = doc.captainRef ? String(doc.captainRef) : null;
+
+    if (captainId) {
+      await clearCaptainCache(captainId, 'stats');
+      await clearCaptainCache(captainId, 'wallet');
+      await Captain.findByIdAndUpdate(captainId, { $inc: { activeTrips: -1 } });
+      await Captain.updateOne(
+        { _id: captainId, activeTrips: { $lt: 0 } },
+        { $set: { activeTrips: 0 } }
+      );
+    }
+
+    doc.status = 'cancelled';
+    await doc.save();
+
+    const io = getIO();
+    if (io) {
+      io.to(`ride:${id}`).emit('ride-cancelled', { rideId: id });
+      emitTripCancellation(io, id);
+      if (captainId) {
+        io.of('/captain').to(`captain_${captainId}`).emit('trip:cancelled', { tripId: id, reason: 'cancelled_by_user' });
+      }
+    }
+
+    return res.json({ success: true });
+  } catch (err) {
+    return res.status(500).json({ message: 'Server error' });
+  }
+}
+
+module.exports = { estimate, create, getById, getHistory, updateStatus, cancelPackers };
 
 

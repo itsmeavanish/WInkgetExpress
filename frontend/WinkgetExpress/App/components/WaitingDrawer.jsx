@@ -1,8 +1,9 @@
-import React, { forwardRef, useImperativeHandle, useRef, useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, Modal, Animated, Easing, Pressable } from 'react-native';
-import { Colors, Spacing, Radius } from '../constants/colors';
+import React, { forwardRef, useImperativeHandle, useRef, useState, useEffect } from ‘react’;
+import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, Modal, Animated, Easing, Pressable } from ‘react-native’;
+import { Ionicons } from ‘@expo/vector-icons’;
+import { Colors, Spacing, Radius } from ‘../constants/colors’;
 
-const WaitingDrawer = forwardRef(({ onCancel }, ref) => {
+const WaitingDrawer = forwardRef(({ onCancel, nearbyCaptains, rejections }, ref) => {
 	const [visible, setVisible] = useState(false);
 	const translateY = useRef(new Animated.Value(300)).current;
 
@@ -30,6 +31,26 @@ const WaitingDrawer = forwardRef(({ onCancel }, ref) => {
 					</View>
 					<Text style={styles.title}>Searching for nearby captains…</Text>
 					<Text style={styles.subtitle}>We’ll notify you as soon as someone accepts.</Text>
+
+					{(nearbyCaptains != null || rejections != null) && (
+						<View style={styles.statsRow}>
+							{nearbyCaptains != null && (
+								<View style={styles.statItem}>
+									<Ionicons name="people-outline" size={18} color={Colors.primary} />
+									<Text style={styles.statValue}>{nearbyCaptains}</Text>
+									<Text style={styles.statLabel}>nearby</Text>
+								</View>
+							)}
+							{rejections != null && rejections > 0 && (
+								<View style={styles.statItem}>
+									<Ionicons name="close-circle-outline" size={18} color="#EF4444" />
+									<Text style={[styles.statValue, { color: ‘#EF4444’ }]}>{rejections}</Text>
+									<Text style={styles.statLabel}>skipped</Text>
+								</View>
+							)}
+						</View>
+					)}
+
 					{onCancel ? (
 						<TouchableOpacity style={styles.cancelBtn} onPress={() => { onCancel(); close(); }}>
 							<Text style={styles.cancelText}>Cancel Ride</Text>
@@ -52,6 +73,10 @@ const styles = StyleSheet.create({
 	loaderCard: { backgroundColor: '#fff', padding: 16, borderRadius: 16, shadowColor: Colors.shadow, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.1, shadowRadius: 16, elevation: 3 },
 	title: { fontSize: 16, fontWeight: '800', color: Colors.text, marginTop: Spacing.sm },
 	subtitle: { color: Colors.mutedText },
+	statsRow: { flexDirection: 'row', gap: 24, marginTop: Spacing.md, paddingVertical: 10, paddingHorizontal: 16, backgroundColor: '#F8FAFC', borderRadius: Radius.md },
+	statItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+	statValue: { fontSize: 15, fontWeight: '700', color: Colors.text },
+	statLabel: { fontSize: 13, color: Colors.mutedText },
 	cancelBtn: { marginTop: Spacing.md, backgroundColor: Colors.background, borderWidth: 1, borderColor: Colors.border, paddingVertical: Spacing.md, paddingHorizontal: Spacing.lg, borderRadius: Radius.lg },
 	cancelText: { color: Colors.text, fontWeight: '700' },
 });

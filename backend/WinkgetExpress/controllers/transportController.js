@@ -3,6 +3,8 @@ const { getIO } = require('../utils/socket');
 const { clearCaptainCache } = require('../utils/redis');
 const { calculateDistance } = require('../utils/geo');
 const { getServiceTypeFromTransport, getConfigForService } = require('../utils/serviceConfig');
+const { emitTripCancellation } = require('../sockets/captain.socket');
+const { Captain } = require('../models/Captain.model');
 
 // Wrapper to match existing call sites: haversineKm({lat, lng}, {lat, lng})
 // Uses 1.4 road multiplier for approximate road distance
@@ -163,14 +165,32 @@ async function cancelRide(req, res) {
 		const doc = await Transport.findById(id);
 		if (!doc) return res.status(404).json({ message: 'Not found' });
 		if (String(doc.userRef) !== String(req.user.id)) return res.status(403).json({ message: 'Forbidden' });
-		// Invalidate captain cache if a captain was assigned
-		if (doc.captainRef) {
-			await clearCaptainCache(String(doc.captainRef), 'stats');
-			await clearCaptainCache(String(doc.captainRef), 'wallet');
+
+		const captainId = doc.captainRef ? String(doc.captainRef) : null;
+
+		if (captainId) {
+			await clearCaptainCache(captainId, 'stats');
+			await clearCaptainCache(captainId, 'wallet');
+			await Captain.findByIdAndUpdate(captainId, {
+				$inc: { activeTrips: -1 }
+			});
+			await Captain.updateOne(
+				{ _id: captainId, activeTrips: { $lt: 0 } },
+				{ $set: { activeTrips: 0 } }
+			);
 		}
+
 		await Transport.deleteOne({ _id: id });
+
 		const io = getIO();
-		io?.to(`ride:${id}`).emit('ride-cancelled', { rideId: id });
+		if (io) {
+			io.to(`ride:${id}`).emit('ride-cancelled', { rideId: id });
+			emitTripCancellation(io, id);
+			if (captainId) {
+				io.of('/captain').to(`captain_${captainId}`).emit('trip:cancelled', { tripId: id, reason: 'cancelled_by_user' });
+			}
+		}
+
 		return res.json({ success: true });
 	} catch (err) {
 		return res.status(500).json({ message: 'Server error' });

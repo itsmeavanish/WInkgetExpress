@@ -11,6 +11,8 @@ import LoadingOverlay from './LoadingOverlay';
 import { estimateFare as estimateParcelFare, createParcel } from '../services/parcelService';
 import { estimatePackers, createPackersBooking } from '../services/packersService';
 import { estimateFareKm, haversineKm } from '../utils/fareCalculator';
+import { fetchRoute as fetchRealRoute } from '../utils/routing';
+import RouteMap from './RouteMap';
 import { estimateTransport, createTransport, getTransportById, cancelTransport } from '../services/transportService';
 import { requestPackersMovers } from '../services/api';
 import { getSocket } from '../services/socket';
@@ -280,13 +282,24 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
         setShowEditResults(false);
     };
 
-    // Function to set a simple straight-line route between pickup and delivery (no network call)
     const fetchRoute = async (pickup, delivery) => {
         if (!pickup || !delivery) return;
-        setRouteCoordinates([
-            { latitude: pickup.lat, longitude: pickup.lng },
-            { latitude: delivery.lat, longitude: delivery.lng }
-        ]);
+        try {
+            const result = await fetchRealRoute(pickup, delivery);
+            if (result && result.coordinates.length > 1) {
+                setRouteCoordinates(result.coordinates.map(c => ({ latitude: c.lat, longitude: c.lng })));
+            } else {
+                setRouteCoordinates([
+                    { latitude: pickup.lat, longitude: pickup.lng },
+                    { latitude: delivery.lat, longitude: delivery.lng }
+                ]);
+            }
+        } catch {
+            setRouteCoordinates([
+                { latitude: pickup.lat, longitude: pickup.lng },
+                { latitude: delivery.lat, longitude: delivery.lng }
+            ]);
+        }
     };
 
     const [step, setStep] = useState(0); // 0: select, 1: details, 2: review
@@ -297,17 +310,25 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
     // Transport booking waiting state
     const [waitingForCaptain, setWaitingForCaptain] = useState(false);
     const [pendingTransportId, setPendingTransportId] = useState(null);
+    const [nearbyCaptains, setNearbyCaptains] = useState(null);
+    const [rejections, setRejections] = useState(0);
     const pollingRef = useRef(null);
     const socketListenerRef = useRef(null);
+    const searchUpdateRef = useRef(null);
     const [restrictedVisible, setRestrictedVisible] = useState(false);
 
     const cleanupSocketListener = (rideId) => {
         const targetId = rideId || pendingTransportId;
         const socket = getSocket();
-        if (socket && socketListenerRef.current && targetId) {
-            socket.off('ride-accepted', socketListenerRef.current);
-            socketListenerRef.current = null;
-            // // console.log(`[Socket-Cleanup] Removed ride-accepted socket listener for ride:${targetId}`);
+        if (socket && targetId) {
+            if (socketListenerRef.current) {
+                socket.off('ride-accepted', socketListenerRef.current);
+                socketListenerRef.current = null;
+            }
+            if (searchUpdateRef.current) {
+                socket.off('ride:search-update', searchUpdateRef.current);
+                searchUpdateRef.current = null;
+            }
         }
     };
 
@@ -1541,11 +1562,24 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
                     setPendingTransportId(created._id);
                     setWaitingForCaptain(true);
 
+                    // Reset search stats
+                    setNearbyCaptains(null);
+                    setRejections(0);
+
                     // Set up real-time WebSocket listener
                     const socket = getSocket();
                     if (socket) {
                         socket.emit('user:subscribe-ride', { rideId: created._id });
-                        // // console.log(`[Socket] Subscribed to ride room: ride:${created._id}`);
+
+                        // Listen for nearby captain / rejection updates
+                        const handleSearchUpdate = (payload) => {
+                            if (payload?.tripId === created._id) {
+                                if (payload.nearbyCaptains != null) setNearbyCaptains(payload.nearbyCaptains);
+                                if (payload.rejections != null) setRejections(payload.rejections);
+                            }
+                        };
+                        searchUpdateRef.current = handleSearchUpdate;
+                        socket.on('ride:search-update', handleSearchUpdate);
 
                         const handleAcceptedRealTime = (payload) => {
                             if (payload?.ride?._id === created._id) {
@@ -2748,13 +2782,21 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
             >
                 <LoadingOverlay visible={loading} />
 
-                {/* Map Background (replaced with static image) */}
+                {/* Map Background */}
                 <View style={styles.mapBackground}>
-                    <Image
-                        source={require('../assets/images/mapdummy.jpg')}
-                        style={styles.map}
-                        resizeMode="cover"
-                    />
+                    {contextRef.current?.pickup && contextRef.current?.delivery ? (
+                        <RouteMap
+                            pickup={contextRef.current.pickup}
+                            drop={contextRef.current.delivery}
+                            style={styles.map}
+                        />
+                    ) : (
+                        <Image
+                            source={require('../assets/images/mapdummy.jpg')}
+                            style={styles.map}
+                            resizeMode="cover"
+                        />
+                    )}
                 </View>
 
 
@@ -3213,6 +3255,22 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
                                 <ActivityIndicator size="large" color={Colors.primary} />
                                 <Text style={styles.waitingTitle}>Waiting for a captain to accept…</Text>
                                 <Text style={styles.waitingSubtitle}>Your ride request has been sent. This may take a moment.</Text>
+                                {(nearbyCaptains != null || rejections > 0) && (
+                                    <View style={styles.waitingStats}>
+                                        {nearbyCaptains != null && (
+                                            <View style={styles.waitingStatItem}>
+                                                <Ionicons name="people-outline" size={16} color={Colors.primary} />
+                                                <Text style={styles.waitingStatText}>{nearbyCaptains} captains nearby</Text>
+                                            </View>
+                                        )}
+                                        {rejections > 0 && (
+                                            <View style={styles.waitingStatItem}>
+                                                <Ionicons name="close-circle-outline" size={16} color="#EF4444" />
+                                                <Text style={[styles.waitingStatText, { color: '#EF4444' }]}>{rejections} skipped</Text>
+                                            </View>
+                                        )}
+                                    </View>
+                                )}
                                 <TouchableOpacity style={styles.cancelRideBtn} onPress={cancelPendingRide}>
                                     <Text style={styles.cancelRideBtnText}>Cancel Ride</Text>
                                 </TouchableOpacity>
@@ -3531,6 +3589,25 @@ const styles = StyleSheet.create({
     cancelRideBtnText: {
         color: '#fff',
         fontWeight: '700'
+    },
+    waitingStats: {
+        flexDirection: 'row',
+        gap: 16,
+        marginBottom: Spacing.md,
+        paddingVertical: 8,
+        paddingHorizontal: 12,
+        backgroundColor: '#F8FAFC',
+        borderRadius: Radius.sm,
+    },
+    waitingStatItem: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+    },
+    waitingStatText: {
+        fontSize: 13,
+        fontWeight: '600',
+        color: Colors.text,
     },
     // Resize indicator styles
     resizeIndicator: {

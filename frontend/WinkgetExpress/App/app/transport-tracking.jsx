@@ -6,10 +6,11 @@ import { showToast } from '../utils/notification';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Spacing, Radius } from '../constants/colors';
 import { Ionicons } from '@expo/vector-icons';
-import { listTransportByUser, getTransportById } from '../services/transportService';
+import { listTransportByUser, getTransportById, cancelTransport } from '../services/transportService';
 import { getCaptainById } from '../services/parcelService';
 import { useAuth } from '../context/AuthContext';
 import { getSocket } from '../services/socket';
+import RouteMap from '../components/RouteMap';
 
 const STATUS_CONFIG = {
   pending: { 
@@ -354,17 +355,17 @@ export default function TransportTrackingScreen() {
             </View>
           )}
 
-          {/* Map Image (if accepted) */}
-          {(trip.status === 'accepted' || trip.status === 'in_progress' || trip.status === 'in_transit' || trip.status === 'delivered' || trip.status === 'completed') && (
+          {/* Route Map (if accepted) */}
+          {(trip.status === 'accepted' || trip.status === 'in_progress' || trip.status === 'in_transit' || trip.status === 'delivered' || trip.status === 'completed') && trip.pickup && trip.destination && (
             <View style={styles.card}>
               <View style={styles.cardHeader}>
                 <Ionicons name="map" size={20} color={Colors.primary} />
                 <Text style={styles.cardTitle}>Route Map</Text>
               </View>
-              <Image 
-                source={require('../assets/images/mapdummy.jpg')} 
+              <RouteMap
+                pickup={{ lat: trip.pickup.lat, lng: trip.pickup.lng }}
+                drop={{ lat: trip.destination.lat || trip.destination.coords?.lat, lng: trip.destination.lng || trip.destination.coords?.lng }}
                 style={styles.mapImage}
-                resizeMode="cover"
               />
             </View>
           )}
@@ -430,6 +431,27 @@ export default function TransportTrackingScreen() {
 
           {/* Action Buttons */}
           <View style={styles.actionContainer}>
+            {['pending', 'accepted'].includes(trip.status) && (
+              <TouchableOpacity
+                style={[styles.primaryBtn, { backgroundColor: '#FF3B30' }]}
+                onPress={() => {
+                  Alert.alert('Cancel Ride', 'Are you sure you want to cancel this ride?', [
+                    { text: 'No', style: 'cancel' },
+                    { text: 'Yes, Cancel', style: 'destructive', onPress: async () => {
+                      try {
+                        await cancelTransport(trip._id);
+                        showToast.warning('Cancelled', 'Your ride has been cancelled.');
+                        router.replace('/');
+                      } catch (e) {
+                        showToast.error('Failed', e?.message || 'Could not cancel the ride.');
+                      }
+                    }},
+                  ]);
+                }}
+              >
+                <Text style={styles.primaryBtnTxt}>Cancel Ride</Text>
+              </TouchableOpacity>
+            )}
             <TouchableOpacity style={styles.refreshBtn} onPress={() => fetchData()} disabled={refreshing}>
               <Ionicons name="refresh" size={16} color={Colors.text} />
               <Text style={styles.refreshBtnTxt}>{refreshing ? "Refreshing..." : "Refresh"}</Text>

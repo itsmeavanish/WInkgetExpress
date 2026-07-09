@@ -1013,6 +1013,42 @@ const resendOtp = async (req, res) => {
   }
 };
 
+/* ---------------------------
+   Skip/Reject Trip
+---------------------------- */
+const skipTrip = async (req, res) => {
+  try {
+    const { id, type } = req.params;
+    const { reason } = req.body;
+    const captain = req.captain;
+    const Model = getModelByType(type);
+    if (!Model) return res.status(400).json({ success: false, message: `Invalid trip type: ${type}` });
+
+    const trip = await Model.findOne({ _id: id, status: 'pending' });
+    if (!trip) return res.status(404).json({ success: false, message: 'Trip not found or already taken' });
+
+    await Model.findByIdAndUpdate(id, {
+      $push: { rejectedBy: { captainRef: captain._id, reason: reason || 'skipped', at: new Date() } }
+    });
+
+    const updatedTrip = await Model.findById(id);
+    const rejectionCount = updatedTrip.rejectedBy ? updatedTrip.rejectedBy.length : 0;
+
+    const io = getIO();
+    if (io) {
+      io.to(`ride:${id}`).emit('ride:search-update', {
+        tripId: id,
+        rejections: rejectionCount,
+      });
+    }
+
+    res.json({ success: true, message: 'Trip skipped' });
+  } catch (error) {
+    console.error('skipTrip error:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 module.exports = {
   listNearbyTrips,
   acceptTrip,
@@ -1020,5 +1056,6 @@ module.exports = {
   verifyTripOtp,
   reachedDestination,
   verifyDropOtp,
-  resendOtp
+  resendOtp,
+  skipTrip
 };

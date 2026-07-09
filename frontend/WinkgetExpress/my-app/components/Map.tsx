@@ -351,20 +351,28 @@ export default function Map({ pickup, drop, currentLocation, vehicleType = 'bike
   const [isLoaded, setIsLoaded] = useState(false);
   const { isConnected } = useNetwork();
 
+  const pendingJsRef = useRef<string[]>([]);
+
+  const injectSafe = (js: string) => {
+    if (!isLoaded) {
+      pendingJsRef.current.push(js);
+      return;
+    }
+    if (Platform.OS === 'web') {
+      try {
+        const win = (webViewRef.current as any)?.contentWindow;
+        if (win) { win.eval(js); }
+      } catch {}
+    } else if (webViewRef.current) {
+      webViewRef.current.injectJavaScript(js);
+    }
+  };
+
   const triggerRouteUpdate = () => {
-    if (!isLoaded) return;
     const routeJson = routeCoordinates && routeCoordinates.length > 1
       ? JSON.stringify(routeCoordinates)
       : 'null';
-
-    if (Platform.OS === 'web') {
-      if (webViewRef.current?.contentWindow?.updateRoute) {
-        webViewRef.current.contentWindow.updateRoute(routeJson);
-      }
-    } else if (webViewRef.current) {
-      const js = `if (window.updateRoute) { window.updateRoute(${routeJson}); } true;`;
-      webViewRef.current.injectJavaScript(js);
-    }
+    injectSafe(`if (window.updateRoute) { window.updateRoute(${routeJson}); } true;`);
   };
 
   const triggerUpdate = () => {
@@ -375,31 +383,19 @@ export default function Map({ pickup, drop, currentLocation, vehicleType = 'bike
     const dLat = drop?.lat || 0;
     const dLng = drop?.lng || 0;
     const isDark = theme === 'dark';
-
-    if (Platform.OS === 'web') {
-      if (webViewRef.current && webViewRef.current.contentWindow) {
-        try {
-          if (webViewRef.current.contentWindow.updateMap) {
-            webViewRef.current.contentWindow.updateMap(lat, lng, pLat, pLng, dLat, dLng, vehicleType, isDark);
-          } else {
-            setTimeout(triggerUpdate, 200);
-          }
-        } catch (e) {
-          // ignore
-        }
-      }
-    } else {
-      if (webViewRef.current) {
-        const js = `if (window.updateMap) { window.updateMap(${lat}, ${lng}, ${pLat}, ${pLng}, ${dLat}, ${dLng}, "${vehicleType}", ${isDark}); } true;`;
-        webViewRef.current.injectJavaScript(js);
-      }
-    }
+    injectSafe(`if (window.updateMap) { window.updateMap(${lat}, ${lng}, ${pLat}, ${pLng}, ${dLat}, ${dLng}, "${vehicleType}", ${isDark}); } true;`);
   };
 
+  // Flush queued JS when WebView becomes ready
   useEffect(() => {
-    if (isLoaded) {
-      triggerUpdate();
+    if (isLoaded && pendingJsRef.current.length > 0) {
+      const pending = pendingJsRef.current.splice(0);
+      pending.forEach(js => injectSafe(js));
     }
+  }, [isLoaded]);
+
+  useEffect(() => {
+    triggerUpdate();
   }, [currentLocation?.lat, currentLocation?.lng, pickup?.lat, pickup?.lng, drop?.lat, drop?.lng, vehicleType, theme, isLoaded]);
 
   useEffect(() => {

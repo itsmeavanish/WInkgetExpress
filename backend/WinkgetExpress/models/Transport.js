@@ -36,6 +36,7 @@ const transportSchema = new mongoose.Schema(
 		paymentStatus: { type: String, enum: ['unpaid', 'paid', 'refunded'], default: 'unpaid' },
 		otp: { type: otpSchema, default: () => ({}) },
 		completionOtp: { type: String },
+		rejectedBy: [{ captainRef: { type: mongoose.Schema.Types.ObjectId, ref: 'Captain' }, reason: String, at: { type: Date, default: Date.now } }],
 		rejectionReason: { type: String },
 		cancellationReason: { type: String },
 		startedAt: { type: Date },

@@ -61,7 +61,35 @@ async function sendPushToCaptains(tripData) {
 	}
 }
 
-function notifyCaptainsNewParcel(parcelId, meta) {
+// Count nearby available captains for user visibility
+async function getNearbyCaptainCount(pickup, vehicleType, vehicleSubType) {
+	try {
+		const query = {
+			isActive: true,
+			isApproved: true,
+			activeTrips: 0,
+		};
+		if (vehicleSubType) {
+			query.vehicleSubType = vehicleSubType;
+		} else if (vehicleType) {
+			query.vehicleType = vehicleType;
+		}
+		if (pickup && pickup.lat && pickup.lng) {
+			query.location = {
+				$nearSphere: {
+					$geometry: { type: 'Point', coordinates: [pickup.lng, pickup.lat] },
+					$maxDistance: 5000 // 5km radius for "nearby"
+				}
+			};
+		}
+		return await Captain.countDocuments(query);
+	} catch (err) {
+		console.error('[notify] getNearbyCaptainCount error:', err.message);
+		return 0;
+	}
+}
+
+async function notifyCaptainsNewParcel(parcelId, meta) {
 	console.log('[notify] New parcel available:', parcelId, meta);
 
 	// Fix 9: Normalize trip data shape - always include both id and _id
@@ -83,13 +111,21 @@ function notifyCaptainsNewParcel(parcelId, meta) {
 			io.of('/captain').to(`vehicle_${meta.vehicleType}`).emit('new-trip', tripData);
 		}
 		console.log('[socket] Broadcasted new parcel to captains');
+
+		// Emit nearby captain count to user's ride room
+		const nearbyCaptains = await getNearbyCaptainCount(meta.pickup, meta.vehicleType, meta.vehicleSubType);
+		io.to(`ride:${parcelId}`).emit('ride:search-update', {
+			tripId: parcelId.toString(),
+			nearbyCaptains,
+			rejections: 0,
+		});
 	}
 
 	// Send push notifications
 	sendPushToCaptains(tripData);
 }
 
-function notifyCaptainsNewTransport(transportId, meta) {
+async function notifyCaptainsNewTransport(transportId, meta) {
 	console.log('[notify] New transport available:', transportId, meta);
 	console.log('[notify] Transport vehicle type:', meta.vehicleType);
 
@@ -114,6 +150,14 @@ function notifyCaptainsNewTransport(transportId, meta) {
 			io.of('/captain').to('available_captains').emit('new-trip', tripData);
 		}
 		console.log('[socket] Broadcasted new transport to captains');
+
+		// Emit nearby captain count to user's ride room
+		const nearbyCaptains = await getNearbyCaptainCount(meta.pickup, meta.vehicleType, meta.vehicleSubType);
+		io.to(`ride:${transportId}`).emit('ride:search-update', {
+			tripId: transportId.toString(),
+			nearbyCaptains,
+			rejections: 0,
+		});
 	} else {
 		console.error('[socket] IO not available for broadcasting');
 	}
@@ -122,7 +166,7 @@ function notifyCaptainsNewTransport(transportId, meta) {
 	sendPushToCaptains(tripData);
 }
 
-function notifyCaptainsNewPackers(packersId, meta) {
+async function notifyCaptainsNewPackers(packersId, meta) {
 	console.log('[notify] New packers available:', packersId, meta);
 
 	// Fix 9: Normalize trip data shape - always include both id and _id
@@ -143,6 +187,14 @@ function notifyCaptainsNewPackers(packersId, meta) {
 		io.of('/captain').to('available_captains').emit('new-trip', tripData);
 		io.of('/captain').to('vehicle_truck').emit('new-trip', tripData);
 		console.log('[socket] Broadcasted new packers move to captains');
+
+		// Emit nearby captain count to user's ride room
+		const nearbyCaptains = await getNearbyCaptainCount(meta.pickup, 'truck', null);
+		io.to(`ride:${packersId}`).emit('ride:search-update', {
+			tripId: packersId.toString(),
+			nearbyCaptains,
+			rejections: 0,
+		});
 	}
 
 	// Send push notifications

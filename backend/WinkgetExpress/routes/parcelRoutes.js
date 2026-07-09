@@ -17,6 +17,7 @@ const {
   getAllIndiaParcel,
   adminCreateParcel,
   getPendingParcelsForTruck,
+  cancelParcel,
 } = require("../controllers/parcelController");
 
 router.post("/estimate", auth, estimate);
@@ -35,5 +36,6 @@ router.get("/:id/tracking", auth, getParcelTracking);
 router.post("/:id/verify-otp", auth, verifyOtp);
 router.post("/:id/confirm-payment", auth, confirmPayment);
 router.put("/:id/status", auth, updateParcelStatus);
+router.delete("/:id", auth, cancelParcel);
 
 module.exports = router;

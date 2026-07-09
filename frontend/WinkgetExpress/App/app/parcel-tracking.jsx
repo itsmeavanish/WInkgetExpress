@@ -6,8 +6,9 @@ import { showToast } from '../utils/notification';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Spacing, Radius } from '../constants/colors';
 import { Ionicons } from '@expo/vector-icons';
-import { getParcelTracking, verifyOtp, confirmPayment, getCaptainById } from '../services/parcelService';
+import { getParcelTracking, verifyOtp, confirmPayment, getCaptainById, cancelParcel } from '../services/parcelService';
 import { getSocket } from '../services/socket';
+import RouteMap from '../components/RouteMap';
 
 const STATUS_CONFIG = {
   pending: {
@@ -388,16 +389,16 @@ export default function ParcelTrackingScreen() {
             )}
 
             {/* Route Map */}
-            {['accepted', 'reached_pickup', 'in_transit', 'reached_destination'].includes(parcel.status) && (
+            {['accepted', 'reached_pickup', 'in_transit', 'reached_destination'].includes(parcel.status) && parcel.pickup && parcel.delivery && (
               <View style={styles.card}>
                 <View style={styles.cardHeader}>
                   <Ionicons name="map" size={20} color={Colors.primary} />
                   <Text style={styles.cardTitle}>Route Map</Text>
                 </View>
-                <Image
-                  source={require('../assets/images/mapdummy.jpg')}
+                <RouteMap
+                  pickup={{ lat: parcel.pickup.lat, lng: parcel.pickup.lng }}
+                  drop={{ lat: parcel.delivery.lat, lng: parcel.delivery.lng }}
                   style={styles.mapImage}
-                  resizeMode="cover"
                 />
               </View>
             )}
@@ -562,6 +563,27 @@ export default function ParcelTrackingScreen() {
 
             {/* Action Buttons */}
             <View style={styles.actionContainer}>
+              {['pending', 'accepted'].includes(parcel.status) && (
+                <TouchableOpacity
+                  style={[styles.primaryBtn, { backgroundColor: '#FF3B30' }]}
+                  onPress={() => {
+                    Alert.alert('Cancel Parcel', 'Are you sure you want to cancel this delivery?', [
+                      { text: 'No', style: 'cancel' },
+                      { text: 'Yes, Cancel', style: 'destructive', onPress: async () => {
+                        try {
+                          await cancelParcel(parcel._id);
+                          showToast.warning('Cancelled', 'Your parcel delivery has been cancelled.');
+                          router.replace('/');
+                        } catch (e) {
+                          showToast.error('Failed', e?.message || 'Could not cancel the delivery.');
+                        }
+                      }},
+                    ]);
+                  }}
+                >
+                  <Text style={styles.primaryBtnTxt}>Cancel Delivery</Text>
+                </TouchableOpacity>
+              )}
               <TouchableOpacity style={styles.refreshBtn} onPress={() => fetchData()} disabled={refreshing}>
                 <Ionicons name="refresh" size={16} color={Colors.text} />
                 <Text style={styles.refreshBtnTxt}>{refreshing ? "Refreshing..." : "Refresh"}</Text>

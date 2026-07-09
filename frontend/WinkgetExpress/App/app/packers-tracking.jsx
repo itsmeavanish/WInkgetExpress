@@ -4,10 +4,11 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Alert } from '../utils/alert';
 import { showToast } from '../utils/notification';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { getPackersById } from '../services/packersService';
+import { getPackersById, cancelPackers } from '../services/packersService';
 import { Colors, Spacing, Radius } from '../constants/colors';
 import { Ionicons } from '@expo/vector-icons';
 import { getSocket } from '../services/socket';
+import RouteMap from '../components/RouteMap';
 
 // Household items mapping for better display
 const HOUSEHOLD_ITEMS_MAP = {
@@ -348,16 +349,16 @@ export default function PackersTrackingScreen() {
           )}
 
           {/* Route Map */}
-          {['accepted', 'reached_pickup', 'in_transit', 'reached_destination'].includes(booking.status) && (
+          {['accepted', 'reached_pickup', 'in_transit', 'reached_destination'].includes(booking.status) && booking.pickup && booking.delivery && (
             <View style={styles.card}>
               <View style={styles.cardHeader}>
                 <Ionicons name="map" size={20} color={Colors.primary} />
                 <Text style={styles.cardTitle}>Route Map</Text>
               </View>
-              <Image 
-                source={require('../assets/images/mapdummy.jpg')} 
+              <RouteMap
+                pickup={{ lat: booking.pickup.lat, lng: booking.pickup.lng }}
+                drop={{ lat: booking.delivery.lat, lng: booking.delivery.lng }}
                 style={styles.mapImage}
-                resizeMode="cover"
               />
             </View>
           )}
@@ -473,7 +474,28 @@ export default function PackersTrackingScreen() {
 
           {/* Action Buttons */}
           <View style={styles.actionContainer}>
-            <TouchableOpacity 
+            {['pending', 'accepted'].includes(booking.status) && (
+              <TouchableOpacity
+                style={[styles.primaryBtn, { backgroundColor: '#FF3B30' }]}
+                onPress={() => {
+                  Alert.alert('Cancel Booking', 'Are you sure you want to cancel this booking?', [
+                    { text: 'No', style: 'cancel' },
+                    { text: 'Yes, Cancel', style: 'destructive', onPress: async () => {
+                      try {
+                        await cancelPackers(booking._id);
+                        showToast.warning('Cancelled', 'Your booking has been cancelled.');
+                        router.replace('/');
+                      } catch (e) {
+                        showToast.error('Failed', e?.message || 'Could not cancel the booking.');
+                      }
+                    }},
+                  ]);
+                }}
+              >
+                <Text style={styles.primaryBtnTxt}>Cancel Booking</Text>
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity
               style={styles.primaryBtn}
               onPress={() => Linking.openURL('tel:9876543210')}
             >

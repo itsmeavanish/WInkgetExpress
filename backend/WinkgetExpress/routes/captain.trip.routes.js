@@ -7,7 +7,8 @@ const {
   verifyTripOtp,
   reachedDestination,
   verifyDropOtp,
-  resendOtp
+  resendOtp,
+  skipTrip
 } = require('../controllers/captain.trip.controller');
 const { getWalletBalance } = require('../controllers/captain.dashboard.controller');
 
@@ -111,6 +112,9 @@ router.post('/:type/:id/verify-drop-otp', verifyDropOtp);
 
 // POST /api/v1/captain/trips/:type/:id/resend-otp
 router.post('/:type/:id/resend-otp', resendOtp);
+
+// POST /api/v1/captain/trips/:type/:id/skip
+router.post('/:type/:id/skip', skipTrip);
 
 // 🧩 Get all trips of the logged-in captain
 

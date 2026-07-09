@@ -15,6 +15,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { Colors, Spacing, Radius } from "../constants/colors";
 import LoadingOverlay from "./LoadingOverlay";
+import RouteMap from "./RouteMap";
 import {
   getParcel,
   verifyOtp,
@@ -276,14 +277,14 @@ export default function ParcelTracking({ parcelId, onStatusUpdate }) {
             </View>
           )}
 
-          {/* Map Image (if accepted) */}
-          {parcel.status === "accepted" && (
+          {/* Route Map (if accepted) */}
+          {parcel.status === "accepted" && parcel.pickup && parcel.delivery && (
             <View style={styles.detailsCard}>
               <Text style={styles.cardTitle}>Route Map</Text>
-              <Image
-                source={require('../assets/images/mapdummy.jpg')}
+              <RouteMap
+                pickup={{ lat: parcel.pickup.lat, lng: parcel.pickup.lng }}
+                drop={{ lat: parcel.delivery.lat, lng: parcel.delivery.lng }}
                 style={styles.mapImage}
-                resizeMode="cover"
               />
             </View>
           )}

@@ -55,7 +55,8 @@ export async function fetchRoute(
       distanceKm: route.summary.distance / 1000,
       durationMin: route.summary.duration / 60,
     };
-  } catch {
+  } catch (err) {
+    console.warn('[routing] ORS failed, falling back to OSRM:', (err as Error).message);
     return fetchRouteOSRM(from, to);
   }
 }
@@ -81,7 +82,8 @@ async function fetchRouteOSRM(
       distanceKm: route.distance / 1000,
       durationMin: route.duration / 60,
     };
-  } catch {
+  } catch (err) {
+    console.warn('[routing] OSRM fallback failed:', (err as Error).message);
     return null;
   }
 }

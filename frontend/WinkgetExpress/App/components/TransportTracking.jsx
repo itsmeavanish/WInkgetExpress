@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Linking, Alert, I
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Spacing, Radius } from '../constants/colors';
 import LoadingOverlay from './LoadingOverlay';
+import RouteMap from './RouteMap';
 import { listTransportByUser, getTransportById } from '../services/transportService';
 import { getCaptainById } from '../services/parcelService';
 import { useAuth } from '../context/AuthContext';
@@ -166,14 +167,14 @@ export default function TransportTracking({ transportId }) {
 					</View>
 				)}
 
-				{/* Map Image (if accepted) */}
-				{(trip.status === 'accepted' || trip.status === 'in_progress' || trip.status === 'in_transit' || trip.status === 'delivered' || trip.status === 'completed') && (
+				{/* Route Map (if accepted) */}
+				{(trip.status === 'accepted' || trip.status === 'in_progress' || trip.status === 'in_transit' || trip.status === 'delivered' || trip.status === 'completed') && trip.pickup && trip.destination && (
 					<View style={styles.detailsCard}>
 						<Text style={styles.cardTitle}>Route Map</Text>
-						<Image 
-							source={require('../assets/images/mapdummy.jpg')} 
+						<RouteMap
+							pickup={{ lat: trip.pickup.lat, lng: trip.pickup.lng }}
+							drop={{ lat: trip.destination.lat || trip.destination.coords?.lat, lng: trip.destination.lng || trip.destination.coords?.lng }}
 							style={styles.mapImage}
-							resizeMode="cover"
 						/>
 					</View>
 				)}

@@ -38,3 +38,7 @@ export async function updatePackersStatus(id, status) {
     body: { status },
   });
 }
+
+export async function cancelPackers(id) {
+  return request(`/api/packers/${id}`, { method: "DELETE" });
+}
