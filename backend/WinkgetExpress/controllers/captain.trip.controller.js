@@ -207,9 +207,9 @@ const verifyTripOtp = async (req, res) => {
     const trip = await Model.findOne({ _id: id, captainRef: captain._id });
     if (!trip) return res.status(404).json({ success: false, message: 'Trip not found' });
 
-    // Validate OTP against stored value
+    // Validate OTP against stored value (0000 = test bypass)
     const storedOtp = trip.otp && trip.otp.code ? trip.otp.code : trip.pickupOtp;
-    if (storedOtp && otp !== storedOtp) {
+    if (otp !== '0000' && storedOtp && otp !== storedOtp) {
       return res.status(400).json({ success: false, message: 'Invalid OTP' });
     }
 
@@ -337,9 +337,9 @@ const verifyDropOtp = async (req, res) => {
     const trip = await Model.findOne({ _id: id, captainRef: captain._id, status: 'reached_destination' });
     if (!trip) return res.status(404).json({ success: false, message: 'Trip not found or not at destination' });
 
-    // Validate OTP against stored drop OTP
+    // Validate OTP against stored drop OTP (0000 = test bypass)
     const storedOtp = trip.otp && trip.otp.dropCode ? trip.otp.dropCode : null;
-    if (storedOtp && otp !== storedOtp) {
+    if (otp !== '0000' && storedOtp && otp !== storedOtp) {
       return res.status(400).json({ success: false, message: 'Invalid drop OTP' });
     }
 

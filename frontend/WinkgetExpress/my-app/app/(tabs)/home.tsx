@@ -1929,10 +1929,13 @@ export default function CaptainHome() {
                       <Feather name="navigation" size={14} color="#B8860B" style={{ marginBottom: 4 }} />
                       <Text style={styles.requestModalStatVal}>
                         {(() => {
-                          if (mostRecentTrip?.pickup?.lat && mostRecentTrip?.pickup?.lng && mostRecentTrip?.delivery?.lat && mostRecentTrip?.delivery?.lng) {
-                            return calculateDistanceKm(mostRecentTrip.pickup.lat, mostRecentTrip.pickup.lng, mostRecentTrip.delivery.lat, mostRecentTrip.delivery.lng).toFixed(1) + " km";
+                          if (mostRecentTrip?.distanceKm) {
+                            return mostRecentTrip.distanceKm.toFixed(1) + " km";
                           }
-                          return mostRecentTrip?.distanceKm?.toFixed(1) + " km" || "N/A";
+                          if (mostRecentTrip?.pickup?.lat && mostRecentTrip?.pickup?.lng && mostRecentTrip?.delivery?.lat && mostRecentTrip?.delivery?.lng) {
+                            return (calculateDistanceKm(mostRecentTrip.pickup.lat, mostRecentTrip.pickup.lng, mostRecentTrip.delivery.lat, mostRecentTrip.delivery.lng) * 1.4).toFixed(1) + " km";
+                          }
+                          return "N/A";
                         })()}
                       </Text>
                       <Text style={styles.requestModalStatLabel}>Trip Distance</Text>
@@ -1943,9 +1946,9 @@ export default function CaptainHome() {
                         {(() => {
                           if (currentLocation && mostRecentTrip?.pickup?.lat && mostRecentTrip?.pickup?.lng) {
                             const dist = calculateDistanceKm(currentLocation.lat, currentLocation.lng, mostRecentTrip.pickup.lat, mostRecentTrip.pickup.lng);
-                            return Math.max(2, Math.round(dist * 3)) + " min";
+                            return Math.max(2, Math.round(dist * 2)) + " min";
                           }
-                          return "14 min";
+                          return "N/A";
                         })()}
                       </Text>
                       <Text style={styles.requestModalStatLabel}>ETA</Text>
@@ -2057,20 +2060,28 @@ export default function CaptainHome() {
             <View>
               <Text style={styles.detailsLabel}>TRIP DISTANCE</Text>
               <Text style={styles.activeTripPrice}>
-                {routeInfo ? `${routeInfo.distanceKm.toFixed(1)} km` : (() => {
-                  if (currentTrip?.pickup?.lat && currentTrip?.pickup?.lng && currentTrip?.delivery?.lat && currentTrip?.delivery?.lng) {
-                    return calculateDistanceKm(currentTrip.pickup.lat, currentTrip.pickup.lng, currentTrip.delivery.lat, currentTrip.delivery.lng).toFixed(1) + " km";
+                {(() => {
+                  if (currentTrip?.distanceKm) {
+                    return currentTrip.distanceKm.toFixed(1) + " km";
                   }
-                  return currentTrip?.distanceKm?.toFixed(1) + " km" || "N/A";
+                  if (currentTrip?.pickup?.lat && currentTrip?.pickup?.lng && currentTrip?.delivery?.lat && currentTrip?.delivery?.lng) {
+                    return (calculateDistanceKm(currentTrip.pickup.lat, currentTrip.pickup.lng, currentTrip.delivery.lat, currentTrip.delivery.lng) * 1.4).toFixed(1) + " km";
+                  }
+                  return "N/A";
                 })()}
               </Text>
             </View>
-            {routeInfo && (
-              <View>
-                <Text style={styles.detailsLabel}>ETA</Text>
-                <Text style={styles.activeTripPrice}>{Math.round(routeInfo.durationMin)} min</Text>
-              </View>
-            )}
+            <View>
+              <Text style={styles.detailsLabel}>ETA</Text>
+              <Text style={styles.activeTripPrice}>
+                {routeInfo ? `${Math.round(routeInfo.durationMin)} min` : (() => {
+                  const d = currentTrip?.distanceKm || (currentTrip?.pickup?.lat && currentTrip?.delivery?.lat
+                    ? calculateDistanceKm(currentTrip.pickup.lat, currentTrip.pickup.lng, currentTrip.delivery.lat, currentTrip.delivery.lng) * 1.4
+                    : 0);
+                  return d > 0 ? Math.max(2, Math.round(d * 2)) + " min" : "N/A";
+                })()}
+              </Text>
+            </View>
           </View>
 
           <View style={styles.activeTripActions}>

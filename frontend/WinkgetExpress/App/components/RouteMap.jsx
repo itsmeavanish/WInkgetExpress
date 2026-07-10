@@ -124,17 +124,19 @@ export default function RouteMap({ pickup, drop, style, captainLocation }) {
 
   return (
     <View style={[styles.container, style]}>
-      <WebView
-        ref={webViewRef}
-        source={{ html: mapHtml }}
-        style={styles.webview}
-        onMessage={handleMessage}
-        javaScriptEnabled
-        domStorageEnabled
-        originWhitelist={['*']}
-        scrollEnabled={false}
-        bounces={false}
-      />
+      <View style={styles.webviewWrapper}>
+        <WebView
+          ref={webViewRef}
+          source={{ html: mapHtml }}
+          style={styles.webview}
+          onMessage={handleMessage}
+          javaScriptEnabled
+          domStorageEnabled
+          originWhitelist={['*']}
+          scrollEnabled={false}
+          bounces={false}
+        />
+      </View>
       {loading && (
         <View style={styles.loadingOverlay}>
           <ActivityIndicator size="small" color={Colors.primary} />
@@ -153,8 +155,12 @@ const styles = StyleSheet.create({
   container: {
     height: 200,
     borderRadius: 12,
-    overflow: 'hidden',
     backgroundColor: '#f0f0f0',
+  },
+  webviewWrapper: {
+    flex: 1,
+    borderRadius: 12,
+    overflow: 'hidden',
   },
   webview: {
     flex: 1,
