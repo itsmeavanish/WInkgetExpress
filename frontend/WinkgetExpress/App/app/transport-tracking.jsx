@@ -11,6 +11,7 @@ import { getCaptainById } from '../services/parcelService';
 import { useAuth } from '../context/AuthContext';
 import { getSocket } from '../services/socket';
 import RouteMap from '../components/RouteMap';
+import { useCaptainTracking } from '../hooks/useCaptainTracking';
 
 const STATUS_CONFIG = {
   pending: { 
@@ -27,12 +28,12 @@ const STATUS_CONFIG = {
     bgColor: '#E6F3FF',
     description: 'Captain assigned and ready'
   },
-  reached_pickup: { 
-    label: 'Arrived', 
-    color: '#6366F1', 
+  reached_pickup: {
+    label: 'Arrived',
+    color: '#6366F1',
     icon: '📍',
     bgColor: '#EEF2FF',
-    description: 'Captain has arrived at pickup'
+    description: 'Captain has arrived — share your OTP to start the ride'
   },
   in_transit: { 
     label: 'In Transit', 
@@ -79,6 +80,9 @@ export default function TransportTrackingScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const fadeAnim = useState(new Animated.Value(0))[0];
+
+  const isActiveRide = trip && ['accepted', 'reached_pickup', 'in_progress', 'in_transit'].includes(trip.status);
+  const { captainLocation } = useCaptainTracking(id, isActiveRide);
 
   const fetchData = async () => {
     try {
@@ -127,10 +131,10 @@ export default function TransportTrackingScreen() {
           
           if (normalized.status === 'accepted') {
             title = 'Driver Assigned';
-            message = 'A captain is on the way to pick you up.';
+            message = 'A captain is on the way to pick you up. Your OTP is ready.';
           } else if (normalized.status === 'reached_pickup') {
             title = 'Driver Arrived';
-            message = 'Captain has reached the pickup point.';
+            message = 'Captain has arrived! Share your OTP to start the ride.';
           } else if (normalized.status === 'in_transit' || normalized.status === 'in_progress') {
             title = 'Trip Started';
             message = 'Your ride is underway. Have a safe journey!';
@@ -174,6 +178,7 @@ export default function TransportTrackingScreen() {
     const socket = getSocket();
     let acceptedHandler;
     let updateHandler;
+    let cancelledHandler;
     if (socket) {
       acceptedHandler = (payload) => {
         if (payload?.ride?._id === id) fetchData();
@@ -181,9 +186,16 @@ export default function TransportTrackingScreen() {
       updateHandler = (payload) => {
         if (payload?.ride?._id === id) fetchData();
       };
+      cancelledHandler = (payload) => {
+        if (payload?.rideId === id) {
+          setTrip(prev => prev ? { ...prev, status: 'cancelled' } : prev);
+          showToast.status('Trip Cancelled', 'This ride has been cancelled.');
+        }
+      };
       socket.emit('user:subscribe-ride', { rideId: id });
       socket.on('ride-accepted', acceptedHandler);
       socket.on('ride-updated', updateHandler);
+      socket.on('ride-cancelled', cancelledHandler);
     }
 
     return () => {
@@ -191,6 +203,7 @@ export default function TransportTrackingScreen() {
       if (socket) {
         socket.off('ride-accepted', acceptedHandler);
         socket.off('ride-updated', updateHandler);
+        socket.off('ride-cancelled', cancelledHandler);
       }
     };
   }, [id, user?.id]);
@@ -355,6 +368,38 @@ export default function TransportTrackingScreen() {
             </View>
           )}
 
+          {/* OTP Verification Card - shown to user when trip is accepted/reached_pickup */}
+          {(trip.status === 'accepted' || trip.status === 'reached_pickup') && trip.otp?.code && (
+            <View style={styles.otpDisplayCard}>
+              <View style={styles.otpDisplayHeader}>
+                <View style={styles.otpDisplayIconContainer}>
+                  <Ionicons name="shield-checkmark" size={24} color="#fff" />
+                </View>
+                <View style={styles.otpDisplayHeaderText}>
+                  <Text style={styles.otpDisplayTitle}>Ride Verification Code</Text>
+                  <Text style={styles.otpDisplaySubtitle}>
+                    {trip.status === 'reached_pickup'
+                      ? 'Share this code with your captain to start the trip'
+                      : 'Share this code when captain arrives'}
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.otpDisplayCodeContainer}>
+                {trip.otp.code.split('').map((digit, index) => (
+                  <View key={index} style={styles.otpDisplayDigitBox}>
+                    <Text style={styles.otpDisplayDigit}>{digit}</Text>
+                  </View>
+                ))}
+              </View>
+              <View style={styles.otpDisplayFooter}>
+                <Ionicons name="information-circle-outline" size={14} color={Colors.mutedText} />
+                <Text style={styles.otpDisplayFooterText}>
+                  Do not share this code until captain arrives at pickup
+                </Text>
+              </View>
+            </View>
+          )}
+
           {/* Route Map (if accepted) */}
           {(trip.status === 'accepted' || trip.status === 'in_progress' || trip.status === 'in_transit' || trip.status === 'delivered' || trip.status === 'completed') && trip.pickup && trip.destination && (
             <View style={styles.card}>
@@ -365,6 +410,7 @@ export default function TransportTrackingScreen() {
               <RouteMap
                 pickup={{ lat: trip.pickup.lat, lng: trip.pickup.lng }}
                 drop={{ lat: trip.destination.lat || trip.destination.coords?.lat, lng: trip.destination.lng || trip.destination.coords?.lng }}
+                captainLocation={captainLocation}
                 style={styles.mapImage}
               />
             </View>
@@ -848,6 +894,83 @@ const styles = StyleSheet.create({
     height: 200,
     borderRadius: Radius.md,
     marginTop: Spacing.sm
+  },
+  // OTP Display Card
+  otpDisplayCard: {
+    backgroundColor: '#fff',
+    borderRadius: Radius.lg,
+    padding: Spacing.lg,
+    marginBottom: Spacing.md,
+    borderWidth: 2,
+    borderColor: '#007AFF',
+    shadowColor: '#007AFF',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 4
+  },
+  otpDisplayHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: Spacing.lg
+  },
+  otpDisplayIconContainer: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#007AFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: Spacing.md
+  },
+  otpDisplayHeaderText: {
+    flex: 1
+  },
+  otpDisplayTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: Colors.text,
+    marginBottom: 2
+  },
+  otpDisplaySubtitle: {
+    fontSize: 12,
+    color: Colors.mutedText,
+    lineHeight: 16
+  },
+  otpDisplayCodeContainer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 12,
+    marginBottom: Spacing.lg
+  },
+  otpDisplayDigitBox: {
+    width: 56,
+    height: 64,
+    borderRadius: Radius.md,
+    backgroundColor: '#F0F7FF',
+    borderWidth: 1.5,
+    borderColor: '#007AFF',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  otpDisplayDigit: {
+    fontSize: 28,
+    fontWeight: '900',
+    color: '#007AFF',
+    letterSpacing: 2
+  },
+  otpDisplayFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingTop: Spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: '#E8F0FE'
+  },
+  otpDisplayFooterText: {
+    fontSize: 11,
+    color: Colors.mutedText,
+    flex: 1
   }
 });
 

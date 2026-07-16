@@ -1,48 +1,125 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, StatusBar, TextInput, TouchableOpacity, ScrollView, RefreshControl, ImageBackground, Image, KeyboardAvoidingView, Platform } from 'react-native';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { View, Text, StyleSheet, StatusBar, TextInput, TouchableOpacity, ScrollView, RefreshControl, ImageBackground, Image, KeyboardAvoidingView, Platform, Animated } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import * as Location from 'expo-location';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Colors, Spacing, Radius } from '../../constants/colors';
 import LoadingOverlay from '../../components/LoadingOverlay';
 import ServiceFlowDrawer from '../../components/ServiceFlowDrawer';
+import PlaceSuggestions from '../../components/PlaceSuggestions';
 import { Alert } from '../../utils/alert';
 import { Ionicons } from '@expo/vector-icons';
+import { useAuth } from '../../context/AuthContext';
+import { listTransportByUser } from '../../services/transportService';
+import { getParcelHistory } from '../../services/parcelService';
+import { getPackersHistory } from '../../services/packersService';
+import { usePlacesSearch } from '../../hooks/usePlacesSearch';
+import { useCurrentLocation } from '../../hooks/useCurrentLocation';
+import { normalizedPlaceToLegacyPoint } from '../../utils/location';
+
+const ACTIVE_STATUSES = ['pending', 'accepted', 'reached_pickup', 'in_transit', 'in_progress'];
 
 export default function ExploreScreen() {
     const router = useRouter();
+    const { user } = useAuth?.() || {};
 
-    const mapRef = useRef(null);
     const drawerRef = useRef(null);
     const [loading, setLoading] = useState(false);
     const [pickup, setPickup] = useState(null);
     const [delivery, setDelivery] = useState(null);
     const [pickupSearch, setPickupSearch] = useState('');
     const [deliverySearch, setDeliverySearch] = useState('');
-    const [searchResults, setSearchResults] = useState({ pickup: [], delivery: [] });
-    const [showResults, setShowResults] = useState({ pickup: false, delivery: false });
+    const [activeField, setActiveField] = useState(null); // 'pickup' | 'delivery' | null
     const [refreshing, setRefreshing] = useState(false);
     const [drawerOpen, setDrawerOpen] = useState(false);
-    const searchTimeoutRef = useRef(null);
+    const [activeTrip, setActiveTrip] = useState(null);
+    const activeTripPulse = useRef(new Animated.Value(1)).current;
 
-    const region = useMemo(() => ({ latitude: 28.6139, longitude: 77.2090, latitudeDelta: 0.08, longitudeDelta: 0.08 }), []);
-    const mapTilerKey = process.env.EXPO_PUBLIC_MAPTILER_KEY;
-    const tileUrl = mapTilerKey
-        ? `https://api.maptiler.com/maps/streets/512/{z}/{x}/{y}.png?key=${mapTilerKey}`
-        : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+    // Location + place search (Google Places via services/places.js, with
+    // MapTiler/Nominatim fallback). See MAPS_IMPLEMENTATION_STATE.md §Phase 1.
+    const currentLocation = useCurrentLocation();
+    const currentBias = currentLocation.place
+        ? { latitude: currentLocation.place.latitude, longitude: currentLocation.place.longitude }
+        : null;
+    const pickupSearchApi = usePlacesSearch({ bias: currentBias });
+    const dropSearchApi = usePlacesSearch({ bias: currentBias });
+
+    const checkActiveTrip = useCallback(async () => {
+        const userId = user?.id || user?._id;
+        if (!userId) return;
+        try {
+            const results = await Promise.allSettled([
+                listTransportByUser(userId),
+                getParcelHistory('parcel'),
+                getPackersHistory(),
+            ]);
+
+            let found = null;
+
+            // Check transports
+            if (results[0].status === 'fulfilled') {
+                const transports = results[0].value?.transports || [];
+                const active = transports.find(t => ACTIVE_STATUSES.includes(t.status));
+                if (active) found = { ...active, tripType: 'transport' };
+            }
+
+            // Check parcels
+            if (!found && results[1].status === 'fulfilled') {
+                const parcels = results[1].value?.parcels || [];
+                const active = parcels.find(p => ACTIVE_STATUSES.includes(p.status));
+                if (active) found = { ...active, tripType: 'parcel' };
+            }
+
+            // Check packers
+            if (!found && results[2].status === 'fulfilled') {
+                const packers = results[2].value?.bookings || results[2].value?.packers || [];
+                const active = packers.find(p => ACTIVE_STATUSES.includes(p.status));
+                if (active) found = { ...active, tripType: 'packers' };
+            }
+
+            setActiveTrip(found);
+        } catch {
+            // Silently fail — don't block the home screen
+        }
+    }, [user]);
+
+    useFocusEffect(
+        useCallback(() => {
+            checkActiveTrip();
+        }, [checkActiveTrip])
+    );
+
+    // Pulse animation for active trip card
+    useEffect(() => {
+        if (!activeTrip) return;
+        const pulse = Animated.loop(
+            Animated.sequence([
+                Animated.timing(activeTripPulse, { toValue: 1.02, duration: 1000, useNativeDriver: true }),
+                Animated.timing(activeTripPulse, { toValue: 1, duration: 1000, useNativeDriver: true }),
+            ])
+        );
+        pulse.start();
+        return () => pulse.stop();
+    }, [activeTrip]);
+
+    const navigateToActiveTrip = () => {
+        if (!activeTrip) return;
+        const id = activeTrip._id || activeTrip.id;
+        if (activeTrip.tripType === 'transport') {
+            router.push({ pathname: '/transport-tracking', params: { id } });
+        } else if (activeTrip.tripType === 'parcel') {
+            router.push({ pathname: '/parcel-tracking', params: { id } });
+        } else {
+            router.push({ pathname: '/packers-tracking', params: { id } });
+        }
+    };
 
     const getCurrentLocation = async () => {
         try {
-            if (!Location.requestForegroundPermissionsAsync) return;
-            const { status } = await Location.requestForegroundPermissionsAsync();
-            if (status !== 'granted') return;
-            const loc = await Location.getCurrentPositionAsync({});
-            const { latitude, longitude } = loc.coords;
-            const addr = await getAddressFromCoords(latitude, longitude);
-            const point = { lat: latitude, lng: longitude, address: addr };
+            const np = await currentLocation.resolve();
+            if (!np) return;
+            const point = normalizedPlaceToLegacyPoint(np);
             setPickup(point);
-            setPickupSearch(addr);
-            setTimeout(() => mapRef.current?.animateToRegion({ latitude, longitude, latitudeDelta: 0.01, longitudeDelta: 0.01 }, 600), 300);
+            setPickupSearch(point.address);
         } catch { }
     };
 
@@ -53,8 +130,10 @@ export default function ExploreScreen() {
     const onRefresh = async () => {
         setRefreshing(true);
         try {
-            await getCurrentLocation();
-            // Clear delivery if it exists to allow fresh selection
+            await Promise.all([
+                getCurrentLocation(),
+                checkActiveTrip(),
+            ]);
             if (delivery) {
                 setDelivery(null);
                 setDeliverySearch('');
@@ -64,66 +143,55 @@ export default function ExploreScreen() {
         }
     };
 
-    const debounced = (fn, ref, delay = 500) => (arg1, arg2) => {
-        if (ref.current) clearTimeout(ref.current);
-        ref.current = setTimeout(() => fn(arg1, arg2), delay);
-    };
-
-    const runSearch = async (query, type) => {
-        if (!query || query.length < 3) {
-            setSearchResults((prev) => ({ ...prev, [type]: [] }));
-            setShowResults((prev) => ({ ...prev, [type]: false }));
-            return;
-        }
-        try {
-            const results = await searchPlaces(query);
-            setSearchResults((prev) => ({ ...prev, [type]: results }));
-            setShowResults((prev) => ({ ...prev, [type]: results.length > 0 }));
-        } catch {
-            setSearchResults((prev) => ({ ...prev, [type]: [] }));
-            setShowResults((prev) => ({ ...prev, [type]: false }));
-        }
-    };
-
-    const handleSearchChange = (({ setPickupSearch, setDeliverySearch, searchTimeoutRef }) => {
-        const debouncedRun = debounced((q, type) => runSearch(q, type), searchTimeoutRef, 500);
-        return (text, type) => {
-            if (type === 'pickup') setPickupSearch(text); else setDeliverySearch(text);
-            debouncedRun(text, type);
-        };
-    })({ setPickupSearch, setDeliverySearch, searchTimeoutRef });
-
-    const handleAddressSelect = ({ lat, lng, address }, type) => {
-        const point = { lat, lng, address };
+    const handleSearchChange = (text, type) => {
         if (type === 'pickup') {
-            setPickup(point);
-            setPickupSearch(address);
-            setShowResults((s) => ({ ...s, pickup: false }));
+            setPickupSearch(text);
+            pickupSearchApi.search(text);
         } else {
-            setDelivery(point);
-            setDeliverySearch(address);
-            setShowResults((s) => ({ ...s, delivery: false }));
+            setDeliverySearch(text);
+            dropSearchApi.search(text);
         }
-        setTimeout(() => mapRef.current?.animateToRegion({ latitude: lat, longitude: lng, latitudeDelta: 0.01, longitudeDelta: 0.01 }, 600), 100);
+    };
+
+    const handleAddressSelect = async (preview, type) => {
+        const api = type === 'pickup' ? pickupSearchApi : dropSearchApi;
+        try {
+            const np = await api.selectPlace(preview);
+            if (!np) return; // stale / superseded by a newer selection
+            const point = normalizedPlaceToLegacyPoint(np);
+            if (type === 'pickup') {
+                setPickup(point);
+                setPickupSearch(point.address);
+            } else {
+                setDelivery(point);
+                setDeliverySearch(point.address);
+            }
+            setActiveField(null);
+        } catch {
+            // Provider/timeout error: hook already exposes status==='error'.
+        }
     };
 
     const handleAddressSubmit = async (text, type) => {
-        if (!text || text.length < 3) return;
-        const results = await searchPlaces(text);
-        if (!results.length) return;
-        const top = results[0];
-        handleAddressSelect(top, type);
+        if (!text || text.trim().length < 3) return;
+        const api = type === 'pickup' ? pickupSearchApi : dropSearchApi;
+        const candidates =
+            api.results && api.results.length > 0 ? api.results : await api.searchImmediate(text);
+        if (candidates && candidates.length > 0) {
+            handleAddressSelect(candidates[0], type);
+        }
     };
 
-    const onMapPress = async (e) => {
-        const { latitude, longitude } = e.nativeEvent.coordinate;
-        const address = await getAddressFromCoords(latitude, longitude);
-        const point = { lat: latitude, lng: longitude, address };
-        if (!pickup) { setPickup(point); setPickupSearch(address); }
-        else { setDelivery(point); setDeliverySearch(address); }
+    const handleRetrySearch = (type) => {
+        const text = type === 'pickup' ? pickupSearch : deliverySearch;
+        (type === 'pickup' ? pickupSearchApi : dropSearchApi).searchImmediate(text);
     };
 
     const openDrawerIfReady = () => {
+        if (activeTrip) {
+            Alert.alert('Active Trip', 'You already have an active trip. Please complete or cancel it before booking a new one.');
+            return;
+        }
         if (!pickup || !delivery) {
             Alert.alert('Select addresses', 'Please set both pickup and delivery');
             return;
@@ -133,6 +201,10 @@ export default function ExploreScreen() {
     };
 
     const handleServiceCardClick = (serviceKey) => {
+        if (activeTrip) {
+            Alert.alert('Active Trip', 'You already have an active trip. Please complete or cancel it before booking a new one.');
+            return;
+        }
         // Check both state and search text to ensure addresses are actually filled
         // This prevents opening drawer with stale data when input fields are cleared
         if (!pickup || !delivery || !pickupSearch?.trim() || !deliverySearch?.trim()) {
@@ -174,10 +246,47 @@ export default function ExploreScreen() {
                     showsVerticalScrollIndicator={false}
                     keyboardShouldPersistTaps="handled"
                 >
-                    {/* <Text style={styles.heading}>Winkget Express</Text> */}
-                    {/* <Text style={styles.subHeading}>Your trusted logistics partner</Text> */}
-
-                    {/* <Text style={styles.label}>Where are you going?</Text> */}
+                    {/* Active Trip Banner */}
+                    {activeTrip && (
+                        <Animated.View style={[styles.activeTripBanner, { transform: [{ scale: activeTripPulse }] }]}>
+                            <TouchableOpacity style={styles.activeTripContent} onPress={navigateToActiveTrip} activeOpacity={0.85}>
+                                <View style={styles.activeTripLeft}>
+                                    <View style={styles.activeTripIconBox}>
+                                        <Ionicons
+                                            name={activeTrip.tripType === 'transport' ? 'car' : activeTrip.tripType === 'parcel' ? 'cube' : 'home'}
+                                            size={20}
+                                            color="#fff"
+                                        />
+                                    </View>
+                                    <View style={styles.activeTripInfo}>
+                                        <Text style={styles.activeTripTitle}>
+                                            {activeTrip.status === 'in_progress' || activeTrip.status === 'in_transit'
+                                                ? 'Trip in Progress'
+                                                : activeTrip.status === 'reached_pickup'
+                                                    ? 'Captain has Arrived'
+                                                    : activeTrip.status === 'accepted'
+                                                        ? 'Captain is on the way'
+                                                        : 'Finding Captain...'}
+                                        </Text>
+                                        <Text style={styles.activeTripSubtitle} numberOfLines={1}>
+                                            {activeTrip.destination?.address || activeTrip.delivery?.address || 'Tap to view details'}
+                                        </Text>
+                                    </View>
+                                </View>
+                                <View style={styles.activeTripArrow}>
+                                    <Ionicons name="chevron-forward" size={20} color="#fff" />
+                                </View>
+                            </TouchableOpacity>
+                            <View style={styles.activeTripProgressBar}>
+                                <View style={[styles.activeTripProgress, {
+                                    width: activeTrip.status === 'pending' ? '15%'
+                                        : activeTrip.status === 'accepted' ? '35%'
+                                        : activeTrip.status === 'reached_pickup' ? '55%'
+                                        : '80%'
+                                }]} />
+                            </View>
+                        </Animated.View>
+                    )}
 
                     {/* Address Fields Combined in One Card */}
                     <View style={styles.vertAddressCard}>
@@ -194,22 +303,23 @@ export default function ExploreScreen() {
                                     value={pickupSearch}
                                     onChangeText={(t) => handleSearchChange(t, 'pickup')}
                                     onSubmitEditing={(e) => handleAddressSubmit(e.nativeEvent.text, 'pickup')}
-                                    onFocus={() => setShowResults((s) => ({ ...s, pickup: true }))}
-                                    onBlur={() => setTimeout(() => setShowResults((s) => ({ ...s, pickup: false })), 200)}
+                                    onFocus={() => setActiveField('pickup')}
+                                    onBlur={() => setTimeout(() => setActiveField((f) => (f === 'pickup' ? null : f)), 200)}
                                     placeholderTextColor="#16A34A"
                                     selectionColor="#BBF7D0"
                                     cursorColor="#16A34A"
                                     underlineColorAndroid="transparent"
                                 />
-                                {showResults.pickup && searchResults.pickup?.length > 0 ? (
-                                    <View style={styles.suggestionDropdown}>
-                                        {searchResults.pickup.map((r, i) => (
-                                            <TouchableOpacity key={`p-${i}`} style={styles.searchResultItem} onPress={() => handleAddressSelect(r, 'pickup')}>
-                                                <Text style={styles.searchResultText}>{r.address}</Text>
-                                            </TouchableOpacity>
-                                        ))}
-                                    </View>
-                                ) : null}
+                                {activeField === 'pickup' && (
+                                    <PlaceSuggestions
+                                        results={pickupSearchApi.results}
+                                        status={pickupSearchApi.status}
+                                        error={pickupSearchApi.error}
+                                        onSelect={(np) => handleAddressSelect(np, 'pickup')}
+                                        onRetry={() => handleRetrySearch('pickup')}
+                                        containerStyle={styles.suggestionDropdown}
+                                    />
+                                )}
                             </View>
                             <View style={styles.hr} />
                             <View style={{ position: 'relative' }}>
@@ -219,22 +329,23 @@ export default function ExploreScreen() {
                                     value={deliverySearch}
                                     onChangeText={(t) => handleSearchChange(t, 'delivery')}
                                     onSubmitEditing={(e) => handleAddressSubmit(e.nativeEvent.text, 'delivery')}
-                                    onFocus={() => setShowResults((s) => ({ ...s, delivery: true }))}
-                                    onBlur={() => setTimeout(() => setShowResults((s) => ({ ...s, delivery: false })), 200)}
+                                    onFocus={() => setActiveField('delivery')}
+                                    onBlur={() => setTimeout(() => setActiveField((f) => (f === 'delivery' ? null : f)), 200)}
                                     placeholderTextColor="#F8713B"
                                     selectionColor="#BBF7D0"
                                     cursorColor="#16A34A"
                                     underlineColorAndroid="transparent"
                                 />
-                                {showResults.delivery && searchResults.delivery?.length > 0 ? (
-                                    <View style={styles.suggestionDropdown}>
-                                        {searchResults.delivery.map((r, i) => (
-                                            <TouchableOpacity key={`d-${i}`} style={styles.searchResultItem} onPress={() => handleAddressSelect(r, 'delivery')}>
-                                                <Text style={styles.searchResultText}>{r.address}</Text>
-                                            </TouchableOpacity>
-                                        ))}
-                                    </View>
-                                ) : null}
+                                {activeField === 'delivery' && (
+                                    <PlaceSuggestions
+                                        results={dropSearchApi.results}
+                                        status={dropSearchApi.status}
+                                        error={dropSearchApi.error}
+                                        onSelect={(np) => handleAddressSelect(np, 'delivery')}
+                                        onRetry={() => handleRetrySearch('delivery')}
+                                        containerStyle={styles.suggestionDropdown}
+                                    />
+                                )}
                             </View>
                         </View>
                     </View>
@@ -372,7 +483,7 @@ const styles = StyleSheet.create({
     // backgroundImage: { flex: 1 },
     safe: { flex: 1, backgroundColor: '#fff' },
     container: { flex: 1 },
-    contentContainer: { paddingHorizontal: Spacing.md, paddingVertical: Spacing.xl, paddingTop: 32, paddingBottom: Spacing.xxl },
+    contentContainer: { paddingHorizontal: Spacing.md, paddingVertical: Spacing.md, paddingTop: 12, paddingBottom: Spacing.xl },
     heading: {
         fontSize: 28,
         fontWeight: '800',
@@ -588,58 +699,73 @@ const styles = StyleSheet.create({
     hr: { height: 1, backgroundColor: '#E5EAF0', marginVertical: 2, width: '98%' },
     pickInput: { fontSize: 16, fontWeight: '600', color: '#222B3A', fontFamily: 'Poppins', backgroundColor: 'transparent', paddingLeft: 0, borderWidth: 0, paddingVertical: 2, marginBottom: 1 }, // Increased from 15 to 16
     suggestionDropdown: { position: 'absolute', left: 0, right: 0, top: 38, backgroundColor: '#fff', borderRadius: Radius.md, borderColor: Colors.border, borderWidth: 1, shadowColor: '#000', shadowOpacity: 0.13, shadowRadius: 16, zIndex: 999, elevation: 32, maxHeight: 140 },
-    headerWrap: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 13, paddingTop: 6, paddingBottom: 4, height: 56, borderBottomWidth: 1, borderBottomColor: '#F1F5F9', backgroundColor: '#fff', shadowColor: '#000', shadowOpacity: 0.03, shadowRadius: 2, shadowOffset: { width: 0, height: 1 }, elevation: 2, marginBottom: 4, zIndex: 200 },
+    headerWrap: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 13, paddingTop: 2, paddingBottom: 2, height: 48, borderBottomWidth: 1, borderBottomColor: '#F1F5F9', backgroundColor: '#fff', shadowColor: '#000', shadowOpacity: 0.03, shadowRadius: 2, shadowOffset: { width: 0, height: 1 }, elevation: 2, marginBottom: 0, zIndex: 200 },
     headerLogo: { width: 34, height: 34, borderRadius: 8, resizeMode: 'cover', backgroundColor: '#fff' },
     headerTitle: { flex: 1, textAlign: 'center', fontWeight: '800', fontSize: 20, color: '#1A2332', fontFamily: 'Poppins' }, // Increased from 19 to 20
     headerRight: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', position: 'relative' },
     badgeDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#F8713B', position: 'absolute', top: 5, right: 4, borderColor: '#fff', borderWidth: 1.5 },
+    // Active Trip Banner
+    activeTripBanner: {
+        marginBottom: Spacing.md,
+        borderRadius: 16,
+        backgroundColor: '#1A73E8',
+        shadowColor: '#1A73E8',
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.3,
+        shadowRadius: 12,
+        elevation: 6,
+        overflow: 'hidden',
+    },
+    activeTripContent: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 16,
+        paddingVertical: 14,
+    },
+    activeTripLeft: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        flex: 1,
+    },
+    activeTripIconBox: {
+        width: 40,
+        height: 40,
+        borderRadius: 20,
+        backgroundColor: 'rgba(255,255,255,0.2)',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginRight: 12,
+    },
+    activeTripInfo: {
+        flex: 1,
+    },
+    activeTripTitle: {
+        fontSize: 15,
+        fontWeight: '700',
+        color: '#fff',
+        marginBottom: 2,
+    },
+    activeTripSubtitle: {
+        fontSize: 12,
+        color: 'rgba(255,255,255,0.8)',
+    },
+    activeTripArrow: {
+        width: 32,
+        height: 32,
+        borderRadius: 16,
+        backgroundColor: 'rgba(255,255,255,0.2)',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    activeTripProgressBar: {
+        height: 3,
+        backgroundColor: 'rgba(255,255,255,0.2)',
+    },
+    activeTripProgress: {
+        height: 3,
+        backgroundColor: '#4ADE80',
+        borderRadius: 2,
+    },
 });
-
-async function getAddressFromCoords(lat, lng) {
-    try {
-        const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&addressdetails=1&zoom=18`;
-        const res = await fetch(url, { headers: { 'Accept-Language': 'en', 'User-Agent': 'WinkgetExpress/1.0' } });
-        const contentType = res.headers.get('content-type');
-        if (!contentType || !contentType.includes('application/json')) {
-            return `Location: ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
-        }
-        const data = await res.json();
-        if (data.address) {
-            const a = data.address; const parts = [];
-            if (a.house_number) parts.push(a.house_number);
-            if (a.road) parts.push(a.road);
-            if (a.suburb) parts.push(a.suburb);
-            if (a.city || a.town || a.village) parts.push(a.city || a.town || a.village);
-            if (a.state) parts.push(a.state);
-            if (a.postcode) parts.push(a.postcode);
-            if (parts.length) return parts.join(', ');
-        }
-        return data.display_name || `Location: ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
-    } catch {
-        return `Location: ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
-    }
-}
-
-async function searchPlaces(query) {
-    const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=15&addressdetails=1&countrycodes=in`;
-    const res = await fetch(url, { headers: { 'Accept-Language': 'en', 'User-Agent': 'WinkgetExpress/1.0' } });
-    const contentType = res.headers.get('content-type');
-    if (!contentType || !contentType.includes('application/json')) return [];
-    const list = await res.json();
-    if (!Array.isArray(list)) return [];
-    return list.map((item) => {
-        let displayAddress = item.display_name;
-        if (item.address) {
-            const a = item.address; const parts = [];
-            if (a.house_number) parts.push(a.house_number);
-            if (a.road) parts.push(a.road);
-            if (a.suburb) parts.push(a.suburb);
-            if (a.city || a.town || a.village) parts.push(a.city || a.town || a.village);
-            if (a.state) parts.push(a.state);
-            if (a.postcode) parts.push(a.postcode);
-            if (parts.length) displayAddress = parts.join(', ');
-        }
-        return { lat: parseFloat(item.lat), lng: parseFloat(item.lon), address: displayAddress };
-    });
-}
 

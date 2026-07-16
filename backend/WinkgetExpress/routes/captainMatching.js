@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { findAndAssignNearbyCaptains, handleCaptainAcceptance } = require('../utils/notificationService');
 const auth = require('../middleware/authMiddleware');
+const { protectCaptain } = require('../middleware/auth.middleware');
 
 /**
  * @route POST /api/captain-matching/request
@@ -112,13 +113,17 @@ router.post('/request', auth, async (req, res) => {
 /**
  * @route POST /api/captain-matching/accept
  * @desc Handle captain acceptance of trip
- * @access Private
+ * @access Private (captain only)
  */
-router.post('/accept', auth, async (req, res) => {
+// Issue #12: Use protectCaptain middleware so the captain identity comes from the
+// verified JWT (req.captain._id) rather than a client-supplied captainId in the
+// request body, which any authenticated user could spoof.
+router.post('/accept', protectCaptain, async (req, res) => {
 	try {
-		const { captainId, tripData } = req.body;
+		const captainId = String(req.captain._id);
+		const { tripData } = req.body;
 
-		if (!captainId || !tripData) {
+		if (!tripData) {
 			return res.status(400).json({
 				success: false,
 				message: 'Missing required fields'

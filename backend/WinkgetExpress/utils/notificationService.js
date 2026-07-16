@@ -1,6 +1,7 @@
 const { getIO } = require('./socket');
 const { Captain } = require('../models/Captain.model');
 const axios = require('axios');
+const { findNearbyCaptains, verifyCandidates, isGeoAvailable } = require('./captainGeo');
 
 // Fix 7: Push notifications with geo-filter
 async function sendPushToCaptains(tripData) {
@@ -64,6 +65,23 @@ async function sendPushToCaptains(tripData) {
 // Count nearby available captains for user visibility
 async function getNearbyCaptainCount(pickup, vehicleType, vehicleSubType) {
 	try {
+		if (pickup && pickup.lat && pickup.lng && isGeoAvailable()) {
+			const candidates = await findNearbyCaptains(pickup.lng, pickup.lat, {
+				radiusKm: 5,
+				limit: 50,
+				vehicleType: vehicleSubType ? undefined : vehicleType,
+				vehicleSubType: vehicleSubType || undefined,
+			});
+			if (candidates.length > 0) {
+				const verified = await verifyCandidates(candidates, {
+					vehicleType: vehicleSubType ? undefined : vehicleType,
+					vehicleSubType: vehicleSubType || undefined,
+				});
+				return verified.length;
+			}
+			return 0;
+		}
+		// Fallback: MongoDB $nearSphere
 		const query = {
 			isActive: true,
 			isApproved: true,
@@ -78,13 +96,40 @@ async function getNearbyCaptainCount(pickup, vehicleType, vehicleSubType) {
 			query.location = {
 				$nearSphere: {
 					$geometry: { type: 'Point', coordinates: [pickup.lng, pickup.lat] },
-					$maxDistance: 5000 // 5km radius for "nearby"
+					$maxDistance: 5000
 				}
 			};
 		}
 		return await Captain.countDocuments(query);
 	} catch (err) {
 		console.error('[notify] getNearbyCaptainCount error:', err.message);
+		return 0;
+	}
+}
+
+// Count total captains who were notified about a trip (within push notification radius)
+async function getNotifiedCaptainCount(pickup, vehicleType, vehicleSubType) {
+	try {
+		const query = {
+			isActive: true,
+			isApproved: true,
+		};
+		if (vehicleSubType) {
+			query.vehicleSubType = vehicleSubType;
+		} else if (vehicleType) {
+			query.vehicleType = vehicleType;
+		}
+		if (pickup && pickup.lat && pickup.lng) {
+			query.location = {
+				$nearSphere: {
+					$geometry: { type: 'Point', coordinates: [pickup.lng, pickup.lat] },
+					$maxDistance: 15000 // 15km - same as push notification radius
+				}
+			};
+		}
+		return await Captain.countDocuments(query);
+	} catch (err) {
+		console.error('[notify] getNotifiedCaptainCount error:', err.message);
 		return 0;
 	}
 }
@@ -105,18 +150,22 @@ async function notifyCaptainsNewParcel(parcelId, meta) {
 
 	const io = getIO();
 	if (io) {
-		io.to('available-captains').emit('new-trip', tripData);
+		// Issue #6: Removed emission to root-namespace "available-captains" room —
+		// that room was joinable without authentication on the root namespace.
+		// Captains now only receive new-trip via the authenticated /captain namespace.
 		io.of('/captain').to('available_captains').emit('new-trip', tripData);
 		if (meta.vehicleType) {
 			io.of('/captain').to(`vehicle_${meta.vehicleType}`).emit('new-trip', tripData);
 		}
 		console.log('[socket] Broadcasted new parcel to captains');
 
-		// Emit nearby captain count to user's ride room
+		// Emit nearby captain count + total notified to user's ride room
 		const nearbyCaptains = await getNearbyCaptainCount(meta.pickup, meta.vehicleType, meta.vehicleSubType);
+		const totalNotified = await getNotifiedCaptainCount(meta.pickup, meta.vehicleType, meta.vehicleSubType);
 		io.to(`ride:${parcelId}`).emit('ride:search-update', {
 			tripId: parcelId.toString(),
 			nearbyCaptains,
+			totalNotified,
 			rejections: 0,
 		});
 	}
@@ -151,11 +200,13 @@ async function notifyCaptainsNewTransport(transportId, meta) {
 		}
 		console.log('[socket] Broadcasted new transport to captains');
 
-		// Emit nearby captain count to user's ride room
+		// Emit nearby captain count + total notified captains to user's ride room
 		const nearbyCaptains = await getNearbyCaptainCount(meta.pickup, meta.vehicleType, meta.vehicleSubType);
+		const totalNotified = await getNotifiedCaptainCount(meta.pickup, meta.vehicleType, meta.vehicleSubType);
 		io.to(`ride:${transportId}`).emit('ride:search-update', {
 			tripId: transportId.toString(),
 			nearbyCaptains,
+			totalNotified,
 			rejections: 0,
 		});
 	} else {
@@ -183,16 +234,18 @@ async function notifyCaptainsNewPackers(packersId, meta) {
 
 	const io = getIO();
 	if (io) {
-		io.to('available-captains').emit('new-trip', tripData);
+		// Issue #6: Removed emission to root-namespace "available-captains" room.
 		io.of('/captain').to('available_captains').emit('new-trip', tripData);
 		io.of('/captain').to('vehicle_truck').emit('new-trip', tripData);
 		console.log('[socket] Broadcasted new packers move to captains');
 
-		// Emit nearby captain count to user's ride room
+		// Emit nearby captain count + total notified to user's ride room
 		const nearbyCaptains = await getNearbyCaptainCount(meta.pickup, 'truck', null);
+		const totalNotified = await getNotifiedCaptainCount(meta.pickup, 'truck', null);
 		io.to(`ride:${packersId}`).emit('ride:search-update', {
 			tripId: packersId.toString(),
 			nearbyCaptains,
+			totalNotified,
 			rejections: 0,
 		});
 	}
@@ -210,28 +263,46 @@ async function findAndAssignNearbyCaptains(tripRequest) {
 		vehicleSubType,
 	} = tripRequest;
 
-	const query = {
-		isActive: true,
-		isApproved: true,
-		vehicleType: vehicleType,
-		activeTrips: 0,
-	};
+	let captains = [];
 
-	if (vehicleSubType) {
-		query.vehicleSubType = vehicleSubType;
+	// Phase 6: use Redis GEO discovery as primary path
+	if (pickup && pickup.lat && pickup.lng && isGeoAvailable()) {
+		const candidates = await findNearbyCaptains(pickup.lng, pickup.lat, {
+			radiusKm: 10,
+			limit: 10,
+			vehicleType: vehicleType || undefined,
+			vehicleSubType: vehicleSubType || undefined,
+		});
+		if (candidates.length > 0) {
+			const verified = await verifyCandidates(candidates, {
+				vehicleType: vehicleType || undefined,
+				vehicleSubType: vehicleSubType || undefined,
+			});
+			captains = verified.map(v => v.captain);
+		}
 	}
 
-	// Geo-filter by 10km radius if pickup location has coordinates
-	if (pickup && pickup.lat && pickup.lng) {
-		query.location = {
-			$nearSphere: {
-				$geometry: { type: 'Point', coordinates: [pickup.lng, pickup.lat] },
-				$maxDistance: 10000 // 10km
-			}
+	// Fallback: MongoDB $nearSphere
+	if (captains.length === 0) {
+		const query = {
+			isActive: true,
+			isApproved: true,
+			vehicleType: vehicleType,
+			activeTrips: 0,
 		};
+		if (vehicleSubType) {
+			query.vehicleSubType = vehicleSubType;
+		}
+		if (pickup && pickup.lat && pickup.lng) {
+			query.location = {
+				$nearSphere: {
+					$geometry: { type: 'Point', coordinates: [pickup.lng, pickup.lat] },
+					$maxDistance: 10000
+				}
+			};
+		}
+		captains = await Captain.find(query).limit(10).lean();
 	}
-
-	const captains = await Captain.find(query).limit(10);
 
 	if (captains.length === 0) {
 		return null;
@@ -297,5 +368,7 @@ module.exports = {
 	notifyCaptainsNewTransport,
 	notifyCaptainsNewPackers,
 	findAndAssignNearbyCaptains,
-	handleCaptainAcceptance
+	handleCaptainAcceptance,
+	getNearbyCaptainCount,
+	getNotifiedCaptainCount
 };

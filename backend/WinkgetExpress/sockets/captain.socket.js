@@ -3,6 +3,7 @@ const { Captain } = require('../models/Captain.model');
 const Transport = require('../models/Transport');
 const Parcel = require('../models/Parcel');
 const PackersMove = require('../models/PackersMove');
+const { addCaptainLocation, removeCaptainLocation, initGeoRedis } = require('../utils/captainGeo');
 
 // In-memory throttling for location writes (Fix 6)
 const lastLocationWrite = new Map(); // captainId -> { time, lat, lng }
@@ -11,6 +12,16 @@ const LOCATION_DISTANCE_THRESHOLD = 0.05; // ~50 meters in km
 
 // Track disconnect timers per captain for grace period (Fix 1)
 const disconnectTimers = new Map(); // captainId -> timerId
+
+// Phase 5: active trip cache per captain (avoids DB lookup on every location update)
+// Issue #13: Entries now carry a timestamp and are lazily evicted after
+// CAPTAIN_TRIP_CACHE_TTL_MS so that external DB mutations (admin cancel, legacy
+// endpoints, manual DB edits) are eventually reflected even if
+// invalidateCaptainTripCache is not explicitly called.
+const captainActiveTrip = new Map(); // captainId -> { value: { tripId } | null, setAt: number }
+const CAPTAIN_TRIP_CACHE_TTL_MS = 60_000; // 60 seconds
+// Phase 5: last emitted timestamp per captain (monotonicity guard)
+const lastEmitTimestamp = new Map(); // captainId -> number
 
 // Simple Haversine distance in km
 function calculateDistanceKm(lat1, lng1, lat2, lng2) {
@@ -27,9 +38,39 @@ function calculateDistanceKm(lat1, lng1, lat2, lng2) {
   return R * c;
 }
 
+// Phase 5: coordinate validation (rule #22)
+function isValidCoord(lat, lng) {
+  return (
+    typeof lat === 'number' && Number.isFinite(lat) && lat >= -90 && lat <= 90 &&
+    typeof lng === 'number' && Number.isFinite(lng) && lng >= -180 && lng <= 180
+  );
+}
+
+// Phase 5: look up the captain's active trip (cached with TTL, refreshed on accept/complete)
+async function resolveCaptainActiveTrip(captainId) {
+  // Issue #13: check TTL before trusting the cache entry.
+  const entry = captainActiveTrip.get(captainId);
+  if (entry && Date.now() - entry.setAt < CAPTAIN_TRIP_CACHE_TTL_MS) {
+    return entry.value;
+  }
+  if (entry) captainActiveTrip.delete(captainId);
+
+  const activeStatuses = ['accepted', 'reached_pickup', 'in_progress', 'in_transit', 'reached_destination'];
+  const [transport, parcel, packers] = await Promise.all([
+    Transport.findOne({ captainRef: captainId, status: { $in: activeStatuses } }).select('_id').lean(),
+    Parcel.findOne({ captainRef: captainId, status: { $in: activeStatuses } }).select('_id').lean(),
+    PackersMove.findOne({ captainRef: captainId, status: { $in: activeStatuses } }).select('_id').lean(),
+  ]);
+  const active = transport || parcel || packers;
+  const result = active ? { tripId: active._id.toString() } : null;
+  captainActiveTrip.set(captainId, { value: result, setAt: Date.now() });
+  return result;
+}
+
 let captainNs = null; // Store namespace reference for emitStatsUpdate
 
 function initCaptainSockets(io) {
+  initGeoRedis();
   const captainNamespace = io.of('/captain');
   captainNs = captainNamespace;
 
@@ -101,12 +142,30 @@ function initCaptainSockets(io) {
       isActive: true
     });
 
-    // Fix 6: Location updates with throttling
+    // Fix 6: Location updates with throttling + Phase 5 ride-scoped fanout
     socket.on('updateLocation', async (coords) => {
       try {
-        const { lat, lng } = coords;
-        const last = lastLocationWrite.get(captainId);
+        const { lat, lng, heading, speed, timestamp } = coords;
+
+        // Phase 5: validate coordinates (rule #22)
+        if (!isValidCoord(lat, lng)) {
+          socket.emit('locationUpdated', { success: false, error: 'Invalid coordinates' });
+          return;
+        }
+
+        // Phase 5: reject stale/out-of-order updates
         const now = Date.now();
+        const rawTs = typeof timestamp === 'number' && Number.isFinite(timestamp) ? timestamp : now;
+        // Clamp future timestamps to prevent DoS (attacker sending MAX_SAFE_INTEGER)
+        const ts = Math.min(rawTs, now + 60000);
+        const lastTs = lastEmitTimestamp.get(captainId) || 0;
+        if (ts < lastTs) {
+          socket.emit('locationUpdated', { success: true });
+          return;
+        }
+        lastEmitTimestamp.set(captainId, ts);
+
+        const last = lastLocationWrite.get(captainId);
 
         // Only write to DB if moved significantly or enough time passed
         const shouldWrite = !last ||
@@ -123,8 +182,30 @@ function initCaptainSockets(io) {
           });
         }
 
-        // Always broadcast to tracking room (real-time for passengers) without DB write
+        // Broadcast to legacy tracking room (captain namespace)
         socket.to(`track:${captainId}`).emit('captain:location:update', { lat, lng });
+
+        // Phase 5: ride-scoped fanout to the user on the root namespace
+        const activeTrip = await resolveCaptainActiveTrip(captainId);
+        if (activeTrip) {
+          io.to(`ride:${activeTrip.tripId}`).emit('captain:live-location', {
+            lat,
+            lng,
+            heading: typeof heading === 'number' && Number.isFinite(heading) ? heading : null,
+            speed: typeof speed === 'number' && Number.isFinite(speed) ? speed : null,
+            timestamp: ts,
+            captainId,
+          });
+          // Phase 6: captain has active trip — NOT available for new rides
+          removeCaptainLocation(captainId);
+        } else {
+          // Phase 6: captain is available — update GEO position
+          addCaptainLocation(captainId, lng, lat, {
+            vehicleType: captain.vehicleType,
+            vehicleSubType: captain.vehicleSubType,
+          });
+        }
+
         socket.emit('locationUpdated', { success: true });
       } catch (error) {
         socket.emit('locationUpdated', { success: false, error: 'Failed to update location' });
@@ -134,7 +215,15 @@ function initCaptainSockets(io) {
     // Also listen for 'captain:location' event (alternative event name)
     socket.on('captain:location', async (data) => {
       try {
-        const { lat, lng } = data;
+        const { lat, lng, heading, speed, timestamp } = data;
+
+        if (!isValidCoord(lat, lng)) return;
+
+        const ts = typeof timestamp === 'number' && Number.isFinite(timestamp) ? timestamp : Date.now();
+        const lastTs = lastEmitTimestamp.get(captainId) || 0;
+        if (ts < lastTs) return;
+        lastEmitTimestamp.set(captainId, ts);
+
         const last = lastLocationWrite.get(captainId);
         const now = Date.now();
 
@@ -152,15 +241,48 @@ function initCaptainSockets(io) {
           });
         }
 
-        // Always broadcast to tracking room
+        // Broadcast to legacy tracking room
         socket.to(`track:${captainId}`).emit('captain:location:update', { lat, lng });
+
+        // Phase 5: ride-scoped fanout
+        const activeTrip = await resolveCaptainActiveTrip(captainId);
+        if (activeTrip) {
+          io.to(`ride:${activeTrip.tripId}`).emit('captain:live-location', {
+            lat,
+            lng,
+            heading: typeof heading === 'number' && Number.isFinite(heading) ? heading : null,
+            speed: typeof speed === 'number' && Number.isFinite(speed) ? speed : null,
+            timestamp: ts,
+            captainId,
+          });
+          removeCaptainLocation(captainId);
+        } else {
+          addCaptainLocation(captainId, lng, lat, {
+            vehicleType: captain.vehicleType,
+            vehicleSubType: captain.vehicleSubType,
+          });
+        }
       } catch (error) {
         console.error('[Captain Socket] Location update error:', error.message);
       }
     });
 
-    // Trip accepted
-    socket.on('tripAccepted', (tripId) => {
+    // Trip accepted — invalidate active trip cache so fanout picks up new trip
+    socket.on('tripAccepted', async (tripId) => {
+      captainActiveTrip.delete(captainId);
+
+      // Phase 8: Verify trip is actually in accepted state (prevent stale events reviving cancelled/completed rides)
+      const trip = await Transport.findById(tripId).lean()
+        || await Parcel.findById(tripId).lean()
+        || await PackersMove.findById(tripId).lean();
+      if (!trip || !['accepted', 'reached_pickup', 'in_progress', 'in_transit'].includes(trip.status)) {
+        console.log(`[Captain Socket] tripAccepted: stale event for ${tripId} (status=${trip?.status || 'deleted'}), ignoring`);
+        return;
+      }
+
+      // Only remove from GEO after confirming trip is valid (avoids premature removal on stale events)
+      removeCaptainLocation(captainId);
+
       const payload = {
         ride: {
           _id: tripId,
@@ -177,17 +299,26 @@ function initCaptainSockets(io) {
         }
       };
 
-      // Notify user via root namespace
       io.to(`ride:${tripId}`).emit('ride-accepted', payload);
       io.to(`ride:${tripId}`).emit('ride-updated', payload);
       console.log(`[Socket] tripAccepted: Emitted ride-accepted/updated to ride:${tripId}`);
 
-      // Fix 3: Only notify captains in available_captains room, with reason
       captainNamespace.to('available_captains').emit('trip:cancelled', { tripId, reason: 'accepted_by_other' });
     });
 
-    // Trip completed
-    socket.on('tripCompleted', (tripId) => {
+    // Trip completed — invalidate active trip cache
+    socket.on('tripCompleted', async (tripId) => {
+      captainActiveTrip.delete(captainId);
+
+      // Phase 8: Verify trip is in a completable state (prevent stale events reviving cancelled rides)
+      const trip = await Transport.findById(tripId).lean()
+        || await Parcel.findById(tripId).lean()
+        || await PackersMove.findById(tripId).lean();
+      if (!trip || ['cancelled', 'completed', 'delivered'].includes(trip.status)) {
+        console.log(`[Captain Socket] tripCompleted: stale event for ${tripId} (status=${trip?.status || 'deleted'}), ignoring`);
+        return;
+      }
+
       const payload = {
         ride: {
           _id: tripId,
@@ -195,7 +326,6 @@ function initCaptainSockets(io) {
         }
       };
 
-      // Notify user via root namespace
       io.to(`ride:${tripId}`).emit('ride-updated', payload);
       console.log(`[Socket] tripCompleted: Emitted ride-updated to ride:${tripId}`);
     });
@@ -206,9 +336,9 @@ function initCaptainSockets(io) {
         const captainData = await Captain.findById(captainId);
         // Find active trip across all collections
         const [transport, parcel, packers] = await Promise.all([
-          Transport.findOne({ captainRef: captainId, status: { $in: ['accepted', 'reached_pickup', 'in_progress'] } }),
-          Parcel.findOne({ captainRef: captainId, status: { $in: ['accepted', 'reached_pickup', 'in_transit'] } }),
-          PackersMove.findOne({ captainRef: captainId, status: { $in: ['accepted', 'reached_pickup', 'in_transit'] } }),
+          Transport.findOne({ captainRef: captainId, status: { $in: ['accepted', 'reached_pickup', 'in_progress', 'reached_destination'] } }),
+          Parcel.findOne({ captainRef: captainId, status: { $in: ['accepted', 'reached_pickup', 'in_transit', 'reached_destination'] } }),
+          PackersMove.findOne({ captainRef: captainId, status: { $in: ['accepted', 'reached_pickup', 'in_transit', 'reached_destination'] } }),
         ]);
         const activeTrip = transport || parcel || packers;
         socket.emit('captain:sync:response', {
@@ -252,6 +382,10 @@ function initCaptainSockets(io) {
           disconnectTimers.delete(captainId);
           // Clean up location throttle entry
           lastLocationWrite.delete(captainId);
+          lastEmitTimestamp.delete(captainId);
+          captainActiveTrip.delete(captainId);
+          // Phase 6: remove from GEO set on session expiry
+          removeCaptainLocation(captainId);
         }
       }, 30000); // 30 second grace period
 
@@ -287,9 +421,17 @@ function emitStatsUpdate(captainId, stats) {
   }
 }
 
+// Phase 5: Invalidate the in-memory active trip cache for a captain.
+// Called by HTTP trip controllers (accept, complete, cancel) to ensure
+// the location fanout picks up state changes immediately.
+function invalidateCaptainTripCache(captainId) {
+  if (captainId) captainActiveTrip.delete(String(captainId));
+}
+
 module.exports = {
   initCaptainSockets,
   emitTripToCaptain,
   emitTripCancellation,
-  emitStatsUpdate
+  emitStatsUpdate,
+  invalidateCaptainTripCache
 };

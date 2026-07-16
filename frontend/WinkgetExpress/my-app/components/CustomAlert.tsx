@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Modal, TouchableOpacity, Animated, Dimensions, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { useAppTheme } from '@/context/ThemeContext';
 
@@ -29,6 +30,7 @@ export default function CustomAlert({
   onClose,
 }: CustomAlertProps) {
   const { isDark } = useAppTheme();
+  const insets = useSafeAreaInsets();
   const scaleAnim = useRef(new Animated.Value(0.9)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
 
@@ -95,7 +97,7 @@ export default function CustomAlert({
 
   return (
     <Modal transparent visible={visible} animationType="none" onRequestClose={onClose}>
-      <Animated.View style={[styles.overlay, { opacity: opacityAnim }]}>
+      <Animated.View style={[styles.overlay, { opacity: opacityAnim, paddingBottom: insets.bottom }]}>
         <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={onClose} />
         <Animated.View style={[styles.alertContainer, { transform: [{ scale: scaleAnim }] }]}>
           <View style={[
@@ -173,7 +175,7 @@ const styles = StyleSheet.create({
   alertContent: {
     borderRadius: 20,
     paddingTop: 28,
-    paddingBottom: 28,
+    paddingBottom: 36,
     paddingHorizontal: 24,
     alignItems: 'center',
     ...Platform.select({

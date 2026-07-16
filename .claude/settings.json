@@ -6,7 +6,9 @@
       "Bash(node -c \"c:\\\\Users\\\\7CIN\\\\Desktop\\\\Winkget-Express-Interns-Work\\\\backend\\\\WinkgetExpress\\\\controllers\\\\captain.dashboard.controller.js\")",
       "Bash(node --check \"c:\\\\Users\\\\7CIN\\\\Desktop\\\\Winkget-Express-Interns-Work\\\\backend\\\\WinkgetExpress\\\\controllers\\\\captain.dashboard.controller.js\")",
       "Bash(git commit -m ' *)",
-      "Bash(npx expo *)"
+      "Bash(npx expo *)",
+      "Bash(node -e ' *)",
+      "Bash(node -c backend/WinkgetExpress/utils/notificationService.js)"
     ]
   }
 }

@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { getParcelTracking, verifyOtp, confirmPayment, getCaptainById, cancelParcel } from '../services/parcelService';
 import { getSocket } from '../services/socket';
 import RouteMap from '../components/RouteMap';
+import { useCaptainTracking } from '../hooks/useCaptainTracking';
 
 const STATUS_CONFIG = {
   pending: {
@@ -30,7 +31,7 @@ const STATUS_CONFIG = {
     color: '#6366F1',
     icon: '📍',
     bgColor: '#EEF2FF',
-    description: 'Captain has arrived at pickup'
+    description: 'Captain has arrived — share your OTP to start delivery'
   },
   in_transit: {
     label: 'In Transit',
@@ -71,6 +72,9 @@ export default function ParcelTrackingScreen() {
   const [otp, setOtp] = useState('');
   const fadeAnim = useState(new Animated.Value(0))[0];
 
+  const isActiveRide = parcel && ['accepted', 'reached_pickup', 'in_transit', 'reached_destination'].includes(parcel.status);
+  const { captainLocation } = useCaptainTracking(id, isActiveRide);
+
   const fetchData = async () => {
     try {
       setLoading(true);
@@ -109,10 +113,10 @@ export default function ParcelTrackingScreen() {
           
           if (normalized.status === 'accepted') {
             title = 'Driver Assigned';
-            message = 'A captain is arriving for pickup.';
+            message = 'A captain is arriving for pickup. Your OTP is ready.';
           } else if (normalized.status === 'reached_pickup') {
             title = 'Driver Arrived';
-            message = 'Captain has arrived at pickup point.';
+            message = 'Captain has arrived! Share your OTP to start delivery.';
           } else if (normalized.status === 'in_transit' || normalized.status === 'in_progress' || normalized.status === 'picked_up') {
             title = 'Parcel Picked Up';
             message = 'Captain has picked up your parcel.';
@@ -156,6 +160,7 @@ export default function ParcelTrackingScreen() {
     const socket = getSocket();
     let acceptedHandler;
     let updateHandler;
+    let cancelledHandler;
     if (socket) {
       acceptedHandler = (payload) => {
         if (payload?.ride?._id === id) fetchData();
@@ -163,10 +168,16 @@ export default function ParcelTrackingScreen() {
       updateHandler = (payload) => {
         if (payload?.ride?._id === id) fetchData();
       };
+      cancelledHandler = (payload) => {
+        if (payload?.rideId === id) {
+          setParcel(prev => prev ? { ...prev, status: 'cancelled' } : prev);
+          showToast.status('Delivery Cancelled', 'This delivery has been cancelled.');
+        }
+      };
       socket.emit('user:subscribe-ride', { rideId: id });
       socket.on('ride-accepted', acceptedHandler);
       socket.on('ride-updated', updateHandler);
-      // // console.log(`[Socket] Registered real-time listeners for parcel: ${id}`);
+      socket.on('ride-cancelled', cancelledHandler);
     }
 
     return () => {
@@ -174,6 +185,7 @@ export default function ParcelTrackingScreen() {
       if (socket) {
         socket.off('ride-accepted', acceptedHandler);
         socket.off('ride-updated', updateHandler);
+        socket.off('ride-cancelled', cancelledHandler);
       }
     };
   }, [id]);
@@ -388,6 +400,38 @@ export default function ParcelTrackingScreen() {
               </View>
             )}
 
+            {/* OTP Verification Card - shown to user when parcel is accepted/reached_pickup */}
+            {(parcel.status === 'accepted' || parcel.status === 'reached_pickup') && parcel.otp?.code && (
+              <View style={styles.otpDisplayCard}>
+                <View style={styles.otpDisplayHeader}>
+                  <View style={styles.otpDisplayIconContainer}>
+                    <Ionicons name="shield-checkmark" size={24} color="#fff" />
+                  </View>
+                  <View style={styles.otpDisplayHeaderText}>
+                    <Text style={styles.otpDisplayTitle}>Pickup Verification Code</Text>
+                    <Text style={styles.otpDisplaySubtitle}>
+                      {parcel.status === 'reached_pickup'
+                        ? 'Share this code with your captain to start delivery'
+                        : 'Share this code when captain arrives for pickup'}
+                    </Text>
+                  </View>
+                </View>
+                <View style={styles.otpDisplayCodeContainer}>
+                  {parcel.otp.code.split('').map((digit, index) => (
+                    <View key={index} style={styles.otpDisplayDigitBox}>
+                      <Text style={styles.otpDisplayDigit}>{digit}</Text>
+                    </View>
+                  ))}
+                </View>
+                <View style={styles.otpDisplayFooter}>
+                  <Ionicons name="information-circle-outline" size={14} color={Colors.mutedText} />
+                  <Text style={styles.otpDisplayFooterText}>
+                    Do not share this code until captain arrives at pickup
+                  </Text>
+                </View>
+              </View>
+            )}
+
             {/* Route Map */}
             {['accepted', 'reached_pickup', 'in_transit', 'reached_destination'].includes(parcel.status) && parcel.pickup && parcel.delivery && (
               <View style={styles.card}>
@@ -398,6 +442,7 @@ export default function ParcelTrackingScreen() {
                 <RouteMap
                   pickup={{ lat: parcel.pickup.lat, lng: parcel.pickup.lng }}
                   drop={{ lat: parcel.delivery.lat, lng: parcel.delivery.lng }}
+                  captainLocation={captainLocation}
                   style={styles.mapImage}
                 />
               </View>
@@ -1027,5 +1072,82 @@ const styles = StyleSheet.create({
     height: 200,
     borderRadius: Radius.md,
     marginTop: Spacing.sm
+  },
+  // OTP Display Card
+  otpDisplayCard: {
+    backgroundColor: '#fff',
+    borderRadius: Radius.lg,
+    padding: Spacing.lg,
+    marginBottom: Spacing.md,
+    borderWidth: 2,
+    borderColor: '#007AFF',
+    shadowColor: '#007AFF',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 4
+  },
+  otpDisplayHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: Spacing.lg
+  },
+  otpDisplayIconContainer: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#007AFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: Spacing.md
+  },
+  otpDisplayHeaderText: {
+    flex: 1
+  },
+  otpDisplayTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: Colors.text,
+    marginBottom: 2
+  },
+  otpDisplaySubtitle: {
+    fontSize: 12,
+    color: Colors.mutedText,
+    lineHeight: 16
+  },
+  otpDisplayCodeContainer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 12,
+    marginBottom: Spacing.lg
+  },
+  otpDisplayDigitBox: {
+    width: 56,
+    height: 64,
+    borderRadius: Radius.md,
+    backgroundColor: '#F0F7FF',
+    borderWidth: 1.5,
+    borderColor: '#007AFF',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  otpDisplayDigit: {
+    fontSize: 28,
+    fontWeight: '900',
+    color: '#007AFF',
+    letterSpacing: 2
+  },
+  otpDisplayFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingTop: Spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: '#E8F0FE'
+  },
+  otpDisplayFooterText: {
+    fontSize: 11,
+    color: Colors.mutedText,
+    flex: 1
   }
 });

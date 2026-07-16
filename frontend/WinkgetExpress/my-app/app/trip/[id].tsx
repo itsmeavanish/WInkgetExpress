@@ -16,6 +16,8 @@ import { captainTripApi } from '../../lib/api';
 import { emitTripAccepted, emitTripCompleted, getSocket } from '../../lib/socket';
 import OTPInput from '../../components/OTPInput';
 import { useAppTheme } from '../../context/ThemeContext';
+import { useNavigation } from '../../hooks/useNavigation';
+import NavigationOverlay from '../../components/NavigationOverlay';
 
 interface Trip {
   _id: string;
@@ -47,6 +49,15 @@ export default function TripDetailScreen() {
   const [otp, setOtp] = useState('');
   const [currentLocation, setCurrentLocation] = useState<{ lat: number; lng: number } | null>(null);
 
+  // Phase 7: native turn-by-turn navigation
+  const navigation = useNavigation({
+    tripStatus: trip?.status ?? null,
+    pickup: trip?.pickup?.coords ?? null,
+    drop: trip?.drop?.coords ?? null,
+    currentLocation,
+    enabled: true,
+  });
+
   const getTripTypeFromService = (serviceType?: string): 'transport' | 'parcel' | 'packers' => {
     if (!serviceType) return 'transport';
     if (serviceType.includes('parcel')) return 'parcel';
@@ -59,6 +70,12 @@ export default function TripDetailScreen() {
       fetchTripDetails();
       requestLocationPermission();
     }
+    return () => {
+      if (locationSubRef.current) {
+        locationSubRef.current.remove();
+        locationSubRef.current = null;
+      }
+    };
   }, [id]);
 
   useEffect(() => {
@@ -66,6 +83,26 @@ export default function TripDetailScreen() {
       checkAutoArrival();
     }
   }, [currentLocation, trip]);
+
+  // Phase 8: Listen for trip:cancelled from captain socket to stop navigation immediately
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket || !id) return;
+
+    const handler = (data: { tripId: string; reason?: string }) => {
+      if (data.tripId === id) {
+        // Don't revive a completed trip — guard against stale events
+        setTrip(prev => {
+          if (!prev || ['completed', 'delivered', 'cancelled'].includes(prev.status)) return prev;
+          return { ...prev, status: 'cancelled' };
+        });
+        Alert.alert('Trip Cancelled', 'This trip has been cancelled by the customer.');
+      }
+    };
+
+    socket.on('trip:cancelled', handler);
+    return () => { socket.off('trip:cancelled', handler); };
+  }, [id]);
 
   const fetchTripDetails = async () => {
     try {
@@ -84,16 +121,33 @@ export default function TripDetailScreen() {
     }
   };
 
+  const locationSubRef = React.useRef<Location.LocationSubscription | null>(null);
+
   const requestLocationPermission = async () => {
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') return;
 
+      // Initial position immediately
       const location = await Location.getCurrentPositionAsync({});
       setCurrentLocation({
         lat: location.coords.latitude,
         lng: location.coords.longitude,
       });
+
+      // Continuous tracking for auto-arrival and map updates
+      if (locationSubRef.current) {
+        locationSubRef.current.remove();
+      }
+      locationSubRef.current = await Location.watchPositionAsync(
+        { accuracy: Location.Accuracy.High, timeInterval: 3000, distanceInterval: 5 },
+        (loc) => {
+          setCurrentLocation({
+            lat: loc.coords.latitude,
+            lng: loc.coords.longitude,
+          });
+        }
+      );
     } catch (error) {
       // console.error('Error getting location:', error);
     }
@@ -127,10 +181,12 @@ export default function TripDetailScreen() {
       trip.drop.coords.lng
     );
 
-    // Auto-trigger arrival if within 100 meters
-    if (trip.status === 'enroute_pickup' && pickupDistance < 100) {
+    // Auto-trigger arrival if within 100 meters.
+    // Statuses follow the authoritative backend state machine:
+    // accepted (en route to pickup) → reached_pickup → in_progress/in_transit (en route to drop)
+    if (trip.status === 'accepted' && pickupDistance < 100) {
       handleReachedPickup();
-    } else if (trip.status === 'enroute_drop' && dropDistance < 100) {
+    } else if ((trip.status === 'in_progress' || trip.status === 'in_transit') && dropDistance < 100) {
       handleReachedDestination();
     }
   };
@@ -158,7 +214,7 @@ export default function TripDetailScreen() {
     setActionLoading(true);
     try {
       await captainTripApi.reachedPickup(id!, getTripTypeFromService(trip?.serviceType));
-      setTrip(prev => prev ? { ...prev, status: 'at_pickup' } : null);
+      setTrip(prev => prev ? { ...prev, status: 'reached_pickup' } : null);
       Alert.alert('Success', 'Marked as reached pickup location');
     } catch (error: any) {
       Alert.alert('Error', 'Failed to update status');
@@ -171,7 +227,7 @@ export default function TripDetailScreen() {
     setActionLoading(true);
     try {
       await captainTripApi.reachedDestination(id!, getTripTypeFromService(trip?.serviceType));
-      setTrip(prev => prev ? { ...prev, status: 'at_destination' } : null);
+      setTrip(prev => prev ? { ...prev, status: 'reached_destination' } : null);
       Alert.alert('Success', 'Marked as reached destination');
     } catch (error: any) {
       Alert.alert('Error', 'Failed to update status');
@@ -191,7 +247,7 @@ export default function TripDetailScreen() {
       await captainTripApi.verifyOtp(id!, getTripTypeFromService(trip?.serviceType), { otp, phase: otpPhase });
       
       if (otpPhase === 'pickup') {
-        setTrip(prev => prev ? { ...prev, status: 'enroute_drop' } : null);
+        setTrip(prev => prev ? { ...prev, status: 'in_progress' } : null);
       } else {
         setTrip(prev => prev ? { ...prev, status: 'completed' } : null);
         
@@ -225,7 +281,6 @@ export default function TripDetailScreen() {
     const status = trip.status ? trip.status.toLowerCase() : '';
 
     switch (status) {
-      case 'assigned':
       case 'pending':
         return (
           <View style={styles.actionContainer}>
@@ -248,7 +303,6 @@ export default function TripDetailScreen() {
         );
 
       case 'accepted':
-      case 'payment_confirmed':
         return (
           <View style={styles.actionContainer}>
             <Pressable
@@ -264,7 +318,6 @@ export default function TripDetailScreen() {
         );
 
       case 'reached_pickup':
-      case 'at_pickup':
         return (
           <View style={styles.actionContainer}>
             <Pressable
@@ -276,7 +329,6 @@ export default function TripDetailScreen() {
           </View>
         );
 
-      case 'enroute_drop':
       case 'in_progress':
       case 'in_transit':
         return (
@@ -293,7 +345,7 @@ export default function TripDetailScreen() {
           </View>
         );
 
-      case 'at_destination':
+      case 'reached_destination':
         return (
           <View style={styles.actionContainer}>
             <Pressable
@@ -369,10 +421,18 @@ export default function TripDetailScreen() {
         </View>
 
         <View style={styles.mapContainer}>
+          <NavigationOverlay
+            progress={navigation.progress}
+            isOffRoute={navigation.isOffRoute}
+            navigationState={navigation.navigationState}
+            theme={isDark ? 'dark' : 'light'}
+          />
           <Map
             pickup={trip.pickup.coords}
             drop={trip.drop.coords}
-            currentLocation={currentLocation}
+            currentLocation={navigation.matchedLocation
+              ? { lat: navigation.matchedLocation.latitude, lng: navigation.matchedLocation.longitude, heading: navigation.matchedLocation.bearing }
+              : currentLocation}
             style={styles.map}
           />
         </View>

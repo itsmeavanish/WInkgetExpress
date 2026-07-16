@@ -1,6 +1,7 @@
 import React, { useEffect } from "react";
 import { Stack, useRouter } from "expo-router";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { NavbarProvider } from "@/context/NavbarContext";
 import { StatusBar } from "expo-status-bar";
@@ -68,21 +69,25 @@ function CaptainNavigationHandler() {
 export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <ErrorBoundary>
-        <NetworkProvider>
-          <InAppNotificationProvider>
-            <AppThemeProvider>
-              <AuthProvider>
-                <NavbarProvider>
-                  <NavigationThemeProvider value={DefaultTheme}>
-                    <CaptainNavigationHandler />
-                  </NavigationThemeProvider>
-                </NavbarProvider>
-              </AuthProvider>
-            </AppThemeProvider>
-          </InAppNotificationProvider>
-        </NetworkProvider>
-      </ErrorBoundary>
+      <SafeAreaProvider>
+        <SafeAreaView style={{ flex: 1 }} edges={['bottom']}>
+          <ErrorBoundary>
+            <NetworkProvider>
+              <InAppNotificationProvider>
+                <AppThemeProvider>
+                  <AuthProvider>
+                    <NavbarProvider>
+                      <NavigationThemeProvider value={DefaultTheme}>
+                        <CaptainNavigationHandler />
+                      </NavigationThemeProvider>
+                    </NavbarProvider>
+                  </AuthProvider>
+                </AppThemeProvider>
+              </InAppNotificationProvider>
+            </NetworkProvider>
+          </ErrorBoundary>
+        </SafeAreaView>
+      </SafeAreaProvider>
     </GestureHandlerRootView>
   );
 }

@@ -21,6 +21,13 @@ export const connectSocket = async (token?: string): Promise<Socket | null> => {
     return socket;
   }
 
+  // Disconnect orphaned socket to prevent zombie connections
+  if (socket) {
+    socket.removeAllListeners();
+    socket.disconnect();
+    socket = null;
+  }
+
   try {
     const socketUrl = `${getSocketUrl()}/captain`;
 
@@ -119,7 +126,7 @@ export const setupSocketListeners = (socket: Socket, handlers: {
 };
 
 // Socket event emitters
-export const emitLocationUpdate = (socket: Socket, coords: { lat: number; lng: number }) => {
+export const emitLocationUpdate = (socket: Socket, coords: { lat: number; lng: number; heading?: number | null; speed?: number | null; timestamp?: number }) => {
   socket.emit('updateLocation', coords);
 };
 

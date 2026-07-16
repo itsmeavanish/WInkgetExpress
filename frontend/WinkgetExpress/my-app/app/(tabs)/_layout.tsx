@@ -1,6 +1,7 @@
 import React, { useEffect } from "react";
 import { Tabs } from "expo-router";
 import { View, StyleSheet, Animated, Platform, TouchableOpacity, Text } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Colors } from "@/constants/colors";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { useNavbar } from "@/context/NavbarContext";
@@ -25,6 +26,7 @@ export default function TabLayout() {
   const { token, loading } = useAuth();
   const { theme } = useAppTheme();
   const isDark = theme === "dark";
+  const insets = useSafeAreaInsets();
   const styles = useThemeStyles(getStyles);
 
   useEffect(() => {
@@ -48,8 +50,11 @@ export default function TabLayout() {
         friction: 7,
       }).start();
     } else {
-      // Hide instantly so it doesn't block Accept/Reject buttons
-      translateY.setValue(200);
+      Animated.timing(translateY, {
+        toValue: 200,
+        duration: 250,
+        useNativeDriver: true,
+      }).start();
     }
   }, [isVisible]);
 
@@ -73,7 +78,7 @@ export default function TabLayout() {
 
     return (
       <Animated.View
-        style={[styles.tabBarContainer, { transform: [{ translateY }] }]}
+        style={[styles.tabBarContainer, { bottom: 4, transform: [{ translateY }] }]}
         pointerEvents={isVisible ? 'auto' : 'none'}
       >
         {tabs.map((tab) => {
@@ -126,7 +131,6 @@ const getStyles = (theme: "light" | "dark") => {
   return StyleSheet.create({
     tabBarContainer: {
       position: "absolute",
-      bottom: Platform.OS === "ios" ? 28 : 16,
       left: 12,
       right: 12,
       backgroundColor: isDark ? "#0D1321" : "#FFFFFF", // Premium dark or light theme color for tabs bar

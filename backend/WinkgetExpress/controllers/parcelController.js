@@ -1,12 +1,25 @@
 const mongoose = require("mongoose");
 const Parcel = require("../models/Parcel");
+const Transport = require("../models/Transport");
+const PackersMove = require("../models/PackersMove");
 const Agent = require("../models/Agent");
 const { clearCaptainCache } = require('../utils/redis');
 const { calculateDistance } = require('../utils/geo');
 const { getServiceTypeFromParcel, getConfigForService } = require('../utils/serviceConfig');
 const { getIO } = require('../utils/socket');
-const { emitTripCancellation } = require('../sockets/captain.socket');
+const { emitTripCancellation, invalidateCaptainTripCache } = require('../sockets/captain.socket');
 const { Captain } = require('../models/Captain.model');
+
+const ACTIVE_STATUSES = ['pending', 'accepted', 'reached_pickup', 'in_transit', 'in_progress'];
+
+async function hasActiveTrip(userId) {
+  const [transport, parcel, packers] = await Promise.all([
+    Transport.findOne({ userRef: userId, status: { $in: ACTIVE_STATUSES } }).select('_id').lean(),
+    Parcel.findOne({ userRef: userId, status: { $in: ACTIVE_STATUSES } }).select('_id').lean(),
+    PackersMove.findOne({ userRef: userId, status: { $in: ACTIVE_STATUSES } }).select('_id').lean(),
+  ]);
+  return transport || parcel || packers;
+}
 
 // Wrapper to match existing call sites: haversineKm({lat, lng}, {lat, lng})
 function haversineKm(a, b) {
@@ -69,6 +82,15 @@ async function createParcel(req, res) {
       fareEstimate == null
     )
       return res.status(400).json({ message: "Missing fields" });
+
+    const existingTrip = await hasActiveTrip(req.user.id);
+    if (existingTrip) {
+      return res.status(409).json({
+        message: "You already have an active trip. Please complete or cancel it before creating a new one.",
+        code: "ACTIVE_TRIP_EXISTS",
+        activeTripId: existingTrip._id,
+      });
+    }
 
     // Enforce distance limits per service type
     if (pickup.lat && pickup.lng && delivery.lat && delivery.lng) {
@@ -385,6 +407,14 @@ async function updateParcelStatus(req, res) {
       return res.status(403).json({ message: "Forbidden" });
     }
 
+    // Non-admin users can only cancel; other transitions are driven by the captain
+    if (!isAdmin && status !== "cancelled") {
+      return res.status(403).json({ message: "Users can only cancel a parcel. Other status changes must be performed by the captain." });
+    }
+    if (!isAdmin && ["delivered", "cancelled"].includes(parcel.status)) {
+      return res.status(400).json({ message: "Cannot update a completed or already-cancelled parcel" });
+    }
+
     // If assigning a driver, validate agent and approval
     if (driverId) {
       if (!mongoose.Types.ObjectId.isValid(driverId)) {
@@ -490,6 +520,7 @@ async function cancelParcel(req, res) {
     if (captainId) {
       await clearCaptainCache(captainId, 'stats');
       await clearCaptainCache(captainId, 'wallet');
+      invalidateCaptainTripCache(captainId);
       await Captain.findByIdAndUpdate(captainId, { $inc: { activeTrips: -1 } });
       await Captain.updateOne(
         { _id: captainId, activeTrips: { $lt: 0 } },

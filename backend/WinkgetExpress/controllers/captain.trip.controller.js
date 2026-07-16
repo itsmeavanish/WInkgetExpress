@@ -7,6 +7,8 @@ const { Captain } = require('../models/Captain.model');
 const { getIO } = require('../utils/socket');
 const { clearCaptainCache } = require('../utils/redis');
 const { SERVICE_CONFIG, getServiceTypeFromTransport } = require('../utils/serviceConfig');
+const { emitStatsUpdate, invalidateCaptainTripCache } = require('../sockets/captain.socket');
+const { removeCaptainLocation, addCaptainLocation } = require('../utils/captainGeo');
 
 // Platform commission configuration
 const PLATFORM_COMMISSION = 0.30;
@@ -50,6 +52,19 @@ const acceptTrip = async (req, res) => {
       return res.status(403).json({ success: false, message: 'Captain not approved' });
     }
 
+    // Phase 6: atomically verify captain has no active trips before accepting
+    const captainLock = await Captain.findOneAndUpdate(
+      { _id: captain._id, activeTrips: 0 },
+      { $inc: { activeTrips: 1 } },
+      { new: true }
+    );
+    if (!captainLock) {
+      return res.status(409).json({
+        success: false,
+        message: "Captain already has an active trip.",
+      });
+    }
+
     // ✅ Only allow accepting unclaimed trips
     const trip = await Model.findOneAndUpdate(
       { _id: id, status: "pending", $or: [{ captainRef: null }, { captainRef: { $exists: false } }] },
@@ -58,6 +73,8 @@ const acceptTrip = async (req, res) => {
     );
 
     if (!trip) {
+      // Rollback: captain didn't get the trip, restore activeTrips
+      await Captain.findByIdAndUpdate(captain._id, { $inc: { activeTrips: -1 } });
       return res.status(400).json({
         success: false,
         message: "Trip already taken or invalid.",
@@ -83,12 +100,7 @@ const acceptTrip = async (req, res) => {
       },
     });
 
-    // ✅ Increment captain's active trips (Captain model has the stats fields)
-    await Captain.findByIdAndUpdate(
-      captain._id,
-      { $inc: { activeTrips: 1 } },
-      { new: true }
-    );
+    // activeTrips already incremented atomically above (Phase 6 captain lock)
 
     console.log(`[ACCEPT] Trip ${id} accepted by captain ${captain._id}`);
     console.log(`[ACCEPT] Pickup OTP: ${pickupOtp}, Drop OTP: ${dropOtp}`);
@@ -134,6 +146,9 @@ const acceptTrip = async (req, res) => {
     // Invalidate stats & wallet cache since active trips count changed
     await clearCaptainCache(String(captain._id), 'stats');
     await clearCaptainCache(String(captain._id), 'wallet');
+    invalidateCaptainTripCache(captain._id);
+    // Phase 6: remove from GEO — captain is no longer available
+    removeCaptainLocation(captain._id);
 
     // Extract user info from populated userRef
     const userData = updatedTrip.userRef ? {
@@ -207,10 +222,19 @@ const verifyTripOtp = async (req, res) => {
     const trip = await Model.findOne({ _id: id, captainRef: captain._id });
     if (!trip) return res.status(404).json({ success: false, message: 'Trip not found' });
 
-    // Validate OTP against stored value (0000 = test bypass)
+    if (trip.status !== 'reached_pickup') {
+      return res.status(400).json({ success: false, message: 'Captain must reach pickup before verifying OTP.' });
+    }
+
     const storedOtp = trip.otp && trip.otp.code ? trip.otp.code : trip.pickupOtp;
-    if (otp !== '0000' && storedOtp && otp !== storedOtp) {
-      return res.status(400).json({ success: false, message: 'Invalid OTP' });
+    const isTestBypass = process.env.NODE_ENV === 'test' && otp === '0000';
+    if (!isTestBypass) {
+      if (!storedOtp) {
+        return res.status(400).json({ success: false, message: 'No pickup OTP on file for this trip' });
+      }
+      if (otp !== storedOtp) {
+        return res.status(400).json({ success: false, message: 'Invalid OTP' });
+      }
     }
 
     // Use correct transit status: 'in_progress' for transport, 'in_transit' for parcel/packers
@@ -269,7 +293,7 @@ const reachedDestination = async (req, res) => {
     }
 
     const trip = await Model.findOneAndUpdate(
-      { _id: id, captainRef: captain._id, status: { $in: [activeStatus, 'accepted'] } },
+      { _id: id, captainRef: captain._id, status: activeStatus },
       updateObj,
       { new: true }
     );
@@ -284,14 +308,23 @@ const reachedDestination = async (req, res) => {
       const fare = Number(trip.fareEstimate || 0);
       const earnings = Math.round(fare * CAPTAIN_SHARE);
 
-      await Captain.findByIdAndUpdate(captain._id, {
+      const updatedCaptain = await Captain.findByIdAndUpdate(captain._id, {
         $inc: { activeTrips: -1, todayTrips: 1, todayEarnings: earnings }
-      });
+      }, { new: true });
 
       await Captain.updateOne(
         { _id: captain._id, activeTrips: { $lt: 0 } },
         { $set: { activeTrips: 0 } }
       );
+
+      // Push real-time stats update to captain's socket
+      if (updatedCaptain) {
+        emitStatsUpdate(String(captain._id), {
+          todayTrips: updatedCaptain.todayTrips || 0,
+          todayEarnings: updatedCaptain.todayEarnings || 0,
+          rating: updatedCaptain.rating || 5.0,
+        });
+      }
     }
 
     console.log(`[DEBUG] Trip ${id} marked as ${completionStatus}`);
@@ -306,6 +339,13 @@ const reachedDestination = async (req, res) => {
     // Invalidate stats & wallet cache
     await clearCaptainCache(String(captain._id), 'stats');
     await clearCaptainCache(String(captain._id), 'wallet');
+    invalidateCaptainTripCache(captain._id);
+
+    // Re-add captain to GEO set so they appear in nearby searches immediately
+    if (!requiresDropOtp && captain.location && captain.location.coordinates) {
+      const [lng, lat] = captain.location.coordinates;
+      addCaptainLocation(String(captain._id), lat, lng, captain.vehicleType, captain.vehicleSubType);
+    }
 
     res.json({
       success: true,
@@ -337,10 +377,16 @@ const verifyDropOtp = async (req, res) => {
     const trip = await Model.findOne({ _id: id, captainRef: captain._id, status: 'reached_destination' });
     if (!trip) return res.status(404).json({ success: false, message: 'Trip not found or not at destination' });
 
-    // Validate OTP against stored drop OTP (0000 = test bypass)
+    // Issue #2: OTP bypass '0000' is only permitted inside NODE_ENV === 'test'.
     const storedOtp = trip.otp && trip.otp.dropCode ? trip.otp.dropCode : null;
-    if (otp !== '0000' && storedOtp && otp !== storedOtp) {
-      return res.status(400).json({ success: false, message: 'Invalid drop OTP' });
+    const isTestBypass = process.env.NODE_ENV === 'test' && otp === '0000';
+    if (!isTestBypass) {
+      if (!storedOtp) {
+        return res.status(400).json({ success: false, message: 'No drop OTP on file for this trip' });
+      }
+      if (otp !== storedOtp) {
+        return res.status(400).json({ success: false, message: 'Invalid drop OTP' });
+      }
     }
 
     // Complete the delivery
@@ -351,14 +397,23 @@ const verifyDropOtp = async (req, res) => {
     const fare = Number(updatedTrip.fareEstimate || 0);
     const earnings = Math.round(fare * CAPTAIN_SHARE);
 
-    await Captain.findByIdAndUpdate(captain._id, {
+    const updatedCaptain = await Captain.findByIdAndUpdate(captain._id, {
       $inc: { activeTrips: -1, todayTrips: 1, todayEarnings: earnings }
-    });
+    }, { new: true });
 
     await Captain.updateOne(
       { _id: captain._id, activeTrips: { $lt: 0 } },
       { $set: { activeTrips: 0 } }
     );
+
+    // Push real-time stats update to captain's socket
+    if (updatedCaptain) {
+      emitStatsUpdate(String(captain._id), {
+        todayTrips: updatedCaptain.todayTrips || 0,
+        todayEarnings: updatedCaptain.todayEarnings || 0,
+        rating: updatedCaptain.rating || 5.0,
+      });
+    }
 
     // Notify user via sockets
     const io = getIO();
@@ -368,6 +423,13 @@ const verifyDropOtp = async (req, res) => {
 
     await clearCaptainCache(String(captain._id), 'stats');
     await clearCaptainCache(String(captain._id), 'wallet');
+    invalidateCaptainTripCache(captain._id);
+
+    // Re-add captain to GEO set so they appear in nearby searches immediately
+    if (captain.location && captain.location.coordinates) {
+      const [lng, lat] = captain.location.coordinates;
+      addCaptainLocation(String(captain._id), lat, lng, captain.vehicleType, captain.vehicleSubType);
+    }
 
     res.json({ success: true, message: 'Delivery completed successfully', trip: updatedTrip });
   } catch (error) {
@@ -1036,8 +1098,14 @@ const skipTrip = async (req, res) => {
 
     const io = getIO();
     if (io) {
+      const { getNearbyCaptainCount, getNotifiedCaptainCount } = require('../utils/notificationService');
+      const pickup = updatedTrip.pickup;
+      const nearbyCaptains = await getNearbyCaptainCount(pickup, updatedTrip.vehicleType, updatedTrip.vehicleSubType);
+      const totalNotified = await getNotifiedCaptainCount(pickup, updatedTrip.vehicleType, updatedTrip.vehicleSubType);
       io.to(`ride:${id}`).emit('ride:search-update', {
         tripId: id,
+        nearbyCaptains,
+        totalNotified,
         rejections: rejectionCount,
       });
     }

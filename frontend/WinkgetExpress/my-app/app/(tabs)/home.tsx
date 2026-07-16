@@ -19,6 +19,7 @@ import {
   FlatList,
   KeyboardAvoidingView,
   useWindowDimensions,
+  BackHandler,
 } from "react-native";
 import { useRouter, useFocusEffect } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
@@ -31,6 +32,7 @@ import { showRichNotification } from "../../lib/notifications";
 import { Colors, Radius, Spacing } from "@/constants/colors";
 import { Fonts } from "@/constants/theme";
 import * as Haptics from "expo-haptics";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppTheme } from "@/context/ThemeContext";
 import { useThemeStyles } from "@/hooks/use-theme-styles";
 import { captainTripApi, setCaptainApiToken } from "../../lib/api";
@@ -47,7 +49,10 @@ import { playRingtone, stopRingtone } from "../../lib/sound";
 import CustomAlert from "@/components/CustomAlert";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import Map from "../../components/Map";
-import { fetchRoute as fetchRoutingRoute } from "../../lib/routing";
+import NavigationOverlay from "../../components/NavigationOverlay";
+import { useRoute } from "../../hooks/useRoute";
+import { useNavigation } from "../../hooks/useNavigation";
+import { captainTracker, CaptainLocation } from "../../lib/captainLocation";
 
 import Svg, { Circle as SvgCircle, Path, Line as SvgLine } from "react-native-svg";
 
@@ -116,6 +121,8 @@ export default function CaptainHome() {
   const styles = useThemeStyles(getStyles);
   const { handleScroll } = useScrollNavbar();
   const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const safeBottom = Math.max(insets.bottom, 16);
 
   // state hooks
   const [isOnline, setIsOnline] = useState(false);
@@ -132,7 +139,7 @@ export default function CaptainHome() {
   const [currentTrip, setCurrentTrip] = useState<any | null>(null);
   const [driverVehiclePhoto, setDriverVehiclePhoto] = useState<string | null>(null);
   const [vehicleType, setVehicleType] = useState<string>("");
-  const { setNavbarVisible } = useNavbar();
+  const { setNavbarVisible, lockHidden, unlock } = useNavbar();
 
   const [otp, setOtp] = useState<string>("");
   const [countdown, setCountdown] = useState(5);
@@ -142,14 +149,28 @@ export default function CaptainHome() {
   const overlayOpacity = useRef(new Animated.Value(0)).current;
   const mostRecentTripRef = useRef<any>(null);
 
+  // Guard against double-tap on accept
+  const acceptingRef = useRef(false);
+
   // Early termination states
   const [showEndRideEarlyModal, setShowEndRideEarlyModal] = useState(false);
   const [endRideReason, setEndRideReason] = useState("");
   const [customEndReason, setCustomEndReason] = useState("");
 
-  // Route and user contact states
-  const [routeCoordinates, setRouteCoordinates] = useState<{ lat: number; lng: number }[] | null>(null);
-  const [routeInfo, setRouteInfo] = useState<{ distanceKm: number; durationMin: number } | null>(null);
+  // Route (race-safe hook)
+  const routeHook = useRoute();
+
+  // Phase 7: native turn-by-turn navigation (drives NavigationOverlay + map puck).
+  // Only meaningful for an active trip; no-ops (isAvailable=false) when the native
+  // module isn't linked (Expo Go / no dev build). Destination follows authoritative
+  // ride state: accepted → pickup, in_transit/in_progress → drop, terminal → stop.
+  const navigation = useNavigation({
+    tripStatus: currentTrip?.status ?? null,
+    pickup: currentTrip?.pickup ?? null,
+    drop: currentTrip?.delivery ?? null,
+    currentLocation,
+    enabled: !!(currentTrip && currentTrip.status !== "pending"),
+  });
 
   // Custom states for trip acceptance and queuing
   const [activeOffer, setActiveOffer] = useState<any | null>(null);
@@ -180,37 +201,61 @@ export default function CaptainHome() {
     if (!currentTrip || !currentLocation) return;
     const status = currentTrip.status;
     if (status === 'in_transit' || status === 'in_progress') {
-      // Now heading to destination - fetch route to drop
       if (currentTrip.delivery) {
-        fetchRoutingRoute(currentLocation, currentTrip.delivery).then(route => {
-          if (route) {
-            setRouteCoordinates(route.coordinates);
-            setRouteInfo({ distanceKm: route.distanceKm, durationMin: route.durationMin });
-          }
-        }).catch(() => {});
+        routeHook.calculate(currentLocation, currentTrip.delivery);
       }
     }
   }, [currentTrip?.status]);
 
+  // Fetch user info if currentTrip is active but missing userName (e.g. after app reload)
+  useEffect(() => {
+    if (!currentTrip || !currentTrip.id) return;
+    if (currentTrip.status === "pending") return;
+    if (currentTrip.userName) return;
+    captainTripApi.getTripDetails(currentTrip.id).then((resp: any) => {
+      const trip = resp?.data?.trip;
+      if (trip?.userName) {
+        setCurrentTrip((prev: any) => prev ? { ...prev, userName: trip.userName, userPhone: trip.userPhone } : prev);
+      }
+    }).catch(() => {});
+  }, [currentTrip?.id, currentTrip?.status]);
+
   // Clear route state when trip is completed/cleared
   useEffect(() => {
     if (!currentTrip) {
-      setRouteCoordinates(null);
-      setRouteInfo(null);
+      routeHook.clear();
     }
   }, [currentTrip]);
 
   // Hide the navigation tab bar when a trip request or active trip is shown to prevent overlapping
   useEffect(() => {
     if (currentTrip || mostRecentTrip) {
-      setNavbarVisible(false);
+      lockHidden();
     } else {
-      setNavbarVisible(true);
+      unlock();
     }
     return () => {
-      setNavbarVisible(true);
+      unlock();
     };
-  }, [currentTrip, mostRecentTrip, setNavbarVisible]);
+  }, [currentTrip, mostRecentTrip, lockHidden, unlock]);
+
+  // Prevent back navigation when a trip is active (accepted/in_progress/in_transit/reached_pickup)
+  useEffect(() => {
+    if (!currentTrip || currentTrip.status === 'pending') return;
+
+    const onBackPress = () => {
+      setAlertState({
+        visible: true,
+        title: "Trip In Progress",
+        message: "You cannot leave while a trip is active. Please complete or wait for the trip to finish.",
+        type: 'warning',
+      });
+      return true; // prevents default back behavior
+    };
+
+    const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+    return () => subscription.remove();
+  }, [currentTrip]);
 
   const [alertState, setAlertState] = useState<{
     visible: boolean;
@@ -399,24 +444,21 @@ export default function CaptainHome() {
     }
   }, []);
 
-  // Request location helper
+  // Request location helper (uses adaptive tracker for permission + one-shot)
   const requestLocationPermission = useCallback(async () => {
     try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== "granted") {
+      const granted = await captainTracker.requestForegroundPermission();
+      if (!granted) {
         setCurrentLocation({ lat: 19.076, lng: 72.8777 });
         return;
       }
-      const location = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.Balanced,
-      });
-      const validation = validateCoordinate(
-        location.coords.latitude,
-        location.coords.longitude
-      );
-      setCurrentLocation({ lat: validation.latitude, lng: validation.longitude });
-    } catch (error) {
-      // console.error("[ERROR] Location error:", error);
+      const loc = await captainTracker.getCurrentLocation();
+      if (loc) {
+        setCurrentLocation({ lat: loc.latitude, lng: loc.longitude });
+      } else {
+        setCurrentLocation({ lat: 19.076, lng: 72.8777 });
+      }
+    } catch {
       setCurrentLocation({ lat: 19.076, lng: 72.8777 });
     }
   }, []);
@@ -424,76 +466,63 @@ export default function CaptainHome() {
   // Ref to throttle reverse geocoding (max once per 60s or 500m movement)
   const lastGeocodedRef = useRef({ time: 0, lat: 0, lng: 0 });
 
-  // Continuous live location watching and reverse-geocoding
+  // Adaptive location tracking via captainTracker (Phase 4)
   useEffect(() => {
-    let locationSubscription: any = null;
     let mounted = true;
 
-    const startLocationWatching = async () => {
-      try {
-        const { status } = await Location.requestForegroundPermissionsAsync();
-        if (status !== "granted" || !mounted) return;
+    captainTracker.setCallback((loc: CaptainLocation) => {
+      if (!mounted) return;
+      const nextLocation = { lat: loc.latitude, lng: loc.longitude };
+      setCurrentLocation(nextLocation);
 
-        locationSubscription = await Location.watchPositionAsync(
-          {
-            accuracy: Location.Accuracy.High,
-            timeInterval: 5000,
-            distanceInterval: 10,
-          },
-          async (location) => {
-            if (!mounted) return;
-            const validation = validateCoordinate(
-              location.coords.latitude,
-              location.coords.longitude
-            );
-            const nextLocation = { lat: validation.latitude, lng: validation.longitude };
-            setCurrentLocation(nextLocation);
+      // Reverse geocode throttled: >60s OR >500m since last
+      const now = Date.now();
+      const lastGeo = lastGeocodedRef.current;
+      const timeSince = now - lastGeo.time;
+      const distSince = lastGeo.lat !== 0
+        ? calculateDistanceKm(lastGeo.lat, lastGeo.lng, loc.latitude, loc.longitude)
+        : Infinity;
 
-            // Reverse geocode only if >60s elapsed OR captain moved >500m
-            const now = Date.now();
-            const lastGeo = lastGeocodedRef.current;
-            const timeSinceLastGeocode = now - lastGeo.time;
-            const distSinceLastGeocode = lastGeo.lat !== 0
-              ? calculateDistanceKm(lastGeo.lat, lastGeo.lng, validation.latitude, validation.longitude)
-              : Infinity;
-
-            if (timeSinceLastGeocode > 60000 || distSinceLastGeocode > 0.5) {
-              try {
-                const reverse = await Location.reverseGeocodeAsync({
-                  latitude: validation.latitude,
-                  longitude: validation.longitude,
-                });
-                if (reverse && reverse.length > 0 && mounted) {
-                  const liveCity = reverse[0].city || reverse[0].subregion || reverse[0].district || "Bangalore";
-                  setCity(liveCity);
-                }
-                lastGeocodedRef.current = { time: now, lat: validation.latitude, lng: validation.longitude };
-              } catch (gErr) {
-                // console.warn("Reverse geocode failed:", gErr);
-              }
+      if (timeSince > 60000 || distSince > 0.5) {
+        Location.reverseGeocodeAsync({ latitude: loc.latitude, longitude: loc.longitude })
+          .then((reverse) => {
+            if (reverse && reverse.length > 0 && mounted) {
+              const liveCity = reverse[0].city || reverse[0].subregion || reverse[0].district || "Bangalore";
+              setCity(liveCity);
             }
-
-            // Emit location to socket if online
-            const s = getSocket();
-            if (s && isOnline) {
-              emitLocationUpdate(s, nextLocation);
-            }
-          }
-        );
-      } catch (err) {
-        // console.error("Error setting up location watcher:", err);
+            lastGeocodedRef.current = { time: now, lat: loc.latitude, lng: loc.longitude };
+          })
+          .catch(() => {});
       }
-    };
 
-    startLocationWatching();
+      // Emit to socket (include heading/speed/timestamp for ride-scoped fanout)
+      const s = getSocket();
+      if (s) {
+        emitLocationUpdate(s, {
+          lat: loc.latitude,
+          lng: loc.longitude,
+          heading: loc.heading,
+          speed: loc.speed,
+          timestamp: loc.timestamp,
+        });
+      }
+    });
 
     return () => {
       mounted = false;
-      if (locationSubscription) {
-        locationSubscription.remove();
-      }
+      captainTracker.setCallback(null);
     };
-  }, [isOnline]);
+  }, []);
+
+  // Adaptive tracking state transitions based on isOnline + currentTrip + appState
+  useEffect(() => {
+    const hasActiveTrip = !!(currentTrip && currentTrip.status !== 'pending');
+    captainTracker.update({
+      isOnline,
+      hasActiveTrip,
+      isAppActive: AppState.currentState === 'active',
+    });
+  }, [isOnline, currentTrip]);
 
   // Fetch trips list
   const fetchNearbyTrips = useCallback(async () => {
@@ -633,18 +662,13 @@ export default function CaptainHome() {
     setCurrentTrip({ ...trip, status: trip.status || "pending" });
   }, []);
 
-  const handleTripAcceptance = useCallback(
-    (trip: any) => {
-      openInGoogleMaps(trip, "pickup");
-    },
-    [openInGoogleMaps]
-  );
-
   // Core workflows
   const handleAcceptTrip = useCallback(
     async (tripId: string, trip?: any) => {
       const targetTrip = trip || currentTrip;
       if (!targetTrip) return;
+      if (acceptingRef.current) return;
+      acceptingRef.current = true;
       stopRingtone();
       try {
         try {
@@ -673,14 +697,9 @@ export default function CaptainHome() {
           requiresDropOtp: svcConfig?.requiresDropOtp ?? (targetTrip.type !== 'transport'),
         });
 
-        // Fetch real route from current location to pickup
+        // Fetch real route from current location to pickup (race-safe)
         if (currentLocation && targetTrip.pickup) {
-          fetchRoutingRoute(currentLocation, targetTrip.pickup).then(route => {
-            if (route) {
-              setRouteCoordinates(route.coordinates);
-              setRouteInfo({ distanceKm: route.distanceKm, durationMin: route.durationMin });
-            }
-          }).catch(() => {});
+          routeHook.calculate(currentLocation, targetTrip.pickup);
         }
 
         // Clear all pending offers — captain is now busy with this trip
@@ -697,7 +716,9 @@ export default function CaptainHome() {
           fare: targetTrip.fareEstimate || targetTrip.fare,
         });
 
-        handleTripAcceptance(targetTrip);
+        // In-app navigation now handles routing (Phase 7 NavigationOverlay +
+        // route polyline on the live map). The manual "Open in Google Maps"
+        // button remains in the active-trip drawer as a fallback.
       } catch (error: any) {
         const status = error?.response?.status;
         const serverMsg = error?.response?.data?.message;
@@ -705,7 +726,10 @@ export default function CaptainHome() {
         let title = "Request Failed";
         let message = "Could not accept this trip. Please try again or check your connection.";
 
-        if (status === 400) {
+        if (status === 409) {
+          title = "Already On A Trip";
+          message = serverMsg || "You already have an active trip. Complete it before accepting another.";
+        } else if (status === 400) {
           title = "Trip Unavailable";
           message = "This trip has already been taken by another captain.";
           setActiveOffer(null);
@@ -720,9 +744,11 @@ export default function CaptainHome() {
         }
 
         setAlertState({ visible: true, title, message, type: 'error' });
+      } finally {
+        acceptingRef.current = false;
       }
     },
-    [currentTrip, fetchCaptainStats, handleTripAcceptance]
+    [currentTrip, fetchCaptainStats]
   );
 
   const handleReachedPickup = useCallback(
@@ -1041,6 +1067,10 @@ export default function CaptainHome() {
     }
   }, [isOnline, currentLocation, fetchNearbyTrips]);
 
+  // Use ref to track currentTrip inside socket handlers without re-running the effect
+  const currentTripRef = useRef<any>(null);
+  useEffect(() => { currentTripRef.current = currentTrip; }, [currentTrip]);
+
   // Web Socket listeners setup
   useEffect(() => {
     let mounted = true;
@@ -1055,27 +1085,25 @@ export default function CaptainHome() {
         try {
           socketInstance.off?.("trip:assigned");
           socketInstance.off?.("new-trip");
+          socketInstance.off?.("trip:cancelled");
           socketInstance.off?.("stats:updated");
         } catch (e) { }
 
         setupSocketListeners(socketInstance, {
           onTripAssigned: (trip: any) => {
-            if (currentTrip && currentTrip.id === trip.id) return;
+            if (currentTripRef.current && currentTripRef.current.id === trip.id) return;
             setAvailableTrips((prev) => {
               const exists = prev.some((t) => t.id === trip.id);
               if (exists) return prev;
               return [{ ...trip, status: "pending", createdAt: new Date().toISOString() }, ...prev];
             });
             setAvailableTripsCount((prev) => prev + 1);
-
-            // Note: alarm will be handled by the synchronization effect below
-            // when availableTrips state updates.
           },
           onTripCancelled: (data: any) => {
             const tripId = data?.tripId;
             if (!tripId) return;
             stopRingtone();
-            if (currentTrip && currentTrip.id === tripId) {
+            if (currentTripRef.current && currentTripRef.current.id === tripId) {
               setAlertState({
                 visible: true,
                 title: "Trip Cancelled",
@@ -1098,6 +1126,26 @@ export default function CaptainHome() {
           if (data.todayEarnings !== undefined) setEarnings(data.todayEarnings);
         });
 
+        // Sync active trip on connect/reconnect to catch missed cancellations
+        socketInstance.on?.("captain:sync:response", (data: any) => {
+          if (!currentTripRef.current) return;
+          if (!data.activeTrip) {
+            setAlertState({
+              visible: true,
+              title: "Trip Cancelled",
+              message: "The customer has cancelled this trip.",
+              type: 'warning',
+            });
+            setCurrentTrip(null);
+            stopRingtone();
+          }
+        });
+
+        // Request sync to check if active trip is still valid
+        if (currentTripRef.current && currentTripRef.current.status !== "pending") {
+          socketInstance.emit?.("captain:sync");
+        }
+
         if (currentLocation) {
           emitLocationUpdate(socketInstance, currentLocation);
         }
@@ -1109,14 +1157,15 @@ export default function CaptainHome() {
 
     return () => {
       mounted = false;
-      // Do not stop ringtone here to prevent sound cuts on location updates
       if (socketInstance) {
         socketInstance.off?.("trip:assigned");
         socketInstance.off?.("new-trip");
+        socketInstance.off?.("trip:cancelled");
         socketInstance.off?.("stats:updated");
+        socketInstance.off?.("captain:sync:response");
       }
     };
-  }, [token, fetchCaptainStats, currentTrip]);
+  }, [token, fetchCaptainStats]);
 
   // Polling fallback (socket events handle real-time; this is just a safety net)
   useEffect(() => {
@@ -1127,21 +1176,59 @@ export default function CaptainHome() {
     return () => clearInterval(id);
   }, [isOnline, fetchNearbyTrips]);
 
-  // Location update emitter
+  // Active trip status poll — detect user cancellation even if socket event is missed
   useEffect(() => {
-    const s = getSocket();
-    if (s && currentLocation && isOnline) {
-      emitLocationUpdate(s, currentLocation);
-    }
-  }, [currentLocation, isOnline]);
+    if (!currentTrip || currentTrip.status === 'pending' || String(currentTrip.id).startsWith('sim_')) return;
+    const pollId = setInterval(async () => {
+      try {
+        const resp = await captainTripApi.getTripDetails(currentTrip.id);
+        const trip = resp?.data?.trip || resp?.data;
+        if (!trip || trip.status === 'cancelled') {
+          setAlertState({ visible: true, title: "Trip Cancelled", message: "The customer has cancelled this trip.", type: 'warning' });
+          setCurrentTrip(null);
+          stopRingtone();
+        } else if (trip.status !== currentTrip.status) {
+          setCurrentTrip((prev: any) => prev ? { ...prev, status: trip.status } : prev);
+        }
+      } catch {
+        // 404 = trip deleted (cancelled)
+        setAlertState({ visible: true, title: "Trip Cancelled", message: "The customer has cancelled this trip.", type: 'warning' });
+        setCurrentTrip(null);
+        stopRingtone();
+      }
+    }, 15000);
+    return () => clearInterval(pollId);
+  }, [currentTrip?.id, currentTrip?.status]);
 
-  // AppState focus refetch
+  // AppState focus refetch + sync active trip on resume
   useEffect(() => {
     const subscription = AppState.addEventListener(
       "change",
       async (nextAppState) => {
         if (appState.current.match(/inactive|background/) && nextAppState === "active") {
           if (isOnline) await onRefresh();
+          // Check if active trip was cancelled while in background
+          if (currentTripRef.current && currentTripRef.current.status !== "pending") {
+            const s = getSocket();
+            if (s?.connected) {
+              s.emit("captain:sync");
+            } else {
+              // Socket not connected — verify via API
+              captainTripApi.getTripDetails(currentTripRef.current.id).then((resp: any) => {
+                const trip = resp?.data?.trip;
+                if (!trip || trip.status === 'cancelled') {
+                  setAlertState({ visible: true, title: "Trip Cancelled", message: "The customer has cancelled this trip.", type: 'warning' });
+                  setCurrentTrip(null);
+                  stopRingtone();
+                }
+              }).catch(() => {
+                // 404 means trip was deleted (cancelled)
+                setAlertState({ visible: true, title: "Trip Cancelled", message: "The customer has cancelled this trip.", type: 'warning' });
+                setCurrentTrip(null);
+                stopRingtone();
+              });
+            }
+          }
         }
         appState.current = nextAppState;
       }
@@ -1980,11 +2067,25 @@ export default function CaptainHome() {
           <Map
             pickup={currentTrip.pickup || currentLocation || { lat: 19.0760, lng: 72.8777 }}
             drop={currentTrip.delivery || currentLocation || { lat: 19.0760, lng: 72.8777 }}
-            currentLocation={currentLocation}
+            currentLocation={
+              navigation.matchedLocation
+                ? {
+                    lat: navigation.matchedLocation.latitude,
+                    lng: navigation.matchedLocation.longitude,
+                    heading: navigation.matchedLocation.bearing,
+                  }
+                : currentLocation
+            }
             vehicleType={vehicleType}
             theme={theme}
-            routeCoordinates={routeCoordinates}
+            routeCoordinates={routeHook.geometry}
             style={StyleSheet.absoluteFillObject}
+          />
+          <NavigationOverlay
+            progress={navigation.progress}
+            isOffRoute={navigation.isOffRoute}
+            navigationState={navigation.navigationState}
+            theme={theme}
           />
         </View>
       )}
@@ -2003,7 +2104,8 @@ export default function CaptainHome() {
                   switch (currentTrip.status) {
                     case 'accepted': return 'HEADING TO PICKUP';
                     case 'reached_pickup': return 'AT PICKUP POINT';
-                    case 'in_transit': return 'TRIP IN PROGRESS';
+                    case 'in_transit':
+                    case 'in_progress': return 'TRIP IN PROGRESS';
                     default: return (currentTrip.status || 'ACTIVE').toUpperCase().replace(/_/g, ' ');
                   }
                 })()}
@@ -2074,7 +2176,7 @@ export default function CaptainHome() {
             <View>
               <Text style={styles.detailsLabel}>ETA</Text>
               <Text style={styles.activeTripPrice}>
-                {routeInfo ? `${Math.round(routeInfo.durationMin)} min` : (() => {
+                {routeHook.durationSeconds != null ? `${Math.ceil(routeHook.durationSeconds / 60)} min` : (() => {
                   const d = currentTrip?.distanceKm || (currentTrip?.pickup?.lat && currentTrip?.delivery?.lat
                     ? calculateDistanceKm(currentTrip.pickup.lat, currentTrip.pickup.lng, currentTrip.delivery.lat, currentTrip.delivery.lng) * 1.4
                     : 0);
@@ -2085,7 +2187,7 @@ export default function CaptainHome() {
           </View>
 
           <View style={styles.activeTripActions}>
-            {(currentTrip.status === "accepted" || currentTrip.status === "in_transit") && (
+            {(currentTrip.status === "accepted" || currentTrip.status === "in_transit" || currentTrip.status === "in_progress") && (
               <TouchableOpacity
                 style={styles.navigateBtn}
                 onPress={() => {
@@ -2093,7 +2195,7 @@ export default function CaptainHome() {
                 }}
               >
                 <Feather name="navigation" size={16} color="#1A73E8" style={{ marginRight: 8 }} />
-                <Text style={styles.navigateBtnText}>Open Navigation</Text>
+                <Text style={styles.navigateBtnText}>Open in Google Maps</Text>
               </TouchableOpacity>
             )}
 
@@ -2128,7 +2230,7 @@ export default function CaptainHome() {
               </View>
             )}
 
-            {currentTrip.status === "in_transit" && (
+            {(currentTrip.status === "in_transit" || currentTrip.status === "in_progress") && (
               <View style={{ gap: 8 }}>
                 {/* For bike/cab (no drop OTP): show COMPLETE TRIP directly */}
                 {/* For parcel/packers (needs drop OTP): show ARRIVED AT DESTINATION */}

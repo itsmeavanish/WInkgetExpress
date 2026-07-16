@@ -12,7 +12,9 @@ import {
 import { useRouter, useFocusEffect } from "expo-router";
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { captainTripApi } from "../../lib/api";
+import { getSocket } from "../../lib/socket";
 import { useScrollNavbar } from "../../hooks/use-scroll-navbar";
 import { useAppTheme } from "@/context/ThemeContext";
 import { useThemeStyles } from "@/hooks/use-theme-styles";
@@ -37,6 +39,7 @@ export default function TripsScreen() {
   const styles = useThemeStyles(getStyles);
   const { handleScroll } = useScrollNavbar();
   const { setNavbarVisible } = useNavbar();
+  const insets = useSafeAreaInsets();
 
   const [trips, setTrips] = useState<Trip[]>([]);
   const [loading, setLoading] = useState(true);
@@ -102,6 +105,20 @@ export default function TripsScreen() {
       setRefreshing(false);
     }
   }, []);
+
+  // Listen for real-time stats updates to refresh trip list instantly after completion
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket) return;
+
+    const handleStatsUpdate = () => {
+      fetchTrips();
+    };
+    socket.on('stats:updated', handleStatsUpdate);
+    return () => {
+      socket.off('stats:updated', handleStatsUpdate);
+    };
+  }, [fetchTrips]);
 
   // Refresh data and show navbar when this screen is focused
   useFocusEffect(
@@ -331,10 +348,10 @@ const getStyles = (theme: "light" | "dark") => {
       backgroundColor: bg,
     },
     listContent: {
-      paddingBottom: 110, // Avoid overlapping the floating navbar
+      paddingBottom: 120,
     },
     listContentEmpty: {
-      paddingBottom: 110,
+      paddingBottom: 120,
       flexGrow: 1,
     },
     headerGradient: {

@@ -11,7 +11,7 @@ import { TouchableOpacity, TextInput,
   Modal,
   Switch,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '@/context/AuthContext';
@@ -95,6 +95,7 @@ export default function ProfileScreen() {
   const { theme, toggleTheme, isDark } = useAppTheme();
   const styles = useThemeStyles(getStyles);
   const { handleScroll } = useScrollNavbar();
+  const insets = useSafeAreaInsets();
   const lastScrollY = useRef(0);
   const router = useRouter();
   const [loading, setLoading] = useState(true);

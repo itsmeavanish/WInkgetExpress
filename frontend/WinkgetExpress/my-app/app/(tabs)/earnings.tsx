@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
@@ -11,7 +11,7 @@ import {
   Image,
   Platform,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MapPin, Circle, CalendarDays, ChevronRight, ChevronDown, Crown } from 'lucide-react-native';
 import { Feather } from '@expo/vector-icons';
@@ -20,6 +20,7 @@ import Svg, { Circle as SvgCircle, Path, Line as SvgLine } from "react-native-sv
 import { useAuth } from '@/context/AuthContext';
 import { useNavbar } from '@/context/NavbarContext';
 import { captainTripApi } from '../../lib/api';
+import { getSocket } from '../../lib/socket';
 import AlertBox from '@/components/ui/AlertBox';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import { Radius, Spacing } from '../../constants/colors';
@@ -95,6 +96,7 @@ export default function EarningsScreen() {
   const { theme, isDark } = useAppTheme();
   const styles = useThemeStyles(getStyles);
   const { handleScroll } = useScrollNavbar();
+  const insets = useSafeAreaInsets();
   const lastScrollY = useRef(0);
   const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -310,6 +312,20 @@ export default function EarningsScreen() {
       setIsRefreshing(false);
     }
   }, []);
+
+  // Listen for real-time stats updates from socket to refresh earnings instantly
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket) return;
+
+    const handleStatsUpdate = () => {
+      fetchDashboardData(false);
+    };
+    socket.on('stats:updated', handleStatsUpdate);
+    return () => {
+      socket.off('stats:updated', handleStatsUpdate);
+    };
+  }, [fetchDashboardData]);
 
   // Refresh data and show navbar when this screen is focused
   const isFirstLoad = useRef(true);
@@ -595,6 +611,7 @@ export default function EarningsScreen() {
     <View style={styles.container}>
       <ScrollView
         style={styles.scrollContent}
+        contentContainerStyle={{ paddingBottom: 110 }}
         onScroll={handleScroll}
         scrollEventThrottle={16}
         refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} />}

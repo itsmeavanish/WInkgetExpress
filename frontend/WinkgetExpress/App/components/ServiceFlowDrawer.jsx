@@ -11,8 +11,12 @@ import LoadingOverlay from './LoadingOverlay';
 import { estimateFare as estimateParcelFare, createParcel } from '../services/parcelService';
 import { estimatePackers, createPackersBooking } from '../services/packersService';
 import { estimateFareKm, haversineKm } from '../utils/fareCalculator';
-import { fetchRoute as fetchRealRoute } from '../utils/routing';
+import { getDistanceLimit, getDistanceLimitMessage } from '../utils/serviceConfig';
+import { useRoute } from '../hooks/useRoute';
 import RouteMap from './RouteMap';
+import PlaceSuggestions from './PlaceSuggestions';
+import { usePlacesSearch } from '../hooks/usePlacesSearch';
+import { normalizedPlaceToLegacyPoint } from '../utils/location';
 import { estimateTransport, createTransport, getTransportById, cancelTransport } from '../services/transportService';
 import { requestPackersMovers } from '../services/api';
 import { getSocket } from '../services/socket';
@@ -194,16 +198,15 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
     const insets = useSafeAreaInsets();
     const [visible, setVisible] = useState(false);
     const [loading, setLoading] = useState(false);
+    const submittingRef = useRef(false);
     const translateY = useRef(new Animated.Value(0)).current;
     const contextRef = useRef({ pickup: null, delivery: null });
     const mapRef = useRef(null);
     const scrollViewRef = useRef(null);
     const [editingAddress, setEditingAddress] = useState(null);
     const [editSearch, setEditSearch] = useState('');
-    const [editResults, setEditResults] = useState([]);
-    const [showEditResults, setShowEditResults] = useState(false);
     const [addressUpdateTrigger, setAddressUpdateTrigger] = useState(0);
-    const [routeCoordinates, setRouteCoordinates] = useState([]);
+    const routeHook = useRoute();
     const [drawerHeight, setDrawerHeight] = useState(0.6); // 60% of screen height
     const [isDragging, setIsDragging] = useState(false);
     const [isResizing, setIsResizing] = useState(false);
@@ -232,41 +235,43 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
     } : { latitude: 28.6139, longitude: 77.2090, latitudeDelta: 0.08, longitudeDelta: 0.08 };
 
     // Address editing functions
+    // Place search for the in-drawer address editor (Google Places via
+    // services/places.js, with MapTiler/Nominatim fallback).
+    const editSearchApi = usePlacesSearch({
+        bias: pickup && pickup.lat != null ? { latitude: pickup.lat, longitude: pickup.lng } : null,
+    });
+
     const handleEditAddress = (type) => {
         setEditingAddress(type);
         setEditSearch(type === 'pickup' ? pickup?.address || '' : delivery?.address || '');
-        setEditResults([]);
-        setShowEditResults(false);
+        editSearchApi.clear();
     };
 
-    const handleEditSearch = async (text) => {
+    const handleEditSearch = (text) => {
         setEditSearch(text);
-        if (text.length < 2) {
-            setEditResults([]);
-            setShowEditResults(false);
+        editSearchApi.search(text);
+    };
+
+    const handleSelectEditAddress = async (preview) => {
+        const type = editingAddress;
+        let np;
+        try {
+            np = await editSearchApi.selectPlace(preview);
+        } catch (_) {
             return;
         }
-        try {
-            const results = await searchPlaces(text);
-            setEditResults(results);
-            setShowEditResults(results.length > 0);
-        } catch {
-            setEditResults([]);
-            setShowEditResults(false);
-        }
-    };
-
-    const handleSelectEditAddress = (address) => {
+        if (!np) return; // stale / superseded by a newer selection
+        const point = normalizedPlaceToLegacyPoint(np);
         if (onAddressEdit) {
-            onAddressEdit(editingAddress, address);
+            onAddressEdit(type, point);
         }
 
         // Update contextRef.current with the new address
         if (contextRef.current) {
-            if (editingAddress === 'pickup') {
-                contextRef.current.pickup = address;
+            if (type === 'pickup') {
+                contextRef.current.pickup = point;
             } else {
-                contextRef.current.delivery = address;
+                contextRef.current.delivery = point;
             }
         }
 
@@ -278,28 +283,12 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
 
         setEditingAddress(null);
         setEditSearch('');
-        setEditResults([]);
-        setShowEditResults(false);
+        editSearchApi.clear();
     };
 
-    const fetchRoute = async (pickup, delivery) => {
+    const calculateRoute = async (pickup, delivery) => {
         if (!pickup || !delivery) return;
-        try {
-            const result = await fetchRealRoute(pickup, delivery);
-            if (result && result.coordinates.length > 1) {
-                setRouteCoordinates(result.coordinates.map(c => ({ latitude: c.lat, longitude: c.lng })));
-            } else {
-                setRouteCoordinates([
-                    { latitude: pickup.lat, longitude: pickup.lng },
-                    { latitude: delivery.lat, longitude: delivery.lng }
-                ]);
-            }
-        } catch {
-            setRouteCoordinates([
-                { latitude: pickup.lat, longitude: pickup.lng },
-                { latitude: delivery.lat, longitude: delivery.lng }
-            ]);
-        }
+        routeHook.calculate(pickup, delivery);
     };
 
     const [step, setStep] = useState(0); // 0: select, 1: details, 2: review
@@ -311,10 +300,12 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
     const [waitingForCaptain, setWaitingForCaptain] = useState(false);
     const [pendingTransportId, setPendingTransportId] = useState(null);
     const [nearbyCaptains, setNearbyCaptains] = useState(null);
+    const [totalNotified, setTotalNotified] = useState(null);
     const [rejections, setRejections] = useState(0);
     const pollingRef = useRef(null);
     const socketListenerRef = useRef(null);
     const searchUpdateRef = useRef(null);
+    const cancelledListenerRef = useRef(null);
     const [restrictedVisible, setRestrictedVisible] = useState(false);
 
     const cleanupSocketListener = (rideId) => {
@@ -328,6 +319,10 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
             if (searchUpdateRef.current) {
                 socket.off('ride:search-update', searchUpdateRef.current);
                 searchUpdateRef.current = null;
+            }
+            if (cancelledListenerRef.current) {
+                socket.off('ride-cancelled', cancelledListenerRef.current);
+                cancelledListenerRef.current = null;
             }
         }
     };
@@ -503,7 +498,7 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
 
         // Fetch route when drawer opens
         if (context.pickup && context.delivery) {
-            fetchRoute(context.pickup, context.delivery);
+            calculateRoute(context.pickup, context.delivery);
         }
     };
 
@@ -607,6 +602,10 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
         setIsResizing(false); // Reset resizing state
         setIsDragging(false); // Reset dragging state
 
+        // Clean up socket listeners and polling on close
+        if (pollingRef.current) { clearInterval(pollingRef.current); pollingRef.current = null; }
+        cleanupSocketListener();
+
         Animated.timing(translateY, { toValue: 400, duration: 250, easing: Easing.in(Easing.ease), useNativeDriver: true }).start(() => {
             setVisible(false);
             // Reset all forms after drawer is closed
@@ -625,6 +624,11 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
     const closeImmediate = () => {
         setIsResizing(false);
         setIsDragging(false);
+
+        // Clean up socket listeners and polling on close
+        if (pollingRef.current) { clearInterval(pollingRef.current); pollingRef.current = null; }
+        cleanupSocketListener();
+
         setVisible(false);
         // Reset all forms immediately
         resetAllForms();
@@ -775,6 +779,14 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
             }, 350);
         }
     };
+
+    // Cleanup on unmount
+    useEffect(() => {
+        return () => {
+            if (pollingRef.current) { clearInterval(pollingRef.current); pollingRef.current = null; }
+            cleanupSocketListener();
+        };
+    }, []);
 
     // Effect to scroll to top whenever step changes
     useEffect(() => {
@@ -1224,7 +1236,7 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
     // Effect to fetch route when addresses change
     React.useEffect(() => {
         if (contextRef.current?.pickup && contextRef.current?.delivery) {
-            fetchRoute(contextRef.current.pickup, contextRef.current.delivery);
+            calculateRoute(contextRef.current.pickup, contextRef.current.delivery);
         }
     }, [addressUpdateTrigger]);
 
@@ -1330,6 +1342,19 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
                     </View>
                 </TouchableOpacity>
 
+                {routeHook.route && (
+                    <View style={styles.fareDisplay}>
+                        <View style={styles.fareDisplayHeader}>
+                            <Ionicons name="navigate-outline" size={20} color={Colors.primary} />
+                            <Text style={styles.fareLabel}>Route Info</Text>
+                        </View>
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}>
+                            <Text style={styles.fareAmount}>{(routeHook.route.distanceMeters / 1000).toFixed(1)} km</Text>
+                            <Text style={styles.fareAmount}>{Math.ceil(routeHook.route.durationSeconds / 60)} min</Text>
+                        </View>
+                    </View>
+                )}
+
                 {estimatedFare && (
                     <View style={styles.fareDisplay}>
                         <View style={styles.fareDisplayHeader}>
@@ -1421,9 +1446,23 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
     };
 
     const submit = async () => {
+        if (submittingRef.current) return;
+        submittingRef.current = true;
         try {
             const { pickup, delivery } = contextRef.current;
-            if (!pickup || !delivery) { Alert.alert('Missing', 'Select pickup and delivery first'); return; }
+            if (!pickup || !delivery) { Alert.alert('Missing', 'Select pickup and delivery first'); submittingRef.current = false; return; }
+
+            // Distance limit check
+            const maxKm = getDistanceLimit(service);
+            if (maxKm) {
+                const distKm = haversineKm(pickup, delivery);
+                if (distKm > maxKm) {
+                    const msg = getDistanceLimitMessage(service);
+                    Alert.alert('Distance Exceeded', msg || `This service is limited to ${maxKm}km. Your distance: ${distKm.toFixed(1)}km.`);
+                    return;
+                }
+            }
+
             setLoading(true);
             if (service === 'local_parcel') {
                 if (!parcelForm.size || !parcelForm.receiverName || !parcelForm.receiverContact) {
@@ -1564,6 +1603,7 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
 
                     // Reset search stats
                     setNearbyCaptains(null);
+                    setTotalNotified(null);
                     setRejections(0);
 
                     // Set up real-time WebSocket listener
@@ -1575,6 +1615,7 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
                         const handleSearchUpdate = (payload) => {
                             if (payload?.tripId === created._id) {
                                 if (payload.nearbyCaptains != null) setNearbyCaptains(payload.nearbyCaptains);
+                                if (payload.totalNotified != null) setTotalNotified(payload.totalNotified);
                                 if (payload.rejections != null) setRejections(payload.rejections);
                             }
                         };
@@ -1601,6 +1642,23 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
 
                         socketListenerRef.current = handleAcceptedRealTime;
                         socket.on('ride-accepted', handleAcceptedRealTime);
+
+                        // Listen for ride cancellation (e.g. admin/system cancel)
+                        const handleCancelledRealTime = (payload) => {
+                            if (payload?.rideId === created._id) {
+                                cleanupSocketListener(created._id);
+                                if (pollingRef.current) {
+                                    clearInterval(pollingRef.current);
+                                    pollingRef.current = null;
+                                }
+                                setWaitingForCaptain(false);
+                                setPendingTransportId(null);
+                                showToast.warning('Ride Cancelled', 'Your ride request has been cancelled.');
+                                close();
+                            }
+                        };
+                        cancelledListenerRef.current = handleCancelledRealTime;
+                        socket.on('ride-cancelled', handleCancelledRealTime);
                     }
 
                     // begin polling for acceptance as fallback
@@ -1746,6 +1804,7 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
             Alert.alert('Failed', e.message || 'Please try again');
         } finally {
             setLoading(false);
+            submittingRef.current = false;
         }
     };
 
@@ -2701,6 +2760,24 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
                     </View>
                 )}
 
+                {routeHook.route && (
+                    <View style={styles.reviewBox}>
+                        <Text style={styles.sectionTitle}>Route</Text>
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 4 }}>
+                            <View style={{ alignItems: 'center' }}>
+                                <Ionicons name="speedometer-outline" size={20} color={Colors.primary} />
+                                <Text style={styles.fareReviewAmount}>{(routeHook.route.distanceMeters / 1000).toFixed(1)} km</Text>
+                                <Text style={styles.fareReviewService}>Road Distance</Text>
+                            </View>
+                            <View style={{ alignItems: 'center' }}>
+                                <Ionicons name="time-outline" size={20} color={Colors.primary} />
+                                <Text style={styles.fareReviewAmount}>{Math.ceil(routeHook.route.durationSeconds / 60)} min</Text>
+                                <Text style={styles.fareReviewService}>ETA</Text>
+                            </View>
+                        </View>
+                    </View>
+                )}
+
                 {estimatedFare && (
                     <View style={styles.reviewBox}>
                         <Text style={styles.sectionTitle}>Fare Estimate</Text>
@@ -2788,6 +2865,7 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
                         <RouteMap
                             pickup={contextRef.current.pickup}
                             drop={contextRef.current.delivery}
+                            routeCoordinates={routeHook.geometry}
                             style={styles.map}
                         />
                     ) : (
@@ -2853,21 +2931,16 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
                                 placeholderTextColor="#C0C0C0"
                                 value={editSearch}
                                 onChangeText={handleEditSearch}
-                                onFocus={() => setShowEditResults(true)}
                             />
-                            {showEditResults && editResults.length > 0 && (
-                                <ScrollView style={styles.editResults}>
-                                    {editResults.map((result, index) => (
-                                        <TouchableOpacity
-                                            key={index}
-                                            style={styles.editResultItem}
-                                            onPress={() => handleSelectEditAddress(result)}
-                                        >
-                                            <Text style={styles.editResultText}>{result.address}</Text>
-                                        </TouchableOpacity>
-                                    ))}
-                                </ScrollView>
-                            )}
+                            <PlaceSuggestions
+                                results={editSearchApi.results}
+                                status={editSearchApi.status}
+                                error={editSearchApi.error}
+                                onSelect={(np) => handleSelectEditAddress(np)}
+                                onRetry={() => editSearchApi.searchImmediate(editSearch)}
+                                containerStyle={styles.editResults}
+                                scrollable
+                            />
                             <TouchableOpacity
                                 style={styles.cancelButton}
                                 onPress={() => setEditingAddress(null)}
@@ -3253,24 +3326,65 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
                         <View style={styles.waitingOverlay}>
                             <View style={styles.waitingCard}>
                                 <ActivityIndicator size="large" color={Colors.primary} />
-                                <Text style={styles.waitingTitle}>Waiting for a captain to accept…</Text>
-                                <Text style={styles.waitingSubtitle}>Your ride request has been sent. This may take a moment.</Text>
-                                {(nearbyCaptains != null || rejections > 0) && (
-                                    <View style={styles.waitingStats}>
-                                        {nearbyCaptains != null && (
-                                            <View style={styles.waitingStatItem}>
-                                                <Ionicons name="people-outline" size={16} color={Colors.primary} />
-                                                <Text style={styles.waitingStatText}>{nearbyCaptains} captains nearby</Text>
-                                            </View>
-                                        )}
-                                        {rejections > 0 && (
-                                            <View style={styles.waitingStatItem}>
-                                                <Ionicons name="close-circle-outline" size={16} color="#EF4444" />
-                                                <Text style={[styles.waitingStatText, { color: '#EF4444' }]}>{rejections} skipped</Text>
-                                            </View>
-                                        )}
+                                <Text style={styles.waitingTitle}>Finding your captain…</Text>
+                                <Text style={styles.waitingSubtitle}>Hang tight! We're connecting you with the best match.</Text>
+
+                                <View style={styles.captainTrackerInline}>
+                                    <View style={styles.trackerHeaderInline}>
+                                        <Ionicons name="radio-outline" size={14} color={Colors.primary} />
+                                        <Text style={styles.trackerTitleInline}>Captain Search Status</Text>
                                     </View>
-                                )}
+
+                                    {totalNotified == null ? (
+                                        <View style={styles.trackerLoadingRow}>
+                                            <ActivityIndicator size="small" color={Colors.primary} />
+                                            <Text style={styles.trackerLoadingText}>Looking for captains near you…</Text>
+                                        </View>
+                                    ) : (
+                                        <>
+                                            <View style={styles.trackerStatsInline}>
+                                                <View style={styles.trackerStatItemInline}>
+                                                    <View style={[styles.trackerDotInline, { backgroundColor: Colors.primary }]} />
+                                                    <Text style={styles.trackerStatValueInline}>{totalNotified}</Text>
+                                                    <Text style={styles.trackerStatLabelInline}>Notified</Text>
+                                                </View>
+                                                <View style={styles.trackerStatItemInline}>
+                                                    <View style={[styles.trackerDotInline, { backgroundColor: '#F59E0B' }]} />
+                                                    <Text style={styles.trackerStatValueInline}>{Math.max(0, totalNotified - rejections)}</Text>
+                                                    <Text style={styles.trackerStatLabelInline}>Reviewing</Text>
+                                                </View>
+                                                <View style={styles.trackerStatItemInline}>
+                                                    <View style={[styles.trackerDotInline, { backgroundColor: '#EF4444' }]} />
+                                                    <Text style={styles.trackerStatValueInline}>{rejections}</Text>
+                                                    <Text style={styles.trackerStatLabelInline}>Declined</Text>
+                                                </View>
+                                            </View>
+
+                                            {totalNotified > 0 && (
+                                                <View style={styles.progressBarInline}>
+                                                    {rejections > 0 && (
+                                                        <View style={[styles.progressFillDeclinedInline, { flex: rejections }]} />
+                                                    )}
+                                                    {(totalNotified - rejections) > 0 && (
+                                                        <View style={[styles.progressFillPendingInline, { flex: Math.max(0, totalNotified - rejections) }]} />
+                                                    )}
+                                                </View>
+                                            )}
+
+                                            {totalNotified === 0 && (
+                                                <Text style={styles.noCaptainsText}>No captains available in your area right now. We'll keep trying.</Text>
+                                            )}
+                                        </>
+                                    )}
+                                </View>
+
+                                <View style={styles.nearbyBadgeInline}>
+                                    <Ionicons name="location-outline" size={14} color={Colors.primary} />
+                                    <Text style={styles.nearbyTextInline}>
+                                        {nearbyCaptains != null ? `${nearbyCaptains} captain${nearbyCaptains !== 1 ? 's' : ''} available nearby` : 'Checking availability…'}
+                                    </Text>
+                                </View>
+
                                 <TouchableOpacity style={styles.cancelRideBtn} onPress={cancelPendingRide}>
                                     <Text style={styles.cancelRideBtnText}>Cancel Ride</Text>
                                 </TouchableOpacity>
@@ -3282,30 +3396,6 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
         </Modal>
     );
 });
-
-// Helper function for address search
-async function searchPlaces(query) {
-    const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=15&addressdetails=1&countrycodes=in`;
-    const res = await fetch(url, { headers: { 'Accept-Language': 'en', 'User-Agent': 'WinkgetExpress/1.0' } });
-    const contentType = res.headers.get('content-type');
-    if (!contentType || !contentType.includes('application/json')) return [];
-    const list = await res.json();
-    if (!Array.isArray(list)) return [];
-    return list.map((item) => {
-        let displayAddress = item.display_name;
-        if (item.address) {
-            const a = item.address; const parts = [];
-            if (a.house_number) parts.push(a.house_number);
-            if (a.road) parts.push(a.road);
-            if (a.suburb) parts.push(a.suburb);
-            if (a.city || a.town || a.village) parts.push(a.city || a.town || a.village);
-            if (a.state) parts.push(a.state);
-            if (a.postcode) parts.push(a.postcode);
-            if (parts.length) displayAddress = parts.join(', ');
-        }
-        return { lat: parseFloat(item.lat), lng: parseFloat(item.lon), address: displayAddress };
-    });
-}
 
 const styles = StyleSheet.create({
     // Map background styles
@@ -3608,6 +3698,99 @@ const styles = StyleSheet.create({
         fontSize: 13,
         fontWeight: '600',
         color: Colors.text,
+    },
+    captainTrackerInline: {
+        width: '100%',
+        marginBottom: Spacing.sm,
+        backgroundColor: '#F8FAFC',
+        borderRadius: Radius.md,
+        padding: 12,
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+    },
+    trackerHeaderInline: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
+        marginBottom: 10,
+    },
+    trackerTitleInline: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: Colors.text,
+    },
+    trackerStatsInline: {
+        flexDirection: 'row',
+        justifyContent: 'space-around',
+    },
+    trackerStatItemInline: {
+        alignItems: 'center',
+        gap: 2,
+    },
+    trackerDotInline: {
+        width: 7,
+        height: 7,
+        borderRadius: 4,
+    },
+    trackerStatValueInline: {
+        fontSize: 16,
+        fontWeight: '800',
+        color: Colors.text,
+    },
+    trackerStatLabelInline: {
+        fontSize: 10,
+        color: Colors.mutedText,
+        fontWeight: '500',
+    },
+    progressBarInline: {
+        flexDirection: 'row',
+        height: 4,
+        borderRadius: 2,
+        backgroundColor: '#E2E8F0',
+        overflow: 'hidden',
+        marginTop: 10,
+    },
+    progressFillDeclinedInline: {
+        backgroundColor: '#EF4444',
+        borderRadius: 2,
+    },
+    progressFillPendingInline: {
+        backgroundColor: '#F59E0B',
+        borderRadius: 2,
+    },
+    nearbyBadgeInline: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        marginBottom: Spacing.sm,
+        paddingVertical: 5,
+        paddingHorizontal: 10,
+        backgroundColor: '#EFF6FF',
+        borderRadius: Radius.sm,
+    },
+    nearbyTextInline: {
+        fontSize: 12,
+        color: Colors.primary,
+        fontWeight: '600',
+    },
+    trackerLoadingRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        paddingVertical: 8,
+    },
+    trackerLoadingText: {
+        fontSize: 12,
+        color: Colors.mutedText,
+        fontWeight: '500',
+    },
+    noCaptainsText: {
+        fontSize: 11,
+        color: '#F59E0B',
+        fontWeight: '500',
+        textAlign: 'center',
+        marginTop: 8,
     },
     // Resize indicator styles
     resizeIndicator: {

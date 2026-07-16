@@ -1,11 +1,24 @@
 const mongoose = require('mongoose');
 const PackersMove = require('../models/PackersMove');
+const Transport = require('../models/Transport');
+const Parcel = require('../models/Parcel');
 const { notifyCaptainsNewPackers } = require('../utils/notificationService');
 const { clearCaptainCache } = require('../utils/redis');
 const { calculateDistance } = require('../utils/geo');
 const { getIO } = require('../utils/socket');
-const { emitTripCancellation } = require('../sockets/captain.socket');
+const { emitTripCancellation, invalidateCaptainTripCache } = require('../sockets/captain.socket');
 const { Captain } = require('../models/Captain.model');
+
+const ACTIVE_STATUSES = ['pending', 'accepted', 'reached_pickup', 'in_transit', 'in_progress'];
+
+async function hasActiveTrip(userId) {
+  const [transport, parcel, packers] = await Promise.all([
+    Transport.findOne({ userRef: userId, status: { $in: ACTIVE_STATUSES } }).select('_id').lean(),
+    Parcel.findOne({ userRef: userId, status: { $in: ACTIVE_STATUSES } }).select('_id').lean(),
+    PackersMove.findOne({ userRef: userId, status: { $in: ACTIVE_STATUSES } }).select('_id').lean(),
+  ]);
+  return transport || parcel || packers;
+}
 
 // Wrapper to match existing call sites: haversineKm({lat, lng}, {lat, lng})
 function haversineKm(a, b) {
@@ -40,6 +53,16 @@ async function create(req, res) {
     if (!pickup || !delivery || !receiverName || !receiverContact || fareEstimate == null) {
       return res.status(400).json({ message: 'Missing fields' });
     }
+
+    const existingTrip = await hasActiveTrip(req.user.id);
+    if (existingTrip) {
+      return res.status(409).json({
+        message: 'You already have an active trip. Please complete or cancel it before creating a new one.',
+        code: 'ACTIVE_TRIP_EXISTS',
+        activeTripId: existingTrip._id,
+      });
+    }
+
     const distanceKm = haversineKm(pickup, delivery);
     const doc = await PackersMove.create({
       userRef: req.user.id,
@@ -105,6 +128,15 @@ async function updateStatus(req, res) {
     const booking = await PackersMove.findById(req.params.id);
     if (!booking) return res.status(404).json({ message: 'Not found' });
     if (booking.userRef.toString() !== req.user.id) return res.status(403).json({ message: 'Forbidden' });
+
+    // Users can only cancel; other transitions are driven by the captain
+    if (status !== 'cancelled') {
+      return res.status(403).json({ message: 'Users can only cancel a booking. Other status changes must be performed by the captain.' });
+    }
+    if (['delivered', 'cancelled'].includes(booking.status)) {
+      return res.status(400).json({ message: 'Cannot update a completed or already-cancelled booking' });
+    }
+
     booking.status = status;
     if (status === 'accepted') booking.accepted = true;
     await booking.save();
@@ -134,6 +166,7 @@ async function cancelPackers(req, res) {
     if (captainId) {
       await clearCaptainCache(captainId, 'stats');
       await clearCaptainCache(captainId, 'wallet');
+      invalidateCaptainTripCache(captainId);
       await Captain.findByIdAndUpdate(captainId, { $inc: { activeTrips: -1 } });
       await Captain.updateOne(
         { _id: captainId, activeTrips: { $lt: 0 } },

@@ -8,6 +8,7 @@ import React, {
 } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { saveToken, getToken, deleteToken } from "../utils/secureStore";
+import { initSocket, disconnectSocket } from "../services/socket";
 import {
   getProfile,
   loginUser as apiLogin,
@@ -100,6 +101,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const parsed = JSON.parse(storedUser);
           if (storedRole === "captain") setCaptain(parsed);
           else setUser(parsed);
+          // Issue #1: re-initialise authenticated socket on session restore (user role)
+          if (storedRole === "user") initSocket();
         } else {
           // If token doesn't exist or is invalid, clear storage to force re-login
           // // console.log("No valid session found during restore. Clearing auth state.");
@@ -191,6 +194,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (t && t !== 'null' && t !== 'undefined') {
             setToken(t);
             await AsyncStorage.setItem("token", t);
+            // Issue #1: initialise authenticated socket now that we have a token
+            initSocket();
           } else {
             // console.warn('[AuthContext] No valid token found after login!');
             setToken(null);
@@ -215,6 +220,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (t && t !== 'null' && t !== 'undefined') {
             setToken(t);
             await AsyncStorage.setItem("token", t);
+            // Issue #1: initialise authenticated socket now that we have a token
+            initSocket();
           } else {
             // console.warn('[AuthContext] No valid token found after registration!');
             setToken(null);
@@ -320,6 +327,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         try {
           await apiLogout();
         } catch {}
+        // Issue #1: disconnect authenticated socket on logout
+        disconnectSocket();
         await deleteToken();
         await AsyncStorage.removeItem("token");
         await AsyncStorage.removeItem("role");

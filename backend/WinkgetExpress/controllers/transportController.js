@@ -1,15 +1,28 @@
 const Transport = require('../models/Transport');
+const Parcel = require('../models/Parcel');
+const PackersMove = require('../models/PackersMove');
 const { getIO } = require('../utils/socket');
 const { clearCaptainCache } = require('../utils/redis');
-const { calculateDistance } = require('../utils/geo');
+const { calculateDistance, calculateRoadDistanceKm } = require('../utils/geo');
 const { getServiceTypeFromTransport, getConfigForService } = require('../utils/serviceConfig');
-const { emitTripCancellation } = require('../sockets/captain.socket');
+const { emitTripCancellation, invalidateCaptainTripCache } = require('../sockets/captain.socket');
 const { Captain } = require('../models/Captain.model');
 
-// Wrapper to match existing call sites: haversineKm({lat, lng}, {lat, lng})
-// Uses 1.4 road multiplier for approximate road distance
-function haversineKm(a, b) {
-	return calculateDistance(a.lat, a.lng, b.lat, b.lng, 1.4);
+const ACTIVE_STATUSES = ['pending', 'accepted', 'reached_pickup', 'in_transit', 'in_progress'];
+
+async function hasActiveTrip(userId) {
+	const [transport, parcel, packers] = await Promise.all([
+		Transport.findOne({ userRef: userId, status: { $in: ACTIVE_STATUSES } }).select('_id').lean(),
+		Parcel.findOne({ userRef: userId, status: { $in: ACTIVE_STATUSES } }).select('_id').lean(),
+		PackersMove.findOne({ userRef: userId, status: { $in: ACTIVE_STATUSES } }).select('_id').lean(),
+	]);
+	return transport || parcel || packers;
+}
+
+// Issue #10: Use real road-network distance (OSRM/ORS with Haversine fallback)
+// instead of the static Haversine × 1.4 approximation.
+async function roadDistanceKm(a, b) {
+	return calculateRoadDistanceKm(a.lat, a.lng, b.lat, b.lng);
 }
 
 function estimateFareKm(distanceKm, vehicleType = 'bike', typeOfDelivery = 'standard') {
@@ -31,7 +44,17 @@ async function create(req, res) {
 		if (!pickup?.lat || !pickup?.lng || !destination?.lat || !destination?.lng || !vehicleType) {
 			return res.status(400).json({ message: 'Missing fields' });
 		}
-		const distanceKm = haversineKm(pickup, destination);
+
+		const existingTrip = await hasActiveTrip(req.user.id);
+		if (existingTrip) {
+			return res.status(409).json({
+				message: 'You already have an active trip. Please complete or cancel it before creating a new one.',
+				code: 'ACTIVE_TRIP_EXISTS',
+				activeTripId: existingTrip._id,
+			});
+		}
+
+		const distanceKm = await roadDistanceKm(pickup, destination);
 
 		// Enforce distance limits per service type
 		const serviceType = getServiceTypeFromTransport(vehicleType);
@@ -99,7 +122,7 @@ async function estimate(req, res) {
 		if (!pickup?.lat || !pickup?.lng || !destination?.lat || !destination?.lng) {
 			return res.status(400).json({ message: 'Missing coordinates' });
 		}
-		const distanceKm = haversineKm(pickup, destination);
+		const distanceKm = await roadDistanceKm(pickup, destination);
 
 		// Enforce distance limits per service type
 		const serviceType = getServiceTypeFromTransport(vehicleType);
@@ -135,24 +158,49 @@ async function getById(req, res) {
 async function updateStatus(req, res) {
 	try {
 		const { id } = req.params;
-		const { status, captainRef } = req.body;
+		const { status } = req.body;
 		const doc = await Transport.findById(id);
 		if (!doc) return res.status(404).json({ message: 'Not found' });
 		if (String(doc.userRef) !== String(req.user.id)) return res.status(403).json({ message: 'Forbidden' });
-		if (typeof captainRef !== 'undefined') doc.captainRef = captainRef;
-		if (status) {
-			doc.status = status;
-			doc.rideAccepted = status === 'accepted' || status === 'in_progress' || status === 'completed';
+
+		// Issue #4: Users may no longer set an arbitrary status or assign a captainRef.
+		// captainRef is stripped entirely (captain assignment happens atomically via
+		// the captain accept-trip endpoint). The only user-initiated transition is
+		// cancellation; all other lifecycle transitions are driven by the captain.
+		if (status !== 'cancelled') {
+			return res.status(403).json({
+				message: 'Users can only cancel a ride. Other status changes must be performed by the captain.',
+			});
 		}
+		if (['completed', 'cancelled'].includes(doc.status)) {
+			return res.status(400).json({ message: 'Cannot cancel a completed or already-cancelled ride' });
+		}
+
+		const captainId = doc.captainRef ? String(doc.captainRef) : null;
+		doc.status = 'cancelled';
+		doc.cancelledAt = new Date();
 		await doc.save();
-		// Invalidate captain cache if a captain is assigned
-		if (doc.captainRef) {
-			await clearCaptainCache(String(doc.captainRef), 'stats');
-			await clearCaptainCache(String(doc.captainRef), 'wallet');
+
+		// Invalidate captain cache if a captain was assigned
+		if (captainId) {
+			await clearCaptainCache(captainId, 'stats');
+			await clearCaptainCache(captainId, 'wallet');
+			invalidateCaptainTripCache(captainId);
+			await Captain.findByIdAndUpdate(captainId, { $inc: { activeTrips: -1 } });
+			await Captain.updateOne(
+				{ _id: captainId, activeTrips: { $lt: 0 } },
+				{ $set: { activeTrips: 0 } }
+			);
 		}
+
 		const io = getIO();
-		io?.to(`ride:${id}`).emit('ride-updated', { ride: doc });
-		if (doc.rideAccepted) io?.to(`ride:${id}`).emit('ride-accepted', { ride: doc });
+		if (io) {
+			io.to(`ride:${id}`).emit('ride-updated', { ride: doc });
+			io.to(`ride:${id}`).emit('ride-cancelled', { rideId: id });
+			if (captainId) {
+				io.of('/captain').to(`captain_${captainId}`).emit('trip:cancelled', { tripId: id, reason: 'cancelled_by_user' });
+			}
+		}
 		return res.json(doc);
 	} catch (err) {
 		return res.status(500).json({ message: 'Server error' });
@@ -165,12 +213,16 @@ async function cancelRide(req, res) {
 		const doc = await Transport.findById(id);
 		if (!doc) return res.status(404).json({ message: 'Not found' });
 		if (String(doc.userRef) !== String(req.user.id)) return res.status(403).json({ message: 'Forbidden' });
+		if (['in_progress', 'completed', 'cancelled'].includes(doc.status)) {
+			return res.status(400).json({ message: 'Cannot cancel a ride that is in-progress or already completed.' });
+		}
 
 		const captainId = doc.captainRef ? String(doc.captainRef) : null;
 
 		if (captainId) {
 			await clearCaptainCache(captainId, 'stats');
 			await clearCaptainCache(captainId, 'wallet');
+			invalidateCaptainTripCache(captainId);
 			await Captain.findByIdAndUpdate(captainId, {
 				$inc: { activeTrips: -1 }
 			});
@@ -180,7 +232,11 @@ async function cancelRide(req, res) {
 			);
 		}
 
-		await Transport.deleteOne({ _id: id });
+		// Issue #11: Soft-delete (set status=cancelled) instead of hard-deleting the
+		// document, preserving the audit trail for disputes, earnings, and analytics.
+		doc.status = 'cancelled';
+		doc.cancelledAt = new Date();
+		await doc.save();
 
 		const io = getIO();
 		if (io) {

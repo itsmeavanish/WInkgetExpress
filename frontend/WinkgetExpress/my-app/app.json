@@ -27,8 +27,12 @@
       "permissions": [
         "ACCESS_FINE_LOCATION",
         "ACCESS_COARSE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
         "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.ACCESS_FINE_LOCATION"
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_LOCATION"
       ],
       "package": "com.winkgetexpress.agent",
       "softwareKeyboardLayoutMode": "resize"
@@ -54,11 +58,21 @@
       [
         "expo-location",
         {
-          "locationAlwaysAndWhenInUsePermission": "This app needs access to location to set pickup and delivery addresses."
+          "locationAlwaysAndWhenInUsePermission": "Winkget Express needs continuous location access to track your position during active trips and keep riders informed.",
+          "locationWhenInUsePermission": "Winkget Express needs your location to show nearby trips and navigate to pickups.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
         }
       ],
       "expo-secure-store",
-      "expo-font"
+      "expo-font",
+      [
+        "@rnmapbox/maps",
+        {
+          "RNMapboxMapsImpl": "mapbox"
+        }
+      ],
+      "./plugins/withMapboxNavigation"
     ],
     "experiments": {
       "typedRoutes": true,
@@ -66,7 +80,8 @@
     },
     "extra": {
       "router": {},
-      "EXPO_PUBLIC_ORS_API_KEY": "eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6IjQzOWRhNWIxY2NiMTRiNmU5MWNiYmJlOGJhMDcwOTNjIiwiaCI6Im11cm11cjY0In0=",
+      "EXPO_PUBLIC_ORS_API_KEY": "",
+      "EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN": "",
       "eas": {
         "projectId": "6c404fc5-a8a7-4d14-affa-853802934826"
       }

@@ -167,52 +167,126 @@ app.use("/api/auth/admin", authLimiter, adminAuthRoutes);
 
 // express admin routing
 
-// SOCKET_CORS_ORIGIN should be set in production to the actual client origin
+// --- Socket.IO setup ---
+// Issue #7: Socket CORS must be fail-closed. Reject wildcard in production;
+// if SOCKET_CORS_ORIGIN is unset, disable CORS (origin: false) so only
+// same-origin connections succeed.
+const jwt = require("jsonwebtoken");
+const socketCorsRaw = (process.env.SOCKET_CORS_ORIGIN || "").trim();
+const socketCorsOrigins = socketCorsRaw
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
+if (!socketCorsOrigins.length && process.env.NODE_ENV === "production") {
+  console.error("FATAL: SOCKET_CORS_ORIGIN must be set in production.");
+  process.exit(1);
+}
 const io = new Server(http, {
-  cors: { origin: process.env.SOCKET_CORS_ORIGIN || "http://localhost:3000" },
+  cors: {
+    origin: socketCorsOrigins.length > 0 ? socketCorsOrigins : false,
+    methods: ["GET", "POST"],
+    credentials: true,
+  },
 });
 setIO(io);
 
-// Initialize Captain Sockets namespace
+// Initialize Captain Sockets namespace (has its own JWT auth middleware)
 const { initCaptainSockets } = require("./WinkgetExpress/sockets/captain.socket");
 initCaptainSockets(io);
 
+// Issue #1: Root namespace authentication middleware.
+// Every client on "/" must present a valid user or captain JWT.
+io.use(async (socket, next) => {
+  try {
+    const token = socket.handshake.auth?.token;
+    if (!token) return next(new Error("No token provided"));
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    socket.data.userId = decoded.id || null;
+    socket.data.captainId = decoded.captainId || null;
+    socket.data.role = decoded.role || (decoded.captainId ? "captain" : "user");
+    next();
+  } catch (err) {
+    next(new Error("Authentication failed"));
+  }
+});
+
+// Verify the authenticated socket is allowed into the given ride room:
+// must be the ride owner (user) or the assigned captain.
+async function verifyRideAccess(socket, rideId) {
+  if (!rideId) return false;
+  const Transport = require("./WinkgetExpress/models/Transport");
+  const Parcel = require("./WinkgetExpress/models/Parcel");
+  const PackersMove = require("./WinkgetExpress/models/PackersMove");
+  const tripDoc =
+    (await Transport.findById(rideId).lean()) ||
+    (await Parcel.findById(rideId).lean()) ||
+    (await PackersMove.findById(rideId).lean());
+  if (!tripDoc) return false;
+  const isOwner =
+    socket.data.userId &&
+    String(tripDoc.userRef) === String(socket.data.userId);
+  const isAssignedCaptain =
+    socket.data.captainId &&
+    tripDoc.captainRef &&
+    String(tripDoc.captainRef) === String(socket.data.captainId);
+  return isOwner || isAssignedCaptain;
+}
+
 io.on("connection", (socket) => {
-
-  socket.on("user:subscribe-ride", ({ rideId }) => {
-    socket.join(`ride:${rideId}`);
-  });
-  socket.on("join-ride", ({ rideId }) => socket.join(`ride:${rideId}`));
-  socket.on("subscribe-ride", ({ rideId }) => socket.join(`ride:${rideId}`));
-
-  // Handle captain joining
-  socket.on("captain:join", ({ captainId, vehicleType, isAvailable }) => {
-    socket.join(`captain:${captainId}`);
-    socket.join(`vehicle:${vehicleType}`);
-    if (isAvailable) {
-      socket.join("available-captains");
+  // Issue #1: verify ownership before joining the ride room.
+  socket.on("user:subscribe-ride", async ({ rideId }) => {
+    const hasAccess = await verifyRideAccess(socket, rideId);
+    if (!hasAccess) {
+      socket.emit("error", { message: "Not authorized for this ride" });
+      return;
     }
+    socket.join(`ride:${rideId}`);
+
+    // Immediately send nearby captain count so user doesn't miss the initial broadcast
+    try {
+      const { getNearbyCaptainCount, getNotifiedCaptainCount } = require("./WinkgetExpress/utils/notificationService");
+      const Transport = require("./WinkgetExpress/models/Transport");
+      const Parcel = require("./WinkgetExpress/models/Parcel");
+      const PackersMove = require("./WinkgetExpress/models/PackersMove");
+
+      let tripDoc = await Transport.findById(rideId).lean()
+        || await Parcel.findById(rideId).lean()
+        || await PackersMove.findById(rideId).lean();
+
+      if (tripDoc && tripDoc.status === 'pending') {
+        const pickup = tripDoc.pickup;
+        const nearbyCaptains = await getNearbyCaptainCount(pickup, tripDoc.vehicleType, tripDoc.vehicleSubType);
+        const totalNotified = await getNotifiedCaptainCount(pickup, tripDoc.vehicleType, tripDoc.vehicleSubType);
+        const rejections = tripDoc.rejectedBy ? tripDoc.rejectedBy.length : 0;
+        socket.emit('ride:search-update', {
+          tripId: rideId,
+          nearbyCaptains,
+          totalNotified,
+          rejections,
+        });
+      }
+    } catch (e) {}
   });
 
-  socket.on("test", (data) => {
-    console.log("Test message received from captain:", data);
-    socket.emit("test-response", {
-      message: "Hello from server!",
-      timestamp: new Date(),
-    });
+  // Issue #1: all ride-room join aliases must verify ownership too.
+  socket.on("join-ride", async ({ rideId }) => {
+    const hasAccess = await verifyRideAccess(socket, rideId);
+    if (hasAccess) socket.join(`ride:${rideId}`);
   });
+  socket.on("subscribe-ride", async ({ rideId }) => {
+    const hasAccess = await verifyRideAccess(socket, rideId);
+    if (hasAccess) socket.join(`ride:${rideId}`);
+  });
+
+  // Issue #5: "captain:join" handler REMOVED.
+  // Captains must use the authenticated /captain namespace (initCaptainSockets)
+  // which assigns rooms server-side from the verified JWT — never from client input.
 
   socket.on("disconnect", () => {});
 });
 
-http.listen(PORT, '0.0.0.0', async () => {
+http.listen(PORT, '0.0.0.0', () => {
   console.log(`Server running on port ${PORT}`);
-  // One-time migration: approve all existing captains that were created before auto-approval
-  try {
-    const { Captain } = require('./WinkgetExpress/models/Captain.model');
-    const result = await Captain.updateMany({ isApproved: false }, { isApproved: true });
-    if (result.modifiedCount > 0) {
-      console.log(`[Migration] Approved ${result.modifiedCount} captain(s)`);
-    }
-  } catch (e) {}
+  // Issue #3: Removed the Captain.updateMany({ isApproved: false }, { isApproved: true })
+  // migration that ran on every startup and silently reversed every captain ban.
 });
