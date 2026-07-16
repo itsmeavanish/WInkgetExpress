@@ -170,7 +170,20 @@ export default function CaptainHome() {
     drop: currentTrip?.delivery ?? null,
     currentLocation,
     enabled: !!(currentTrip && currentTrip.status !== "pending"),
+    autoStart: false,
   });
+
+  // Destination phase for the Navigate button label/destination.
+  // accepted/en-route → pickup ; in_transit/in_progress → drop.
+  const navDestination = useMemo(() => {
+    if (!currentTrip) return null;
+    const st = currentTrip.status;
+    if (st === "accepted") return { label: "Pickup", point: currentTrip.pickup };
+    if (st === "in_transit" || st === "in_progress") return { label: "Drop", point: currentTrip.delivery };
+    return null;
+  }, [currentTrip]);
+
+  const [navStarting, setNavStarting] = useState(false);
 
   // Custom states for trip acceptance and queuing
   const [activeOffer, setActiveOffer] = useState<any | null>(null);
@@ -654,6 +667,27 @@ export default function CaptainHome() {
     },
     [currentLocation]
   );
+
+  // Start/stop turn-by-turn for the on-map Navigate button.
+  // Native nav (dev build) drives the in-app NavigationOverlay; otherwise fall
+  // back to the device's turn-by-turn via the system maps app.
+  const handleToggleNavigation = useCallback(async () => {
+    if (navigation.navigationState === "navigating" || navigation.navigationState === "routing") {
+      navigation.stop();
+      return;
+    }
+    if (!navigation.isAvailable) {
+      openInGoogleMaps(currentTrip, navDestination?.label === "Pickup" ? "pickup" : "destination");
+      return;
+    }
+    if (!currentLocation || !navDestination?.point) return;
+    try {
+      setNavStarting(true);
+      await navigation.start();
+    } finally {
+      setNavStarting(false);
+    }
+  }, [navigation, currentLocation, navDestination, currentTrip, openInGoogleMaps]);
 
   const handleTripPress = useCallback((trip: any) => {
     try {
@@ -2087,6 +2121,42 @@ export default function CaptainHome() {
             navigationState={navigation.navigationState}
             theme={theme}
           />
+
+          {/* Start/Stop turn-by-turn navigation — top-right of the map.
+              Destination is contextual: accepted → pickup, in_transit → drop. */}
+          {navDestination && (
+            <TouchableOpacity
+              style={[
+                styles.mapNavFab,
+                navigation.navigationState === 'navigating'
+                  ? styles.mapNavFabActive
+                  : styles.mapNavFabIdle,
+                { top: (insets.top || 44) + 8 },
+              ]}
+              activeOpacity={0.85}
+              onPress={handleToggleNavigation}
+              disabled={navStarting}
+            >
+              <Feather
+                name={navigation.navigationState === 'navigating' ? 'square' : 'navigation'}
+                size={20}
+                color={navigation.navigationState === 'navigating' ? '#FFFFFF' : '#1A73E8'}
+              />
+              <Text
+                style={[
+                  styles.mapNavFabLabel,
+                  navigation.navigationState === 'navigating' && styles.mapNavFabLabelActive,
+                ]}
+                numberOfLines={1}
+              >
+                {navigation.navigationState === 'navigating'
+                  ? 'Stop'
+                  : navDestination.label === 'Pickup'
+                    ? 'To Pickup'
+                    : 'To Drop'}
+              </Text>
+            </TouchableOpacity>
+          )}
         </View>
       )}
       {currentTrip && currentTrip.status !== "pending" && (
@@ -2977,6 +3047,39 @@ const getStyles = (theme: "light" | "dark") => {
       right: 0,
       height: '50%',
       zIndex: 9,
+    },
+    mapNavFab: {
+      position: 'absolute',
+      right: 12,
+      zIndex: 200,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 12,
+      height: 44,
+      borderRadius: 22,
+      flexDirection: 'row',
+      gap: 6,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.2,
+      shadowRadius: 4,
+      elevation: 4,
+    },
+    mapNavFabIdle: {
+      backgroundColor: cardBg,
+      borderWidth: 1,
+      borderColor: borderColor,
+    },
+    mapNavFabActive: {
+      backgroundColor: '#DC2626',
+    },
+    mapNavFabLabel: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: '#1A73E8',
+    },
+    mapNavFabLabelActive: {
+      color: '#FFFFFF',
     },
     activeTripDrawer: {
       position: 'absolute',

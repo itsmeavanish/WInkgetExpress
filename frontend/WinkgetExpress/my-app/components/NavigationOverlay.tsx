@@ -114,6 +114,7 @@ const getStyles = (isDark: boolean) =>
     instructionCard: {
       backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
       margin: 12,
+      marginRight: 64,
       padding: 16,
       borderRadius: 12,
       shadowColor: '#000',

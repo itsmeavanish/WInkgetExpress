@@ -1,24 +1,26 @@
 /**
  * Expo Config Plugin: withMapboxNavigation
  *
- * Injects the Mapbox Navigation SDK (Android) native dependencies into the
- * Android Gradle build. This plugin runs at prebuild time (expo prebuild) and
- * modifies the generated android/ project to include:
+ * Adds the Mapbox Navigation SDK (Android) to the Gradle build and ensures the
+ * secret Mapbox download token reaches gradle.properties so the Navigation SDK
+ * artifacts can be downloaded from api.mapbox.com.
  *
- * 1. Mapbox Maven repository with download-token auth (for Navigation SDK artifacts)
- * 2. Navigation SDK dependency in app/build.gradle
- * 3. Required Gradle properties
+ * IMPORTANT: The Mapbox Maps SDK no longer requires a download token, but the
+ * Navigation SDK (com.mapbox.navigation:android) STILL DOES. Without a valid
+ * token the build fails with 401/403 from api.mapbox.com/downloads/v2/releases.
+ *
+ * The @rnmapbox/maps plugin already injects the Mapbox Maven repo; that repo
+ * reads `project.properties['MAPBOX_DOWNLOADS_TOKEN']` for credentials. This
+ * plugin populates that gradle property from the build environment (EAS secret)
+ * and adds the Navigation SDK dependency.
  *
  * Requirements:
- * - MAPBOX_DOWNLOADS_TOKEN must be set as an environment variable (EAS secret)
- *   or in ~/.gradle/gradle.properties as `MAPBOX_DOWNLOADS_TOKEN=sk.xxx`
- * - This plugin works alongside the existing @rnmapbox/maps plugin
+ * - MAPBOX_DOWNLOADS_TOKEN must be set as an EAS secret (or env var) with the
+ *   "Downloads: Read" scope. Never commit it.
  *
- * Rule #18: config plugin, not manual native file edits.
- * Rule #19: no manual patching of generated native files.
+ * Rule #18: config plugin, not manual native edits. Rule #19: no manual patching.
  */
 const {
-  withProjectBuildGradle,
   withAppBuildGradle,
   withGradleProperties,
 } = require('expo/config-plugins');
@@ -26,15 +28,35 @@ const {
 const MAPBOX_NAV_SDK_VERSION = '2.21.0';
 
 function withMapboxNavigation(config) {
-  // Step 1: Add Mapbox Maven repository to project-level build.gradle
-  config = withProjectBuildGradle(config, (mod) => {
-    if (mod.modResults.language === 'groovy') {
-      mod.modResults.contents = addMapboxMavenRepo(mod.modResults.contents);
+  // Step 1: ensure the secret download token is written to gradle.properties so
+  // the @rnmapbox/maps Maven repo can authenticate Navigation SDK downloads.
+  config = withGradleProperties(config, (mod) => {
+    const token = process.env.MAPBOX_DOWNLOADS_TOKEN || '';
+    if (!token) {
+      console.warn(
+        '\n⚠️  withMapboxNavigation: MAPBOX_DOWNLOADS_TOKEN is not set in the build environment.\n' +
+          '    The Mapbox Navigation SDK requires a SECRET download token (scope: Downloads: Read).\n' +
+          '    Set it as an EAS secret:\n' +
+          '      eas secret:create --scope project --name MAPBOX_DOWNLOADS_TOKEN --value "sk.xxxxx"\n' +
+          '    The build WILL fail to download the Navigation SDK without it.\n'
+      );
+    }
+    const existing = mod.modResults.find(
+      (p) => p.type === 'property' && p.key === 'MAPBOX_DOWNLOADS_TOKEN'
+    );
+    if (existing) {
+      existing.value = token;
+    } else {
+      mod.modResults.push({
+        type: 'property',
+        key: 'MAPBOX_DOWNLOADS_TOKEN',
+        value: token,
+      });
     }
     return mod;
   });
 
-  // Step 2: Add Navigation SDK dependency to app/build.gradle
+  // Step 2: add the Navigation SDK dependency to app/build.gradle.
   config = withAppBuildGradle(config, (mod) => {
     if (mod.modResults.language === 'groovy') {
       mod.modResults.contents = addNavSdkDependency(mod.modResults.contents);
@@ -42,62 +64,7 @@ function withMapboxNavigation(config) {
     return mod;
   });
 
-  // Step 3: Add MAPBOX_DOWNLOADS_TOKEN to gradle.properties if not present
-  config = withGradleProperties(config, (mod) => {
-    const hasToken = mod.modResults.some(
-      (p) => p.type === 'property' && p.key === 'MAPBOX_DOWNLOADS_TOKEN'
-    );
-    if (!hasToken) {
-      mod.modResults.push({
-        type: 'property',
-        key: 'MAPBOX_DOWNLOADS_TOKEN',
-        value: '', // Filled from env at build time
-      });
-    }
-    return mod;
-  });
-
   return config;
-}
-
-function addMapboxMavenRepo(contents) {
-  const repoBlock = `
-        // Mapbox Navigation SDK Maven repository (added by withMapboxNavigation plugin)
-        maven {
-            url 'https://api.mapbox.com/downloads/v2/releases/maven'
-            authentication {
-                basic(BasicAuthentication)
-            }
-            credentials {
-                username = "mapbox"
-                password = project.properties['MAPBOX_DOWNLOADS_TOKEN'] ?: System.getenv('MAPBOX_DOWNLOADS_TOKEN') ?: ""
-            }
-        }`;
-
-  // Insert into allprojects.repositories if it exists
-  if (contents.includes('api.mapbox.com/downloads/v2/releases/maven')) {
-    return contents; // Already present
-  }
-
-  // Try to add to allprojects { repositories { ... } }
-  const allProjectsReposRegex = /(allprojects\s*\{[^}]*repositories\s*\{)/;
-  if (allProjectsReposRegex.test(contents)) {
-    return contents.replace(allProjectsReposRegex, `$1${repoBlock}`);
-  }
-
-  // Fallback: add before the closing of the top-level buildscript or at end
-  // In Expo SDK 54, the generated project build.gradle uses a different structure
-  // Try adding to the repositories block in allprojects
-  if (contents.includes('allprojects {')) {
-    return contents.replace(
-      /(allprojects\s*\{)/,
-      `$1\n    repositories {${repoBlock}\n    }`
-    );
-  }
-
-  // Last resort: append allprojects block
-  contents += `\nallprojects {\n    repositories {${repoBlock}\n    }\n}\n`;
-  return contents;
 }
 
 function addNavSdkDependency(contents) {
@@ -107,7 +74,6 @@ function addNavSdkDependency(contents) {
     return contents; // Already present
   }
 
-  // Insert into dependencies block
   const depsRegex = /(dependencies\s*\{)/;
   if (depsRegex.test(contents)) {
     return contents.replace(depsRegex, `$1\n${depLine}`);

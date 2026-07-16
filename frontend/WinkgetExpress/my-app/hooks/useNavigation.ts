@@ -33,6 +33,7 @@ interface UseNavigationProps {
   drop: TripCoords | null;
   currentLocation: TripCoords | null;
   enabled?: boolean;
+  autoStart?: boolean;
 }
 
 interface UseNavigationResult {
@@ -66,6 +67,7 @@ export function useNavigation({
   drop,
   currentLocation,
   enabled = true,
+  autoStart = true,
 }: UseNavigationProps): UseNavigationResult {
   const [navigationState, setNavigationState] = useState<NavigationState>('idle');
   const [progress, setProgress] = useState<RouteProgress | null>(null);
@@ -165,11 +167,12 @@ export function useNavigation({
       return;
     }
 
-    // Start navigation if not already active
-    if (!navigationSession.isActive() && currentLocation) {
+    // Start navigation if not already active (only when auto-start is enabled;
+    // otherwise the captain starts it manually via the on-map Navigate button)
+    if (autoStart && !navigationSession.isActive() && currentLocation) {
       startNavigation();
     }
-  }, [tripStatus, enabled, isAvailable, currentLocation, pickup, drop, startNavigation, stopNavigation]);
+  }, [tripStatus, enabled, isAvailable, currentLocation, pickup, drop, startNavigation, stopNavigation, autoStart]);
 
   // Cleanup on unmount
   useEffect(() => {

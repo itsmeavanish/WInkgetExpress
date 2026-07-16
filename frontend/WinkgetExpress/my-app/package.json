@@ -22,7 +22,7 @@
     "@rnmapbox/maps": "^10.3.2",
     "@supabase/supabase-js": "^2.74.0",
     "axios": "^1.12.2",
-    "expo": "^54.0.13",
+    "expo": "54.0.36",
     "expo-av": "^16.0.8",
     "expo-constants": "~18.0.9",
     "expo-dev-client": "~6.0.16",
