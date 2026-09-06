@@ -3,12 +3,13 @@ import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, ScrollView
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Alert } from '../utils/alert';
 import { showToast } from '../utils/notification';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors, Spacing, Radius } from '../constants/colors';
 import { Ionicons } from '@expo/vector-icons';
 import { getParcelTracking, verifyOtp, confirmPayment, getCaptainById, cancelParcel } from '../services/parcelService';
 import { getSocket } from '../services/socket';
 import RouteMap from '../components/RouteMap';
+import ChatDrawer from '../components/ChatDrawer';
 import { useCaptainTracking } from '../hooks/useCaptainTracking';
 
 const STATUS_CONFIG = {
@@ -70,9 +71,11 @@ export default function ParcelTrackingScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [otp, setOtp] = useState('');
+  const [isChatOpen, setIsChatOpen] = useState(false);
   const fadeAnim = useState(new Animated.Value(0))[0];
+  const insets = useSafeAreaInsets();
 
-  const isActiveRide = parcel && ['accepted', 'reached_pickup', 'in_transit', 'reached_destination'].includes(parcel.status);
+  const isActiveRide = parcel && ['accepted', 'reached_pickup', 'picked_up', 'in_progress', 'in_transit', 'reached_destination'].includes(parcel.status);
   const { captainLocation } = useCaptainTracking(id, isActiveRide);
 
   const fetchData = async () => {
@@ -110,7 +113,7 @@ export default function ParcelTrackingScreen() {
         if (prev && prev.status !== normalized.status) {
           let title = 'Delivery Status Update';
           let message = `Your parcel status is: ${normalized.status}.`;
-          
+
           if (normalized.status === 'accepted') {
             title = 'Driver Assigned';
             message = 'A captain is arriving for pickup. Your OTP is ready.';
@@ -127,7 +130,7 @@ export default function ParcelTrackingScreen() {
             title = 'Trip Cancelled';
             message = 'This request has been cancelled.';
           }
-          
+
           showToast.status(title, message);
         }
         return normalized;
@@ -292,7 +295,11 @@ export default function ParcelTrackingScreen() {
   const statusConfig = getStatusConfig(parcel.status);
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        style={{ flex: 1 }}
+      >
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
@@ -307,13 +314,9 @@ export default function ParcelTrackingScreen() {
         </View>
       </View>
 
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={{ flex: 1 }}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
-      >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
+      <View style={{ flex: 1, backgroundColor: '#fff' }}>
+        <ScrollView 
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: 20 }]} 
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
@@ -381,16 +384,24 @@ export default function ParcelTrackingScreen() {
                       )}
                     </View>
                     {(parcel.captainRef.phone || parcel.captainRef.mobile) && (
-                      <TouchableOpacity
-                        style={styles.callBtn}
-                        onPress={() =>
-                          Linking.openURL(
-                            `tel:${parcel.captainRef.phone || parcel.captainRef.mobile}`
-                          )
-                        }
-                      >
-                        <Ionicons name="call" size={18} color="#fff" />
-                      </TouchableOpacity>
+                      <View style={{ flexDirection: 'row', gap: 8 }}>
+                        <TouchableOpacity
+                          style={[styles.callBtn, { backgroundColor: Colors.primary }]}
+                          onPress={() => setIsChatOpen(true)}
+                        >
+                          <Ionicons name="chatbubbles" size={18} color="#fff" />
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={styles.callBtn}
+                          onPress={() =>
+                            Linking.openURL(
+                              `tel:${parcel.captainRef.phone || parcel.captainRef.mobile}`
+                            )
+                          }
+                        >
+                          <Ionicons name="call" size={18} color="#fff" />
+                        </TouchableOpacity>
+                      </View>
                     )}
                   </View>
                   <Text style={styles.captainSubtext}>
@@ -400,48 +411,24 @@ export default function ParcelTrackingScreen() {
               </View>
             )}
 
-            {/* OTP Verification Card - shown to user when parcel is accepted/reached_pickup */}
+            {/* OTP Verification */}
             {(parcel.status === 'accepted' || parcel.status === 'reached_pickup') && parcel.otp?.code && (
-              <View style={styles.otpDisplayCard}>
-                <View style={styles.otpDisplayHeader}>
-                  <View style={styles.otpDisplayIconContainer}>
-                    <Ionicons name="shield-checkmark" size={24} color="#fff" />
-                  </View>
-                  <View style={styles.otpDisplayHeaderText}>
-                    <Text style={styles.otpDisplayTitle}>Pickup Verification Code</Text>
-                    <Text style={styles.otpDisplaySubtitle}>
-                      {parcel.status === 'reached_pickup'
-                        ? 'Share this code with your captain to start delivery'
-                        : 'Share this code when captain arrives for pickup'}
-                    </Text>
-                  </View>
-                </View>
-                <View style={styles.otpDisplayCodeContainer}>
-                  {parcel.otp.code.split('').map((digit, index) => (
-                    <View key={index} style={styles.otpDisplayDigitBox}>
-                      <Text style={styles.otpDisplayDigit}>{digit}</Text>
-                    </View>
-                  ))}
-                </View>
-                <View style={styles.otpDisplayFooter}>
-                  <Ionicons name="information-circle-outline" size={14} color={Colors.mutedText} />
-                  <Text style={styles.otpDisplayFooterText}>
-                    Do not share this code until captain arrives at pickup
-                  </Text>
-                </View>
+              <View style={{ padding: 16, alignItems: 'center', backgroundColor: '#f0f9ff', borderRadius: 12, marginVertical: 8 }}>
+                <Text style={{ fontSize: 14, color: Colors.mutedText }}>Share this OTP with your captain:</Text>
+                <Text style={{ fontSize: 32, fontWeight: '800', color: Colors.primary, letterSpacing: 8 }}>{parcel.otp.code}</Text>
               </View>
             )}
 
-            {/* Route Map */}
-            {['accepted', 'reached_pickup', 'in_transit', 'reached_destination'].includes(parcel.status) && parcel.pickup && parcel.delivery && (
+            {/* Route Map (if active) */}
+            {(parcel.status === 'accepted' || parcel.status === 'reached_pickup' || parcel.status === 'in_transit' || parcel.status === 'reached_destination' || parcel.status === 'delivered' || parcel.status === 'completed') && parcel.pickup && parcel.delivery && (
               <View style={styles.card}>
                 <View style={styles.cardHeader}>
                   <Ionicons name="map" size={20} color={Colors.primary} />
-                  <Text style={styles.cardTitle}>Route Map</Text>
+                  <Text style={styles.cardTitle}>Delivery Route</Text>
                 </View>
                 <RouteMap
                   pickup={{ lat: parcel.pickup.lat, lng: parcel.pickup.lng }}
-                  drop={{ lat: parcel.delivery.lat, lng: parcel.delivery.lng }}
+                  drop={{ lat: parcel.delivery.lat || parcel.delivery.coords?.lat, lng: parcel.delivery.lng || parcel.delivery.coords?.lng }}
                   captainLocation={captainLocation}
                   style={styles.mapImage}
                 />
@@ -614,15 +601,17 @@ export default function ParcelTrackingScreen() {
                   onPress={() => {
                     Alert.alert('Cancel Parcel', 'Are you sure you want to cancel this delivery?', [
                       { text: 'No', style: 'cancel' },
-                      { text: 'Yes, Cancel', style: 'destructive', onPress: async () => {
-                        try {
-                          await cancelParcel(parcel._id);
-                          showToast.warning('Cancelled', 'Your parcel delivery has been cancelled.');
-                          router.replace('/');
-                        } catch (e) {
-                          showToast.error('Failed', e?.message || 'Could not cancel the delivery.');
+                      {
+                        text: 'Yes, Cancel', style: 'destructive', onPress: async () => {
+                          try {
+                            await cancelParcel(parcel._id);
+                            showToast.warning('Cancelled', 'Your parcel delivery has been cancelled.');
+                            router.replace('/');
+                          } catch (e) {
+                            showToast.error('Failed', e?.message || 'Could not cancel the delivery.');
+                          }
                         }
-                      }},
+                      },
                     ]);
                   }}
                 >
@@ -636,8 +625,16 @@ export default function ParcelTrackingScreen() {
             </View>
           </Animated.View>
         </ScrollView>
+      </View>
+      <ChatDrawer
+        visible={isChatOpen}
+        onClose={() => setIsChatOpen(false)}
+        tripId={id}
+        name={parcel.captainRef?.fullName || parcel.captainRef?.name || parcel.captainRef?.username || "Captain"}
+        phone={parcel.captainRef?.phone || parcel.captainRef?.mobile}
+      />
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </View>
   );
 }
 

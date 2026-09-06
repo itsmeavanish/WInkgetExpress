@@ -287,6 +287,8 @@ export default function EditProfileScreen() {
 					style={styles.content}
 					showsVerticalScrollIndicator={false}
 					contentContainerStyle={styles.contentContainer}
+					keyboardShouldPersistTaps="always"
+					keyboardDismissMode="interactive"
 				>
 					{/* Profile Photo Section */}
 					<View style={styles.profilePhotoSection}>

@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Linking, Alert } 
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Spacing, Radius } from '../constants/colors';
 import LoadingOverlay from './LoadingOverlay';
+import Map from './Map';
 import { listTransportByUser, getTransportById } from '../services/transportService';
 import { getCaptainById } from '../services/parcelService';
 import { useAuth } from '../context/AuthContext';
@@ -21,6 +22,7 @@ export default function TransportTracking({ transportId }) {
 	const [trip, setTrip] = useState(null);
 	const [loading, setLoading] = useState(true);
 	const [refreshing, setRefreshing] = useState(false);
+	const [captainLocation, setCaptainLocation] = useState(null);
 
 	const loadTrip = async (showRefresh = false) => {
 		try {
@@ -59,6 +61,7 @@ export default function TransportTracking({ transportId }) {
 		const socket = getSocket();
 		let acceptedHandler;
 		let updateHandler;
+		let liveLocationHandler;
 		if (socket) {
 			acceptedHandler = (payload) => {
 				if (payload?.ride?._id === transportId) loadTrip(true);
@@ -66,15 +69,22 @@ export default function TransportTracking({ transportId }) {
 			updateHandler = (payload) => {
 				if (payload?.ride?._id === transportId) loadTrip(true);
 			};
+			liveLocationHandler = (data) => {
+				if (data.captainId) {
+					setCaptainLocation({ lat: data.lat, lng: data.lng, heading: data.heading });
+				}
+			};
 			socket.emit('user:subscribe-ride', { rideId: transportId });
 			socket.on('ride-accepted', acceptedHandler);
 			socket.on('ride-updated', updateHandler);
+			socket.on('captain:live-location', liveLocationHandler);
 		}
 		return () => {
 			clearInterval(id);
 			if (socket) {
 				socket.off('ride-accepted', acceptedHandler);
 				socket.off('ride-updated', updateHandler);
+				socket.off('captain:live-location', liveLocationHandler);
 			}
 		};
 	}, [transportId, user?.id]);
@@ -89,6 +99,17 @@ export default function TransportTracking({ transportId }) {
 	return (
 		<View style={styles.container}>
 			<LoadingOverlay visible={loading && !refreshing} />
+			
+			<View style={styles.mapWrap}>
+				<Map
+					pickup={trip.pickup}
+					drop={trip.destination}
+					currentLocation={captainLocation}
+					theme="light"
+					style={StyleSheet.absoluteFillObject}
+				/>
+			</View>
+
 			<ScrollView contentContainerStyle={styles.content}>
 				<View style={styles.header}>
 					<Text style={styles.title}>Trip #{trip._id?.slice(-6)}</Text>
@@ -140,6 +161,7 @@ export default function TransportTracking({ transportId }) {
 
 const styles = StyleSheet.create({
 	container: { flex: 1, backgroundColor: Colors.background },
+	mapWrap: { height: '40%', backgroundColor: '#E5E7EB' },
 	content: { padding: Spacing.xl },
 	header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.sm },
 	title: { fontSize: 22, fontWeight: '800', color: Colors.text },

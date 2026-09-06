@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getSocket } from '../services/socket';
-import { useAnimatedLocation } from './useAnimatedLocation';
 
 /**
  * Subscribe to real-time captain location for an active ride.
@@ -10,8 +9,9 @@ import { useAnimatedLocation } from './useAnimatedLocation';
  * this event to `ride:${rideId}` when the assigned captain has an active trip,
  * so the user must already be joined to the ride room (via `user:subscribe-ride`).
  *
- * Returns a smoothly-interpolated captain marker position via useAnimatedLocation,
- * preventing raw GPS jitter from being rendered directly.
+ * Returns the raw captain marker position. The map components (RouteMapMapbox and RouteMapLegacy)
+ * handle the 60fps smoothing interpolation internally to prevent React Native bridge flooding
+ * and unnecessary component re-renders.
  *
  * @param {string|null} rideId - The active ride ID to track captain for
  * @param {boolean} enabled - Whether tracking should be active
@@ -65,14 +65,9 @@ export function useCaptainTracking(rideId, enabled = true) {
     };
   }, [rideId, enabled]);
 
-  // Smooth interpolation via the Phase 2 animation hook
-  const target = rawLocation
-    ? { latitude: rawLocation.lat, longitude: rawLocation.lng, heading: rawLocation.heading }
-    : null;
-  const { coordinate, heading } = useAnimatedLocation(target);
-
-  const captainLocation = coordinate
-    ? { lat: coordinate.latitude, lng: coordinate.longitude, heading }
+  // Phase 2 optimization: Return the raw 1fps data. The map renderer handles 60fps smoothing in isolation.
+  const captainLocation = rawLocation
+    ? { lat: rawLocation.lat, lng: rawLocation.lng, heading: rawLocation.heading }
     : null;
 
   return { captainLocation, isTracking: !!rawLocation };

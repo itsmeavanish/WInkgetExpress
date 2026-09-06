@@ -12,8 +12,9 @@ import {
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import Map from '../../components/Map';
 import * as Location from 'expo-location';
+import * as TaskManager from 'expo-task-manager';
 import { captainTripApi } from '../../lib/api';
-import { emitTripAccepted, emitTripCompleted, getSocket } from '../../lib/socket';
+import { emitTripAccepted, emitTripCompleted, getSocket, emitLocationUpdate } from '../../lib/socket';
 import OTPInput from '../../components/OTPInput';
 import { useAppTheme } from '../../context/ThemeContext';
 import { useNavigation } from '../../hooks/useNavigation';
@@ -36,6 +37,25 @@ interface Trip {
   otpDropHash?: string;
 }
 
+const BACKGROUND_LOCATION_TASK = 'background-location-task';
+
+TaskManager.defineTask(BACKGROUND_LOCATION_TASK, async ({ data, error }) => {
+  if (error) {
+    // console.error('Background location error:', error);
+    return;
+  }
+  if (data) {
+    const { locations } = data as any;
+    if (locations && locations.length > 0) {
+      const loc = locations[0];
+      const socket = getSocket();
+      if (socket) {
+        emitLocationUpdate(socket, { lat: loc.coords.latitude, lng: loc.coords.longitude, heading: loc.coords.heading });
+      }
+    }
+  }
+});
+
 export default function TripDetailScreen() {
   const { theme, isDark } = useAppTheme();
   const styles = getStyles(theme);
@@ -48,6 +68,7 @@ export default function TripDetailScreen() {
   const [otpPhase, setOtpPhase] = useState<'pickup' | 'drop'>('pickup');
   const [otp, setOtp] = useState('');
   const [currentLocation, setCurrentLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [recenterTrigger, setRecenterTrigger] = useState(0);
 
   // Phase 7: native turn-by-turn navigation
   const navigation = useNavigation({
@@ -75,6 +96,13 @@ export default function TripDetailScreen() {
         locationSubRef.current.remove();
         locationSubRef.current = null;
       }
+      Location.hasStartedLocationUpdatesAsync(BACKGROUND_LOCATION_TASK).then(started => {
+        if (started) {
+          Location.stopLocationUpdatesAsync(BACKGROUND_LOCATION_TASK).catch(e => {
+            // ignore
+          });
+        }
+      });
     };
   }, [id]);
 
@@ -128,12 +156,29 @@ export default function TripDetailScreen() {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') return;
 
+      const { status: bgStatus } = await Location.requestBackgroundPermissionsAsync();
+
       // Initial position immediately
       const location = await Location.getCurrentPositionAsync({});
       setCurrentLocation({
         lat: location.coords.latitude,
         lng: location.coords.longitude,
       });
+
+      // Background location tracking
+      if (bgStatus === 'granted') {
+        await Location.startLocationUpdatesAsync(BACKGROUND_LOCATION_TASK, {
+          accuracy: Location.Accuracy.High,
+          timeInterval: 3000,
+          distanceInterval: 5,
+          showsBackgroundLocationIndicator: true,
+          foregroundService: {
+            notificationTitle: "Winkget Captain",
+            notificationBody: "Tracking your trip in the background",
+            notificationColor: "#FFC107",
+          }
+        });
+      }
 
       // Continuous tracking for auto-arrival and map updates
       if (locationSubRef.current) {
@@ -433,8 +478,15 @@ export default function TripDetailScreen() {
             currentLocation={navigation.matchedLocation
               ? { lat: navigation.matchedLocation.latitude, lng: navigation.matchedLocation.longitude, heading: navigation.matchedLocation.bearing }
               : currentLocation}
+            recenterTrigger={recenterTrigger}
             style={styles.map}
           />
+          <Pressable
+            style={[styles.recenterButton, { backgroundColor: isDark ? '#1F2937' : '#FFFFFF' }]}
+            onPress={() => setRecenterTrigger(prev => prev + 1)}
+          >
+            <Text style={{ fontSize: 20 }}>🎯</Text>
+          </Pressable>
         </View>
 
         <View style={styles.tripInfo}>
@@ -576,6 +628,22 @@ const getStyles = (theme: 'light' | 'dark') => {
     },
     map: {
       flex: 1,
+    },
+    recenterButton: {
+      position: 'absolute',
+      bottom: 20,
+      right: 20,
+      width: 48,
+      height: 48,
+      borderRadius: 24,
+      justifyContent: 'center',
+      alignItems: 'center',
+      elevation: 5,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.3,
+      shadowRadius: 3,
+      zIndex: 100,
     },
     tripInfo: {
       padding: 20,

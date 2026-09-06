@@ -279,10 +279,9 @@ const reachedDestination = async (req, res) => {
 
     const activeStatus = type === 'transport' ? 'in_progress' : 'in_transit';
 
-    // For transport (bike/cab): complete directly - no drop OTP needed
-    // For parcel/packers: set intermediate status 'reached_destination' requiring drop OTP
-    const requiresDropOtp = type !== 'transport';
-    const completionStatus = requiresDropOtp ? 'reached_destination' : 'completed';
+    // Complete the trip directly for ALL types — no drop-off OTP step.
+    const requiresDropOtp = false;
+    const completionStatus = type === 'transport' ? 'completed' : 'delivered';
 
     // Build update object
     const updateObj = { status: completionStatus };

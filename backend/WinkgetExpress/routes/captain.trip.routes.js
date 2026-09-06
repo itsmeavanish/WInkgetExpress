@@ -11,6 +11,7 @@ const {
   skipTrip
 } = require('../controllers/captain.trip.controller');
 const { getWalletBalance } = require('../controllers/captain.dashboard.controller');
+const chatController = require('../controllers/chat.controller');
 
 const {Trip}=require('../models/Trip.model');
 const router = express.Router();
@@ -20,6 +21,74 @@ router.use(protectCaptain);
 
 // GET /api/v1/captain/trips/nearby-trips
 router.get('/nearby-trips', listNearbyTrips);
+
+// Chat (ride-scoped user <-> captain)
+// GET  /api/v1/captain/trips/chat/:id   -> history
+// POST /api/v1/captain/trips/chat/:id   -> captain sends
+router.get('/chat/:id', chatController.getHistory);
+router.post('/chat/:id', chatController.captainSendMessage);
+
+// GET /api/v1/captain/trips/active-trip  (trip persistence on app relaunch)
+router.get('/active-trip', async (req, res) => {
+  try {
+    const captainId = req?.captain?._id;
+    if (!captainId) return res.status(400).json({ success: false, message: 'Captain ID missing' });
+
+    const Parcel = require('../models/Parcel');
+    const Transport = require('../models/Transport');
+    const PackersMove = require('../models/PackersMove');
+
+    const activeStatuses = ['accepted', 'reached_pickup', 'in_progress', 'in_transit', 'reached_destination'];
+
+    const [transport, parcel, packers] = await Promise.all([
+      Transport.findOne({ captainRef: captainId, status: { $in: activeStatuses } }).populate('userRef', 'name phone').lean(),
+      Parcel.findOne({ captainRef: captainId, status: { $in: activeStatuses } }).populate('userRef', 'name phone').lean(),
+      PackersMove.findOne({ captainRef: captainId, status: { $in: activeStatuses } }).populate('userRef', 'name phone').lean(),
+    ]);
+
+    const candidates = [
+      transport && { doc: transport, type: 'transport' },
+      parcel && { doc: parcel, type: 'parcel' },
+      packers && { doc: packers, type: 'packers' },
+    ].filter(Boolean);
+
+    if (candidates.length === 0) {
+      return res.json({ success: true, activeTrip: null });
+    }
+
+    const { doc, type } = candidates[0];
+
+    const normPoint = (p) => {
+      if (!p) return null;
+      const lat = p.lat != null ? p.lat : (p.coords ? p.coords.lat : (Array.isArray(p.coordinates) ? p.coordinates[1] : null));
+      const lng = p.lng != null ? p.lng : (p.coords ? p.coords.lng : (Array.isArray(p.coordinates) ? p.coordinates[0] : null));
+      return { address: p.address || '', lat, lng };
+    };
+
+    const normalized = {
+      id: String(doc._id),
+      _id: String(doc._id),
+      type,
+      sourceModel: type,
+      serviceType: doc.serviceType || doc.type || type,
+      status: doc.status,
+      fareEstimate: Number(doc.fareEstimate || doc.fare || 0),
+      fare: Number(doc.fare || doc.fareEstimate || 0),
+      distanceKm: doc.distanceKm || null,
+      pickup: normPoint(doc.pickup),
+      delivery: normPoint(doc.destination || doc.delivery),
+      vehicleType: doc.vehicleType || null,
+      userName: doc.userRef?.name || null,
+      userPhone: doc.userRef?.phone || null,
+      requiresDropOtp: false,
+      createdAt: doc.createdAt || null,
+    };
+
+    return res.json({ success: true, activeTrip: normalized });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message || 'Internal server error' });
+  }
+});
 
 // GET /api/v1/captain/trips/details/:id
 router.get('/details/:id', async (req, res) => {

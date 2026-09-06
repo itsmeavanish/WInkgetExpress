@@ -118,8 +118,9 @@ export default function RouteMapMapbox({ pickup, drop, style, captainLocation, r
       );
     }
     // Field-level deps: re-fit only when marker coordinates actually change.
+    // Intentionally omitting captainLocation so it doesn't trigger endless animations and freeze the UI
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pickup?.lat, pickup?.lng, drop?.lat, drop?.lng, captainLocation?.lat, captainLocation?.lng]);
+  }, [pickup?.lat, pickup?.lng, drop?.lat, drop?.lng]);
 
   const routeLineCoords = useMemo(() => {
     const src = resolvedRoute && resolvedRoute.coordinates ? resolvedRoute.coordinates : null;

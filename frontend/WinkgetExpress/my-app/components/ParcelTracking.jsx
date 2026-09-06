@@ -12,6 +12,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { Colors, Spacing, Radius } from "../constants/colors";
 import LoadingOverlay from "./LoadingOverlay";
+import Map from "./Map";
 import {
   getParcel,
   verifyOtp,
@@ -19,6 +20,7 @@ import {
   getParcelTracking,
   getCaptainById,
 } from "../services/parcelService";
+import { getSocket } from "../services/socket";
 
 const STATUS_CONFIG = {
   pending: {
@@ -58,6 +60,7 @@ export default function ParcelTracking({ parcelId, onStatusUpdate }) {
   const [loading, setLoading] = useState(true);
   const [otp, setOtp] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+  const [captainLocation, setCaptainLocation] = useState(null);
 
   const loadParcel = async (showRefresh = false) => {
     try {
@@ -104,7 +107,23 @@ export default function ParcelTracking({ parcelId, onStatusUpdate }) {
       loadParcel(true);
     }, 10000); // Poll every 10 seconds instead of 5
 
-    return () => clearInterval(interval);
+    const socket = getSocket();
+    let liveLocationHandler;
+    if (socket) {
+      liveLocationHandler = (data) => {
+        if (data.captainId) {
+          setCaptainLocation({ lat: data.lat, lng: data.lng, heading: data.heading });
+        }
+      };
+      socket.on('captain:live-location', liveLocationHandler);
+    }
+
+    return () => {
+      clearInterval(interval);
+      if (socket) {
+        socket.off('captain:live-location', liveLocationHandler);
+      }
+    };
   }, [parcelId]);
 
   const onVerifyOtp = async () => {
@@ -170,6 +189,16 @@ export default function ParcelTracking({ parcelId, onStatusUpdate }) {
   return (
     <View style={styles.container}>
       <LoadingOverlay visible={loading && !refreshing} />
+
+      <View style={styles.mapWrap}>
+        <Map
+          pickup={parcel.pickup}
+          drop={parcel.delivery}
+          currentLocation={captainLocation}
+          theme="light"
+          style={StyleSheet.absoluteFillObject}
+        />
+      </View>
 
       <ScrollView contentContainerStyle={styles.content}>
         {/* Header */}
@@ -343,6 +372,7 @@ export default function ParcelTracking({ parcelId, onStatusUpdate }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
+  mapWrap: { height: '40%', backgroundColor: '#E5E7EB' },
   content: { padding: Spacing.xl },
   header: {
     flexDirection: "row",

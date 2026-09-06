@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, ScrollView, RefreshControl, Animated, Linking, Image } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, ScrollView, RefreshControl, Animated, Linking, Image, KeyboardAvoidingView, Platform } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Alert } from '../utils/alert';
 import { showToast } from '../utils/notification';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors, Spacing, Radius } from '../constants/colors';
 import { Ionicons } from '@expo/vector-icons';
 import { listTransportByUser, getTransportById, cancelTransport } from '../services/transportService';
@@ -11,19 +11,20 @@ import { getCaptainById } from '../services/parcelService';
 import { useAuth } from '../context/AuthContext';
 import { getSocket } from '../services/socket';
 import RouteMap from '../components/RouteMap';
+import ChatDrawer from '../components/ChatDrawer';
 import { useCaptainTracking } from '../hooks/useCaptainTracking';
 
 const STATUS_CONFIG = {
-  pending: { 
-    label: 'Pending', 
-    color: '#FFA500', 
+  pending: {
+    label: 'Pending',
+    color: '#FFA500',
     icon: '⏳',
     bgColor: '#FFF4E6',
     description: 'Waiting for captain assignment'
   },
-  accepted: { 
-    label: 'Accepted', 
-    color: '#007AFF', 
+  accepted: {
+    label: 'Accepted',
+    color: '#007AFF',
     icon: '✅',
     bgColor: '#E6F3FF',
     description: 'Captain assigned and ready'
@@ -35,37 +36,37 @@ const STATUS_CONFIG = {
     bgColor: '#EEF2FF',
     description: 'Captain has arrived — share your OTP to start the ride'
   },
-  in_transit: { 
-    label: 'In Transit', 
-    color: '#2A5EE4', 
+  in_transit: {
+    label: 'In Transit',
+    color: '#2A5EE4',
     icon: '🚚',
     bgColor: '#E6F0FF',
     description: 'Your ride is in transit'
   },
-  in_progress: { 
-    label: 'In Progress', 
-    color: '#2A5EE4', 
+  in_progress: {
+    label: 'In Progress',
+    color: '#2A5EE4',
     icon: '🚗',
     bgColor: '#E6F0FF',
     description: 'Your ride is underway'
   },
-  delivered: { 
-    label: 'Delivered', 
-    color: '#34C759', 
+  delivered: {
+    label: 'Delivered',
+    color: '#34C759',
     icon: '📦',
     bgColor: '#E6F7E6',
     description: 'Ride delivered successfully'
   },
-  completed: { 
-    label: 'Completed', 
-    color: '#34C759', 
+  completed: {
+    label: 'Completed',
+    color: '#34C759',
     icon: '🏁',
     bgColor: '#E6F7E6',
     description: 'Ride completed successfully'
   },
-  cancelled: { 
-    label: 'Cancelled', 
-    color: '#FF3B30', 
+  cancelled: {
+    label: 'Cancelled',
+    color: '#FF3B30',
     icon: '❌',
     bgColor: '#FFE6E6',
     description: 'Ride was cancelled'
@@ -73,15 +74,18 @@ const STATUS_CONFIG = {
 };
 
 export default function TransportTrackingScreen() {
-	const { id } = useLocalSearchParams();
+  const { id } = useLocalSearchParams();
   const router = useRouter();
   const { user } = useAuth?.() || {};
   const [trip, setTrip] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [otp, setOtp] = useState('');
+  const [isChatOpen, setIsChatOpen] = useState(false);
   const fadeAnim = useState(new Animated.Value(0))[0];
+  const insets = useSafeAreaInsets();
 
-  const isActiveRide = trip && ['accepted', 'reached_pickup', 'in_progress', 'in_transit'].includes(trip.status);
+  const isActiveRide = trip && ['accepted', 'reached_pickup', 'picked_up', 'in_progress', 'in_transit'].includes(trip.status);
   const { captainLocation } = useCaptainTracking(id, isActiveRide);
 
   const fetchData = async () => {
@@ -97,9 +101,9 @@ export default function TransportTrackingScreen() {
         found = (data.transports || []).find(t => t._id === id);
       }
       if (!found) throw new Error('Not found');
-      
+
       const normalized = { ...found };
-      
+
       // Preserve exact status from database - only normalize if missing
       // Valid statuses: 'pending', 'accepted', 'in_transit', 'in_progress', 'delivered', 'completed', 'cancelled'
       if (!normalized.status || normalized.status.trim() === '') {
@@ -113,7 +117,7 @@ export default function TransportTrackingScreen() {
         // Preserve exact status from database (trim whitespace but keep value)
         normalized.status = normalized.status.trim();
       }
-      
+
       // Hydrate captain details if only an id is present
       if (normalized.captainRef && typeof normalized.captainRef === "string") {
         try {
@@ -123,12 +127,12 @@ export default function TransportTrackingScreen() {
           // ignore hydrate failure, keep id
         }
       }
-      
+
       setTrip((prev) => {
         if (prev && prev.status !== normalized.status) {
           let title = 'Ride Status Update';
           let message = `Your ride status is: ${normalized.status}.`;
-          
+
           if (normalized.status === 'accepted') {
             title = 'Driver Assigned';
             message = 'A captain is on the way to pick you up. Your OTP is ready.';
@@ -145,7 +149,7 @@ export default function TransportTrackingScreen() {
             title = 'Trip Cancelled';
             message = 'This ride request has been cancelled.';
           }
-          
+
           showToast.status(title, message);
         }
         return normalized;
@@ -272,10 +276,14 @@ export default function TransportTrackingScreen() {
 
   const statusConfig = getStatusConfig(trip.status);
 
-    return (
-        <SafeAreaView style={styles.container}>
+  return (
+    <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        style={{ flex: 1 }}
+      >
       {/* Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, { zIndex: 10 }]}>
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
           <Ionicons name="arrow-back" size={24} color={Colors.text} />
         </TouchableOpacity>
@@ -288,11 +296,12 @@ export default function TransportTrackingScreen() {
         </View>
       </View>
 
-      <ScrollView 
-        contentContainerStyle={styles.scrollContent} 
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-        showsVerticalScrollIndicator={false}
-      >
+      <View style={{ flex: 1, backgroundColor: '#fff' }}>
+        <ScrollView 
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: 20 }]} 
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+          showsVerticalScrollIndicator={false}
+        >
         <Animated.View style={[styles.content, { opacity: fadeAnim }]}>
           {/* Status Card */}
           <View style={[styles.statusCard, { backgroundColor: statusConfig.bgColor }]}>
@@ -322,8 +331,8 @@ export default function TransportTrackingScreen() {
               <View style={styles.captainContainer}>
                 <View style={styles.captainRow}>
                   {trip.captainRef.driverVehiclePhotoUrl ? (
-                    <Image 
-                      source={{ uri: trip.captainRef.driverVehiclePhotoUrl }} 
+                    <Image
+                      source={{ uri: trip.captainRef.driverVehiclePhotoUrl }}
                       style={styles.captainAvatarImage}
                     />
                   ) : (
@@ -353,12 +362,20 @@ export default function TransportTrackingScreen() {
                     )}
                   </View>
                   {trip.captainRef.phone && (
-                    <TouchableOpacity
-                      style={styles.callBtn}
-                      onPress={() => Linking.openURL(`tel:${trip.captainRef.phone}`)}
-                    >
-                      <Ionicons name="call" size={18} color="#fff" />
-                    </TouchableOpacity>
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
+                      <TouchableOpacity
+                        style={[styles.callBtn, { backgroundColor: Colors.primary }]}
+                        onPress={() => setIsChatOpen(true)}
+                      >
+                        <Ionicons name="chatbubbles" size={18} color="#fff" />
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.callBtn}
+                        onPress={() => Linking.openURL(`tel:${trip.captainRef.phone}`)}
+                      >
+                        <Ionicons name="call" size={18} color="#fff" />
+                      </TouchableOpacity>
+                    </View>
                   )}
                 </View>
                 <Text style={styles.captainSubtext}>
@@ -368,38 +385,14 @@ export default function TransportTrackingScreen() {
             </View>
           )}
 
-          {/* OTP Verification Card - shown to user when trip is accepted/reached_pickup */}
+          {/* OTP Verification */}
           {(trip.status === 'accepted' || trip.status === 'reached_pickup') && trip.otp?.code && (
-            <View style={styles.otpDisplayCard}>
-              <View style={styles.otpDisplayHeader}>
-                <View style={styles.otpDisplayIconContainer}>
-                  <Ionicons name="shield-checkmark" size={24} color="#fff" />
-                </View>
-                <View style={styles.otpDisplayHeaderText}>
-                  <Text style={styles.otpDisplayTitle}>Ride Verification Code</Text>
-                  <Text style={styles.otpDisplaySubtitle}>
-                    {trip.status === 'reached_pickup'
-                      ? 'Share this code with your captain to start the trip'
-                      : 'Share this code when captain arrives'}
-                  </Text>
-                </View>
-              </View>
-              <View style={styles.otpDisplayCodeContainer}>
-                {trip.otp.code.split('').map((digit, index) => (
-                  <View key={index} style={styles.otpDisplayDigitBox}>
-                    <Text style={styles.otpDisplayDigit}>{digit}</Text>
-                  </View>
-                ))}
-              </View>
-              <View style={styles.otpDisplayFooter}>
-                <Ionicons name="information-circle-outline" size={14} color={Colors.mutedText} />
-                <Text style={styles.otpDisplayFooterText}>
-                  Do not share this code until captain arrives at pickup
-                </Text>
-              </View>
+            <View style={{ padding: 16, alignItems: 'center', backgroundColor: '#f0f9ff', borderRadius: 12, marginVertical: 8 }}>
+              <Text style={{ fontSize: 14, color: Colors.mutedText }}>Share this OTP with your captain:</Text>
+              <Text style={{ fontSize: 32, fontWeight: '800', color: Colors.primary, letterSpacing: 8 }}>{trip.otp.code}</Text>
             </View>
           )}
-
+          
           {/* Route Map (if accepted) */}
           {(trip.status === 'accepted' || trip.status === 'in_progress' || trip.status === 'in_transit' || trip.status === 'delivered' || trip.status === 'completed') && trip.pickup && trip.destination && (
             <View style={styles.card}>
@@ -483,15 +476,17 @@ export default function TransportTrackingScreen() {
                 onPress={() => {
                   Alert.alert('Cancel Ride', 'Are you sure you want to cancel this ride?', [
                     { text: 'No', style: 'cancel' },
-                    { text: 'Yes, Cancel', style: 'destructive', onPress: async () => {
-                      try {
-                        await cancelTransport(trip._id);
-                        showToast.warning('Cancelled', 'Your ride has been cancelled.');
-                        router.replace('/');
-                      } catch (e) {
-                        showToast.error('Failed', e?.message || 'Could not cancel the ride.');
+                    {
+                      text: 'Yes, Cancel', style: 'destructive', onPress: async () => {
+                        try {
+                          await cancelTransport(trip._id);
+                          showToast.warning('Cancelled', 'Your ride has been cancelled.');
+                          router.replace('/');
+                        } catch (e) {
+                          showToast.error('Failed', e?.message || 'Could not cancel the ride.');
+                        }
                       }
-                    }},
+                    },
                   ]);
                 }}
               >
@@ -504,15 +499,24 @@ export default function TransportTrackingScreen() {
             </TouchableOpacity>
           </View>
         </Animated.View>
-      </ScrollView>
-		</SafeAreaView>
-	);
+        </ScrollView>
+      </View>
+      <ChatDrawer
+        visible={isChatOpen}
+        onClose={() => setIsChatOpen(false)}
+        tripId={id}
+        name={trip.captainRef?.fullName || trip.captainRef?.name || "Captain"}
+        phone={trip.captainRef?.phone}
+      />
+      </KeyboardAvoidingView>
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
-  container: { 
-    flex: 1, 
-    backgroundColor: Colors.background 
+  container: {
+    flex: 1,
+    backgroundColor: Colors.background
   },
   header: {
     flexDirection: 'row',

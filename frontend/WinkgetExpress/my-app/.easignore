@@ -1,0 +1,45 @@
+# EAS Build upload exclusions (used INSTEAD of .gitignore by EAS CLI).
+# Mirrors .gitignore so nothing sensitive is uploaded, and forces EAS to always
+# run a clean `expo prebuild` (no stale local android/ or ios/ is ever uploaded).
+
+# dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native — CRITICAL: never upload generated native dirs; EAS regenerates them
+.kotlin/
+/ios
+/android
+
+# secrets / signing
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.pem
+
+# Metro
+.metro-health-check*
+
+# debug
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# macOS
+.DS_Store
+
+# local env files
+.env*.local
+
+# typescript
+*.tsbuildinfo
+
+app-example

@@ -5,6 +5,7 @@ import React, {
   useEffect,
   useMemo,
   useState,
+  useCallback,
 } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { saveToken, getToken, deleteToken } from "../utils/secureStore";
@@ -127,17 +128,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     })();
   }, []);
 
-  const updateUser = (userData: any) => {
-    // Replace entire user object with merged data, ensuring all fields are present
-    const updatedUser = user ? { ...user, ...userData } : { ...userData };
-    // // console.log('[Auth] UPDATE_USER - previous user:', JSON.stringify(user, null, 2));
-    // // console.log('[Auth] UPDATE_USER - payload:', JSON.stringify(userData, null, 2));
-    // // console.log('[Auth] UPDATE_USER - final merged user:', JSON.stringify(updatedUser, null, 2));
-    setUser(updatedUser);
-    AsyncStorage.setItem("user", JSON.stringify(updatedUser));
-  };
+  const updateUser = useCallback((userData: any) => {
+    setUser(prevUser => {
+      const updatedUser = prevUser ? { ...prevUser, ...userData } : { ...userData };
+      AsyncStorage.setItem("user", JSON.stringify(updatedUser));
+      return updatedUser;
+    });
+  }, []);
 
-  const refreshProfile = async () => {
+  const refreshProfile = useCallback(async () => {
     if (role === "captain" && token) {
       setIsLoading(true);
 
@@ -170,7 +169,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setIsLoading(false);
       }
     }
-  };
+  }, [role, token, updateUser]);
 
   const value = useMemo(() => ({
     user,

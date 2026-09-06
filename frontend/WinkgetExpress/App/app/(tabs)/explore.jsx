@@ -76,17 +76,21 @@ export default function ExploreScreen() {
                 if (active) found = { ...active, tripType: 'packers' };
             }
 
-            setActiveTrip(found);
+            setActiveTrip(prev => {
+                if (!prev && !found) return prev;
+                if (prev && found && (prev._id || prev.id) === (found._id || found.id) && prev.status === found.status) {
+                    return prev;
+                }
+                return found;
+            });
         } catch {
             // Silently fail — don't block the home screen
         }
     }, [user]);
 
-    useFocusEffect(
-        useCallback(() => {
-            checkActiveTrip();
-        }, [checkActiveTrip])
-    );
+    useEffect(() => {
+        checkActiveTrip();
+    }, [checkActiveTrip]);
 
     // Pulse animation for active trip card
     useEffect(() => {

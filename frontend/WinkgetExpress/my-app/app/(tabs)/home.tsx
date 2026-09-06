@@ -53,6 +53,7 @@ import NavigationOverlay from "../../components/NavigationOverlay";
 import { useRoute } from "../../hooks/useRoute";
 import { useNavigation } from "../../hooks/useNavigation";
 import { captainTracker, CaptainLocation } from "../../lib/captainLocation";
+import ChatDrawer from "../../components/ChatDrawer";
 
 import Svg, { Circle as SvgCircle, Path, Line as SvgLine } from "react-native-svg";
 
@@ -143,6 +144,7 @@ export default function CaptainHome() {
 
   const [otp, setOtp] = useState<string>("");
   const [countdown, setCountdown] = useState(5);
+  const [isChatOpen, setIsChatOpen] = useState(false);
 
   const [sortByNearest, setSortByNearest] = useState(false);
   const drawerTranslateY = useRef(new Animated.Value(height)).current;
@@ -167,7 +169,7 @@ export default function CaptainHome() {
   const navigation = useNavigation({
     tripStatus: currentTrip?.status ?? null,
     pickup: currentTrip?.pickup ?? null,
-    drop: currentTrip?.delivery ?? null,
+    drop: currentTrip?.delivery ?? currentTrip?.destination ?? null,
     currentLocation,
     enabled: !!(currentTrip && currentTrip.status !== "pending"),
     autoStart: false,
@@ -558,7 +560,8 @@ export default function CaptainHome() {
         })
         .map((trip: any) => {
           const pickupVal = validateCoordinate(trip.pickup.lat, trip.pickup.lng);
-          const deliveryVal = validateCoordinate(trip.delivery?.lat, trip.delivery?.lng);
+          const dropData = trip.delivery || trip.destination || {};
+          const deliveryVal = validateCoordinate(dropData.lat, dropData.lng);
           return {
             ...trip,
             status: trip.status || "pending",
@@ -568,7 +571,12 @@ export default function CaptainHome() {
               lng: pickupVal.longitude,
             },
             delivery: {
-              ...trip.delivery,
+              ...dropData,
+              lat: deliveryVal.latitude,
+              lng: deliveryVal.longitude,
+            },
+            destination: {
+              ...dropData,
               lat: deliveryVal.latitude,
               lng: deliveryVal.longitude,
             },
@@ -633,13 +641,14 @@ export default function CaptainHome() {
 
   const openInGoogleMaps = useCallback(
     (trip: any, leg: "pickup" | "destination" = "pickup") => {
-      if (!trip || !trip.pickup || !trip.delivery) return;
+      const dropObj = trip.delivery || trip.destination;
+      if (!trip || !trip.pickup || !dropObj) return;
 
       const startLat = currentLocation?.lat || trip.pickup.lat;
       const startLng = currentLocation?.lng || trip.pickup.lng;
-      const destLat = leg === "pickup" ? trip.pickup.lat : trip.delivery.lat;
-      const destLng = leg === "pickup" ? trip.pickup.lng : trip.delivery.lng;
-      const destAddress = leg === "pickup" ? trip.pickup.address : trip.delivery.address;
+      const destLat = leg === "pickup" ? trip.pickup.lat : dropObj.lat;
+      const destLng = leg === "pickup" ? trip.pickup.lng : dropObj.lng;
+      const destAddress = leg === "pickup" ? trip.pickup.address : dropObj.address;
 
       const googleMapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${startLat},${startLng}&destination=${destLat},${destLng}&travelmode=driving`;
 
@@ -2028,7 +2037,7 @@ export default function CaptainHome() {
                       </View>
                       <View style={styles.locationItem}>
                         <Text style={styles.locationLabel}>{dropLabel}</Text>
-                        <Text style={styles.locationValue} numberOfLines={1}>{mostRecentTrip?.delivery?.address || "Drop Location"}</Text>
+                        <Text style={styles.locationValue} numberOfLines={1}>{(mostRecentTrip?.delivery?.address || mostRecentTrip?.destination?.address) || "Drop Location"}</Text>
                       </View>
                     </View>
                   </View>
@@ -2100,7 +2109,7 @@ export default function CaptainHome() {
         <View style={styles.activeTripMapContainer}>
           <Map
             pickup={currentTrip.pickup || currentLocation || { lat: 19.0760, lng: 72.8777 }}
-            drop={currentTrip.delivery || currentLocation || { lat: 19.0760, lng: 72.8777 }}
+            drop={currentTrip.delivery || currentTrip.destination || currentLocation || { lat: 19.0760, lng: 72.8777 }}
             currentLocation={
               navigation.matchedLocation
                 ? {
@@ -2212,12 +2221,20 @@ export default function CaptainHome() {
               <Feather name="user" size={16} color="#1A73E8" />
               <Text style={styles.userContactName} numberOfLines={1}>{currentTrip.userName}</Text>
               {currentTrip.userPhone && (
-                <TouchableOpacity
-                  style={styles.userCallBtn}
-                  onPress={() => Linking.openURL(`tel:${currentTrip.userPhone}`)}
-                >
-                  <Feather name="phone" size={14} color="#fff" />
-                </TouchableOpacity>
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <TouchableOpacity
+                    style={[styles.userCallBtn, { backgroundColor: '#1A73E8' }]}
+                    onPress={() => setIsChatOpen(true)}
+                  >
+                    <Feather name="message-square" size={14} color="#fff" />
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.userCallBtn}
+                    onPress={() => Linking.openURL(`tel:${currentTrip.userPhone}`)}
+                  >
+                    <Feather name="phone" size={14} color="#fff" />
+                  </TouchableOpacity>
+                </View>
               )}
             </View>
           )}
@@ -2514,6 +2531,13 @@ export default function CaptainHome() {
           </View>
         </View>
       )}
+      <ChatDrawer
+        visible={isChatOpen}
+        onClose={() => setIsChatOpen(false)}
+        tripId={currentTrip?.id || ""}
+        name={currentTrip?.userName || "Customer"}
+        phone={currentTrip?.userPhone}
+      />
     </View>
   );
 }

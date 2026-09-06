@@ -28,6 +28,8 @@ export interface RouteStep {
   distanceMeters: number;
   durationSeconds: number;
   name: string;
+  maneuverType: string;
+  maneuverLocation: LatLng | null;
 }
 
 export interface RouteLeg {
@@ -45,6 +47,8 @@ export interface Route {
   legs: RouteLeg[];
   steps: RouteStep[];
   provider: string | null;
+  /** G6: Per-segment congestion level from Mapbox ('low'|'moderate'|'heavy'|'severe'|'unknown'). */
+  congestion?: string[];
 }
 
 export interface RouteResult {
@@ -137,6 +141,7 @@ function makeRoute(input: Partial<Route> & { provider: string }): Route {
     legs: Array.isArray(input.legs) ? input.legs : [],
     steps: Array.isArray(input.steps) ? input.steps : [],
     provider: input.provider,
+    congestion: Array.isArray(input.congestion) ? input.congestion : undefined,
   };
 }
 
@@ -146,7 +151,8 @@ async function fetchMapbox(from: LatLng, to: LatLng, signal: AbortSignal): Promi
   if (!token) return null;
 
   const coords = `${from.lng},${from.lat};${to.lng},${to.lat}`;
-  const url = `${MAPBOX_DIRECTIONS_BASE}/${coords}?access_token=${token}&geometries=geojson&overview=full&steps=true`;
+  // G6: Request congestion annotations for traffic-colored route rendering
+  const url = `${MAPBOX_DIRECTIONS_BASE}/${coords}?access_token=${token}&geometries=geojson&overview=full&steps=true&annotations=congestion`;
 
   const res = await fetch(url, { signal });
   if (!res.ok) {
@@ -163,14 +169,25 @@ async function fetchMapbox(from: LatLng, to: LatLng, signal: AbortSignal): Promi
     legIndex: i,
     distanceMeters: leg.distance,
     durationSeconds: leg.duration,
-    steps: (leg.steps || []).map((s: any) => ({
-      instruction: s.maneuver?.instruction || '',
-      distanceMeters: s.distance,
-      durationSeconds: s.duration,
-      name: s.name || '',
-    })),
+    steps: (leg.steps || []).map((s: any) => {
+      const loc = s.maneuver?.location; // GeoJSON [lng, lat]
+      return {
+        instruction: s.maneuver?.instruction || '',
+        distanceMeters: s.distance,
+        durationSeconds: s.duration,
+        name: s.name || '',
+        maneuverType: s.maneuver?.type || '',
+        maneuverLocation:
+          Array.isArray(loc) && loc.length >= 2
+            ? { lat: loc[1], lng: loc[0] }
+            : null,
+      };
+    }),
   }));
   const steps: RouteStep[] = legs.flatMap((l) => l.steps);
+
+  // G6: Extract congestion annotations (array of strings per geometry segment)
+  const congestion: string[] | undefined = route.legs?.[0]?.annotation?.congestion;
 
   return makeRoute({
     routeId: `mapbox_${Date.now()}`,
@@ -180,6 +197,7 @@ async function fetchMapbox(from: LatLng, to: LatLng, signal: AbortSignal): Promi
     legs,
     steps,
     provider: 'mapbox',
+    congestion,
   });
 }
 

@@ -158,11 +158,10 @@ async function fetchJson(url, options, timeoutMs, externalSignal) {
 /* ---------------------------- Google adapters ---------------------------- */
 
 function googlePreviewToNormalized(p) {
-  const placeId = p?.placeId || null;
-  const structured = p?.structuredFormat || null;
-  const mainText = structured?.mainText?.text || '';
-  const secText = structured?.secondaryText?.text || '';
-  const fullText = p?.text?.text || (structured ? [mainText, secText].filter(Boolean).join(', ') : '');
+  const placeId = p?.place_id || null;
+  const mainText = p?.structured_formatting?.main_text || '';
+  const secText = p?.structured_formatting?.secondary_text || '';
+  const fullText = p?.description || [mainText, secText].filter(Boolean).join(', ');
   return makeNormalizedPlace({
     placeId,
     latitude: null,
@@ -178,74 +177,61 @@ async function googleAutocomplete({ query, sessionToken, location, radiusM, sign
   const key = getGoogleKey();
   if (!key) throw Object.assign(new Error('No Google key'), { code: 'config' });
 
-  const body = {
+  const params = new URLSearchParams({
     input: query,
-    includedRegionCodes: ['IN'],
-    languageCode: 'en',
-  };
-  if (sessionToken) body.sessionToken = sessionToken;
+    key,
+    language: 'en',
+  });
+  
+  if (sessionToken) params.set('sessiontoken', sessionToken);
+  
   if (location) {
-    body.locationBias = {
-      circle: {
-        center: { latitude: location.latitude, longitude: location.longitude },
-        radius: radiusM || 50000,
-      },
-    };
+    params.set('location', `${location.latitude},${location.longitude}`);
+    if (radiusM) params.set('radius', radiusM.toString());
   }
 
   const data = await fetchJson(
-    'https://places.googleapis.com/v1/places:autocomplete',
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Goog-Api-Key': key,
-      },
-      body: JSON.stringify(body),
-    },
+    `https://maps.googleapis.com/maps/api/place/autocomplete/json?${params.toString()}`,
+    { method: 'GET' },
     timeoutMs,
     signal
   );
 
-  const suggestions = Array.isArray(data?.suggestions) ? data.suggestions : [];
-  return suggestions
-    .map((s) => s?.placePrediction)
-    .filter(Boolean)
-    .map(googlePreviewToNormalized);
+  const predictions = Array.isArray(data?.predictions) ? data.predictions : [];
+  return predictions.map(googlePreviewToNormalized);
 }
 
 async function googlePlaceDetails({ placeId, sessionToken, signal, timeoutMs }) {
   const key = getGoogleKey();
   if (!key) throw Object.assign(new Error('No Google key'), { code: 'config' });
 
-  // Places (New) Place Details: field mask is a HEADER (X-Goog-FieldMask), not
-  // a query param (the `fields` query param belongs to the legacy API).
-  const params = new URLSearchParams();
-  params.set('languageCode', 'en');
-  if (sessionToken) params.set('sessionToken', sessionToken);
+  const params = new URLSearchParams({
+    place_id: placeId,
+    key,
+    fields: 'geometry,formatted_address,name',
+    language: 'en',
+  });
+  
+  if (sessionToken) params.set('sessiontoken', sessionToken);
 
   const data = await fetchJson(
-    `https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}?${params.toString()}`,
-    {
-      method: 'GET',
-      headers: {
-        'X-Goog-Api-Key': key,
-        'X-Goog-FieldMask': 'location,formattedAddress',
-      },
-    },
+    `https://maps.googleapis.com/maps/api/place/details/json?${params.toString()}`,
+    { method: 'GET' },
     timeoutMs,
     signal
   );
 
-  const loc = data?.location;
-  const coords = loc ? validateCoordinate(loc.latitude, loc.longitude) : null;
+  const res = data?.result;
+  const loc = res?.geometry?.location;
+  const coords = loc ? validateCoordinate(loc.lat, loc.lng) : null;
+  
   return makeNormalizedPlace({
     placeId,
     latitude: coords ? coords.latitude : null,
     longitude: coords ? coords.longitude : null,
-    formattedAddress: data?.formattedAddress || '',
-    primaryText: data?.formattedAddress ? splitAddressLine(data.formattedAddress).primaryText : '',
-    secondaryText: data?.formattedAddress ? splitAddressLine(data.formattedAddress).secondaryText : '',
+    formattedAddress: res?.formatted_address || res?.name || '',
+    primaryText: res?.formatted_address ? splitAddressLine(res.formatted_address).primaryText : (res?.name || ''),
+    secondaryText: res?.formatted_address ? splitAddressLine(res.formatted_address).secondaryText : '',
     provider: 'google',
   });
 }

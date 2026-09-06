@@ -138,6 +138,14 @@ const CACHE_TTL = {
 export const captainTripApi = {
   getNearbyTrips: (params: any) => captainApi.get('/trips/nearby-trips', { params }),
 
+  // Active trip restore (app relaunch persistence)
+  getActiveTrip: () => captainApi.get('/trips/active-trip'),
+
+  // Chat (ride-scoped user <-> captain)
+  getChatHistory: (tripId: string) => captainApi.get(`/trips/chat/${tripId}`),
+  sendChatMessage: (tripId: string, text: string) =>
+    captainApi.post(`/trips/chat/${tripId}`, { text }),
+
   // --- Mutations with cache invalidation ---
 
   acceptTrip: async (tripId: string, tripType: string = 'transport') => {

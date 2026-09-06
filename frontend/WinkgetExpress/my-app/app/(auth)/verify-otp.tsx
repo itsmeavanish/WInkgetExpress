@@ -23,7 +23,7 @@ export default function VerifyOtpScreen() {
   const router = useRouter();
   const { login } = useAuth();
   const { phone } = useLocalSearchParams<{ phone: string }>();
-  const [otp, setOtp] = useState(['', '', '', '', '', '']);
+  const [otp, setOtp] = useState(['', '', '', '']);
   const [loading, setLoading] = useState(false);
   const [resendTimer, setResendTimer] = useState(30);
   const [canResend, setCanResend] = useState(false);
@@ -62,7 +62,7 @@ export default function VerifyOtpScreen() {
     setOtp(newOtp);
 
     // Auto-focus next input
-    if (char && index < 5) {
+    if (char && index < 3) {
       inputRefs.current[index + 1]?.focus();
     }
   };
@@ -75,7 +75,7 @@ export default function VerifyOtpScreen() {
 
   const handleVerifyOtp = async () => {
     const otpString = otp.join('');
-    if (otpString.length !== 6) {
+    if (otpString.length !== 4) {
       Alert.alert('Error', 'Please enter complete OTP');
       return;
     }
@@ -150,7 +150,7 @@ export default function VerifyOtpScreen() {
           </TouchableOpacity>
           <Text style={styles.title}>Verification Code</Text>
           <Text style={styles.subtitle}>
-            Enter the 6-digit code sent to +91 {phone || '**********'}
+            Enter the 4-digit code sent to +91 {phone || '**********'}
           </Text>
         </View>
 

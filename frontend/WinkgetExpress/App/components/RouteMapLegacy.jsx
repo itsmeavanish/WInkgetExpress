@@ -29,6 +29,11 @@ const mapHtml = `
       z-index: 1000;
     }
     .info-badge.visible { display: flex; flex-direction: row; gap: 12px; }
+    
+    .captain-dot { width: 24px; height: 24px; background: #000; border-radius: 50%; border: 3px solid #FFF; box-shadow: 0 4px 10px rgba(0,0,0,0.5); z-index: 10; display: flex; align-items: center; justify-content: center; }
+    .captain-dot-inner { font-size: 12px; }
+    .captain-pulse { position: absolute; width: 48px; height: 48px; border-radius: 50%; background: rgba(0,0,0,0.15); animation: captainPulse 2s infinite ease-out; }
+    @keyframes captainPulse { 0% { transform: scale(0.5); opacity: 1; } 100% { transform: scale(1.2); opacity: 0; } }
   </style>
 </head>
 <body>
@@ -80,9 +85,102 @@ const mapHtml = `
       }
     }
 
+    class InterpolationEngine {
+      static lerp(start, end, factor) { return start + (end - start) * factor; }
+      static getBearing(lat1, lng1, lat2, lng2) {
+        const toRad = Math.PI / 180;
+        const dLng = (lng2 - lng1) * toRad;
+        const y = Math.sin(dLng) * Math.cos(lat2 * toRad);
+        const x = Math.cos(lat1 * toRad) * Math.sin(lat2 * toRad) - Math.sin(lat1 * toRad) * Math.cos(lat2 * toRad) * Math.cos(dLng);
+        return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+      }
+      static distance(lat1, lng1, lat2, lng2) {
+        const R = 6371e3;
+        const dLat = (lat2 - lat1) * Math.PI / 180;
+        const dLng = (lng2 - lng1) * Math.PI / 180;
+        const a = Math.sin(dLat/2) * Math.sin(dLat/2) + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLng/2) * Math.sin(dLng/2);
+        return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+      }
+    }
+
+    class VehicleAnimationController {
+      constructor(map) {
+        this.map = map;
+        this.marker = null; this.lastGpsLat = null; this.lastGpsLng = null;
+        this.currentLat = null; this.currentLng = null; this.currentHeading = 0;
+        this.velocityLat = 0; this.velocityLng = 0; this.speed = 0;
+        this.lastUpdateTime = performance.now(); this.lastFrameTime = performance.now();
+        this.animationFrame = null;
+      }
+      updatePosition(lat, lng) {
+        const now = performance.now();
+        if (this.lastGpsLat !== null && this.lastGpsLng !== null) {
+          const dt = (now - this.lastUpdateTime) / 1000;
+          if (dt > 0) {
+            this.velocityLat = (lat - this.lastGpsLat) / dt;
+            this.velocityLng = (lng - this.lastGpsLng) / dt;
+            this.speed = InterpolationEngine.distance(this.lastGpsLat, this.lastGpsLng, lat, lng) / dt;
+            if (this.speed > 1) this.currentHeading = InterpolationEngine.getBearing(this.lastGpsLat, this.lastGpsLng, lat, lng);
+          }
+        } else {
+          this.currentLat = lat; this.currentLng = lng;
+        }
+        this.lastGpsLat = lat; this.lastGpsLng = lng; this.lastUpdateTime = now;
+        
+        if (!this.marker) {
+          const capIcon = L.divIcon({
+            className: 'custom-div-icon',
+            html: '<div class="counter-rotate" style="width: 100%; height: 100%; display: flex; justify-content: center; align-items: center;"><div class="captain-pulse"></div><div class="captain-dot"><span class="captain-dot-inner">🏍️</span></div></div>',
+            iconSize: [48, 48], iconAnchor: [24, 24]
+          });
+          this.marker = L.marker([lat, lng], { icon: capIcon, zIndexOffset: 1000 }).addTo(this.map);
+        }
+      }
+      start() {
+        const loop = (time) => {
+          const dt = Math.min((time - this.lastFrameTime) / 1000, 0.1);
+          this.lastFrameTime = time;
+          this.tick(dt);
+          this.animationFrame = requestAnimationFrame(loop);
+        };
+        this.lastFrameTime = performance.now();
+        this.animationFrame = requestAnimationFrame(loop);
+      }
+      tick(dt) {
+        if (this.lastGpsLat === null) return;
+        const predictT = Math.min((performance.now() - this.lastUpdateTime) / 1000, 2.0);
+        const targetLat = this.lastGpsLat + this.velocityLat * predictT;
+        const targetLng = this.lastGpsLng + this.velocityLng * predictT;
+        
+        const ease = 1 - Math.exp(-dt * 3);
+        this.currentLat = InterpolationEngine.lerp(this.currentLat, targetLat, ease);
+        this.currentLng = InterpolationEngine.lerp(this.currentLng, targetLng, ease);
+        
+        if (this.marker) {
+          const el = this.marker.getElement();
+          if (el) {
+            const rotEl = el.querySelector('.counter-rotate');
+            if (rotEl) rotEl.style.transform = 'rotate(' + this.currentHeading + 'deg)';
+            const pos = this.map.latLngToLayerPoint([this.currentLat, this.currentLng]);
+            L.DomUtil.setPosition(el, pos);
+            if (Math.random() < 0.05) this.marker.setLatLng([this.currentLat, this.currentLng]);
+          }
+        }
+      }
+    }
+
+    const vehicleCtrl = new VehicleAnimationController(map);
+    vehicleCtrl.start();
+
+    function updateCaptain(lat, lng) {
+      vehicleCtrl.updatePosition(lat, lng);
+    }
+
     window.setMarkers = setMarkers;
     window.updateRoute = updateRoute;
+    window.updateCaptain = updateCaptain;
     window.ReactNativeWebView.postMessage('ready');
+
   </script>
 </body>
 </html>
@@ -124,6 +222,13 @@ export default function RouteMap({ pickup, drop, style, captainLocation }) {
     });
     return () => { controller.abort(); };
   }, [isReady, pickup?.lat, pickup?.lng, drop?.lat, drop?.lng]);
+
+  useEffect(() => {
+    if (isReady && captainLocation) {
+      const js = `window.updateCaptain(${captainLocation.lat}, ${captainLocation.lng}); true;`;
+      webViewRef.current?.injectJavaScript(js);
+    }
+  }, [isReady, captainLocation?.lat, captainLocation?.lng]);
 
   const handleMessage = (event) => {
     if (event.nativeEvent.data === 'ready') {

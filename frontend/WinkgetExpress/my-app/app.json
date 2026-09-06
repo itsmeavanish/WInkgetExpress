@@ -71,8 +71,7 @@
         {
           "RNMapboxMapsImpl": "mapbox"
         }
-      ],
-      "./plugins/withMapboxNavigation"
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
