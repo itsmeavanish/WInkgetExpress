@@ -525,6 +525,13 @@ export default function TripDetailScreen() {
             recenterTrigger={recenterTrigger}
             style={styles.map}
             routeCoordinates={routeHook.geometry}
+            navigationMode={navigation.navigationState === 'navigating'}
+            isApproachingTurn={navigation.isApproachingTurn}
+            congestionSegments={(routeHook.route as any)?.congestion ?? null}
+            routeDistanceMeters={routeHook.distanceMeters}
+            routeDurationSeconds={routeHook.durationSeconds}
+            pickupLabel={trip.pickup?.address}
+            dropLabel={trip.drop?.address}
           />
           <Pressable
             style={[styles.recenterButton, { backgroundColor: isDark ? '#1F2937' : '#FFFFFF' }]}

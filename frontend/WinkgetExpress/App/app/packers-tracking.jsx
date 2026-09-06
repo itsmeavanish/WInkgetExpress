@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, ScrollView, RefreshControl, Animated, Linking, Image } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Alert } from '../utils/alert';
 import { getAlertRef } from '../context/AlertContext';
 import { showToast } from '../utils/notification';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getPackersById, cancelPackers } from '../services/packersService';
+import CancelTripModal from '../components/CancelTripModal';
 import { Colors, Spacing, Radius } from '../constants/colors';
 import { Ionicons } from '@expo/vector-icons';
 import { getSocket, getSocketAsync } from '../services/socket';
@@ -89,6 +89,8 @@ export default function PackersTrackingScreen() {
   const router = useRouter();
   const [booking, setBooking] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const fadeAnim = useState(new Animated.Value(0))[0];
 
@@ -228,6 +230,22 @@ export default function PackersTrackingScreen() {
     setRefreshing(true);
     await fetchData();
     setRefreshing(false);
+  };
+
+  // Cancel at any active stage — the reason is required and persisted.
+  const handleCancelSubmit = async (reason) => {
+    try {
+      setCancelling(true);
+      await cancelPackers(booking._id, reason);
+      getAlertRef().hideAlert?.();
+      showToast.warning('Cancelled', 'Your booking has been cancelled.');
+      router.replace('/');
+    } catch (e) {
+      showToast.error('Failed', e?.message || 'Could not cancel the booking.');
+    } finally {
+      setCancelling(false);
+      setCancelOpen(false);
+    }
   };
 
   const getStatusConfig = (status) => {
@@ -548,24 +566,10 @@ export default function PackersTrackingScreen() {
 
           {/* Action Buttons */}
           <View style={styles.actionContainer}>
-            {['pending', 'accepted'].includes(booking.status) && (
+            {['pending', 'accepted', 'reached_pickup', 'in_transit', 'reached_destination'].includes(booking.status) && (
               <TouchableOpacity
                 style={[styles.primaryBtn, { backgroundColor: '#FF3B30' }]}
-                onPress={() => {
-                  Alert.alert('Cancel Booking', 'Are you sure you want to cancel this booking?', [
-                    { text: 'No', style: 'cancel' },
-                    { text: 'Yes, Cancel', style: 'destructive', onPress: async () => {
-                      try {
-                        await cancelPackers(booking._id);
-                        getAlertRef().hideAlert?.();
-                        showToast.warning('Cancelled', 'Your booking has been cancelled.');
-                        router.replace('/');
-                      } catch (e) {
-                        showToast.error('Failed', e?.message || 'Could not cancel the booking.');
-                      }
-                    }},
-                  ]);
-                }}
+                onPress={() => setCancelOpen(true)}
               >
                 <Text style={styles.primaryBtnTxt}>Cancel Booking</Text>
               </TouchableOpacity>
@@ -580,6 +584,14 @@ export default function PackersTrackingScreen() {
           </View>
         </Animated.View>
       </ScrollView>
+      <CancelTripModal
+        visible={cancelOpen}
+        onClose={() => setCancelOpen(false)}
+        onSubmit={handleCancelSubmit}
+        status={booking.status}
+        serviceName="booking"
+        loading={cancelling}
+      />
     </SafeAreaView>
   );
 }

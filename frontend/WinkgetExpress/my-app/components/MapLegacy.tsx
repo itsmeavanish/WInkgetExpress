@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View, Text, ActivityIndicator, Platform } from 'react-native';
+import { StyleSheet, View, Text, ActivityIndicator, Platform, TouchableOpacity } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { useNetwork } from './NetworkProvider';
 
@@ -525,6 +525,17 @@ export default function Map({ pickup, drop, currentLocation, vehicleType = 'bike
           // // console.log("HTTP ERROR:", event.nativeEvent);
         }}
       />
+      {/* Rapido parity: locate button — re-engages the follow camera after
+          the captain pans away (the engine breaks follow on gestures). */}
+      {isLoaded && (
+        <TouchableOpacity
+          style={styles.recenterFab}
+          onPress={() => injectSafe('if (window.centerOnCaptain) { window.centerOnCaptain(); } true;')}
+          activeOpacity={0.85}
+        >
+          <Text style={styles.recenterIcon}>🎯</Text>
+        </TouchableOpacity>
+      )}
       {!isLoaded && (
         <View style={StyleSheet.absoluteFillObject} pointerEvents="none">
           <ActivityIndicator size="large" color="#0F62FE" style={styles.spinner} />
@@ -545,6 +556,25 @@ const styles = StyleSheet.create({
   webview: {
     flex: 1,
     backgroundColor: '#ffffff',
+  },
+  recenterFab: {
+    position: 'absolute',
+    bottom: '42%',
+    right: 16,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: '#FFFFFFEE',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    elevation: 6,
+  },
+  recenterIcon: {
+    fontSize: 20,
   },
   spinner: {
     flex: 1,

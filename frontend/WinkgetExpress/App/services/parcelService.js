@@ -88,8 +88,8 @@ export async function getCaptainById(id) {
 }
 
 // MapTiler geocoding suggestions helper
-export async function cancelParcel(id) {
-  return request(`/api/parcels/${id}`, { method: "DELETE" });
+export async function cancelParcel(id, reason) {
+  return request(`/api/parcels/${id}`, { method: "DELETE", body: { reason } });
 }
 
 export async function getPlaceSuggestions(query) {

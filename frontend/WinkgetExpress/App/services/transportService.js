@@ -39,6 +39,6 @@ export async function updateTransportStatus(id, status, captainRef) {
   });
 }
 
-export async function cancelTransport(id) {
-  return request(`/api/transport/${id}`, { method: "DELETE" });
+export async function cancelTransport(id, reason) {
+  return request(`/api/transport/${id}`, { method: "DELETE", body: { reason } });
 }

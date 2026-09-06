@@ -13,6 +13,7 @@ import { useAuth } from '../context/AuthContext';
 import { getSocket, getSocketAsync } from '../services/socket';
 import RouteMap from '../components/RouteMap';
 import ChatDrawer from '../components/ChatDrawer';
+import CancelTripModal from '../components/CancelTripModal';
 import { useCaptainTracking } from '../hooks/useCaptainTracking';
 
 const STATUS_CONFIG = {
@@ -83,6 +84,8 @@ export default function TransportTrackingScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [otp, setOtp] = useState('');
   const [isChatOpen, setIsChatOpen] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const fadeAnim = useState(new Animated.Value(0))[0];
   const insets = useSafeAreaInsets();
 
@@ -242,6 +245,22 @@ export default function TransportTrackingScreen() {
     setRefreshing(true);
     await fetchData();
     setRefreshing(false);
+  };
+
+  // Cancel at any active stage — the reason is required and persisted.
+  const handleCancelSubmit = async (reason) => {
+    try {
+      setCancelling(true);
+      await cancelTransport(trip._id, reason);
+      getAlertRef().hideAlert?.();
+      showToast.warning('Cancelled', 'Your ride has been cancelled.');
+      router.replace('/');
+    } catch (e) {
+      showToast.error('Failed', e?.message || 'Could not cancel the ride.');
+    } finally {
+      setCancelling(false);
+      setCancelOpen(false);
+    }
   };
 
   const getStatusConfig = (status) => {
@@ -496,25 +515,10 @@ export default function TransportTrackingScreen() {
 
           {/* Action Buttons */}
           <View style={styles.actionContainer}>
-            {['pending', 'accepted'].includes(trip.status) && (
+            {['pending', 'accepted', 'reached_pickup', 'picked_up', 'in_progress', 'in_transit', 'reached_destination'].includes(trip.status) && (
               <TouchableOpacity
                 style={[styles.primaryBtn, { backgroundColor: '#FF3B30' }]}
-                onPress={() => {
-                  Alert.alert('Cancel Ride', 'Are you sure you want to cancel this ride?', [
-                    { text: 'No', style: 'cancel' },
-                    { text: 'Yes, Cancel', style: 'destructive', onPress: async () => {
-                      try {
-                        await cancelTransport(trip._id);
-                        getAlertRef().hideAlert?.();
-                        showToast.warning('Cancelled', 'Your ride has been cancelled.');
-                        router.replace('/');
-                      } catch (e) {
-                        showToast.error('Failed', e?.message || 'Could not cancel the ride.');
-                      }
-                      }
-                    },
-                  ]);
-                }}
+                onPress={() => setCancelOpen(true)}
               >
                 <Text style={styles.primaryBtnTxt}>Cancel Ride</Text>
               </TouchableOpacity>
@@ -533,6 +537,14 @@ export default function TransportTrackingScreen() {
         tripId={id}
         name={trip.captainRef?.fullName || trip.captainRef?.name || "Captain"}
         phone={trip.captainRef?.phone}
+      />
+      <CancelTripModal
+        visible={cancelOpen}
+        onClose={() => setCancelOpen(false)}
+        onSubmit={handleCancelSubmit}
+        status={trip.status}
+        serviceName="ride"
+        loading={cancelling}
       />
       </KeyboardAvoidingView>
     </View>

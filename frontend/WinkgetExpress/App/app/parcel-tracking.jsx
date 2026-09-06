@@ -11,6 +11,7 @@ import { getParcelTracking, verifyOtp, confirmPayment, getCaptainById, cancelPar
 import { getSocket, getSocketAsync } from '../services/socket';
 import RouteMap from '../components/RouteMap';
 import ChatDrawer from '../components/ChatDrawer';
+import CancelTripModal from '../components/CancelTripModal';
 import { useCaptainTracking } from '../hooks/useCaptainTracking';
 
 const STATUS_CONFIG = {
@@ -73,6 +74,8 @@ export default function ParcelTrackingScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [otp, setOtp] = useState('');
   const [isChatOpen, setIsChatOpen] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const fadeAnim = useState(new Animated.Value(0))[0];
   const insets = useSafeAreaInsets();
 
@@ -274,6 +277,22 @@ export default function ParcelTrackingScreen() {
       Alert.alert('Failed', e.message || 'Could not confirm delivery');
     } finally {
       setLoading(false);
+    }
+  };
+
+  // Cancel at any active stage — the reason is required and persisted.
+  const handleCancelSubmit = async (reason) => {
+    try {
+      setCancelling(true);
+      await cancelParcel(parcel._id, reason);
+      getAlertRef().hideAlert?.();
+      showToast.warning('Cancelled', 'Your parcel delivery has been cancelled.');
+      router.replace('/');
+    } catch (e) {
+      showToast.error('Failed', e?.message || 'Could not cancel the delivery.');
+    } finally {
+      setCancelling(false);
+      setCancelOpen(false);
     }
   };
 
@@ -621,25 +640,10 @@ export default function ParcelTrackingScreen() {
 
             {/* Action Buttons */}
             <View style={styles.actionContainer}>
-              {['pending', 'accepted'].includes(parcel.status) && (
+              {['pending', 'accepted', 'reached_pickup', 'picked_up', 'in_progress', 'in_transit', 'reached_destination'].includes(parcel.status) && (
                 <TouchableOpacity
                   style={[styles.primaryBtn, { backgroundColor: '#FF3B30' }]}
-                  onPress={() => {
-                    Alert.alert('Cancel Parcel', 'Are you sure you want to cancel this delivery?', [
-                      { text: 'No', style: 'cancel' },
-                      { text: 'Yes, Cancel', style: 'destructive', onPress: async () => {
-                        try {
-                          await cancelParcel(parcel._id);
-                          getAlertRef().hideAlert?.();
-                          showToast.warning('Cancelled', 'Your parcel delivery has been cancelled.');
-                          router.replace('/');
-                        } catch (e) {
-                          showToast.error('Failed', e?.message || 'Could not cancel the delivery.');
-                        }
-                        }
-                      },
-                    ]);
-                  }}
+                  onPress={() => setCancelOpen(true)}
                 >
                   <Text style={styles.primaryBtnTxt}>Cancel Delivery</Text>
                 </TouchableOpacity>
@@ -658,6 +662,14 @@ export default function ParcelTrackingScreen() {
         tripId={id}
         name={parcel.captainRef?.fullName || parcel.captainRef?.name || parcel.captainRef?.username || "Captain"}
         phone={parcel.captainRef?.phone || parcel.captainRef?.mobile}
+      />
+      <CancelTripModal
+        visible={cancelOpen}
+        onClose={() => setCancelOpen(false)}
+        onSubmit={handleCancelSubmit}
+        status={parcel.status}
+        serviceName="delivery"
+        loading={cancelling}
       />
       </KeyboardAvoidingView>
     </View>

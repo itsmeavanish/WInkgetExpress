@@ -43,6 +43,8 @@ const packersMoveSchema = new mongoose.Schema(
     serviceType: { type: String, default: 'Packers & Movers' },
     serviceName: { type: String, trim: true },
     status: { type: String, enum: ['pending', 'accepted', 'reached_pickup', 'in_transit', 'reached_destination', 'delivered', 'cancelled'], default: 'pending' },
+    cancellationReason: { type: String, trim: true },
+    cancelledAt: { type: Date },
     accepted: { type: Boolean, default: false },
     captainRef: { type: mongoose.Schema.Types.ObjectId, ref: 'Captain', default: null },
     rejectedBy: [{ captainRef: { type: mongoose.Schema.Types.ObjectId, ref: 'Captain' }, reason: String, at: { type: Date, default: Date.now } }],

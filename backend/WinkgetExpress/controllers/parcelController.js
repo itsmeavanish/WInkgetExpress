@@ -508,6 +508,7 @@ async function getParcelTracking(req, res) {
 async function cancelParcel(req, res) {
   try {
     const { id } = req.params;
+    const { reason } = req.body || {};
     const doc = await Parcel.findById(id);
     if (!doc) return res.status(404).json({ message: "Not found" });
     if (String(doc.userRef) !== String(req.user.id))
@@ -529,14 +530,20 @@ async function cancelParcel(req, res) {
     }
 
     doc.status = 'cancelled';
+    doc.cancelledAt = new Date();
+    doc.cancellationReason = typeof reason === 'string' && reason.trim() ? reason.trim().slice(0, 300) : 'Not specified';
     await doc.save();
 
     const io = getIO();
     if (io) {
-      io.to(`ride:${id}`).emit('ride-cancelled', { rideId: id });
+      io.to(`ride:${id}`).emit('ride-cancelled', { rideId: id, reason: doc.cancellationReason });
       emitTripCancellation(io, id);
       if (captainId) {
-        io.of('/captain').to(`captain_${captainId}`).emit('trip:cancelled', { tripId: id, reason: 'cancelled_by_user' });
+        io.of('/captain').to(`captain_${captainId}`).emit('trip:cancelled', {
+          tripId: id,
+          reason: 'cancelled_by_user',
+          reasonText: doc.cancellationReason,
+        });
       }
     }
 

@@ -48,6 +48,10 @@ interface MapProps {
   dropLabel?: string;
   /** Congestion data per route segment (G6): 'low'|'moderate'|'heavy'|'severe' */
   congestionSegments?: string[] | null;
+  /** Route distance in meters — drives the ETA chip. */
+  routeDistanceMeters?: number | null;
+  /** Route duration in seconds — drives the ETA chip. */
+  routeDurationSeconds?: number | null;
 }
 
 // ─── Math Utilities ─────────────────────────────────────────────────────────
@@ -278,6 +282,8 @@ export default function MapMapbox({
   pickupLabel,
   dropLabel,
   congestionSegments,
+  routeDistanceMeters,
+  routeDurationSeconds,
 }: MapProps) {
   const cameraRef = useRef<any>(null);
   const framedRouteRef = useRef<string | null>(null);
@@ -300,8 +306,16 @@ export default function MapMapbox({
   const styleURL = autoTheme === 'dark' ? STYLE_DARK : STYLE_LIGHT;
   const isDark = autoTheme === 'dark';
 
-  const [isFollowing, setIsFollowing] = useState(navigationMode);
+  // Rapido parity: the camera ALWAYS follows the captain by default — idle,
+  // riding to pickup, and in transit. Gestures break follow; the re-center
+  // FAB and Navigate button restore it. Navigation mode additionally rotates
+  // and pitches the camera (course-up 3D).
+  const [isFollowing, setIsFollowing] = useState(true);
   const [isOverviewMode, setIsOverviewMode] = useState(false);
+  const [mapReady, setMapReady] = useState(false);
+  const [gpsAccuracy, setGpsAccuracy] = useState(0);
+  // Read inside the empty-deps rAF loop — must be a ref, not state.
+  const mapHeightRef = useRef(400);
 
   // G10: Map Matcher instance
   const mapMatcher = useRef(new MapMatcher());
@@ -334,6 +348,10 @@ export default function MapMapbox({
     isOverviewMode: false,
     isApproachingTurn: false,
     gpsAccuracy: 0,
+    // Camera heading is tracked separately from the puck heading: in
+    // north-up (non-navigation) follow mode the camera stays at 0 while the
+    // puck keeps pointing along the captain's true course.
+    camHeading: 0,
     // G10: Map-matched state
     snappedLat: null as number | null,
     snappedLng: null as number | null,
@@ -389,6 +407,9 @@ export default function MapMapbox({
     st.targetLat = currentLocation.lat;
     st.targetLng = currentLocation.lng;
     st.gpsAccuracy = (currentLocation as any).accuracy || 10;
+    setGpsAccuracy((prev: number) =>
+      Math.abs(prev - st.gpsAccuracy) > 3 ? st.gpsAccuracy : prev
+    );
 
     // G10: Map-match the GPS position to the route
     if (Array.isArray(routeCoordinates) && routeCoordinates.length > 1) {
@@ -460,38 +481,56 @@ export default function MapMapbox({
           vehicleRef.current.update(st.currLng, st.currLat, st.currHeading);
         }
 
-        // 2. Update Camera (Imperative) — only in nav mode + following
-        if (st.navigationMode && st.isFollowing && !st.isOverviewMode && cameraRef.current) {
+        // 2. Update Camera (Imperative) — Rapido-style ALWAYS-follow.
+        //    navigationMode: course-up 3D follow cam (rotates + pitches).
+        //    otherwise:      north-up flat follow cam (idle / riding to pickup).
+        if (st.isFollowing && !st.isOverviewMode && cameraRef.current) {
           const speed = st.speedMps;
-
-          // G2/G16: When approaching a turn, zoom in more
           let targetZ: number;
           let targetP: number;
+          let targetH: number;
 
-          if (st.isApproachingTurn) {
-            // Approaching turn: zoom in and flatten slightly
-            targetZ = 19.5;
-            targetP = 45;
-          } else if (speed < 2) {
-            targetZ = 19; targetP = 35; // Stopped
-          } else if (speed < 10) {
-            targetZ = 17; targetP = 55; // City
-          } else if (speed < 22) {
-            targetZ = 15.5; targetP = 65; // Fast
+          if (st.navigationMode) {
+            // G2/G16: course-up 3D — zoom in harder when approaching a turn
+            targetH = st.currHeading;
+            if (st.isApproachingTurn) {
+              targetZ = 19.5; targetP = 45;
+            } else if (speed < 2) {
+              targetZ = 19; targetP = 35; // Stopped
+            } else if (speed < 10) {
+              targetZ = 17; targetP = 55; // City
+            } else if (speed < 22) {
+              targetZ = 15.5; targetP = 65; // Fast
+            } else {
+              targetZ = 14; targetP = 70; // Highway
+            }
           } else {
-            targetZ = 14; targetP = 70; // Highway
+            // North-up tracking (Rapido home / en-route without navigation)
+            targetH = 0;
+            targetP = 0;
+            if (speed < 2) targetZ = 16.8;
+            else if (speed < 10) targetZ = 16;
+            else if (speed < 22) targetZ = 15;
+            else targetZ = 14;
           }
 
-          const camFactor = Math.min(dt * 1.0, 1.0);
+          const camFactor = Math.min(dt * 1.2, 1.0);
           st.currZoom = lerp(st.currZoom, targetZ, camFactor);
           st.currPitch = lerp(st.currPitch, targetP, camFactor);
+          st.camHeading = shortestAngle(st.camHeading, targetH, camFactor);
+
+          // Anchor the puck in the lower third of the map so upcoming route
+          // stays visible (same anchor feel as Rapido's follow cam).
+          const bottomPad = st.navigationMode
+            ? Math.round(mapHeightRef.current * 0.38)
+            : Math.round(mapHeightRef.current * 0.28);
 
           cameraRef.current.setCamera({
             centerCoordinate: [st.currLng, st.currLat],
-            heading: st.currHeading,
+            heading: st.camHeading,
             pitch: st.currPitch,
             zoomLevel: st.currZoom,
-            padding: { paddingBottom: 250, paddingTop: 0, paddingLeft: 0, paddingRight: 0 },
+            padding: { paddingBottom: bottomPad, paddingTop: 0, paddingLeft: 0, paddingRight: 0 },
             animationDuration: 0,
           });
         }
@@ -554,11 +593,14 @@ export default function MapMapbox({
   }, [routeCoordinates, pickup, drop, currentLocation]);
 
   // ─── Route Framing ──────────────────────────────────────────────────────
-  // Frame once per route/destination change. GPS puck updates must never
-  // reset the driver's chosen viewport, but a new route leg (accepted →
-  // pickup, in_transit → drop) should re-frame so the destination is visible.
+  // Rapido behavior: when a NEW route leg appears (trip accepted → route to
+  // pickup, in transit → route to drop), show the full route overview once so
+  // both endpoints are visible. The follow cam then takes over when the
+  // captain taps Navigate or the re-center FAB. GPS puck updates never reset
+  // the viewport.
   useEffect(() => {
-    if (!cameraRef.current || navState.current.navigationMode) return;
+    if (!mapReady || !cameraRef.current) return;
+    if (navState.current.navigationMode) return; // follow cam owns the view
 
     const pts = [
       ...(Array.isArray(routeCoordinates) ? routeCoordinates.map(c => [c.lng, c.lat]) : []),
@@ -577,6 +619,11 @@ export default function MapMapbox({
     if (framedRouteRef.current === routeKey) return;
     framedRouteRef.current = routeKey;
 
+    // Stop following so the overview fit isn't fought by the follow cam;
+    // the re-center FAB becomes visible for one-tap return to follow.
+    setIsFollowing(false);
+    navState.current.isFollowing = false;
+
     if (pts.length === 1) {
       cameraRef.current.setCamera({ centerCoordinate: pts[0], zoomLevel: 15, animationDuration: 600 });
       return;
@@ -590,7 +637,8 @@ export default function MapMapbox({
       120,
       800
     );
-  }, [pickup?.lat, pickup?.lng, drop?.lat, drop?.lng, !!currentLocation, routeCoordinates]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mapReady, pickup?.lat, pickup?.lng, drop?.lat, drop?.lng, !!currentLocation, routeCoordinates]);
 
   // ─── Route Rendering ────────────────────────────────────────────────────
   // G15: Imperative completed/remaining split + G6: Traffic coloring
@@ -682,7 +730,10 @@ export default function MapMapbox({
   }, [currentLocation]);
 
   return (
-    <View style={[styles.container, style]}>
+    <View
+      style={[styles.container, style]}
+      onLayout={(e) => { mapHeightRef.current = e.nativeEvent.layout.height || 400; }}
+    >
       <MapboxGL.MapView
         style={styles.map}
         styleURL={styleURL}
@@ -690,6 +741,7 @@ export default function MapMapbox({
         attributionEnabled={false}
         compassEnabled={false}
         onRegionWillChange={onRegionWillChange}
+        onDidFinishLoadingMap={() => setMapReady(true)}
       >
         <MapboxGL.Camera
           ref={cameraRef}
@@ -699,16 +751,19 @@ export default function MapMapbox({
           }}
         />
 
-        {/* Vehicle Icon */}
+        {/* Vehicle Icon — registered via MapboxGL.Image (a raw View child of
+            Images is silently dropped, which left the captain puck invisible) */}
         <MapboxGL.Images>
-          <View key="puck-image" style={styles.puckWrap}>
-            <View style={styles.puckArrow} />
-            <View style={styles.puckDot} />
-          </View>
+          <MapboxGL.Image name="puck-image">
+            <View style={styles.puckWrap}>
+              <View style={styles.puckRing} />
+              <View style={styles.puckChevron} />
+            </View>
+          </MapboxGL.Image>
         </MapboxGL.Images>
 
         {/* G9: Accuracy Circle */}
-        <AccuracyCircle coordinate={vehicleCoord} accuracy={navState.current.gpsAccuracy} />
+        <AccuracyCircle coordinate={vehicleCoord} accuracy={gpsAccuracy} />
 
         {/* G8: Labeled Pickup Marker */}
         {pickup && (
@@ -821,46 +876,98 @@ export default function MapMapbox({
         )}
       </MapboxGL.MapView>
 
-      {/* G11: Re-center FAB */}
-      {navigationMode && !isFollowing && !isOverviewMode && (
+      {/* G11: Re-center FAB — visible in ANY mode once the captain pans away */}
+      {!isFollowing && !isOverviewMode && (
         <TouchableOpacity
           style={[styles.recenterFab, isDark && styles.recenterFabDark]}
           onPress={handleRecenter}
           activeOpacity={0.85}
         >
-          <Ionicons name="navigate" size={22} color={isDark ? '#60A5FA' : '#2563EB'} />
+          <Ionicons name="locate" size={22} color={isDark ? '#60A5FA' : '#2563EB'} />
+        </TouchableOpacity>
+      )}
+
+      {/* G13: ETA chip — tap to toggle full-route overview ↔ follow cam */}
+      {!navigationMode && (routeDistanceMeters != null || routeDurationSeconds != null) && (
+        <TouchableOpacity
+          style={[styles.etaChip, isDark && styles.etaChipDark]}
+          onPress={handleToggleOverview}
+          activeOpacity={0.85}
+        >
+          <Ionicons name="time-outline" size={14} color={isDark ? '#93C5FD' : '#2563EB'} />
+          <Text style={[styles.etaChipText, isDark && styles.etaChipTextDark]}>
+            {formatDuration(routeDurationSeconds)} · {formatDistance(routeDistanceMeters)}
+          </Text>
+          <Ionicons
+            name={isOverviewMode ? 'navigate' : 'map-outline'}
+            size={14}
+            color={isDark ? '#93C5FD' : '#2563EB'}
+          />
         </TouchableOpacity>
       )}
     </View>
   );
 }
 
+// ─── Formatting Helpers ─────────────────────────────────────────────────────
+
+const formatDistance = (m: number | null | undefined): string => {
+  if (m == null || !Number.isFinite(m) || m <= 0) return '';
+  if (m >= 1000) {
+    const km = m / 1000;
+    return `${km >= 10 ? km.toFixed(0) : km.toFixed(1)} km`;
+  }
+  return `${Math.round(m)} m`;
+};
+
+const formatDuration = (s: number | null | undefined): string => {
+  if (s == null || !Number.isFinite(s) || s <= 0) return '';
+  const min = Math.max(1, Math.round(s / 60));
+  if (min >= 60) {
+    const h = Math.floor(min / 60);
+    return `${h}h ${min % 60}m`;
+  }
+  return `${min} min`;
+};
+
 // ─── Styles ─────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
   container: { flex: 1, width: '100%', height: '100%', overflow: 'hidden', backgroundColor: '#fff' },
   map: { flex: 1 },
-  puckWrap: { alignItems: 'center', justifyContent: 'center', width: 40, height: 40 },
-  puckDot: { display: 'none' },
-  puckArrow: {
+  // Rapido-style captain puck: dark navy dot + white course chevron. The
+  // SymbolLayer rotates it via iconRotate/iconRotationAlignment.
+  puckWrap: { alignItems: 'center', justifyContent: 'center', width: 44, height: 44 },
+  puckRing: {
+    position: 'absolute',
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: '#0F172A',
+    borderWidth: 3,
+    borderColor: '#FFFFFF',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.35,
+    shadowRadius: 5,
+    elevation: 7,
+  },
+  puckChevron: {
     width: 0,
     height: 0,
-    borderLeftWidth: 10,
-    borderRightWidth: 10,
-    borderBottomWidth: 26,
+    borderLeftWidth: 7,
+    borderRightWidth: 7,
+    borderBottomWidth: 12,
     borderLeftColor: 'transparent',
     borderRightColor: 'transparent',
-    borderBottomColor: '#2563EB',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 5,
-    elevation: 8,
+    borderBottomColor: '#FFFFFF',
+    marginTop: -6,
   },
-  // G11: Re-center button
+  // G11: Re-center button — positioned up from the bottom sheet so it stays
+  // visible in every screen layout (idle card, active-trip map, trip details).
   recenterFab: {
     position: 'absolute',
-    bottom: 24,
+    bottom: '42%',
     right: 16,
     width: 48,
     height: 48,
@@ -876,5 +983,34 @@ const styles = StyleSheet.create({
   },
   recenterFabDark: {
     backgroundColor: '#1E293BEE',
+  },
+  // G13: ETA / route-overview chip
+  etaChip: {
+    position: 'absolute',
+    top: 12,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: '#FFFFFFF2',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 5,
+    elevation: 5,
+  },
+  etaChipDark: {
+    backgroundColor: '#1E293BF2',
+  },
+  etaChipText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  etaChipTextDark: {
+    color: '#E2E8F0',
   },
 });

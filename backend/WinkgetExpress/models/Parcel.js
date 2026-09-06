@@ -53,6 +53,8 @@ const parcelSchema = new mongoose.Schema(
 		captainRef: { type: mongoose.Schema.Types.ObjectId, ref: 'Captain', default: null },
 		rejectedBy: [{ captainRef: { type: mongoose.Schema.Types.ObjectId, ref: 'Captain' }, reason: String, at: { type: Date, default: Date.now } }],
 		status: { type: String, enum: ['pending', 'accepted', 'reached_pickup', 'in_transit', 'reached_destination', 'delivered', 'cancelled'], default: 'pending' },
+		cancellationReason: { type: String, trim: true },
+		cancelledAt: { type: Date },
 		otp: { type: otpSchema, default: () => ({}) },
 	},
 	{ timestamps: { createdAt: true, updatedAt: true } }

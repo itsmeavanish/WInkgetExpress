@@ -1918,8 +1918,20 @@ export default function CaptainHome() {
             <View >
               <View style={[styles.onlineMapCard, styles.onlineMapArea]}>
                 <Map
-                  pickup={currentTrip?.pickup || activeOffer?.pickup || currentLocation || { lat: 19.0760, lng: 72.8777 }}
-                  drop={currentTrip?.delivery || activeOffer?.delivery || currentLocation || { lat: 19.0760, lng: 72.8777 }}
+                  pickup={
+                    currentTrip
+                      ? pickupCoordinates
+                      : activeOffer
+                        ? normalizeCoordinates(activeOffer.pickup)
+                        : null
+                  }
+                  drop={
+                    currentTrip
+                      ? deliveryCoordinates
+                      : activeOffer
+                        ? normalizeCoordinates(activeOffer.delivery ?? activeOffer.destination)
+                        : null
+                  }
                   currentLocation={currentLocation}
                   vehicleType={vehicleType}
                   theme={theme}
@@ -2182,6 +2194,13 @@ export default function CaptainHome() {
             vehicleType={vehicleType}
             theme={theme}
             routeCoordinates={routeHook.geometry}
+            navigationMode={navigation.navigationState === 'navigating'}
+            isApproachingTurn={navigation.isApproachingTurn}
+            congestionSegments={(routeHook.route as any)?.congestion ?? null}
+            routeDistanceMeters={routeHook.distanceMeters}
+            routeDurationSeconds={routeHook.durationSeconds}
+            pickupLabel={currentTrip.pickup?.address}
+            dropLabel={currentTrip.delivery?.address || currentTrip.destination?.address}
             style={StyleSheet.absoluteFillObject}
           />
           <NavigationOverlay

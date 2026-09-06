@@ -39,6 +39,6 @@ export async function updatePackersStatus(id, status) {
   });
 }
 
-export async function cancelPackers(id) {
-  return request(`/api/packers/${id}`, { method: "DELETE" });
+export async function cancelPackers(id, reason) {
+  return request(`/api/packers/${id}`, { method: "DELETE", body: { reason } });
 }

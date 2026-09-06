@@ -210,11 +210,12 @@ async function updateStatus(req, res) {
 async function cancelRide(req, res) {
 	try {
 		const { id } = req.params;
+		const { reason } = req.body || {};
 		const doc = await Transport.findById(id);
 		if (!doc) return res.status(404).json({ message: 'Not found' });
 		if (String(doc.userRef) !== String(req.user.id)) return res.status(403).json({ message: 'Forbidden' });
-		if (['in_progress', 'completed', 'cancelled'].includes(doc.status)) {
-			return res.status(400).json({ message: 'Cannot cancel a ride that is in-progress or already completed.' });
+		if (['completed', 'cancelled'].includes(doc.status)) {
+			return res.status(400).json({ message: 'Cannot cancel a ride that is already completed or cancelled.' });
 		}
 
 		const captainId = doc.captainRef ? String(doc.captainRef) : null;
@@ -236,14 +237,19 @@ async function cancelRide(req, res) {
 		// document, preserving the audit trail for disputes, earnings, and analytics.
 		doc.status = 'cancelled';
 		doc.cancelledAt = new Date();
+		doc.cancellationReason = typeof reason === 'string' && reason.trim() ? reason.trim().slice(0, 300) : 'Not specified';
 		await doc.save();
 
 		const io = getIO();
 		if (io) {
-			io.to(`ride:${id}`).emit('ride-cancelled', { rideId: id });
+			io.to(`ride:${id}`).emit('ride-cancelled', { rideId: id, reason: doc.cancellationReason });
 			emitTripCancellation(io, id);
 			if (captainId) {
-				io.of('/captain').to(`captain_${captainId}`).emit('trip:cancelled', { tripId: id, reason: 'cancelled_by_user' });
+				io.of('/captain').to(`captain_${captainId}`).emit('trip:cancelled', {
+					tripId: id,
+					reason: 'cancelled_by_user',
+					reasonText: doc.cancellationReason,
+				});
 			}
 		}
 
