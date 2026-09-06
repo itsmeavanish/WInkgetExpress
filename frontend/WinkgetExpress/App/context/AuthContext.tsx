@@ -129,7 +129,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const updateUser = useCallback((userData: any) => {
-    setUser(prevUser => {
+    setUser((prevUser: any) => {
       const updatedUser = prevUser ? { ...prevUser, ...userData } : { ...userData };
       AsyncStorage.setItem("user", JSON.stringify(updatedUser));
       return updatedUser;

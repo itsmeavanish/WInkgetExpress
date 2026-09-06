@@ -7,7 +7,7 @@ import RouteMap from './RouteMap';
 import { listTransportByUser, getTransportById } from '../services/transportService';
 import { getCaptainById } from '../services/parcelService';
 import { useAuth } from '../context/AuthContext';
-import { getSocket } from '../services/socket';
+import { getSocket, getSocketAsync } from '../services/socket';
 
 const STATUS_CONFIG = {
 	pending: { label: 'Pending', description: 'Waiting for captain to accept', color: Colors.warning || '#FFA500', icon: '⏳' },
@@ -71,26 +71,50 @@ export default function TransportTracking({ transportId }) {
 
 	useEffect(() => {
 		loadTrip();
-		const id = setInterval(() => loadTrip(true), 10000);
-		const socket = getSocket();
+		const intervalId = setInterval(() => loadTrip(true), 10000);
+		let cleanup = false;
+		let activeSocket = null;
 		let acceptedHandler;
 		let updateHandler;
-		if (socket) {
+		let reconnectHandler;
+
+		getSocketAsync().then((socket) => {
+			if (cleanup || !socket) return;
+			activeSocket = socket;
+
 			acceptedHandler = (payload) => {
-				if (payload?.ride?._id === transportId) loadTrip(true);
+				if (payload?.ride?._id === transportId) {
+					if (payload.ride) {
+						setTrip(prev => ({ ...(prev || {}), ...payload.ride }));
+					}
+					loadTrip(true);
+				}
 			};
 			updateHandler = (payload) => {
-				if (payload?.ride?._id === transportId) loadTrip(true);
+				if (payload?.ride?._id === transportId) {
+					if (payload.ride) {
+						setTrip(prev => ({ ...(prev || {}), ...payload.ride }));
+					}
+					loadTrip(true);
+				}
 			};
+			reconnectHandler = () => {
+				socket.emit('user:subscribe-ride', { rideId: transportId });
+			};
+
 			socket.emit('user:subscribe-ride', { rideId: transportId });
 			socket.on('ride-accepted', acceptedHandler);
 			socket.on('ride-updated', updateHandler);
-		}
+			socket.on('connect', reconnectHandler);
+		});
+
 		return () => {
-			clearInterval(id);
-			if (socket) {
-				socket.off('ride-accepted', acceptedHandler);
-				socket.off('ride-updated', updateHandler);
+			cleanup = true;
+			clearInterval(intervalId);
+			if (activeSocket) {
+				if (acceptedHandler) activeSocket.off('ride-accepted', acceptedHandler);
+				if (updateHandler) activeSocket.off('ride-updated', updateHandler);
+				if (reconnectHandler) activeSocket.off('connect', reconnectHandler);
 			}
 		};
 	}, [transportId, user?.id]);
@@ -144,20 +168,20 @@ export default function TransportTracking({ transportId }) {
 						)}
 						<View style={{ flex: 1 }}>
 							<Text style={styles.captainName}>{trip.captainRef.fullName || trip.captainRef.name || 'Assigned Captain'}</Text>
-							{trip.captainRef.vehicleNumber && (
+							{Boolean(trip.captainRef.vehicleNumber) && (
 								<View style={styles.captainInfoRow}>
 									<Ionicons name="car-outline" size={14} color={Colors.mutedText} />
 									<Text style={styles.captainMeta}>{trip.captainRef.vehicleNumber}</Text>
 								</View>
 							)}
-							{trip.captainRef.phone && (
+							{Boolean(trip.captainRef.phone) && (
 								<View style={styles.captainInfoRow}>
 									<Ionicons name="call-outline" size={14} color={Colors.mutedText} />
 									<Text style={styles.captainMeta}>{trip.captainRef.phone}</Text>
 								</View>
 							)}
 						</View>
-						{trip.captainRef.phone && (
+						{Boolean(trip.captainRef.phone) && (
 							<TouchableOpacity style={styles.callBtn} onPress={() => Linking.openURL(`tel:${trip.captainRef.phone}`)}>
 								<Ionicons name="call" size={18} color="#fff" />
 							</TouchableOpacity>

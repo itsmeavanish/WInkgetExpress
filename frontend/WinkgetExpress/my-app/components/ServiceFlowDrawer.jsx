@@ -1957,13 +1957,13 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess }, ref) => {
                         {renderRow('Name', packersForm.receiverName)}
                         <View style={styles.divider} />
                         {renderRow('Phone', packersForm.receiverPhone)}
-                        {packersForm.receiverAddress && (
+                        {Boolean(packersForm.receiverAddress) && (
                             <>
                                 <View style={styles.divider} />
                                 {renderRow('Address', packersForm.receiverAddress)}
                             </>
                         )}
-                        {packersForm.additionalNotes && (
+                        {Boolean(packersForm.additionalNotes) && (
                             <>
                                 <View style={styles.divider} />
                                 {renderRow('Notes', packersForm.additionalNotes)}

@@ -18,7 +18,9 @@ import { emitTripAccepted, emitTripCompleted, getSocket, emitLocationUpdate } fr
 import OTPInput from '../../components/OTPInput';
 import { useAppTheme } from '../../context/ThemeContext';
 import { useNavigation } from '../../hooks/useNavigation';
+import { useRoute } from '../../hooks/useRoute';
 import NavigationOverlay from '../../components/NavigationOverlay';
+import { normalizeCoordinates } from '../../lib/coordinates';
 
 interface Trip {
   _id: string;
@@ -56,6 +58,12 @@ TaskManager.defineTask(BACKGROUND_LOCATION_TASK, async ({ data, error }) => {
   }
 });
 
+const formatCurrency = (value: number | string | null | undefined) =>
+  `₹${Number(value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+const shortTripId = (value: string | undefined) =>
+  value && value.length > 10 ? `${value.slice(0, 6)}…${value.slice(-4)}` : value || '—';
+
 export default function TripDetailScreen() {
   const { theme, isDark } = useAppTheme();
   const styles = getStyles(theme);
@@ -67,14 +75,19 @@ export default function TripDetailScreen() {
   const [showOtpModal, setShowOtpModal] = useState(false);
   const [otpPhase, setOtpPhase] = useState<'pickup' | 'drop'>('pickup');
   const [otp, setOtp] = useState('');
-  const [currentLocation, setCurrentLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [currentLocation, setCurrentLocation] = useState<{ lat: number; lng: number; heading?: number | null } | null>(null);
   const [recenterTrigger, setRecenterTrigger] = useState(0);
+  const routeHook = useRoute();
+  const routeRequestKeyRef = React.useRef<string | null>(null);
+
+  const pickupCoordinates = React.useMemo(() => normalizeCoordinates(trip?.pickup), [trip?.pickup]);
+  const dropCoordinates = React.useMemo(() => normalizeCoordinates(trip?.drop), [trip?.drop]);
 
   // Phase 7: native turn-by-turn navigation
   const navigation = useNavigation({
     tripStatus: trip?.status ?? null,
-    pickup: trip?.pickup?.coords ?? null,
-    drop: trip?.drop?.coords ?? null,
+    pickup: pickupCoordinates,
+    drop: dropCoordinates,
     currentLocation,
     enabled: true,
   });
@@ -112,6 +125,27 @@ export default function TripDetailScreen() {
     }
   }, [currentLocation, trip]);
 
+  // The native session provides turn-by-turn progress when linked. Keep the
+  // visible polyline in the same trip phase regardless of native availability.
+  useEffect(() => {
+    if (!currentLocation || !trip) return;
+    const status = String(trip.status || '').toLowerCase();
+    const destination = status === 'accepted' ? pickupCoordinates :
+      (status === 'in_progress' || status === 'in_transit' ? dropCoordinates : null);
+    if (!destination) {
+      if (status === 'reached_pickup' || status === 'reached_destination') {
+        routeRequestKeyRef.current = null;
+        routeHook.clear();
+      }
+      return;
+    }
+    const key = `${status}:${destination.lat.toFixed(5)},${destination.lng.toFixed(5)}`;
+    if (routeRequestKeyRef.current !== key) {
+      routeRequestKeyRef.current = key;
+      routeHook.calculate(currentLocation, destination);
+    }
+  }, [trip?.status, !!currentLocation, pickupCoordinates?.lat, pickupCoordinates?.lng, dropCoordinates?.lat, dropCoordinates?.lng]);
+
   // Phase 8: Listen for trip:cancelled from captain socket to stop navigation immediately
   useEffect(() => {
     const socket = getSocket();
@@ -119,12 +153,13 @@ export default function TripDetailScreen() {
 
     const handler = (data: { tripId: string; reason?: string }) => {
       if (data.tripId === id) {
+        if (data.reason === 'accepted_by_other') return;
         // Don't revive a completed trip — guard against stale events
         setTrip(prev => {
           if (!prev || ['completed', 'delivered', 'cancelled'].includes(prev.status)) return prev;
           return { ...prev, status: 'cancelled' };
         });
-        Alert.alert('Trip Cancelled', 'This trip has been cancelled by the customer.');
+        Alert.alert('Trip Cancelled', data.reason === 'timeout' ? 'This trip timed out.' : 'This trip has been cancelled by the customer.');
       }
     };
 
@@ -163,6 +198,7 @@ export default function TripDetailScreen() {
       setCurrentLocation({
         lat: location.coords.latitude,
         lng: location.coords.longitude,
+        heading: location.coords.heading,
       });
 
       // Background location tracking
@@ -190,6 +226,7 @@ export default function TripDetailScreen() {
           setCurrentLocation({
             lat: loc.coords.latitude,
             lng: loc.coords.longitude,
+            heading: loc.coords.heading,
           });
         }
       );
@@ -456,13 +493,20 @@ export default function TripDetailScreen() {
 
   return (
     <View style={styles.container}>
-      <ScrollView style={styles.scrollView}>
+      <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
         <View style={styles.header}>
           <Pressable style={styles.backButton} onPress={() => router.back()}>
             <Text style={styles.backButtonText}>← Back</Text>
           </Pressable>
-          <Text style={styles.title}>Trip Details</Text>
-          <Text style={styles.statusText}>Status: {trip.status.toUpperCase()}</Text>
+          <View style={styles.headerTitleRow}>
+            <View style={styles.headerTitleContent}>
+              <Text style={styles.title}>Trip Details</Text>
+              <Text style={styles.tripIdText}>Trip #{shortTripId(trip._id || id)}</Text>
+            </View>
+            <View style={styles.statusBadge}>
+              <Text style={styles.statusText}>{trip.status.replace(/_/g, ' ').toUpperCase()}</Text>
+            </View>
+          </View>
         </View>
 
         <View style={styles.mapContainer}>
@@ -473,13 +517,14 @@ export default function TripDetailScreen() {
             theme={isDark ? 'dark' : 'light'}
           />
           <Map
-            pickup={trip.pickup.coords}
-            drop={trip.drop.coords}
+            pickup={pickupCoordinates}
+            drop={dropCoordinates}
             currentLocation={navigation.matchedLocation
               ? { lat: navigation.matchedLocation.latitude, lng: navigation.matchedLocation.longitude, heading: navigation.matchedLocation.bearing }
               : currentLocation}
             recenterTrigger={recenterTrigger}
             style={styles.map}
+            routeCoordinates={routeHook.geometry}
           />
           <Pressable
             style={[styles.recenterButton, { backgroundColor: isDark ? '#1F2937' : '#FFFFFF' }]}
@@ -496,7 +541,7 @@ export default function TripDetailScreen() {
           </View>
           <View style={styles.infoRow}>
             <Text style={styles.infoLabel}>Fare:</Text>
-            <Text style={styles.infoValue}>₹{trip.fare}</Text>
+            <Text style={[styles.infoValue, styles.fareValue]}>{formatCurrency(trip.fare)}</Text>
           </View>
           <View style={styles.infoRow}>
             <Text style={styles.infoLabel}>Pickup:</Text>
@@ -594,15 +639,20 @@ const getStyles = (theme: 'light' | 'dark') => {
     scrollView: {
       flex: 1,
     },
+    scrollContent: {
+      paddingBottom: 16,
+    },
     header: {
-      padding: 20,
-      paddingTop: 60,
+      paddingHorizontal: 20,
+      paddingTop: 56,
+      paddingBottom: 18,
       backgroundColor: bg,
       borderBottomWidth: 1,
       borderBottomColor: border,
     },
     backButton: {
-      marginBottom: 16,
+      alignSelf: 'flex-start',
+      marginBottom: 12,
     },
     backButtonText: {
       color: '#2563EB',
@@ -613,17 +663,40 @@ const getStyles = (theme: 'light' | 'dark') => {
       color: textPrimary,
       fontSize: 24,
       fontWeight: 'bold',
-      marginBottom: 8,
+    },
+    headerTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      justifyContent: 'space-between',
+      gap: 12,
+    },
+    headerTitleContent: {
+      flex: 1,
+    },
+    tripIdText: {
+      color: textMuted,
+      fontSize: 12,
+      marginTop: 4,
+    },
+    statusBadge: {
+      backgroundColor: isDark ? '#1E3A5F' : '#DBEAFE',
+      borderRadius: 999,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      maxWidth: '48%',
     },
     statusText: {
       color: '#2563EB',
-      fontSize: 16,
-      fontWeight: '600',
+      fontSize: 11,
+      fontWeight: '700',
+      textAlign: 'center',
     },
     mapContainer: {
-      height: 250,
-      margin: 20,
-      borderRadius: 8,
+      height: 230,
+      marginHorizontal: 20,
+      marginTop: 16,
+      marginBottom: 4,
+      borderRadius: 12,
       overflow: 'hidden',
     },
     map: {
@@ -646,34 +719,49 @@ const getStyles = (theme: 'light' | 'dark') => {
       zIndex: 100,
     },
     tripInfo: {
-      padding: 20,
+      padding: 18,
       backgroundColor: cardBg,
-      margin: 20,
-      borderRadius: 8,
+      marginHorizontal: 20,
+      marginTop: 16,
+      borderRadius: 12,
     },
     infoRow: {
       flexDirection: 'row',
-      justifyContent: 'space-between',
-      marginBottom: 12,
+      alignItems: 'flex-start',
+      marginBottom: 14,
     },
     infoLabel: {
       color: textMuted,
-      fontSize: 16,
+      fontSize: 14,
+      width: 74,
+      flexShrink: 0,
     },
     infoValue: {
       color: textPrimary,
-      fontSize: 16,
+      fontSize: 15,
       fontWeight: '600',
+      flex: 1,
+      flexShrink: 1,
+      textAlign: 'right',
+      lineHeight: 21,
+    },
+    fareValue: {
+      color: '#2563EB',
+      fontSize: 18,
     },
     actionContainer: {
-      padding: 20,
+      paddingHorizontal: 20,
+      paddingTop: 14,
+      paddingBottom: 24,
       backgroundColor: bg,
+      borderTopWidth: 1,
+      borderTopColor: border,
     },
     actionButton: {
       paddingVertical: 16,
       borderRadius: 8,
       alignItems: 'center',
-      marginBottom: 12,
+      marginBottom: 0,
     },
     acceptButton: {
       backgroundColor: '#2563EB',
@@ -706,12 +794,14 @@ const getStyles = (theme: 'light' | 'dark') => {
       backgroundColor: 'rgba(0,0,0,0.6)',
       justifyContent: 'center',
       alignItems: 'center',
+      paddingHorizontal: 20,
+      paddingVertical: 32,
     },
     modalContent: {
       backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
       borderRadius: 16,
-      padding: 24,
-      width: '90%',
+      padding: 22,
+      width: '100%',
       maxWidth: 400,
       borderWidth: isDark ? 1 : 0,
       borderColor: border,
@@ -732,12 +822,13 @@ const getStyles = (theme: 'light' | 'dark') => {
     modalButtons: {
       flexDirection: 'row',
       gap: 12,
-      marginTop: 24,
+      marginTop: 20,
     },
     modalButton: {
       flex: 1,
-      paddingVertical: 12,
-      borderRadius: 6,
+      minHeight: 48,
+      justifyContent: 'center',
+      borderRadius: 10,
       alignItems: 'center',
     },
     cancelButton: {

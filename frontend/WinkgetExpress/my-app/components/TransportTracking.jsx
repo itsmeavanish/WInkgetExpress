@@ -145,7 +145,7 @@ export default function TransportTracking({ transportId }) {
 									<Text style={styles.captainMeta}>{trip.captainRef.vehicleType}{trip.captainRef.vehicleSubType ? ` • ${trip.captainRef.vehicleSubType}` : ''}</Text>
 								) : null}
 							</View>
-							{trip.captainRef.phone && (
+							{Boolean(trip.captainRef.phone) && (
 								<TouchableOpacity style={styles.callBtn} onPress={() => Linking.openURL(`tel:${trip.captainRef.phone}`)}>
 									<Ionicons name="call" size={18} color="#fff" />
 								</TouchableOpacity>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { getSocket } from '../services/socket';
+import { getSocketAsync } from '../services/socket';
 
 /**
  * Subscribe to real-time captain location for an active ride.
@@ -29,38 +29,48 @@ export function useCaptainTracking(rideId, enabled = true) {
       return;
     }
 
-    const socket = getSocket();
-    if (!socket) return;
+    let cleanup = false;
+    let activeSocket = null;
+    let handler;
+    let reconnectHandler;
 
-    const handler = (data) => {
-      const { lat, lng, heading, timestamp } = data;
-      if (typeof lat !== 'number' || typeof lng !== 'number') return;
-      if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return;
+    getSocketAsync().then((socket) => {
+      if (cleanup || !socket) return;
+      activeSocket = socket;
 
-      const ts = typeof timestamp === 'number' ? timestamp : Date.now();
-      if (ts < lastTimestampRef.current) return;
-      lastTimestampRef.current = ts;
+      handler = (data) => {
+        const { lat, lng, heading, timestamp } = data;
+        if (typeof lat !== 'number' || typeof lng !== 'number') return;
+        if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return;
 
-      setRawLocation({ lat, lng, heading: heading ?? null });
-    };
+        const ts = typeof timestamp === 'number' ? timestamp : Date.now();
+        if (ts < lastTimestampRef.current) return;
+        lastTimestampRef.current = ts;
 
-    // Re-join ride room on reconnect (server loses room state on disconnect)
-    const reconnectHandler = () => {
-      lastTimestampRef.current = 0; // Reset so post-reconnect updates are not rejected
+        setRawLocation({ lat, lng, heading: heading ?? null });
+      };
+
+      // Re-join ride room on reconnect (server loses room state on disconnect)
+      reconnectHandler = () => {
+        lastTimestampRef.current = 0; // Reset so post-reconnect updates are not rejected
+        socket.emit('user:subscribe-ride', { rideId });
+      };
+
       socket.emit('user:subscribe-ride', { rideId });
-    };
-
-    // Avoid duplicate listeners on reconnect
-    if (listenerRef.current) {
-      socket.off('captain:live-location', listenerRef.current);
-    }
-    listenerRef.current = handler;
-    socket.on('captain:live-location', handler);
-    socket.on('reconnect', reconnectHandler);
+      socket.on('captain:live-location', handler);
+      socket.on('connect', reconnectHandler);
+      socket.on('reconnect', reconnectHandler);
+    });
 
     return () => {
-      socket.off('captain:live-location', handler);
-      socket.off('reconnect', reconnectHandler);
+      cleanup = true;
+      if (activeSocket) {
+        if (handler) activeSocket.off('captain:live-location', handler);
+        if (reconnectHandler) {
+          activeSocket.off('connect', reconnectHandler);
+          activeSocket.off('reconnect', reconnectHandler);
+        }
+      }
       listenerRef.current = null;
     };
   }, [rideId, enabled]);

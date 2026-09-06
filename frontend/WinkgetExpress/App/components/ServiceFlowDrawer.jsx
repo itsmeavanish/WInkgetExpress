@@ -19,7 +19,7 @@ import { usePlacesSearch } from '../hooks/usePlacesSearch';
 import { normalizedPlaceToLegacyPoint } from '../utils/location';
 import { estimateTransport, createTransport, getTransportById, cancelTransport } from '../services/transportService';
 import { requestPackersMovers } from '../services/api';
-import { getSocket } from '../services/socket';
+import { getSocket, getSocketAsync } from '../services/socket';
 import { Ionicons } from '@expo/vector-icons';
 import Slider from '@react-native-community/slider';
 
@@ -765,9 +765,10 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
     };
 
     const handleInputFocus = (event) => {
-        if (scrollViewRef.current && event?.nativeEvent?.target) {
+        const target = event?.target;
+        if (scrollViewRef.current && (target || event?.nativeEvent?.target)) {
             setTimeout(() => {
-                event?.target?.measureLayout?.(
+                target?.measureLayout?.(
                     scrollViewRef.current,
                     (x, y) => {
                         scrollViewRef.current?.scrollTo({ y: Math.max(0, y - 120), animated: true });
@@ -1607,8 +1608,8 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
                     setRejections(0);
 
                     // Set up real-time WebSocket listener
-                    const socket = getSocket();
-                    if (socket) {
+                    getSocketAsync().then((socket) => {
+                        if (!socket) return;
                         socket.emit('user:subscribe-ride', { rideId: created._id });
 
                         // Listen for nearby captain / rejection updates
@@ -1624,7 +1625,6 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
 
                         const handleAcceptedRealTime = (payload) => {
                             if (payload?.ride?._id === created._id) {
-                                // // console.log('[Socket] Ride accepted in real-time!', payload);
                                 cleanupSocketListener(created._id);
                                 if (pollingRef.current) {
                                     clearInterval(pollingRef.current);
@@ -1659,7 +1659,7 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
                         };
                         cancelledListenerRef.current = handleCancelledRealTime;
                         socket.on('ride-cancelled', handleCancelledRealTime);
-                    }
+                    });
 
                     // begin polling for acceptance as fallback
                     if (pollingRef.current) clearInterval(pollingRef.current);
@@ -2607,19 +2607,19 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
                         {renderRow('Content Types', allIndiaForm.contentTypes?.length > 0 ? allIndiaForm.contentTypes.join(', ') : 'None selected')}
                         <View style={styles.divider} />
                         {renderRow('Dimensions', allIndiaForm.dimensions || (allIndiaForm.length && allIndiaForm.width && allIndiaForm.height ? `${allIndiaForm.length}cm × ${allIndiaForm.width}cm × ${allIndiaForm.height}cm` : '-'))}
-                        {allIndiaForm.length && (
+                        {Boolean(allIndiaForm.length) && (
                             <>
                                 <View style={styles.divider} />
                                 {renderRow('Length (cm)', allIndiaForm.length)}
                             </>
                         )}
-                        {allIndiaForm.width && (
+                        {Boolean(allIndiaForm.width) && (
                             <>
                                 <View style={styles.divider} />
                                 {renderRow('Width (cm)', allIndiaForm.width)}
                             </>
                         )}
-                        {allIndiaForm.height && (
+                        {Boolean(allIndiaForm.height) && (
                             <>
                                 <View style={styles.divider} />
                                 {renderRow('Height (cm)', allIndiaForm.height)}
@@ -2726,13 +2726,13 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
                         {renderRow('Name', packersForm.receiverName)}
                         <View style={styles.divider} />
                         {renderRow('Phone', packersForm.receiverPhone)}
-                        {packersForm.receiverAddress && (
+                        {Boolean(packersForm.receiverAddress) && (
                             <>
                                 <View style={styles.divider} />
                                 {renderRow('Address', packersForm.receiverAddress)}
                             </>
                         )}
-                        {packersForm.additionalNotes && (
+                        {Boolean(packersForm.additionalNotes) && (
                             <>
                                 <View style={styles.divider} />
                                 {renderRow('Notes', packersForm.additionalNotes)}

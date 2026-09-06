@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   View,
   Text,
@@ -27,6 +27,13 @@ export default function LoginScreen() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const scrollViewRef = useRef<ScrollView>(null);
+
+  const keepInputsVisible = () => {
+    // Let the keyboard finish resizing the available viewport before moving the
+    // form; this is particularly necessary on Android.
+    requestAnimationFrame(() => scrollViewRef.current?.scrollToEnd({ animated: true }));
+  };
 
   const onSubmit = async () => {
     if (!email || !password) {
@@ -47,12 +54,15 @@ export default function LoginScreen() {
   return (
     <View style={[styles.safeArea, { paddingTop: insets.top }]}>
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={styles.container}
+        keyboardVerticalOffset={Platform.OS === "ios" ? insets.top : 0}
       >
         <ScrollView
+          ref={scrollViewRef}
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.card}>
@@ -85,6 +95,7 @@ export default function LoginScreen() {
                 autoCapitalize="none"
                 value={email}
                 onChangeText={setEmail}
+                onFocus={keepInputsVisible}
                 placeholderTextColor={Colors.placeholder}
                 selectionColor={Colors.accentLight}
                 cursorColor={Colors.primary}
@@ -107,6 +118,7 @@ export default function LoginScreen() {
                 secureTextEntry={!showPassword}
                 value={password}
                 onChangeText={setPassword}
+                onFocus={keepInputsVisible}
                 placeholderTextColor={Colors.placeholder}
                 selectionColor={Colors.accentLight}
                 cursorColor={Colors.primary}
@@ -168,6 +180,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     paddingHorizontal: Spacing.xl,
     paddingVertical: Spacing.xxl,
+    paddingBottom: Spacing.xxl * 2,
     justifyContent: "center",
   },
   card: {

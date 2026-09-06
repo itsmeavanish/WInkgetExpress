@@ -33,6 +33,9 @@ import { useFocusEffect } from 'expo-router';
 // Define a type for the filter periods
 type Period = 'today' | 'week' | 'month' | 'year' | 'total';
 
+const formatCurrency = (value: number | string | null | undefined) =>
+  `₹${Number(value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
 // --- Quiet Luxury Core Palette ---
 const Colors = {
   primary: '#121212',         // Deep Obsidian
@@ -628,7 +631,7 @@ export default function EarningsScreen() {
 
           <View style={styles.statsGrid}>
             <View style={styles.statBox}>
-              <Text style={styles.statVal}>₹{Math.round(earnings[filterPeriod] || 0).toLocaleString('en-IN')}</Text>
+              <Text style={styles.statVal}>{formatCurrency(earnings[filterPeriod])}</Text>
               <Text style={styles.statLabel}>Total Payout</Text>
             </View>
             <View style={styles.statBox}>
@@ -637,9 +640,9 @@ export default function EarningsScreen() {
             </View>
             <View style={styles.statBox}>
               <Text style={styles.statVal}>
-                ₹{((tripCounts[filterPeriod] || filteredTrips.length || 0) > 0) 
-                    ? Math.round((earnings[filterPeriod] || 0) / (tripCounts[filterPeriod] || filteredTrips.length)).toLocaleString('en-IN') 
-                    : 0}
+                {formatCurrency((tripCounts[filterPeriod] || filteredTrips.length || 0) > 0
+                  ? (earnings[filterPeriod] || 0) / (tripCounts[filterPeriod] || filteredTrips.length)
+                  : 0)}
               </Text>
               <Text style={styles.statLabel}>Avg / Trip</Text>
             </View>
@@ -666,13 +669,11 @@ export default function EarningsScreen() {
           <View style={styles.chartHeader}>
             <Text style={styles.chartTitle}>{periodLabel} Earnings</Text>
             <Text style={styles.chartSubtitle}>
-              Avg ₹{Math.round(
-                displayedEarning / 
-                (filterPeriod === 'today' ? 24 : 
-                 filterPeriod === 'week' ? 7 : 
-                 filterPeriod === 'month' ? 4 : 
-                 filterPeriod === 'year' ? 12 : 6)
-              ).toLocaleString('en-IN')}/
+              Avg {formatCurrency(displayedEarning /
+                (filterPeriod === 'today' ? 24 :
+                 filterPeriod === 'week' ? 7 :
+                 filterPeriod === 'month' ? 4 :
+                 filterPeriod === 'year' ? 12 : 6))}/
               {filterPeriod === 'today' ? 'hour' : 
                filterPeriod === 'week' ? 'day' : 
                filterPeriod === 'month' ? 'week' : 'month'}
@@ -694,7 +695,7 @@ export default function EarningsScreen() {
                     }
                   ]}
                 >
-                  <Text style={styles.barTopValText}>₹{Math.round(data.value)}</Text>
+                  <Text style={styles.barTopValText}>{formatCurrency(data.value)}</Text>
                   <Text style={styles.barLabel}>{data.label}</Text>
                 </View>
               ))}
@@ -709,7 +710,7 @@ export default function EarningsScreen() {
             <View style={styles.breakdownCard}>
               <Feather name="briefcase" size={16} color={isDark ? '#60A5FA' : '#0F62FE'} />
               <Text style={styles.breakdownLabel}>Your earnings (70%)</Text>
-              <Text style={styles.breakdownVal}>₹{Math.round(displayedEarning).toLocaleString('en-IN')}</Text>
+              <Text style={styles.breakdownVal}>{formatCurrency(displayedEarning)}</Text>
             </View>
             <View style={styles.breakdownCard}>
               <Feather name="truck" size={16} color="#64748B" />
@@ -726,7 +727,7 @@ export default function EarningsScreen() {
           >
             <View>
               <Text style={styles.netIncomeLabel}>Wallet balance</Text>
-              <Text style={styles.netIncomeVal}>₹{Math.round(walletBalance).toLocaleString('en-IN')}</Text>
+              <Text style={styles.netIncomeVal}>{formatCurrency(walletBalance)}</Text>
             </View>
             <View>
               <Text style={{color: 'rgba(255,255,255,0.7)', fontSize: 11}}>{transfersLeft} transfers left</Text>

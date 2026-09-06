@@ -141,6 +141,12 @@ const acceptTrip = async (req, res) => {
       io.to(`ride:${id}`).emit('ride-accepted', payload);
       io.to(`ride:${id}`).emit('ride-updated', payload);
       console.log(`[ACCEPT-SOCKET] Emitted ride-accepted/updated to ride:${id}`);
+
+      // Dismiss this offer from available captains
+      io.of('/captain').to('available_captains').emit('trip:cancelled', {
+        tripId: id,
+        reason: 'accepted_by_other'
+      });
     }
 
     // Invalidate stats & wallet cache since active trips count changed

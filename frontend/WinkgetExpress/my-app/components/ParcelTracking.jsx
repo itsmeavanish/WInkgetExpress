@@ -295,7 +295,7 @@ export default function ParcelTracking({ parcelId, onStatusUpdate }) {
                   </Text>
                 ) : null}
               </View>
-              {(parcel.captainRef.phone || parcel.captainRef.mobile) && (
+              {Boolean(parcel.captainRef.phone || parcel.captainRef.mobile) && (
                 <TouchableOpacity
                   style={styles.callBtn}
                   onPress={() =>

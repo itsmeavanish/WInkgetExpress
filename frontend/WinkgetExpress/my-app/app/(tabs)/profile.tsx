@@ -104,6 +104,7 @@ export default function ProfileScreen() {
     vehicleType: '',
     city: '',
     phone: '',
+    email: '',
     rating: 0
   });
   const [docUrls, setDocUrls] = useState({
@@ -135,6 +136,10 @@ export default function ProfileScreen() {
   const [servicesOffered, setServicesOffered] = useState<string[]>([]);
   const [updatingServices, setUpdatingServices] = useState(false);
   const [showDocsModal, setShowDocsModal] = useState(false);
+  const [showEditProfileModal, setShowEditProfileModal] = useState(false);
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileDraft, setProfileDraft] = useState({ name: '', phone: '', email: '' });
 
   useEffect(() => {
     fetchProfileData();
@@ -153,6 +158,7 @@ export default function ProfileScreen() {
           vehicleType: response.data.vehicleType || (captain as any)?.vehicleType || 'N/A',
           city: response.data.city || (captain as any)?.city || 'N/A',
           phone: response.data.phone || (captain as any)?.phone || 'N/A',
+          email: response.data.email || (captain as any)?.email || '',
           rating: Number(stats?.data?.data?.rating || response.data.rating || 5.0)
         });
         setDocUrls({
@@ -175,6 +181,7 @@ export default function ProfileScreen() {
         vehicleType: (captain as any)?.vehicleType || 'N/A',
         city: (captain as any)?.city || 'N/A',
         phone: (captain as any)?.phone || 'N/A',
+        email: (captain as any)?.email || '',
         rating: 0
       });
       let fallbackServices: string[] = [];
@@ -271,6 +278,47 @@ export default function ProfileScreen() {
       });
     } finally {
       setUpdatingServices(false);
+    }
+  };
+
+  const openProfileEditor = () => {
+    setProfileDraft({
+      name: profileData.name === 'N/A' ? '' : profileData.name,
+      phone: profileData.phone === 'N/A' ? '' : profileData.phone,
+      email: profileData.email || '',
+    });
+    setShowEditProfileModal(true);
+  };
+
+  const saveProfile = async () => {
+    const name = profileDraft.name.trim();
+    const phone = profileDraft.phone.trim();
+    const email = profileDraft.email.trim().toLowerCase();
+    if (!name || !phone || !email) {
+      setAlertState({ visible: true, title: 'Missing details', message: 'Please enter your name, phone number, and email address.', type: 'warning' });
+      return;
+    }
+    if (!/^\d{10}$/.test(phone)) {
+      setAlertState({ visible: true, title: 'Invalid phone number', message: 'Enter a valid 10-digit phone number.', type: 'warning' });
+      return;
+    }
+    if (!/^\S+@\S+\.\S+$/.test(email)) {
+      setAlertState({ visible: true, title: 'Invalid email', message: 'Enter a valid email address.', type: 'warning' });
+      return;
+    }
+
+    try {
+      setSavingProfile(true);
+      const response = await captainTripApi.updateProfile({ name, phone, email });
+      if (!response.data?.success) throw new Error(response.data?.message || 'Unable to save profile');
+      setProfileData(prev => ({ ...prev, name: response.data.data.name, phone: response.data.data.phone, email: response.data.data.email }));
+      setShowEditProfileModal(false);
+      setAlertState({ visible: true, title: 'Profile updated', message: 'Your captain profile has been saved.', type: 'success' });
+      await fetchProfileData(false);
+    } catch (error: any) {
+      setAlertState({ visible: true, title: 'Update failed', message: error?.response?.data?.message || error?.message || 'Please try again.', type: 'error' });
+    } finally {
+      setSavingProfile(false);
     }
   };
 
@@ -426,7 +474,7 @@ export default function ProfileScreen() {
             </View>
             <Feather name="chevron-right" size={16} color="#64748B" />
           </TouchableOpacity>
-          <TouchableOpacity style={styles.menuRow}>
+          <TouchableOpacity style={styles.menuRow} onPress={() => setAlertState({ visible: true, title: 'Bank & Payouts', message: 'Payout account setup will be available here soon.', type: 'info' })}>
             <View style={styles.menuIconBox}>
               <Feather name="credit-card" size={20} color="#2563EB" />
             </View>
@@ -436,7 +484,7 @@ export default function ProfileScreen() {
             </View>
             <Feather name="chevron-right" size={16} color="#64748B" />
           </TouchableOpacity>
-          <TouchableOpacity style={styles.menuRow}>
+          <TouchableOpacity style={styles.menuRow} onPress={() => setAlertState({ visible: true, title: 'Ratings & Rewards', message: `Your current rating is ${profileData.rating.toFixed(2)}. Keep completing trips safely to earn more rewards.`, type: 'info' })}>
             <View style={styles.menuIconBox}>
               <Feather name="star" size={20} color="#2563EB" />
             </View>
@@ -446,7 +494,7 @@ export default function ProfileScreen() {
             </View>
             <Feather name="chevron-right" size={16} color="#64748B" />
           </TouchableOpacity>
-          <TouchableOpacity style={styles.menuRow}>
+          <TouchableOpacity style={styles.menuRow} onPress={() => router.push('/(tabs)/earnings')}>
             <View style={styles.menuIconBox}>
               <Feather name="bar-chart-2" size={20} color="#2563EB" />
             </View>
@@ -456,7 +504,7 @@ export default function ProfileScreen() {
             </View>
             <Feather name="chevron-right" size={16} color="#64748B" />
           </TouchableOpacity>
-          <TouchableOpacity style={styles.menuRow}>
+          <TouchableOpacity style={styles.menuRow} onPress={() => setAlertState({ visible: true, title: 'Preferred zone', message: `Your current preferred zone is ${profileData.city || 'not set'}.`, type: 'info' })}>
             <View style={styles.menuIconBox}>
               <Feather name="map-pin" size={20} color="#2563EB" />
             </View>
@@ -466,7 +514,7 @@ export default function ProfileScreen() {
             </View>
             <Feather name="chevron-right" size={16} color="#64748B" />
           </TouchableOpacity>
-          <TouchableOpacity style={styles.menuRow}>
+          <TouchableOpacity style={styles.menuRow} onPress={openProfileEditor}>
             <View style={styles.menuIconBox}>
               <Feather name="file-text" size={20} color="#2563EB" />
             </View>
@@ -476,7 +524,7 @@ export default function ProfileScreen() {
             </View>
             <Feather name="chevron-right" size={16} color="#64748B" />
           </TouchableOpacity>
-          <TouchableOpacity style={styles.menuRow}>
+          <TouchableOpacity style={styles.menuRow} onPress={() => setShowSettingsModal(true)}>
             <View style={styles.menuIconBox}>
               <Feather name="settings" size={20} color="#2563EB" />
             </View>
@@ -506,8 +554,8 @@ export default function ProfileScreen() {
       >
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { maxHeight: '80%' }]}>
-            <TouchableOpacity style={styles.modalClose} onPress={() => setShowDocsModal(false)}>
-              <Feather name="x" size={20} color={THEME.text} />
+            <TouchableOpacity style={styles.modalBack} onPress={() => setShowDocsModal(false)} accessibilityLabel="Back to profile">
+              <Feather name="arrow-left" size={20} color={THEME.text} />
             </TouchableOpacity>
 
             <Text style={[styles.sectionTitle, { paddingHorizontal: 0, marginTop: 10, marginBottom: 8 }]}>
@@ -563,7 +611,108 @@ export default function ProfileScreen() {
                   </View>
                 );
               })}
+
+              <View style={styles.servicesSection}>
+                <Text style={styles.servicesTitle}>Services offered</Text>
+                <Text style={styles.servicesDescription}>Choose the trip requests you want to receive.</Text>
+                {getValidServicesForVehicle(profileData.vehicleType).map((service) => (
+                  <View key={service} style={styles.serviceRow}>
+                    <View style={styles.documentInfo}>
+                      <Text style={styles.documentName}>{service}</Text>
+                      <Text style={styles.documentDesc}>{serviceDescriptions[service]}</Text>
+                    </View>
+                    <Switch
+                      value={servicesOffered.includes(service)}
+                      onValueChange={(enabled) => handleServiceToggle(service, enabled)}
+                      disabled={updatingServices}
+                      trackColor={{ false: '#CBD5E1', true: '#93C5FD' }}
+                      thumbColor={servicesOffered.includes(service) ? '#2563EB' : '#F8FAFC'}
+                    />
+                  </View>
+                ))}
+              </View>
             </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={showEditProfileModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowEditProfileModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <TouchableOpacity style={styles.modalBack} onPress={() => setShowEditProfileModal(false)} accessibilityLabel="Back to profile">
+              <Feather name="arrow-left" size={20} color={THEME.text} />
+            </TouchableOpacity>
+            <Text style={[styles.sectionTitle, { paddingHorizontal: 0, marginTop: 10 }]}>Personal details</Text>
+            <Text style={styles.verificationMessage}>Keep your contact details current so we can reach you about trips.</Text>
+            <Text style={styles.inputLabel}>Full name</Text>
+            <TextInput
+              value={profileDraft.name}
+              onChangeText={(name) => setProfileDraft(prev => ({ ...prev, name }))}
+              placeholder="Your full name"
+              placeholderTextColor={THEME.textMuted}
+              style={styles.textInput}
+              editable={!savingProfile}
+            />
+            <Text style={styles.inputLabel}>Phone number</Text>
+            <TextInput
+              value={profileDraft.phone}
+              onChangeText={(phone) => setProfileDraft(prev => ({ ...prev, phone }))}
+              placeholder="10-digit phone number"
+              placeholderTextColor={THEME.textMuted}
+              style={styles.textInput}
+              editable={!savingProfile}
+              keyboardType="phone-pad"
+              maxLength={10}
+            />
+            <Text style={styles.inputLabel}>Email address</Text>
+            <TextInput
+              value={profileDraft.email}
+              onChangeText={(email) => setProfileDraft(prev => ({ ...prev, email }))}
+              placeholder="you@example.com"
+              placeholderTextColor={THEME.textMuted}
+              style={styles.textInput}
+              editable={!savingProfile}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+            <TouchableOpacity style={[styles.saveButton, savingProfile && styles.saveButtonDisabled]} onPress={saveProfile} disabled={savingProfile}>
+              {savingProfile ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.saveButtonText}>Save changes</Text>}
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={showSettingsModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowSettingsModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <TouchableOpacity style={styles.modalBack} onPress={() => setShowSettingsModal(false)} accessibilityLabel="Back to profile">
+              <Feather name="arrow-left" size={20} color={THEME.text} />
+            </TouchableOpacity>
+            <Text style={[styles.sectionTitle, { paddingHorizontal: 0, marginTop: 10 }]}>Settings</Text>
+            <Text style={styles.verificationMessage}>Choose how the captain app looks on this device.</Text>
+            <View style={styles.settingRow}>
+              <View style={styles.documentInfo}>
+                <Text style={styles.documentName}>Dark mode</Text>
+                <Text style={styles.documentDesc}>{isDark ? 'Dark appearance is on' : 'Light appearance is on'}</Text>
+              </View>
+              <Switch
+                value={isDark}
+                onValueChange={toggleTheme}
+                trackColor={{ false: '#CBD5E1', true: '#93C5FD' }}
+                thumbColor={isDark ? '#2563EB' : '#F8FAFC'}
+              />
+            </View>
           </View>
         </View>
       </Modal>
@@ -577,8 +726,8 @@ export default function ProfileScreen() {
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
-            <TouchableOpacity style={styles.modalClose} onPress={() => setPreviewUrl(null)}>
-              <Feather name="x" size={20} color={THEME.text} />
+            <TouchableOpacity style={styles.modalBack} onPress={() => setPreviewUrl(null)} accessibilityLabel="Back to documents">
+              <Feather name="arrow-left" size={20} color={THEME.text} />
             </TouchableOpacity>
             {previewUrl && (
               <Image source={{ uri: previewUrl }} style={styles.previewImage} resizeMode="contain" />
@@ -703,7 +852,7 @@ const getStyles = (theme: "light" | "dark") => {
     backgroundColor: bg,
   },
   scrollContent: {
-    paddingBottom: 120,
+    paddingBottom: 144,
   },
   section: {
     marginBottom: 24,
@@ -914,6 +1063,57 @@ const getStyles = (theme: "light" | "dark") => {
   viewText: {
     color: textPrimary,
   },
+  servicesSection: {
+    marginTop: 8,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: borderColor,
+  },
+  servicesTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: textPrimary,
+  },
+  serviceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: borderColor,
+  },
+  inputLabel: {
+    color: textPrimary,
+    fontSize: 13,
+    fontWeight: '600',
+    marginBottom: 6,
+  },
+  textInput: {
+    borderWidth: 1,
+    borderColor: borderColor,
+    backgroundColor: bg,
+    color: textPrimary,
+    borderRadius: Radius.sm,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    fontSize: 15,
+    marginBottom: 16,
+  },
+  saveButton: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#2563EB',
+    borderRadius: Radius.sm,
+    minHeight: 48,
+    marginTop: 4,
+  },
+  saveButtonDisabled: {
+    opacity: 0.65,
+  },
+  saveButtonText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 15,
+  },
   supportItem: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -996,6 +1196,21 @@ const getStyles = (theme: "light" | "dark") => {
     alignItems: 'center',
     borderWidth: 1.5,
     borderColor: borderColor,
+  },
+  modalBack: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: bg,
+    borderWidth: 1.5,
+    borderColor: borderColor,
+  },
+  settingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
   },
   previewImage: {
     width: '100%',
@@ -1224,7 +1439,7 @@ const getStyles = (theme: "light" | "dark") => {
   },
   menuSection: {
     paddingHorizontal: 16,
-    marginTop: 20,
+    marginTop: 16,
     backgroundColor: cardBg,
     marginHorizontal: 16,
     borderRadius: 20,
@@ -1235,7 +1450,7 @@ const getStyles = (theme: "light" | "dark") => {
   menuRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 16,
+    paddingVertical: 15,
     paddingHorizontal: 4,
     borderBottomWidth: 0.5,
     borderBottomColor: borderColor,
@@ -1253,18 +1468,19 @@ const getStyles = (theme: "light" | "dark") => {
     marginLeft: 12,
   },
   menuTitle: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '600',
     color: textTitle,
   },
   menuSub: {
-    fontSize: 11,
+    fontSize: 12,
     color: textMuted,
     marginTop: 1,
   },
   logoutSection: {
     paddingHorizontal: 20,
-    marginTop: 20,
+    marginTop: 16,
+    paddingBottom: 8,
   },
   logoutBtn: {
     flexDirection: 'row',

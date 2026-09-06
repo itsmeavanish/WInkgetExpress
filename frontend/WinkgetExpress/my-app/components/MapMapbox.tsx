@@ -280,6 +280,7 @@ export default function MapMapbox({
   congestionSegments,
 }: MapProps) {
   const cameraRef = useRef<any>(null);
+  const framedRouteRef = useRef<string | null>(null);
   const vehicleRef = useRef<any>(null);
   const remainingRouteRef = useRef<any>(null);
   const completedRouteRef = useRef<any>(null);
@@ -332,7 +333,6 @@ export default function MapMapbox({
     isFollowing,
     isOverviewMode: false,
     isApproachingTurn: false,
-    hasInitialFramed: false,
     gpsAccuracy: 0,
     // G10: Map-matched state
     snappedLat: null as number | null,
@@ -553,26 +553,32 @@ export default function MapMapbox({
     });
   }, [routeCoordinates, pickup, drop, currentLocation]);
 
-  // ─── Initial Framing ────────────────────────────────────────────────────
-
+  // ─── Route Framing ──────────────────────────────────────────────────────
+  // Frame once per route/destination change. GPS puck updates must never
+  // reset the driver's chosen viewport, but a new route leg (accepted →
+  // pickup, in_transit → drop) should re-frame so the destination is visible.
   useEffect(() => {
-    if (!cameraRef.current || navState.current.navigationMode || navState.current.hasInitialFramed) return;
+    if (!cameraRef.current || navState.current.navigationMode) return;
 
     const pts = [
       ...(Array.isArray(routeCoordinates) ? routeCoordinates.map(c => [c.lng, c.lat]) : []),
       toLngLat(pickup),
       toLngLat(drop),
     ].filter(Boolean) as [number, number][];
+    if (pts.length === 0) return;
 
-    if (pts.length === 0) {
-      const c = toLngLat(currentLocation);
-      if (c) cameraRef.current.setCamera({ centerCoordinate: c, zoomLevel: 15, animationDuration: 600 });
-      navState.current.hasInitialFramed = true;
-      return;
-    }
+    const routeKey = [
+      pickup?.lat, pickup?.lng, drop?.lat, drop?.lng,
+      Array.isArray(routeCoordinates) ? routeCoordinates.length : 0,
+      routeCoordinates?.[0]?.lat, routeCoordinates?.[0]?.lng,
+      routeCoordinates?.[routeCoordinates.length - 1]?.lat,
+      routeCoordinates?.[routeCoordinates.length - 1]?.lng,
+    ].join(':');
+    if (framedRouteRef.current === routeKey) return;
+    framedRouteRef.current = routeKey;
+
     if (pts.length === 1) {
       cameraRef.current.setCamera({ centerCoordinate: pts[0], zoomLevel: 15, animationDuration: 600 });
-      navState.current.hasInitialFramed = true;
       return;
     }
 
@@ -584,8 +590,7 @@ export default function MapMapbox({
       120,
       800
     );
-    navState.current.hasInitialFramed = true;
-  }, [routeCoordinates, pickup?.lat, pickup?.lng, drop?.lat, drop?.lng, currentLocation]);
+  }, [pickup?.lat, pickup?.lng, drop?.lat, drop?.lng, !!currentLocation, routeCoordinates]);
 
   // ─── Route Rendering ────────────────────────────────────────────────────
   // G15: Imperative completed/remaining split + G6: Traffic coloring

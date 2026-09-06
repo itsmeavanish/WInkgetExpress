@@ -8,6 +8,7 @@ const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CustomAlert = ({ visible, title, message, type = 'info', onClose, buttons }) => {
     const scaleAnim = useRef(new Animated.Value(0)).current;
     const opacityAnim = useRef(new Animated.Value(0)).current;
+    const actionLockRef = useRef(false);
 
     useEffect(() => {
         if (visible) {
@@ -32,6 +33,7 @@ const CustomAlert = ({ visible, title, message, type = 'info', onClose, buttons 
         } else {
             scaleAnim.setValue(0);
             opacityAnim.setValue(0);
+            actionLockRef.current = false;
         }
     }, [visible]);
 
@@ -121,12 +123,12 @@ const CustomAlert = ({ visible, title, message, type = 'info', onClose, buttons 
                         </View>
 
                         {/* Title */}
-                        {title && (
+                        {Boolean(title) && (
                             <Text style={[styles.title, { color: config.iconColor }]}>{title}</Text>
                         )}
 
                         {/* Message */}
-                        {message && (
+                        {Boolean(message) && (
                             <Text style={styles.message}>{message}</Text>
                         )}
 
@@ -146,12 +148,18 @@ const CustomAlert = ({ visible, title, message, type = 'info', onClose, buttons 
                                             defaultButtons.length > 1 && index < defaultButtons.length - 1 && styles.buttonMarginRight,
                                             defaultButtons.length === 1 && { maxWidth: 200 },
                                         ]}
-                                        onPress={() => {
-                                            if (button.onPress) {
-                                                button.onPress();
+                                        onPress={async () => {
+                                            if (isCancel || !button.onPress) {
+                                                onClose?.();
+                                                if (isCancel) button.onPress?.();
+                                                return;
                                             }
-                                            if (onClose && !button.onPress) {
-                                                onClose();
+                                            if (actionLockRef.current) return;
+                                            actionLockRef.current = true;
+                                            try {
+                                                await button.onPress();
+                                            } finally {
+                                                actionLockRef.current = false;
                                             }
                                         }}
                                         activeOpacity={0.8}

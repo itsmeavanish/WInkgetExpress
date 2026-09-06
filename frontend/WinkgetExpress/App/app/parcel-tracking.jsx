@@ -2,12 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, ScrollView, RefreshControl, Animated, TextInput, Linking, KeyboardAvoidingView, Platform, Image } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Alert } from '../utils/alert';
+import { getAlertRef } from '../context/AlertContext';
 import { showToast } from '../utils/notification';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors, Spacing, Radius } from '../constants/colors';
 import { Ionicons } from '@expo/vector-icons';
 import { getParcelTracking, verifyOtp, confirmPayment, getCaptainById, cancelParcel } from '../services/parcelService';
-import { getSocket } from '../services/socket';
+import { getSocket, getSocketAsync } from '../services/socket';
 import RouteMap from '../components/RouteMap';
 import ChatDrawer from '../components/ChatDrawer';
 import { useCaptainTracking } from '../hooks/useCaptainTracking';
@@ -160,16 +161,34 @@ export default function ParcelTrackingScreen() {
     }, 10000);
 
     // Set up socket listeners
-    const socket = getSocket();
+    let cleanup = false;
+    let activeSocket = null;
     let acceptedHandler;
     let updateHandler;
     let cancelledHandler;
-    if (socket) {
+    let reconnectHandler;
+
+    getSocketAsync().then((socket) => {
+      if (cleanup || !socket) return;
+      activeSocket = socket;
+
       acceptedHandler = (payload) => {
-        if (payload?.ride?._id === id) fetchData();
+        if (payload?.ride?._id === id) {
+          if (payload.ride) {
+            setParcel(prev => ({ ...(prev || {}), ...payload.ride }));
+            if (payload.ride.captainRef) setCaptain(payload.ride.captainRef);
+          }
+          fetchData();
+        }
       };
       updateHandler = (payload) => {
-        if (payload?.ride?._id === id) fetchData();
+        if (payload?.ride?._id === id) {
+          if (payload.ride) {
+            setParcel(prev => ({ ...(prev || {}), ...payload.ride }));
+            if (payload.ride.captainRef) setCaptain(payload.ride.captainRef);
+          }
+          fetchData();
+        }
       };
       cancelledHandler = (payload) => {
         if (payload?.rideId === id) {
@@ -177,18 +196,25 @@ export default function ParcelTrackingScreen() {
           showToast.status('Delivery Cancelled', 'This delivery has been cancelled.');
         }
       };
+      reconnectHandler = () => {
+        socket.emit('user:subscribe-ride', { rideId: id });
+      };
+
       socket.emit('user:subscribe-ride', { rideId: id });
       socket.on('ride-accepted', acceptedHandler);
       socket.on('ride-updated', updateHandler);
       socket.on('ride-cancelled', cancelledHandler);
-    }
+      socket.on('connect', reconnectHandler);
+    });
 
     return () => {
+      cleanup = true;
       clearInterval(interval);
-      if (socket) {
-        socket.off('ride-accepted', acceptedHandler);
-        socket.off('ride-updated', updateHandler);
-        socket.off('ride-cancelled', cancelledHandler);
+      if (activeSocket) {
+        if (acceptedHandler) activeSocket.off('ride-accepted', acceptedHandler);
+        if (updateHandler) activeSocket.off('ride-updated', updateHandler);
+        if (cancelledHandler) activeSocket.off('ride-cancelled', cancelledHandler);
+        if (reconnectHandler) activeSocket.off('connect', reconnectHandler);
       }
     };
   }, [id]);
@@ -366,7 +392,7 @@ export default function ParcelTrackingScreen() {
                           parcel.captainRef.username ||
                           "Assigned Captain"}
                       </Text>
-                      {parcel.captainRef.vehicleNumber && (
+                      {Boolean(parcel.captainRef.vehicleNumber) && (
                         <View style={styles.captainInfoRow}>
                           <Ionicons name="car-outline" size={14} color={Colors.mutedText} />
                           <Text style={styles.captainMeta}>
@@ -492,19 +518,19 @@ export default function ParcelTrackingScreen() {
                   <Text style={styles.infoLabel}>Package Size</Text>
                   <Text style={styles.infoValue}>{getSizeWithWeight(parcel.package?.size) || '-'}</Text>
                 </View>
-                {parcel.package?.weight && (
+                {Boolean(parcel.package?.weight) && (
                   <View style={styles.infoItem}>
                     <Text style={styles.infoLabel}>Weight</Text>
                     <Text style={styles.infoValue}>{parcel.package.weight}</Text>
                   </View>
                 )}
-                {parcel.package?.value && (
+                {Boolean(parcel.package?.value) && (
                   <View style={styles.infoItem}>
                     <Text style={styles.infoLabel}>Declared Value (₹)</Text>
                     <Text style={styles.infoValue}>₹{parcel.package.value}</Text>
                   </View>
                 )}
-                {(parcel.package?.length || parcel.package?.width || parcel.package?.height) && (
+                {Boolean(parcel.package?.length || parcel.package?.width || parcel.package?.height) && (
                   <View style={styles.infoItem}>
                     <Text style={styles.infoLabel}>Dimensions</Text>
                     <Text style={styles.infoValue}>
@@ -519,7 +545,7 @@ export default function ParcelTrackingScreen() {
                     </Text>
                   </View>
                 )}
-                {parcel.package?.description && (
+                {Boolean(parcel.package?.description) && (
                   <View style={styles.infoItem}>
                     <Text style={styles.infoLabel}>Description</Text>
                     <Text style={styles.infoValue}>{parcel.package.description}</Text>
@@ -535,7 +561,7 @@ export default function ParcelTrackingScreen() {
                     </Text>
                   </View>
                 )}
-                {parcel.typeOfDelivery && (
+                {Boolean(parcel.typeOfDelivery) && (
                   <View style={styles.infoItem}>
                     <Text style={styles.infoLabel}>Delivery Type</Text>
                     <Text style={styles.infoValue}>{parcel.typeOfDelivery === 'express' ? 'Express' : 'Standard'}</Text>
@@ -601,15 +627,15 @@ export default function ParcelTrackingScreen() {
                   onPress={() => {
                     Alert.alert('Cancel Parcel', 'Are you sure you want to cancel this delivery?', [
                       { text: 'No', style: 'cancel' },
-                      {
-                        text: 'Yes, Cancel', style: 'destructive', onPress: async () => {
-                          try {
-                            await cancelParcel(parcel._id);
-                            showToast.warning('Cancelled', 'Your parcel delivery has been cancelled.');
-                            router.replace('/');
-                          } catch (e) {
-                            showToast.error('Failed', e?.message || 'Could not cancel the delivery.');
-                          }
+                      { text: 'Yes, Cancel', style: 'destructive', onPress: async () => {
+                        try {
+                          await cancelParcel(parcel._id);
+                          getAlertRef().hideAlert?.();
+                          showToast.warning('Cancelled', 'Your parcel delivery has been cancelled.');
+                          router.replace('/');
+                        } catch (e) {
+                          showToast.error('Failed', e?.message || 'Could not cancel the delivery.');
+                        }
                         }
                       },
                     ]);

@@ -110,11 +110,11 @@ export default function CustomAlert({
               <Feather name={config.icon} size={28} color={config.accentColor} />
             </View>
 
-            {title && (
+            {Boolean(title) && (
               <Text style={[styles.title, { color: isDark ? '#F5F5F7' : '#1C1C1E' }]}>{title}</Text>
             )}
 
-            {message && (
+            {Boolean(message) && (
               <Text style={[styles.message, { color: isDark ? '#98989F' : '#6C6C70' }]}>{message}</Text>
             )}
 

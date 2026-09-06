@@ -121,6 +121,7 @@ app.use("/api/auth", authLimiter, uploadBodyParser, authRoutes);
 // Auth routes registered
 
 app.use("/api/parcels", require("./WinkgetExpress/routes/parcelRoutes"));
+app.use("/api/parcel", require("./WinkgetExpress/routes/parcelRoutes"));
 app.use("/api/transport", require("./WinkgetExpress/routes/transportRoutes"));
 app.use("/api/packers", require("./WinkgetExpress/routes/packersMoveRoutes"));
 app.use("/api/chat", require("./WinkgetExpress/routes/chat.routes"));
