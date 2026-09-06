@@ -142,6 +142,7 @@ const mapHtml = `
     var dropMarker = null;
     var routeLine = null;
     var pendingUpdate = null;
+    var hasFramedRoute = false;
 
     function initMap() {
       if (typeof L === 'undefined') {
@@ -303,15 +304,21 @@ const mapHtml = `
         if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
       }
 
-      if (boundsPoints.length > 1) {
+      // Do not fit on every GPS marker update: it makes the map jump and
+      // prevents a captain from inspecting the route. Reframe only initially
+      // or when the route itself changes.
+      if (!hasFramedRoute && boundsPoints.length > 1) {
         map.fitBounds(boundsPoints, { padding: [60, 60], maxZoom: 15 });
-      } else if (boundsPoints.length === 1) {
+        hasFramedRoute = true;
+      } else if (!hasFramedRoute && boundsPoints.length === 1) {
         map.setView(boundsPoints[0], 15);
+        hasFramedRoute = true;
       }
     }
 
     function updateRoute(coordsJson) {
       try {
+        hasFramedRoute = false;
         var coords = typeof coordsJson === 'string' ? JSON.parse(coordsJson) : coordsJson;
         if (coords && coords.length > 1) {
           window._routeCoords = coords.map(function(c) { return [c.lat, c.lng]; });

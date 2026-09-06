@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Spacing, Radius } from '../../constants/colors';
@@ -9,7 +9,6 @@ import { Image as ExpoImage } from 'expo-image';
 import ParcelHistory from '../../components/ParcelHistory';
 import PackersHistory from '../../components/PackersHistory';
 import LoadingOverlay from '../../components/LoadingOverlay';
-import { useCallback } from 'react';
 
 export default function ProfileScreen() {
 	const { user, logout, refreshProfile } = useAuth();
@@ -18,61 +17,44 @@ export default function ProfileScreen() {
 	const [historyType, setHistoryType] = useState('parcel'); // 'parcel', 'transport', 'packers'
 	const [refreshing, setRefreshing] = useState(false);
 	const [imageCacheKey, setImageCacheKey] = useState(Date.now());
-	const [refreshTrigger, setRefreshTrigger] = useState(0); // Force re-render after profile update
+	const refreshProfileRef = useRef(refreshProfile);
+	const imageUrlRef = useRef(user?.profileImage);
 
-	// Watch for user changes and update UI immediately, especially profileImage
+	// Keep the latest context function without making the focused-screen effect
+	// restart whenever AuthContext publishes a new user object.
 	useEffect(() => {
-		if (user) {
-			// Update cache key when user data changes to force image reload
-			const newCacheKey = Date.now();
-			setImageCacheKey(newCacheKey);
-			setRefreshTrigger(prev => prev + 1);
-			// // console.log('User state updated in profile screen:', {
-			// 	name: user.name,
-			// 	hasImage: !!user.profileImage,
-			// 	profileImageUrl: user.profileImage
-			// });
+		refreshProfileRef.current = refreshProfile;
+	}, [refreshProfile]);
+
+	// Only invalidate the avatar when its source changes. Updating unrelated
+	// profile fields must not remount and download the image again.
+	useEffect(() => {
+		if (imageUrlRef.current !== user?.profileImage) {
+			imageUrlRef.current = user?.profileImage;
+			if (user?.profileImage) setImageCacheKey(Date.now());
 		}
-	}, [user?.name, user?.phone, user?.email, user?.address, user?.profileImage]);
+	}, [user?.profileImage]);
 
 	// Refresh profile data from database on every screen focus (especially after editing profile)
 	// Also reset activeView to 'profile' when screen comes into focus
 	useFocusEffect(
 		useCallback(() => {
-			// Reset to profile view when screen is focused
-			setActiveView('profile');
+			let isFocused = true;
+			setActiveView((current) => current === 'profile' ? current : 'profile');
 
 			const refreshProfileData = async () => {
 				try {
-					// // console.log('Profile screen focused - fetching user data from database...');
 					setRefreshing(true);
-
-					// Always fetch fresh data from backend API
-					await refreshProfile();
-
-					// Longer delay to ensure React state updates have fully propagated in AuthContext
-					await new Promise(resolve => setTimeout(resolve, 300));
-
-					// Force component re-render by updating trigger and cache key
-					// This ensures the UI updates even if React hasn't detected the state change yet
-					setRefreshTrigger(prev => prev + 1);
-					setImageCacheKey(Date.now());
-
-					// // console.log('Profile data refreshed successfully - UI will update automatically');
-				} catch (err) {
-					// console.error('Failed to refresh profile:', err);
-					// Still update cache key even if refresh fails to attempt image reload
-					setImageCacheKey(Date.now());
-					setRefreshTrigger(prev => prev + 1);
+					await refreshProfileRef.current();
+				} catch {
 				} finally {
-					setRefreshing(false);
+					if (isFocused) setRefreshing(false);
 				}
 			};
 
-			// Refresh whenever screen comes into focus, regardless of activeView
-			// This ensures data is fresh after returning from edit-profile or any other screen
 			refreshProfileData();
-		}, [refreshProfile])
+			return () => { isFocused = false; };
+		}, [])
 	);
 
 	const onLogout = async () => {
@@ -115,7 +97,7 @@ export default function ProfileScreen() {
 
 				{/* User Info Card - Enhanced Beautiful Design */}
 				<TouchableOpacity
-					key={`user-info-${refreshTrigger}-${user?.id || user?.email || 'default'}`}
+					key={`user-info-${user?.id || user?.email || 'default'}`}
 					style={styles.userInfoCard}
 					activeOpacity={0.95}
 					onPress={() => router.push('/edit-profile')}
@@ -125,17 +107,16 @@ export default function ProfileScreen() {
 							<View style={styles.profilePhotoContainer}>
 								{user?.profileImage ? (
 									<ExpoImage
-										key={`profile-img-${user.profileImage}-${refreshTrigger}-${imageCacheKey}`}
+										key={`profile-img-${user.profileImage}-${imageCacheKey}`}
 										source={{
 											uri: (() => {
 												// Add cache bust parameters to ensure fresh image loads
 												// Include profileImage URL in the cache bust to detect URL changes
 												const baseUrl = user.profileImage.split('?')[0];
 												const urlHash = user.profileImage.split('/').pop() || '';
-												// Use imageCacheKey and refreshTrigger for cache busting
-												return `${baseUrl}?v=${imageCacheKey}&refresh=${refreshTrigger}&hash=${urlHash.substring(0, 8)}`;
+													return `${baseUrl}?v=${imageCacheKey}&hash=${urlHash.substring(0, 8)}`;
 											})(),
-											cacheKey: `profile-${user.profileImage?.split('/').pop() || 'default'}-${imageCacheKey}-${refreshTrigger}`
+											cacheKey: `profile-${user.profileImage?.split('/').pop() || 'default'}-${imageCacheKey}`
 										}}
 										style={styles.profilePhotoSmall}
 										contentFit="cover"

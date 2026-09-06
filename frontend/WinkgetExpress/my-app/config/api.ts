@@ -23,13 +23,13 @@ const HOST_IP = getHostIp();
 // Production Base URL hosted on Render
 const PROD_URL = 'https://winkgetexpress-lk56.onrender.com';
 
-// Choose environment base URL, fallback to Render production url, fallback to local host IP
-const BASE_URL = (process.env.EXPO_PUBLIC_API_BASE && process.env.EXPO_PUBLIC_API_BASE.trim()) || PROD_URL || `http://${HOST_IP}:5000`;
+// Choose environment base URL, fallback to local host IP or Render production url
+const BASE_URL = (process.env.EXPO_PUBLIC_API_BASE && process.env.EXPO_PUBLIC_API_BASE.trim()) || `http://${HOST_IP}:3001` || PROD_URL;
 
 export const API_CONFIG = {
-  BASE_URL: PROD_URL,
-  CAPTAIN_API_BASE: PROD_URL,
-  SOCKET_URL: PROD_URL,
+  BASE_URL: BASE_URL,
+  CAPTAIN_API_BASE: BASE_URL,
+  SOCKET_URL: BASE_URL,
 };
 
 

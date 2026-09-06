@@ -240,7 +240,7 @@ export default function ParcelTracking({ parcelId, onStatusUpdate }) {
                       parcel.captainRef.username ||
                       "Assigned Captain"}
                   </Text>
-                  {parcel.captainRef.vehicleNumber && (
+                  {Boolean(parcel.captainRef.vehicleNumber) && (
                     <View style={styles.captainInfoRow}>
                       <Ionicons name="car-outline" size={14} color={Colors.mutedText} />
                       <Text style={styles.captainMeta}>

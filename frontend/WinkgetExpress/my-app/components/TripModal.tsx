@@ -45,6 +45,12 @@ interface TripModalProps {
   onCompleteTrip: (tripId: string) => any;
 }
 
+const formatCurrency = (value: number | string | null | undefined) =>
+  `₹${Number(value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+const formatDistance = (value: number | null | undefined) =>
+  `${Number(value || 0).toFixed(2)} km`;
+
 export default function TripModal({
   visible,
   trip,
@@ -223,7 +229,7 @@ export default function TripModal({
       // Show beautiful success toast
       Alert.alert(
         '🎉 Trip Completed!',
-        `Congratulations! You earned ₹${Math.round(trip.fareEstimate * 0.7)} from this trip.`,
+        `Congratulations! You earned ${formatCurrency(trip.fareEstimate * 0.7)} from this trip.`,
         [
           {
             text: 'Great!',
@@ -239,7 +245,7 @@ export default function TripModal({
       setTripStatus('completed');
       Alert.alert(
         '🎉 Trip Completed!',
-        `Congratulations! You earned ₹${Math.round(trip.fareEstimate * 0.7)} from this trip.`,
+        `Congratulations! You earned ${formatCurrency(trip.fareEstimate * 0.7)} from this trip.`,
         [
           {
             text: 'Great!',
@@ -301,7 +307,7 @@ export default function TripModal({
           <View style={styles.header}>
             <View style={styles.headerLeft}>
               <Text style={styles.tripType}>{trip.type?.toUpperCase() || 'TRIP'}</Text>
-              <Text style={styles.tripFare}>₹{trip.fareEstimate || 0}</Text>
+              <Text style={styles.tripFare}>{formatCurrency(trip.fareEstimate)}</Text>
             </View>
             <Pressable style={styles.closeButton} onPress={onClose}>
               <Ionicons name="close" size={24} color="#666" />
@@ -339,7 +345,7 @@ export default function TripModal({
             <View style={styles.tripInfo}>
               <View style={styles.infoItem}>
                 <Text style={styles.infoLabel}>Distance</Text>
-                <Text style={styles.infoValue}>{Math.round((trip.distanceKm || 0) * 10) / 10} km</Text>
+                <Text style={styles.infoValue}>{formatDistance(trip.distanceKm)}</Text>
               </View>
               <View style={styles.infoItem}>
                 <Text style={styles.infoLabel}>Vehicle</Text>
@@ -432,19 +438,22 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
     justifyContent: 'flex-end',
+    paddingTop: 24,
   },
   modalContainer: {
     backgroundColor: 'white',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
-    padding: 20,
-    maxHeight: '80%',
+    paddingHorizontal: 20,
+    paddingTop: 18,
+    paddingBottom: 28,
+    maxHeight: '85%',
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 20,
+    marginBottom: 16,
   },
   headerLeft: {
     flex: 1,
@@ -461,12 +470,17 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   closeButton: {
-    padding: 8,
+    padding: 10,
   },
   statusContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 20,
+    marginBottom: 16,
+    alignSelf: 'flex-start',
+    backgroundColor: '#F8F9FA',
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 999,
   },
   statusIndicator: {
     width: 12,
@@ -485,7 +499,7 @@ const styles = StyleSheet.create({
   locationRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    marginBottom: 16,
+    marginBottom: 14,
   },
   locationIcon: {
     width: 32,
@@ -514,10 +528,12 @@ const styles = StyleSheet.create({
   tripInfo: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: 8,
+    marginTop: 4,
+    gap: 8,
   },
   infoItem: {
     alignItems: 'center',
+    flex: 1,
   },
   infoLabel: {
     fontSize: 12,
@@ -528,9 +544,10 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     color: '#2C3E50',
+    textAlign: 'center',
   },
   actionsContainer: {
-    marginTop: 20,
+    marginTop: 16,
   },
   actionButton: {
     flexDirection: 'row',
@@ -539,7 +556,7 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     paddingHorizontal: 24,
     borderRadius: 12,
-    marginBottom: 12,
+    marginBottom: 0,
   },
   buttonIcon: {
     marginRight: 8,

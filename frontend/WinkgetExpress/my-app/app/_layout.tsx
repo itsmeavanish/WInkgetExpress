@@ -13,6 +13,7 @@ import { ThemeProvider as AppThemeProvider, useAppTheme } from "@/context/ThemeC
 import { InAppNotificationProvider } from "@/components/InAppNotification";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { NetworkProvider } from "@/components/NetworkProvider";
+import { installKeepAwakeRejectionGuard } from "@/utils/devKeepAwakeRejectionGuard";
 
 function LoadingScreen() {
   return (
@@ -67,6 +68,14 @@ function CaptainNavigationHandler() {
 }
 
 export default function RootLayout() {
+  // Dev-only: silence Expo's internal "Unable to activate keep awake" dev
+  // rejection while forwarding all other unhandled rejections untouched.
+  // Installed once for the app session and reverted on unmount (no leak).
+  useEffect(() => {
+    const uninstall = installKeepAwakeRejectionGuard();
+    return uninstall;
+  }, []);
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>

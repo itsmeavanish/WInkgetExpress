@@ -2,12 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, ScrollView, RefreshControl, Animated, Linking, Image } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Alert } from '../utils/alert';
+import { getAlertRef } from '../context/AlertContext';
 import { showToast } from '../utils/notification';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getPackersById, cancelPackers } from '../services/packersService';
 import { Colors, Spacing, Radius } from '../constants/colors';
 import { Ionicons } from '@expo/vector-icons';
-import { getSocket } from '../services/socket';
+import { getSocket, getSocketAsync } from '../services/socket';
 import RouteMap from '../components/RouteMap';
 import { useCaptainTracking } from '../hooks/useCaptainTracking';
 
@@ -165,16 +166,34 @@ export default function PackersTrackingScreen() {
     }, 10000);
 
     // Set up socket listeners
-    const socket = getSocket();
+    let cleanup = false;
+    let activeSocket = null;
     let acceptedHandler;
     let updateHandler;
     let cancelledHandler;
-    if (socket) {
+    let reconnectHandler;
+
+    getSocketAsync().then((socket) => {
+      if (cleanup || !socket) return;
+      activeSocket = socket;
+
       acceptedHandler = (payload) => {
-        if (payload?.ride?._id === id) fetchData();
+        if (payload?.ride?._id === id) {
+          if (payload.ride) {
+            setBooking(prev => ({ ...(prev || {}), ...payload.ride }));
+            if (payload.ride.captainRef) setCaptain(payload.ride.captainRef);
+          }
+          fetchData();
+        }
       };
       updateHandler = (payload) => {
-        if (payload?.ride?._id === id) fetchData();
+        if (payload?.ride?._id === id) {
+          if (payload.ride) {
+            setBooking(prev => ({ ...(prev || {}), ...payload.ride }));
+            if (payload.ride.captainRef) setCaptain(payload.ride.captainRef);
+          }
+          fetchData();
+        }
       };
       cancelledHandler = (payload) => {
         if (payload?.rideId === id) {
@@ -182,18 +201,25 @@ export default function PackersTrackingScreen() {
           showToast.status('Booking Cancelled', 'This booking has been cancelled.');
         }
       };
+      reconnectHandler = () => {
+        socket.emit('user:subscribe-ride', { rideId: id });
+      };
+
       socket.emit('user:subscribe-ride', { rideId: id });
       socket.on('ride-accepted', acceptedHandler);
       socket.on('ride-updated', updateHandler);
       socket.on('ride-cancelled', cancelledHandler);
-    }
+      socket.on('connect', reconnectHandler);
+    });
 
     return () => {
+      cleanup = true;
       clearInterval(interval);
-      if (socket) {
-        socket.off('ride-accepted', acceptedHandler);
-        socket.off('ride-updated', updateHandler);
-        socket.off('ride-cancelled', cancelledHandler);
+      if (activeSocket) {
+        if (acceptedHandler) activeSocket.off('ride-accepted', acceptedHandler);
+        if (updateHandler) activeSocket.off('ride-updated', updateHandler);
+        if (cancelledHandler) activeSocket.off('ride-cancelled', cancelledHandler);
+        if (reconnectHandler) activeSocket.off('connect', reconnectHandler);
       }
     };
   }, [id]);
@@ -330,7 +356,7 @@ export default function PackersTrackingScreen() {
                     <Text style={styles.captainName}>
                       {booking.captainRef.fullName || booking.captainRef.name || 'Assigned Captain'}
                     </Text>
-                    {booking.captainRef.vehicleNumber && (
+                    {Boolean(booking.captainRef.vehicleNumber) && (
                       <View style={styles.captainInfoRow}>
                         <Ionicons name="car-outline" size={14} color={Colors.mutedText} />
                         <Text style={styles.captainMeta}>
@@ -338,7 +364,7 @@ export default function PackersTrackingScreen() {
                         </Text>
                       </View>
                     )}
-                    {booking.captainRef.phone && (
+                    {Boolean(booking.captainRef.phone) && (
                       <View style={styles.captainInfoRow}>
                         <Ionicons name="call-outline" size={14} color={Colors.mutedText} />
                         <Text style={styles.captainMeta}>
@@ -347,7 +373,7 @@ export default function PackersTrackingScreen() {
                       </View>
                     )}
                   </View>
-                  {booking.captainRef.phone && (
+                  {Boolean(booking.captainRef.phone) && (
                     <TouchableOpacity
                       style={styles.callBtn}
                       onPress={() => Linking.openURL(`tel:${booking.captainRef.phone}`)}
@@ -450,7 +476,7 @@ export default function PackersTrackingScreen() {
                 <Text style={styles.infoLabel}>Phone</Text>
                 <Text style={styles.infoValue}>{booking.receiverContact}</Text>
               </View>
-              {booking.receiverAddress && (
+              {Boolean(booking.receiverAddress) && (
                 <View style={styles.infoItem}>
                   <Text style={styles.infoLabel}>Address</Text>
                   <Text style={styles.infoValue}>{booking.receiverAddress}</Text>
@@ -510,7 +536,7 @@ export default function PackersTrackingScreen() {
           </View>
 
           {/* Additional Notes */}
-          {booking.additionalNotes && (
+          {Boolean(booking.additionalNotes) && (
             <View style={styles.card}>
               <View style={styles.cardHeader}>
                 <Ionicons name="document-text" size={20} color={Colors.primary} />
@@ -531,6 +557,7 @@ export default function PackersTrackingScreen() {
                     { text: 'Yes, Cancel', style: 'destructive', onPress: async () => {
                       try {
                         await cancelPackers(booking._id);
+                        getAlertRef().hideAlert?.();
                         showToast.warning('Cancelled', 'Your booking has been cancelled.');
                         router.replace('/');
                       } catch (e) {

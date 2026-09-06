@@ -271,6 +271,9 @@ function initCaptainSockets(io) {
     socket.on('tripAccepted', async (tripId) => {
       captainActiveTrip.delete(captainId);
 
+      // Captain is now busy with an active trip, leave available captains pool
+      socket.leave('available_captains');
+
       // Phase 8: Verify trip is actually in accepted state (prevent stale events reviving cancelled/completed rides)
       const trip = await Transport.findById(tripId).lean()
         || await Parcel.findById(tripId).lean()
@@ -303,12 +306,16 @@ function initCaptainSockets(io) {
       io.to(`ride:${tripId}`).emit('ride-updated', payload);
       console.log(`[Socket] tripAccepted: Emitted ride-accepted/updated to ride:${tripId}`);
 
-      captainNamespace.to('available_captains').emit('trip:cancelled', { tripId, reason: 'accepted_by_other' });
+      // Dismiss offer only for OTHER available captains
+      socket.to('available_captains').emit('trip:cancelled', { tripId, reason: 'accepted_by_other' });
     });
 
     // Trip completed — invalidate active trip cache
     socket.on('tripCompleted', async (tripId) => {
       captainActiveTrip.delete(captainId);
+
+      // Rejoin available captains pool if captain is online
+      socket.join('available_captains');
 
       // Phase 8: Verify trip is in a completable state (prevent stale events reviving cancelled rides)
       const trip = await Transport.findById(tripId).lean()
