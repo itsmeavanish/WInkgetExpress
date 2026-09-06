@@ -18,7 +18,7 @@
  * at 60fps. React state is only used for markers and static layers.
  */
 import React, { useEffect, useMemo, useRef, useState, useImperativeHandle, useCallback } from 'react';
-import { View, StyleSheet, Platform, TouchableOpacity, Text, Animated as RNAnimated } from 'react-native';
+import { View, StyleSheet, Platform, TouchableOpacity, Text, Animated as RNAnimated, useWindowDimensions } from 'react-native';
 import MapboxGL from '@rnmapbox/maps';
 import { Ionicons } from '@expo/vector-icons';
 import { MapMatcher } from '../lib/mapMatching';
@@ -198,74 +198,107 @@ const AccuracyCircle = React.memo(({ coordinate, accuracy }: {
   );
 });
 
-// ─── G8: Labeled Marker Component ───────────────────────────────────────────
+// ─── G8: Labeled Marker Component (Google Maps style) ───────────────────────
 
 const LabeledMarker = React.memo(({
   id,
   coordinate,
   label,
+  title,
   color,
   icon,
 }: {
   id: string;
   coordinate: [number, number];
   label?: string;
+  title?: string;
   color: string;
   icon: string;
-}) => (
-  <MapboxGL.MarkerView id={id} coordinate={coordinate} anchor={{ x: 0.5, y: 1 }}>
-    <View style={markerStyles.container}>
-      <View style={[markerStyles.pinBody, { backgroundColor: color }]}>
-        <Ionicons name={icon as any} size={16} color="#FFF" />
-      </View>
-      <View style={[markerStyles.pinTail, { borderTopColor: color }]} />
-      {label ? (
-        <View style={markerStyles.labelContainer}>
-          <Text style={markerStyles.labelText} numberOfLines={1}>
-            {label}
-          </Text>
+}) => {
+  // Responsive: label card never exceeds ~42% of the screen width so both
+  // pickup and drop cards stay readable on small phones.
+  const { width } = useWindowDimensions();
+  const labelMaxWidth = Math.min(Math.round(width * 0.42), 190);
+
+  return (
+    <MapboxGL.MarkerView id={id} coordinate={coordinate} anchor={{ x: 0.5, y: 1 }}>
+      <View style={markerStyles.container}>
+        <View style={[markerStyles.pinBody, { backgroundColor: color }]}>
+          <Ionicons name={icon as any} size={15} color="#FFF" />
         </View>
-      ) : null}
-    </View>
-  </MapboxGL.MarkerView>
-));
+        <View style={[markerStyles.pinTail, { borderTopColor: color }]} />
+        {label ? (
+          <View style={[markerStyles.labelContainer, { maxWidth: labelMaxWidth }]}>
+            {title ? (
+              <Text style={[markerStyles.labelTitle, { color }]} numberOfLines={1}>
+                {title}
+              </Text>
+            ) : null}
+            <Text style={markerStyles.labelText} numberOfLines={2}>
+              {label}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+    </MapboxGL.MarkerView>
+  );
+});
 
 const markerStyles = StyleSheet.create({
   container: { alignItems: 'center' },
   pinBody: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 3,
+    borderColor: '#FFFFFF',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
+    shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.3,
-    shadowRadius: 4,
-    elevation: 5,
+    shadowRadius: 5,
+    elevation: 6,
   },
   pinTail: {
     width: 0,
     height: 0,
     borderLeftWidth: 8,
     borderRightWidth: 8,
-    borderTopWidth: 10,
+    borderTopWidth: 9,
     borderLeftColor: 'transparent',
     borderRightColor: 'transparent',
-    marginTop: -2,
+    marginTop: -1,
   },
+  // Google Maps style destination card: white surface, colored caps header,
+  // two-line address, soft shadow.
   labelContainer: {
-    backgroundColor: 'rgba(0,0,0,0.75)',
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    marginTop: 4,
-    maxWidth: 160,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    marginTop: 5,
+    minWidth: 84,
+    borderWidth: 1,
+    borderColor: 'rgba(15,23,42,0.08)',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.18,
+    shadowRadius: 6,
+    elevation: 5,
+    alignSelf: 'center',
+  },
+  labelTitle: {
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 1.1,
+    marginBottom: 1,
   },
   labelText: {
-    color: '#FFF',
-    fontSize: 11,
+    color: '#1F2937',
+    fontSize: 12,
     fontWeight: '600',
+    lineHeight: 15,
   },
 });
 
@@ -801,7 +834,8 @@ export default function MapMapbox({
             id="pickup"
             coordinate={toLngLat(pickup)!}
             label={pickupLabel}
-            color="#22C55E"
+            title="PICKUP"
+            color="#0F9D58"
             icon="location"
           />
         )}
@@ -812,7 +846,8 @@ export default function MapMapbox({
             id="drop"
             coordinate={toLngLat(drop)!}
             label={dropLabel}
-            color="#EF4444"
+            title="DROP OFF"
+            color="#D93025"
             icon="flag"
           />
         )}
@@ -917,21 +952,25 @@ export default function MapMapbox({
         </TouchableOpacity>
       )}
 
-      {/* G13: ETA chip — tap to toggle full-route overview ↔ follow cam */}
+      {/* G13: ETA chip — Google Maps style bottom pill; tap to toggle
+          full-route overview ↔ follow cam */}
       {!navigationMode && (routeDistanceMeters != null || routeDurationSeconds != null) && (
         <TouchableOpacity
           style={[styles.etaChip, isDark && styles.etaChipDark]}
           onPress={handleToggleOverview}
           activeOpacity={0.85}
         >
-          <Ionicons name="time-outline" size={14} color={isDark ? '#93C5FD' : '#2563EB'} />
-          <Text style={[styles.etaChipText, isDark && styles.etaChipTextDark]}>
-            {formatDuration(routeDurationSeconds)} · {formatDistance(routeDistanceMeters)}
+          <Ionicons name="navigate-circle" size={17} color={isDark ? '#60A5FA' : '#1A73E8'} />
+          <Text style={[styles.etaChipText, isDark && styles.etaChipTextDark]} numberOfLines={1}>
+            {formatDuration(routeDurationSeconds)}
+            {routeDistanceMeters != null && formatDistance(routeDistanceMeters)
+              ? ` · ${formatDistance(routeDistanceMeters)}`
+              : ''}
           </Text>
           <Ionicons
-            name={isOverviewMode ? 'navigate' : 'map-outline'}
+            name={isOverviewMode ? 'close-circle' : 'map-outline'}
             size={14}
-            color={isDark ? '#93C5FD' : '#2563EB'}
+            color={isDark ? '#93C5FD' : '#5F6368'}
           />
         </TouchableOpacity>
       )}
@@ -1014,31 +1053,37 @@ const styles = StyleSheet.create({
   recenterFabDark: {
     backgroundColor: '#1E293BEE',
   },
-  // G13: ETA / route-overview chip
+  // G13: ETA / route-overview chip — anchored bottom-center like Google Maps'
+  // nav pill; sits at the map's lower edge, above any bottom sheet.
   etaChip: {
     position: 'absolute',
-    top: 12,
+    bottom: 16,
     alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 20,
-    backgroundColor: '#FFFFFFF2',
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: 24,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: 'rgba(15,23,42,0.08)',
+    maxWidth: '64%',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 5,
-    elevation: 5,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.22,
+    shadowRadius: 7,
+    elevation: 6,
   },
   etaChipDark: {
-    backgroundColor: '#1E293BF2',
+    backgroundColor: '#1E293B',
+    borderColor: 'rgba(148,163,184,0.25)',
   },
   etaChipText: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '800',
     color: '#0F172A',
+    letterSpacing: -0.2,
   },
   etaChipTextDark: {
     color: '#E2E8F0',

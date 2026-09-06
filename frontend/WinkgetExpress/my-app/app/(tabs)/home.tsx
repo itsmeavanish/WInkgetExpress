@@ -146,6 +146,9 @@ export default function CaptainHome() {
   const routeHook = useRoute();
   const routeRequestKeyRef = useRef<string | null>(null);
 
+  // Captain map viewport mode: half-screen map + drawer (default) ↔ fullscreen
+  const [isMapFullscreen, setIsMapFullscreen] = useState(false);
+
   // Trip payloads use both {lat,lng} and {coords:{lat,lng}} across endpoints.
   // Normalize once before map, routing, navigation, and external-map consumers.
   const pickupCoordinates = useMemo(
@@ -267,7 +270,9 @@ export default function CaptainHome() {
   useEffect(() => {
     if (!currentTrip) {
       routeHook.clear();
+      setIsMapFullscreen(false);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentTrip]);
 
   // Hide the navigation tab bar when a trip request or active trip is shown to prevent overlapping
@@ -2190,7 +2195,7 @@ export default function CaptainHome() {
 
       {/* Active Trip - Full screen map + bottom sheet */}
       {currentTrip && currentTrip.status !== "pending" && (
-        <View style={styles.activeTripMapContainer}>
+        <View style={isMapFullscreen ? styles.activeTripMapFullscreen : styles.activeTripMapContainer}>
           <Map
             pickup={pickupCoordinates}
             drop={deliveryCoordinates}
@@ -2257,9 +2262,30 @@ export default function CaptainHome() {
               </Text>
             </TouchableOpacity>
           )}
+
+          {/* Fullscreen map toggle — top-left of the map */}
+          <TouchableOpacity
+            style={[
+              styles.mapNavFab,
+              styles.mapNavFabIdle,
+              styles.mapFullscreenFab,
+              { top: (insets.top || 44) + 8 },
+            ]}
+            activeOpacity={0.85}
+            onPress={() => setIsMapFullscreen((v) => !v)}
+          >
+            <Feather
+              name={isMapFullscreen ? 'minimize-2' : 'maximize-2'}
+              size={17}
+              color="#1A73E8"
+            />
+            <Text style={styles.mapNavFabLabel} numberOfLines={1}>
+              {isMapFullscreen ? 'Exit' : 'Full Screen'}
+            </Text>
+          </TouchableOpacity>
         </View>
       )}
-      {currentTrip && currentTrip.status !== "pending" && (
+      {currentTrip && currentTrip.status !== "pending" && !isMapFullscreen && (
         <KeyboardAvoidingView
           style={styles.activeTripDrawer}
           behavior="padding"
@@ -3162,6 +3188,15 @@ const getStyles = (theme: "light" | "dark") => {
       right: 0,
       height: '50%',
       zIndex: 9,
+    },
+    activeTripMapFullscreen: {
+      ...StyleSheet.absoluteFillObject,
+      zIndex: 50,
+    },
+    // Top-left twin of mapNavFab (which is anchored right): fullscreen toggle.
+    mapFullscreenFab: {
+      left: 12,
+      right: undefined,
     },
     mapNavFab: {
       position: 'absolute',
