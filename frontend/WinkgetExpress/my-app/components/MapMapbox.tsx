@@ -88,6 +88,9 @@ const lerp = (start: number, end: number, t: number) => start + (end - start) * 
 const toLngLat = (p?: LatLng | null): [number, number] | null =>
   p && p.lat != null && p.lng != null ? [p.lng, p.lat] : null;
 
+/** How long a fresh route leg stays in overview before auto-follow resumes. */
+const ROUTE_PREVIEW_MS = 2800;
+
 // ─── G19: Sunrise/Sunset Calculation ────────────────────────────────────────
 
 function isNightTime(lat: number, lng: number): boolean {
@@ -316,6 +319,10 @@ export default function MapMapbox({
   const [gpsAccuracy, setGpsAccuracy] = useState(0);
   // Read inside the empty-deps rAF loop — must be a ref, not state.
   const mapHeightRef = useRef(400);
+  // Google-Maps start-of-trip behavior: after fitting a new route leg, hold
+  // the overview briefly, then drop back into the live follow cam.
+  const overviewTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const userGesturedRef = useRef(false);
 
   // G10: Map Matcher instance
   const mapMatcher = useRef(new MapMatcher());
@@ -546,6 +553,7 @@ export default function MapMapbox({
 
   const onRegionWillChange = (event: any) => {
     if (event?.properties?.isUserInteraction) {
+      userGesturedRef.current = true;
       setIsFollowing(false);
       navState.current.isFollowing = false;
     }
@@ -565,6 +573,13 @@ export default function MapMapbox({
       const next = !prev;
       navState.current.isOverviewMode = next;
       if (next && cameraRef.current) {
+        // Captain explicitly chose the overview — cancel any pending
+        // auto-return to follow.
+        userGesturedRef.current = true;
+        if (overviewTimerRef.current) {
+          clearTimeout(overviewTimerRef.current);
+          overviewTimerRef.current = null;
+        }
         // Fit all points
         const pts = [
           ...(Array.isArray(routeCoordinates) ? routeCoordinates.map(c => [c.lng, c.lat]) : []),
@@ -593,11 +608,11 @@ export default function MapMapbox({
   }, [routeCoordinates, pickup, drop, currentLocation]);
 
   // ─── Route Framing ──────────────────────────────────────────────────────
-  // Rapido behavior: when a NEW route leg appears (trip accepted → route to
-  // pickup, in transit → route to drop), show the full route overview once so
-  // both endpoints are visible. The follow cam then takes over when the
-  // captain taps Navigate or the re-center FAB. GPS puck updates never reset
-  // the viewport.
+  // Google-Maps start-of-trip behavior: when a NEW route leg appears (trip
+  // accepted → route to pickup, in transit → route to drop), fit the whole
+  // leg once so both endpoints are visible, then automatically drop back
+  // into the live follow cam so the map keeps working like a navigation app.
+  // A captain gesture during the preview cancels the auto-return.
   useEffect(() => {
     if (!mapReady || !cameraRef.current) return;
     if (navState.current.navigationMode) return; // follow cam owns the view
@@ -619,26 +634,41 @@ export default function MapMapbox({
     if (framedRouteRef.current === routeKey) return;
     framedRouteRef.current = routeKey;
 
-    // Stop following so the overview fit isn't fought by the follow cam;
-    // the re-center FAB becomes visible for one-tap return to follow.
+    userGesturedRef.current = false;
+    if (overviewTimerRef.current) clearTimeout(overviewTimerRef.current);
     setIsFollowing(false);
     navState.current.isFollowing = false;
 
     if (pts.length === 1) {
       cameraRef.current.setCamera({ centerCoordinate: pts[0], zoomLevel: 15, animationDuration: 600 });
-      return;
+    } else {
+      const lats = pts.map(p => p[1]);
+      const lngs = pts.map(p => p[0]);
+      cameraRef.current.fitBounds(
+        [Math.min(...lngs), Math.min(...lats)],
+        [Math.max(...lngs), Math.max(...lats)],
+        120,
+        800
+      );
     }
 
-    const lats = pts.map(p => p[1]);
-    const lngs = pts.map(p => p[0]);
-    cameraRef.current.fitBounds(
-      [Math.min(...lngs), Math.min(...lats)],
-      [Math.max(...lngs), Math.max(...lats)],
-      120,
-      800
-    );
+    // Preview over — resume the live follow cam unless the captain took
+    // over the viewport or navigation started meanwhile.
+    overviewTimerRef.current = setTimeout(() => {
+      overviewTimerRef.current = null;
+      if (userGesturedRef.current || navState.current.navigationMode) return;
+      setIsFollowing(true);
+      navState.current.isFollowing = true;
+    }, ROUTE_PREVIEW_MS);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapReady, pickup?.lat, pickup?.lng, drop?.lat, drop?.lng, !!currentLocation, routeCoordinates]);
+
+  // Clear the pending preview timer on unmount.
+  useEffect(() => {
+    return () => {
+      if (overviewTimerRef.current) clearTimeout(overviewTimerRef.current);
+    };
+  }, []);
 
   // ─── Route Rendering ────────────────────────────────────────────────────
   // G15: Imperative completed/remaining split + G6: Traffic coloring

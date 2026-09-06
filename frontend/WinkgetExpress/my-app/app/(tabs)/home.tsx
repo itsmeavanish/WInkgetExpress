@@ -209,6 +209,10 @@ export default function CaptainHome() {
   // Keep the displayed route synchronized with the authoritative trip phase.
   // The old flow only recalculated on phase changes and passed raw payload
   // objects, so routes could remain stale or fail for nested coordinates.
+  // Google-Maps behavior: while the captain drives, the route is re-anchored
+  // to the live position once they drift >250m from the origin it was last
+  // calculated from (useRoute's cache/dedupe makes repeated calls cheap).
+  const lastRouteOriginRef = useRef<{ lat: number; lng: number } | null>(null);
   useEffect(() => {
     if (!currentTrip || !currentLocation) return;
     const status = String(currentTrip.status || '').toLowerCase();
@@ -221,17 +225,25 @@ export default function CaptainHome() {
 
     if (destination) {
       const routeKey = `${status}:${destination.lat.toFixed(5)},${destination.lng.toFixed(5)}`;
-      if (routeRequestKeyRef.current !== routeKey) {
+      const origin = lastRouteOriginRef.current;
+      const drifted =
+        !origin ||
+        calculateDistanceKm(origin.lat, origin.lng, currentLocation.lat, currentLocation.lng) > 0.25;
+      if (routeRequestKeyRef.current !== routeKey || drifted) {
         routeRequestKeyRef.current = routeKey;
+        lastRouteOriginRef.current = { lat: currentLocation.lat, lng: currentLocation.lng };
         routeHook.calculate(currentLocation, destination);
       }
     } else if (status === 'reached_pickup' || status === 'reached_destination') {
       routeRequestKeyRef.current = null;
+      lastRouteOriginRef.current = null;
       routeHook.clear();
     }
   }, [
     currentTrip?.status,
     !!currentLocation,
+    currentLocation?.lat,
+    currentLocation?.lng,
     pickupCoordinates?.lat,
     pickupCoordinates?.lng,
     deliveryCoordinates?.lat,

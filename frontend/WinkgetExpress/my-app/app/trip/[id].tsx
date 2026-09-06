@@ -127,6 +127,9 @@ export default function TripDetailScreen() {
 
   // The native session provides turn-by-turn progress when linked. Keep the
   // visible polyline in the same trip phase regardless of native availability.
+  // Google-Maps behavior: re-anchor the route to the live position once the
+  // captain drifts >250m from the origin it was last calculated from.
+  const lastRouteOriginRef = React.useRef<{ lat: number; lng: number } | null>(null);
   useEffect(() => {
     if (!currentLocation || !trip) return;
     const status = String(trip.status || '').toLowerCase();
@@ -135,16 +138,30 @@ export default function TripDetailScreen() {
     if (!destination) {
       if (status === 'reached_pickup' || status === 'reached_destination') {
         routeRequestKeyRef.current = null;
+        lastRouteOriginRef.current = null;
         routeHook.clear();
       }
       return;
     }
     const key = `${status}:${destination.lat.toFixed(5)},${destination.lng.toFixed(5)}`;
-    if (routeRequestKeyRef.current !== key) {
+    const origin = lastRouteOriginRef.current;
+    const haversineKm = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => {
+      const R = 6371;
+      const dLat = (b.lat - a.lat) * Math.PI / 180;
+      const dLng = (b.lng - a.lng) * Math.PI / 180;
+      const s =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(a.lat * Math.PI / 180) * Math.cos(b.lat * Math.PI / 180) *
+        Math.sin(dLng / 2) * Math.sin(dLng / 2);
+      return R * 2 * Math.atan2(Math.sqrt(s), Math.sqrt(1 - s));
+    };
+    const drifted = !origin || haversineKm(origin, currentLocation) > 0.25;
+    if (routeRequestKeyRef.current !== key || drifted) {
       routeRequestKeyRef.current = key;
+      lastRouteOriginRef.current = { lat: currentLocation.lat, lng: currentLocation.lng };
       routeHook.calculate(currentLocation, destination);
     }
-  }, [trip?.status, !!currentLocation, pickupCoordinates?.lat, pickupCoordinates?.lng, dropCoordinates?.lat, dropCoordinates?.lng]);
+  }, [trip?.status, !!currentLocation, currentLocation?.lat, currentLocation?.lng, pickupCoordinates?.lat, pickupCoordinates?.lng, dropCoordinates?.lat, dropCoordinates?.lng]);
 
   // Phase 8: Listen for trip:cancelled from captain socket to stop navigation immediately
   useEffect(() => {
