@@ -259,6 +259,7 @@ const getProfile = async (req, res) => {
     const profileData = {
       id: captain._id,
       name: captain.name,
+      email: captain.email,
       city: captain.city,
       phone: captain.phone,
       vehicleType: captain.vehicleType,
@@ -289,7 +290,7 @@ const getProfile = async (req, res) => {
 const updateProfile = async (req, res) => {
   try {
     const captain = req.captain;
-    const { servicesOffered, city, name } = req.body;
+    const { servicesOffered, city, name, phone, email } = req.body;
 
     // Build update object
     const updateData = {};
@@ -313,7 +314,31 @@ const updateProfile = async (req, res) => {
 
     // Update name if provided
     if (name !== undefined) {
-      updateData.name = name;
+      const trimmedName = String(name).trim();
+      if (!trimmedName) {
+        return res.status(400).json({ success: false, message: 'Name cannot be empty' });
+      }
+      updateData.name = trimmedName;
+    }
+
+    if (phone !== undefined) {
+      const normalizedPhone = String(phone).trim();
+      if (!/^\d{10}$/.test(normalizedPhone)) {
+        return res.status(400).json({ success: false, message: 'Phone must be exactly 10 digits' });
+      }
+      const phoneOwner = await Captain.findOne({ phone: normalizedPhone, _id: { $ne: captain._id } }).select('_id');
+      if (phoneOwner) {
+        return res.status(400).json({ success: false, message: 'This phone number is already in use' });
+      }
+      updateData.phone = normalizedPhone;
+    }
+
+    if (email !== undefined) {
+      const normalizedEmail = String(email).trim().toLowerCase();
+      if (!/^\S+@\S+\.\S+$/.test(normalizedEmail)) {
+        return res.status(400).json({ success: false, message: 'Enter a valid email address' });
+      }
+      updateData.email = normalizedEmail;
     }
 
     // Update captain
@@ -336,6 +361,7 @@ const updateProfile = async (req, res) => {
       data: {
         id: updatedCaptain._id,
         name: updatedCaptain.name,
+        email: updatedCaptain.email,
         city: updatedCaptain.city,
         phone: updatedCaptain.phone,
         vehicleType: updatedCaptain.vehicleType,

@@ -221,10 +221,15 @@ export default function ExploreScreen() {
             <View style={styles.headerWrap}>
                 <Image source={require('../../assets/images/winkget_express_banner.jpg')} style={styles.headerLogo} />
                 <Text style={styles.headerTitle}>Winkget express</Text>
-                <View style={styles.headerRight}>
+                <TouchableOpacity
+                    style={styles.headerRight}
+                    onPress={() => Alert.alert('Notifications', 'You have no new notifications.')}
+                    accessibilityRole="button"
+                    accessibilityLabel="Notifications"
+                >
                     <Ionicons name="notifications-outline" size={24} color="#1E293B" />
                     <View style={styles.badgeDot} />
-                </View>
+                </TouchableOpacity>
             </View>
 
             <KeyboardAvoidingView

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, ScrollView, RefreshControl, Animated, Linking, Image } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Alert } from '../utils/alert';
+import { getAlertRef } from '../context/AlertContext';
 import { showToast } from '../utils/notification';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Spacing, Radius } from '../constants/colors';
@@ -9,7 +10,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { listTransportByUser, getTransportById, cancelTransport } from '../services/transportService';
 import { getCaptainById } from '../services/parcelService';
 import { useAuth } from '../context/AuthContext';
-import { getSocket } from '../services/socket';
+import { getSocket, getSocketAsync } from '../services/socket';
 import RouteMap from '../components/RouteMap';
 import { useCaptainTracking } from '../hooks/useCaptainTracking';
 
@@ -175,16 +176,34 @@ export default function TransportTrackingScreen() {
     }, 10000);
 
     // Set up socket listeners
-    const socket = getSocket();
+    let cleanup = false;
+    let activeSocket = null;
     let acceptedHandler;
     let updateHandler;
     let cancelledHandler;
-    if (socket) {
+    let reconnectHandler;
+
+    getSocketAsync().then((socket) => {
+      if (cleanup || !socket) return;
+      activeSocket = socket;
+
       acceptedHandler = (payload) => {
-        if (payload?.ride?._id === id) fetchData();
+        if (payload?.ride?._id === id) {
+          if (payload.ride) {
+            setTrip(prev => ({ ...(prev || {}), ...payload.ride }));
+            if (payload.ride.captainRef) setCaptain(payload.ride.captainRef);
+          }
+          fetchData();
+        }
       };
       updateHandler = (payload) => {
-        if (payload?.ride?._id === id) fetchData();
+        if (payload?.ride?._id === id) {
+          if (payload.ride) {
+            setTrip(prev => ({ ...(prev || {}), ...payload.ride }));
+            if (payload.ride.captainRef) setCaptain(payload.ride.captainRef);
+          }
+          fetchData();
+        }
       };
       cancelledHandler = (payload) => {
         if (payload?.rideId === id) {
@@ -192,18 +211,25 @@ export default function TransportTrackingScreen() {
           showToast.status('Trip Cancelled', 'This ride has been cancelled.');
         }
       };
+      reconnectHandler = () => {
+        socket.emit('user:subscribe-ride', { rideId: id });
+      };
+
       socket.emit('user:subscribe-ride', { rideId: id });
       socket.on('ride-accepted', acceptedHandler);
       socket.on('ride-updated', updateHandler);
       socket.on('ride-cancelled', cancelledHandler);
-    }
+      socket.on('connect', reconnectHandler);
+    });
 
     return () => {
+      cleanup = true;
       clearInterval(interval);
-      if (socket) {
-        socket.off('ride-accepted', acceptedHandler);
-        socket.off('ride-updated', updateHandler);
-        socket.off('ride-cancelled', cancelledHandler);
+      if (activeSocket) {
+        if (acceptedHandler) activeSocket.off('ride-accepted', acceptedHandler);
+        if (updateHandler) activeSocket.off('ride-updated', updateHandler);
+        if (cancelledHandler) activeSocket.off('ride-cancelled', cancelledHandler);
+        if (reconnectHandler) activeSocket.off('connect', reconnectHandler);
       }
     };
   }, [id, user?.id]);
@@ -335,7 +361,7 @@ export default function TransportTrackingScreen() {
                     <Text style={styles.captainName}>
                       {trip.captainRef.fullName || trip.captainRef.name || 'Assigned Captain'}
                     </Text>
-                    {trip.captainRef.vehicleNumber && (
+                    {Boolean(trip.captainRef.vehicleNumber) && (
                       <View style={styles.captainInfoRow}>
                         <Ionicons name="car-outline" size={14} color={Colors.mutedText} />
                         <Text style={styles.captainMeta}>
@@ -343,7 +369,7 @@ export default function TransportTrackingScreen() {
                         </Text>
                       </View>
                     )}
-                    {trip.captainRef.phone && (
+                    {Boolean(trip.captainRef.phone) && (
                       <View style={styles.captainInfoRow}>
                         <Ionicons name="call-outline" size={14} color={Colors.mutedText} />
                         <Text style={styles.captainMeta}>
@@ -352,7 +378,7 @@ export default function TransportTrackingScreen() {
                       </View>
                     )}
                   </View>
-                  {trip.captainRef.phone && (
+                  {Boolean(trip.captainRef.phone) && (
                     <TouchableOpacity
                       style={styles.callBtn}
                       onPress={() => Linking.openURL(`tel:${trip.captainRef.phone}`)}
@@ -451,7 +477,7 @@ export default function TransportTrackingScreen() {
                 <Text style={styles.infoLabel}>Vehicle Type</Text>
                 <Text style={styles.infoValue}>{trip.vehicleType === 'bike' ? 'Bike' : trip.vehicleType === 'cab' ? 'Cab' : 'Truck'}</Text>
               </View>
-              {trip.vehicleSubType && (
+              {Boolean(trip.vehicleSubType) && (
                 <View style={styles.infoItem}>
                   <Text style={styles.infoLabel}>Vehicle Sub Type</Text>
                   <Text style={styles.infoValue}>{trip.vehicleSubType}</Text>
@@ -465,7 +491,7 @@ export default function TransportTrackingScreen() {
                 <Text style={styles.infoLabel}>Fare</Text>
                 <Text style={styles.infoValue}>₹{typeof trip.fareEstimate === 'number' ? trip.fareEstimate.toFixed(2) : trip.fareEstimate}</Text>
               </View>
-              {trip.paymentStatus && (
+              {Boolean(trip.paymentStatus) && (
                 <View style={styles.infoItem}>
                   <Text style={styles.infoLabel}>Payment Status</Text>
                   <Text style={styles.infoValue}>{trip.paymentStatus}</Text>
@@ -486,6 +512,7 @@ export default function TransportTrackingScreen() {
                     { text: 'Yes, Cancel', style: 'destructive', onPress: async () => {
                       try {
                         await cancelTransport(trip._id);
+                        getAlertRef().hideAlert?.();
                         showToast.warning('Cancelled', 'Your ride has been cancelled.');
                         router.replace('/');
                       } catch (e) {

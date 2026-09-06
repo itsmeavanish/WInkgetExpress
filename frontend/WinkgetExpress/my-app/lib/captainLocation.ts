@@ -133,7 +133,7 @@ function haversineMeters(lat1: number, lng1: number, lat2: number, lng2: number)
 
 let _bgCallback: LocationCallback | null = null;
 
-TaskManager.defineTask(BACKGROUND_TASK_NAME, ({ data, error }) => {
+TaskManager.defineTask(BACKGROUND_TASK_NAME, async ({ data, error }) => {
   if (error) return;
   if (data) {
     const { locations } = data as { locations: Location.LocationObject[] };

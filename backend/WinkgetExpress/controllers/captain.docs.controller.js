@@ -1,6 +1,7 @@
 require('dotenv').config();
 const cloudinary = require('cloudinary').v2;
 const { Captain } = require('../models/Captain.model');
+const { clearCaptainCache } = require('../utils/redis');
 
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
@@ -63,6 +64,7 @@ exports.uploadDocument = async (req, res) => {
 
     const field = TYPE_TO_FIELD[type];
     await Captain.findByIdAndUpdate(captainId, { [field]: upload.secure_url });
+    await clearCaptainCache(String(captainId), 'profile');
 
     res.json({ success: true, url: upload.secure_url, field });
   } catch (e) {

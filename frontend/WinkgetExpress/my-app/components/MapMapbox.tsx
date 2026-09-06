@@ -73,29 +73,30 @@ export default function MapMapbox({
   routeCoordinates,
 }: MapProps) {
   const cameraRef = useRef<any>(null);
+  const framedRouteRef = useRef<string | null>(null);
 
-  const styleURL =
-    theme === 'dark' ? MapboxGL.Style.Night : MapboxGL.Style.Street;
+  const styleURL = theme === 'dark'
+    ? 'mapbox://styles/mapbox/navigation-night-v1'
+    : 'mapbox://styles/mapbox/streets-v12';
 
-  // Camera follow infrastructure: re-center on the captain on each real update.
-  // Imperative setCamera -> no React re-render of the map tree.
+  // Frame an active route once per route/destination change. Previously an
+  // available captain position prevented fitting entirely, leaving the pickup
+  // or drop off-screen; repeated GPS updates then forced the camera to zoom 16.
   useEffect(() => {
-    const c = toLngLat(currentLocation);
-    if (!c || !cameraRef.current) return;
-    cameraRef.current.setCamera({
-      centerCoordinate: c,
-      zoomLevel: 16,
-      animationDuration: 600,
-    });
-    // Field-level deps: re-center only when the captain coordinate changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentLocation?.lat, currentLocation?.lng]);
-
-  // Initial framing: if no captain, fit pickup+drop.
-  useEffect(() => {
-    if (currentLocation) return; // follow captain instead
-    const pts = [toLngLat(pickup), toLngLat(drop)].filter(Boolean) as [number, number][];
+    if (!cameraRef.current) return;
+    const captain = toLngLat(currentLocation);
+    const pts = [captain, toLngLat(pickup), toLngLat(drop)].filter(Boolean) as [number, number][];
     if (pts.length === 0 || !cameraRef.current) return;
+    const routeKey = [
+      pickup?.lat, pickup?.lng, drop?.lat, drop?.lng,
+      routeCoordinates?.length || 0,
+      routeCoordinates?.[0]?.lat, routeCoordinates?.[0]?.lng,
+      routeCoordinates?.[routeCoordinates.length - 1]?.lat,
+      routeCoordinates?.[routeCoordinates.length - 1]?.lng,
+    ].join(':');
+    if (framedRouteRef.current === routeKey) return;
+    framedRouteRef.current = routeKey;
+
     if (pts.length === 1) {
       cameraRef.current.setCamera({ centerCoordinate: pts[0], zoomLevel: 14, animationDuration: 600 });
     } else {
@@ -108,9 +109,10 @@ export default function MapMapbox({
         800
       );
     }
-    // Field-level deps: re-frame only when marker coordinates actually change.
+    // Captain coordinates are intentionally excluded: location updates move the
+    // puck without constantly resetting the driver's chosen map viewport.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pickup?.lat, pickup?.lng, drop?.lat, drop?.lng, currentLocation?.lat, currentLocation?.lng]);
+  }, [pickup?.lat, pickup?.lng, drop?.lat, drop?.lng, !!currentLocation, routeCoordinates]);
 
   const routeFeature = useMemo(() => {
     const coords = toLngLatArr(routeCoordinates);
