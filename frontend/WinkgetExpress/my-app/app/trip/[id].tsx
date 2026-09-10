@@ -12,7 +12,6 @@ import {
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import Map from '../../components/Map';
 import * as Location from 'expo-location';
-import * as TaskManager from 'expo-task-manager';
 import { captainTripApi } from '../../lib/api';
 import { emitTripAccepted, emitTripCompleted, getSocket, emitLocationUpdate } from '../../lib/socket';
 import OTPInput from '../../components/OTPInput';
@@ -39,24 +38,6 @@ interface Trip {
   otpDropHash?: string;
 }
 
-const BACKGROUND_LOCATION_TASK = 'background-location-task';
-
-TaskManager.defineTask(BACKGROUND_LOCATION_TASK, async ({ data, error }) => {
-  if (error) {
-    // console.error('Background location error:', error);
-    return;
-  }
-  if (data) {
-    const { locations } = data as any;
-    if (locations && locations.length > 0) {
-      const loc = locations[0];
-      const socket = getSocket();
-      if (socket) {
-        emitLocationUpdate(socket, { lat: loc.coords.latitude, lng: loc.coords.longitude, heading: loc.coords.heading });
-      }
-    }
-  }
-});
 
 const formatCurrency = (value: number | string | null | undefined) =>
   `₹${Number(value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -109,13 +90,6 @@ export default function TripDetailScreen() {
         locationSubRef.current.remove();
         locationSubRef.current = null;
       }
-      Location.hasStartedLocationUpdatesAsync(BACKGROUND_LOCATION_TASK).then(started => {
-        if (started) {
-          Location.stopLocationUpdatesAsync(BACKGROUND_LOCATION_TASK).catch(e => {
-            // ignore
-          });
-        }
-      });
     };
   }, [id]);
 
@@ -208,32 +182,19 @@ export default function TripDetailScreen() {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') return;
 
-      const { status: bgStatus } = await Location.requestBackgroundPermissionsAsync();
-
       // Initial position immediately
-      const location = await Location.getCurrentPositionAsync({});
+      const location = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
       setCurrentLocation({
         lat: location.coords.latitude,
         lng: location.coords.longitude,
         heading: location.coords.heading,
       });
 
-      // Background location tracking
-      if (bgStatus === 'granted') {
-        await Location.startLocationUpdatesAsync(BACKGROUND_LOCATION_TASK, {
-          accuracy: Location.Accuracy.High,
-          timeInterval: 3000,
-          distanceInterval: 5,
-          showsBackgroundLocationIndicator: true,
-          foregroundService: {
-            notificationTitle: "Winkget Captain",
-            notificationBody: "Tracking your trip in the background",
-            notificationColor: "#FFC107",
-          }
-        });
-      }
-
-      // Continuous tracking for auto-arrival and map updates
+      // Continuous tracking for auto-arrival and map updates.
+      // NOTE: no background task here — the home screen's captainTracker
+      // already owns background location during active rides; a second
+      // background pipeline caused duplicate foreground-service
+      // notifications and double GPS consumers.
       if (locationSubRef.current) {
         locationSubRef.current.remove();
       }
@@ -266,18 +227,25 @@ export default function TripDetailScreen() {
       return R * c * 1000; // Distance in meters
     };
 
+    // Coordinates arrive in two shapes ({lat,lng} and {coords:{lat,lng}});
+    // the memos above normalize both — raw `.coords.lat` access crashed on
+    // flat-shape payloads.
+    const pickup = pickupCoordinates;
+    const drop = dropCoordinates;
+    if (!pickup || !drop) return;
+
     const pickupDistance = calculateDistance(
       currentLocation.lat,
       currentLocation.lng,
-      trip.pickup.coords.lat,
-      trip.pickup.coords.lng
+      pickup.lat,
+      pickup.lng
     );
 
     const dropDistance = calculateDistance(
       currentLocation.lat,
       currentLocation.lng,
-      trip.drop.coords.lat,
-      trip.drop.coords.lng
+      drop.lat,
+      drop.lng
     );
 
     // Auto-trigger arrival if within 100 meters.
@@ -336,7 +304,7 @@ export default function TripDetailScreen() {
   };
 
   const handleVerifyOtp = async () => {
-    if (otp.length !== 6) {
+    if (otp.length !== 4) {
       Alert.alert('Error', 'Please enter complete OTP');
       return;
     }
@@ -598,7 +566,7 @@ export default function TripDetailScreen() {
             <OTPInput
               value={otp}
               onChangeText={setOtp}
-              length={6}
+              length={4}
             />
 
             <View style={styles.modalButtons}>

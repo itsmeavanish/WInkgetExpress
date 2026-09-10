@@ -176,10 +176,36 @@ async function updateStatus(req, res) {
 			return res.status(400).json({ message: 'Cannot cancel a completed or already-cancelled ride' });
 		}
 
-		const captainId = doc.captainRef ? String(doc.captainRef) : null;
-		doc.status = 'cancelled';
-		doc.cancelledAt = new Date();
-		await doc.save();
+				// Atomic status-guarded cancel: a captain accepting between our read and
+		// the write makes this update fail to match, instead of resurrecting a
+		// cancelled trip and double-decrementing the captain's activeTrips.
+		const updatedDoc = await Transport.findOneAndUpdate(
+				{ _id: id, status: { $nin: ['completed', 'cancelled'] } },
+				{ $set: {
+						status: 'cancelled',
+						cancelledAt: new Date(),
+						cancellationReason: typeof reason === 'string' && reason.trim() ? reason.trim().slice(0, 300) : 'Not specified',
+				} },
+				{ new: true }
+		);
+		if (!updatedDoc) {
+				return res.status(400).json({ message: 'Cannot cancel a ride that is already completed or cancelled.' });
+		}
+
+		const captainId = updatedDoc.captainRef ? String(updatedDoc.captainRef) : null;
+
+		if (captainId) {
+				await clearCaptainCache(captainId, 'stats');
+				await clearCaptainCache(captainId, 'wallet');
+				invalidateCaptainTripCache(captainId);
+				await Captain.findByIdAndUpdate(captainId, {
+						$inc: { activeTrips: -1 }
+				});
+				await Captain.updateOne(
+						{ _id: captainId, activeTrips: { $lt: 0 } },
+						{ $set: { activeTrips: 0 } }
+				);
+		}
 
 		// Invalidate captain cache if a captain was assigned
 		if (captainId) {

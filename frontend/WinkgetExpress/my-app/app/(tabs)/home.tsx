@@ -318,41 +318,10 @@ export default function CaptainHome() {
   });
 
   const hotspots = useMemo(() => {
+    // No fabricated hotspots — when there are no real requests nearby the
+    // section is hidden entirely (see render below).
     if (availableTrips.length === 0) {
-      const cityName = (city || "").toLowerCase();
-      if (cityName.includes("mumbai")) {
-        return [
-          { name: "Bandra West", rides: 6, surge: 1.5 },
-          { name: "Andheri East", rides: 4, surge: 1.3 },
-          { name: "Colaba Causeway", rides: 2, surge: 1.1 }
-        ];
-      }
-      if (cityName.includes("delhi") || cityName.includes("ncr") || cityName.includes("gurgaon")) {
-        return [
-          { name: "Connaught Place", rides: 7, surge: 1.6 },
-          { name: "Karol Bagh", rides: 5, surge: 1.3 },
-          { name: "Sector 29 Gurgaon", rides: 3, surge: 1.2 }
-        ];
-      }
-      if (cityName.includes("kolkata")) {
-        return [
-          { name: "Park Street", rides: 5, surge: 1.4 },
-          { name: "Salt Lake Sector V", rides: 3, surge: 1.2 },
-          { name: "Gariahat", rides: 2, surge: 1.1 }
-        ];
-      }
-      if (cityName.includes("chennai")) {
-        return [
-          { name: "T. Nagar", rides: 6, surge: 1.4 },
-          { name: "Adyar", rides: 4, surge: 1.2 },
-          { name: "Velachery", rides: 3, surge: 1.1 }
-        ];
-      }
-      return [
-        { name: "Koramangala", rides: 5, surge: 1.4 },
-        { name: "HSR Layout", rides: 3, surge: 1.2 },
-        { name: "Indiranagar", rides: 2, surge: 1.1 }
-      ];
+      return [];
     }
 
     const areas: { [key: string]: { name: string; count: number; maxSurge: number } } = {};
@@ -1120,8 +1089,9 @@ export default function CaptainHome() {
       if ((captain as any)?.vehicleType) setVehicleType((captain as any).vehicleType);
 
       // 3. Fire ALL independent calls in parallel
-      const [profileResult] = await Promise.allSettled([
+      const [profileResult, activeTripResult] = await Promise.allSettled([
         captainTripApi.getProfile(),
+        captainTripApi.getActiveTrip(),
         requestLocationPermission(),
         fetchCaptainStats(),
       ]);
@@ -1135,6 +1105,20 @@ export default function CaptainHome() {
         }
         if (profile?.data?.vehicleType) {
           setVehicleType(profile.data.vehicleType);
+        }
+      }
+
+      // 5. Restore an in-flight trip after app restart/crash — without this
+      // the backend keeps the captain locked (activeTrips > 0) while the UI
+      // shows an empty console and accept calls start failing with 409.
+      if (
+        activeTripResult.status === 'fulfilled' &&
+        currentTripRef.current == null &&
+        activeTripResult.value?.data?.activeTrip
+      ) {
+        const restored = activeTripResult.value.data.activeTrip;
+        if (mounted && restored?.id) {
+          setCurrentTrip(restored);
         }
       }
 
@@ -1265,18 +1249,26 @@ export default function CaptainHome() {
         socketInstance.off?.("trip:cancelled");
         socketInstance.off?.("stats:updated");
         socketInstance.off?.("captain:sync:response");
+        // setupSocketListeners() also registers this — off it or handlers
+        // accumulate on every effect re-run.
+        socketInstance.off?.("locationUpdated");
       }
     };
   }, [token, fetchCaptainStats]);
 
   // Polling fallback (socket events handle real-time; this is just a safety net)
+  // The interval reads the latest fetcher from a ref so its identity (which
+  // changes on every location tick) does not tear down and recreate the
+  // 20s poll on each GPS update.
+  const fetchNearbyTripsRef = useRef(fetchNearbyTrips);
+  useEffect(() => { fetchNearbyTripsRef.current = fetchNearbyTrips; }, [fetchNearbyTrips]);
   useEffect(() => {
     if (!isOnline) return;
     const id = setInterval(() => {
-      fetchNearbyTrips();
+      fetchNearbyTripsRef.current();
     }, 20000);
     return () => clearInterval(id);
-  }, [isOnline, fetchNearbyTrips]);
+  }, [isOnline]);
 
   // Active trip status poll — detect user cancellation even if socket event is missed
   useEffect(() => {
@@ -1285,18 +1277,21 @@ export default function CaptainHome() {
       try {
         const resp = await captainTripApi.getTripDetails(currentTrip.id);
         const trip = resp?.data?.trip || resp?.data;
-        if (!trip || trip.status === 'cancelled') {
+        if (trip?.status === 'cancelled') {
           setAlertState({ visible: true, title: "Trip Cancelled", message: "The customer has cancelled this trip.", type: 'warning' });
           setCurrentTrip(null);
           stopRingtone();
         } else if (trip.status !== currentTrip.status) {
           setCurrentTrip((prev: any) => prev ? { ...prev, status: trip.status } : prev);
         }
-      } catch {
-        // 404 = trip deleted (cancelled)
-        setAlertState({ visible: true, title: "Trip Cancelled", message: "The customer has cancelled this trip.", type: 'warning' });
-        setCurrentTrip(null);
-        stopRingtone();
+      } catch (err: any) {
+        // Only a definitive 404 (trip deleted server-side) means cancelled.
+        // Timeouts / network switches / 5xx must NEVER drop an active trip.
+        if (err?.response?.status === 404) {
+          setAlertState({ visible: true, title: "Trip Cancelled", message: "The customer has cancelled this trip.", type: 'warning' });
+          setCurrentTrip(null);
+          stopRingtone();
+        }
       }
     }, 15000);
     return () => clearInterval(pollId);
@@ -1317,17 +1312,20 @@ export default function CaptainHome() {
             } else {
               // Socket not connected — verify via API
               captainTripApi.getTripDetails(currentTripRef.current.id).then((resp: any) => {
-                const trip = resp?.data?.trip;
-                if (!trip || trip.status === 'cancelled') {
+                const trip = resp?.data?.trip || resp?.data;
+                if (trip?.status === 'cancelled') {
                   setAlertState({ visible: true, title: "Trip Cancelled", message: "The customer has cancelled this trip.", type: 'warning' });
                   setCurrentTrip(null);
                   stopRingtone();
                 }
-              }).catch(() => {
-                // 404 means trip was deleted (cancelled)
-                setAlertState({ visible: true, title: "Trip Cancelled", message: "The customer has cancelled this trip.", type: 'warning' });
-                setCurrentTrip(null);
-                stopRingtone();
+              }).catch((syncErr: any) => {
+                // Only a definitive 404 (trip deleted) cancels; transient
+                // network errors while resuming must not drop the trip.
+                if (syncErr?.response?.status === 404) {
+                  setAlertState({ visible: true, title: "Trip Cancelled", message: "The customer has cancelled this trip.", type: 'warning' });
+                  setCurrentTrip(null);
+                  stopRingtone();
+                }
               });
             }
           }
@@ -1958,65 +1956,75 @@ export default function CaptainHome() {
               <View style={styles.onlineMapFooter}>
                 <View>
                   <Text style={styles.onlineMapFooterTitle}>Finding trips nearby…</Text>
-                  <Text style={styles.onlineMapFooterSub}>3 captains online in your area</Text>
+                  <Text style={styles.onlineMapFooterSub}>
+                    {availableTripsCount > 0
+                      ? `${availableTripsCount} request${availableTripsCount === 1 ? '' : 's'} waiting nearby`
+                      : 'New requests will appear here'}
+                  </Text>
                 </View>
-                <View style={styles.onlineActionsRow}>
-                  <TouchableOpacity style={styles.simulateBtnCenter} onPress={handleSimulateTrip}>
-                    <Text style={styles.simulateBtnText}>Simulate Ride Assignment</Text>
-                  </TouchableOpacity>
-                </View>
+                {__DEV__ && (
+                  <View style={styles.onlineActionsRow}>
+                    <TouchableOpacity style={styles.simulateBtnCenter} onPress={handleSimulateTrip}>
+                      <Text style={styles.simulateBtnText}>Simulate Ride Assignment</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
               </View>
             </View>
           )}
         </View>
 
-        {/* Quick widgets */}
-        <View style={styles.widgetsGrid}>
-          <View style={styles.widgetCard}>
-            <Feather name="droplet" size={16} color="#B8860B" />
-            <Text style={styles.widgetLabel}>Petrol</Text>
-            <Text style={styles.widgetVal}>₹104.8</Text>
-            <Text style={{ fontSize: 8, color: '#94A3B8', marginTop: 2 }}>Sample</Text>
-          </View>
-          <View style={styles.widgetCard}>
-            <Feather name="sun" size={16} color="#38BDF8" />
-            <Text style={styles.widgetLabel}>Weather</Text>
-            <Text style={styles.widgetVal}>28°C</Text>
-            <Text style={{ fontSize: 8, color: '#94A3B8', marginTop: 2 }}>Sample</Text>
-          </View>
-          <View style={styles.widgetCard}>
-            <Feather name="zap" size={16} color="#2563EB" />
-            <Text style={styles.widgetLabel}>Peak</Text>
-            <Text style={styles.widgetVal}>1.6x</Text>
-            <Text style={{ fontSize: 8, color: '#94A3B8', marginTop: 2 }}>Sample</Text>
-          </View>
-        </View>
-
-
-        {/* Hotspots */}
-        <View style={styles.hotspotsContainer}>
-          <View style={styles.hotspotsHeader}>
-            <Text style={styles.hotspotsTitle}>Hotspots nearby</Text>
-            <Text style={styles.hotspotsZone}>{city || "Bangalore"}</Text>
-          </View>
-
-          {hotspots.map(h => (
-            <View key={h.name} style={styles.hotspotCard}>
-              <View style={styles.hotspotLeft}>
-                <View style={styles.hotspotIconBox}>
-                  <Feather name="map-pin" size={18} color="#2563EB" />
-                </View>
-                <View>
-                  <Text style={styles.hotspotName}>{h.name}</Text>
-                  <Text style={styles.hotspotRides}>{h.rides} active requests</Text>
-                </View>
-              </View>
-              <View style={styles.hotspotSurgeBadge}>
-                <Text style={styles.hotspotSurgeText}>🔥 {h.surge}x</Text>
-              </View>
+        {/* Quick widgets — demo data, dev builds only */}
+        {__DEV__ && (
+          <View style={styles.widgetsGrid}>
+            <View style={styles.widgetCard}>
+              <Feather name="droplet" size={16} color="#B8860B" />
+              <Text style={styles.widgetLabel}>Petrol</Text>
+              <Text style={styles.widgetVal}>₹104.8</Text>
+              <Text style={{ fontSize: 8, color: '#94A3B8', marginTop: 2 }}>Sample</Text>
             </View>
-          ))}
-        </View>
+            <View style={styles.widgetCard}>
+              <Feather name="sun" size={16} color="#38BDF8" />
+              <Text style={styles.widgetLabel}>Weather</Text>
+              <Text style={styles.widgetVal}>28°C</Text>
+              <Text style={{ fontSize: 8, color: '#94A3B8', marginTop: 2 }}>Sample</Text>
+            </View>
+            <View style={styles.widgetCard}>
+              <Feather name="zap" size={16} color="#2563EB" />
+              <Text style={styles.widgetLabel}>Peak</Text>
+              <Text style={styles.widgetVal}>1.6x</Text>
+              <Text style={{ fontSize: 8, color: '#94A3B8', marginTop: 2 }}>Sample</Text>
+            </View>
+          </View>
+        )}
+
+
+        {/* Hotspots — derived from live nearby requests only */}
+        {hotspots.length > 0 && (
+          <View style={styles.hotspotsContainer}>
+            <View style={styles.hotspotsHeader}>
+              <Text style={styles.hotspotsTitle}>Hotspots nearby</Text>
+              <Text style={styles.hotspotsZone}>{city || "Bangalore"}</Text>
+            </View>
+
+            {hotspots.map(h => (
+              <View key={h.name} style={styles.hotspotCard}>
+                <View style={styles.hotspotLeft}>
+                  <View style={styles.hotspotIconBox}>
+                    <Feather name="map-pin" size={18} color="#2563EB" />
+                  </View>
+                  <View>
+                    <Text style={styles.hotspotName}>{h.name}</Text>
+                    <Text style={styles.hotspotRides}>{h.rides} active requests</Text>
+                  </View>
+                </View>
+                <View style={styles.hotspotSurgeBadge}>
+                  <Text style={styles.hotspotSurgeText}>🔥 {h.surge}x</Text>
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
       </ScrollView>
 
       {/* Swipeable Bottom Drawer for Incoming Trip Assign Request */}

@@ -103,7 +103,6 @@ const acceptTrip = async (req, res) => {
     // activeTrips already incremented atomically above (Phase 6 captain lock)
 
     console.log(`[ACCEPT] Trip ${id} accepted by captain ${captain._id}`);
-    console.log(`[ACCEPT] Pickup OTP: ${pickupOtp}, Drop OTP: ${dropOtp}`);
 
     const updatedTrip = await Model.findById(id).populate('userRef', 'name phone');
 
@@ -166,7 +165,6 @@ const acceptTrip = async (req, res) => {
       success: true,
       message: "Trip accepted successfully",
       trip: updatedTrip,
-      otps: { pickup: pickupOtp, drop: dropOtp },
       user: userData,
       serviceConfig: svcConfig ? {
         requiresDropOtp: svcConfig.otpAtDrop,
@@ -349,7 +347,7 @@ const reachedDestination = async (req, res) => {
     // Re-add captain to GEO set so they appear in nearby searches immediately
     if (!requiresDropOtp && captain.location && captain.location.coordinates) {
       const [lng, lat] = captain.location.coordinates;
-      addCaptainLocation(String(captain._id), lat, lng, captain.vehicleType, captain.vehicleSubType);
+      addCaptainLocation(String(captain._id), lng, lat, { vehicleType: captain.vehicleType, vehicleSubType: captain.vehicleSubType });
     }
 
     res.json({
@@ -433,7 +431,7 @@ const verifyDropOtp = async (req, res) => {
     // Re-add captain to GEO set so they appear in nearby searches immediately
     if (captain.location && captain.location.coordinates) {
       const [lng, lat] = captain.location.coordinates;
-      addCaptainLocation(String(captain._id), lat, lng, captain.vehicleType, captain.vehicleSubType);
+      addCaptainLocation(String(captain._id), lng, lat, { vehicleType: captain.vehicleType, vehicleSubType: captain.vehicleSubType });
     }
 
     res.json({ success: true, message: 'Delivery completed successfully', trip: updatedTrip });
@@ -1051,13 +1049,16 @@ const resendOtp = async (req, res) => {
       });
     }
 
-    // Generate new OTP
+    // Generate new OTP. Verify reads trip.otp.code / trip.otp.dropCode —
+    // write there (the old otpPickupHash write was never read, so a resent
+    // OTP could never pass verification).
     const newOtp = generateOtp();
-    const newOtpHash = hashOtp(newOtp);
-
-    // Update trip with new OTP hash
-    const updateField = phase === 'pickup' ? 'otpPickupHash' : 'otpDropHash';
-    await Model.findByIdAndUpdate(id, { [updateField]: newOtpHash });
+    const updateField = phase === 'pickup' ? 'code' : 'dropCode';
+    await Model.findByIdAndUpdate(id, {
+      [`otp.${updateField}`]: newOtp,
+      'otp.expiresAt': new Date(Date.now() + 30 * 60 * 1000),
+      'otp.attempts': 0,
+    });
 
     // Only log OTP in development for debugging
     if (process.env.NODE_ENV !== 'production') {

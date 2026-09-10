@@ -65,7 +65,7 @@ export default function SignupScreen() {
     if (!validate()) return;
     setLoading(true);
     try {
-      await register(name.trim(), email.trim(), password);
+      await register(name.trim(), email.trim(), password, phone.trim());
       router.replace("/(tabs)/explore");
     } catch (e: any) {
       Alert.alert("Signup Failed", e?.response?.data?.message || e?.message || "Please try again.");

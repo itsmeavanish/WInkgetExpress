@@ -10,6 +10,11 @@ const { getIO } = require('../utils/socket');
 const { emitTripCancellation, invalidateCaptainTripCache } = require('../sockets/captain.socket');
 const { Captain } = require('../models/Captain.model');
 
+// Keep in sync with captain.trip.controller.js (single source of truth is a
+// follow-up ticket: extract a shared commissioning module).
+const PLATFORM_COMMISSION = 0.3;
+const CAPTAIN_SHARE = 1 - PLATFORM_COMMISSION;
+
 const ACTIVE_STATUSES = ['pending', 'accepted', 'reached_pickup', 'in_transit', 'in_progress'];
 
 async function hasActiveTrip(userId) {
@@ -330,10 +335,27 @@ async function confirmPayment(req, res) {
     if (!parcel) return res.status(404).json({ message: "Not found" });
     if (parcel.userRef.toString() !== req.user.id)
       return res.status(403).json({ message: "Forbidden" });
+    if (parcel.status === 'delivered') {
+      // Idempotent: the completion bookkeeping below must not run twice.
+      return res.json({ success: true });
+    }
     parcel.status = "delivered";
     await parcel.save();
-    // Invalidate captain cache if a captain was assigned
+
+    // Complete the captain side of the trip: the old implementation marked
+    // the parcel delivered but never decremented the captain's activeTrips
+    // counter or credited earnings — the captain got permanently locked out
+    // of accepting new trips.
     if (parcel.captainRef) {
+      const fare = Number(parcel.fareEstimate || 0);
+      const earnings = Math.round(fare * CAPTAIN_SHARE);
+      await Captain.findByIdAndUpdate(parcel.captainRef, {
+        $inc: { activeTrips: -1, todayTrips: 1, todayEarnings: earnings }
+      });
+      await Captain.updateOne(
+        { _id: parcel.captainRef, activeTrips: { $lt: 0 } },
+        { $set: { activeTrips: 0 } }
+      );
       await clearCaptainCache(String(parcel.captainRef), 'stats');
       await clearCaptainCache(String(parcel.captainRef), 'wallet');
     }
@@ -516,23 +538,36 @@ async function cancelParcel(req, res) {
     if (['delivered', 'cancelled'].includes(doc.status))
       return res.status(400).json({ message: "Cannot cancel a completed order" });
 
-    const captainId = doc.captainRef ? String(doc.captainRef) : null;
-
-    if (captainId) {
-      await clearCaptainCache(captainId, 'stats');
-      await clearCaptainCache(captainId, 'wallet');
-      invalidateCaptainTripCache(captainId);
-      await Captain.findByIdAndUpdate(captainId, { $inc: { activeTrips: -1 } });
-      await Captain.updateOne(
-        { _id: captainId, activeTrips: { $lt: 0 } },
-        { $set: { activeTrips: 0 } }
-      );
+        // Atomic status-guarded cancel: a captain accepting between our read and
+    // the write makes this update fail to match, instead of resurrecting a
+    // cancelled trip and double-decrementing the captain's activeTrips.
+    const updatedDoc = await Parcel.findOneAndUpdate(
+        { _id: id, status: { $nin: ['delivered', 'cancelled'] } },
+        { $set: {
+            status: 'cancelled',
+            cancelledAt: new Date(),
+            cancellationReason: typeof reason === 'string' && reason.trim() ? reason.trim().slice(0, 300) : 'Not specified',
+        } },
+        { new: true }
+    );
+    if (!updatedDoc) {
+        return res.status(400).json({ message: 'Cannot cancel a ride that is already completed or cancelled.' });
     }
 
-    doc.status = 'cancelled';
-    doc.cancelledAt = new Date();
-    doc.cancellationReason = typeof reason === 'string' && reason.trim() ? reason.trim().slice(0, 300) : 'Not specified';
-    await doc.save();
+    const captainId = updatedDoc.captainRef ? String(updatedDoc.captainRef) : null;
+
+    if (captainId) {
+        await clearCaptainCache(captainId, 'stats');
+        await clearCaptainCache(captainId, 'wallet');
+        invalidateCaptainTripCache(captainId);
+        await Captain.findByIdAndUpdate(captainId, {
+            $inc: { activeTrips: -1 }
+        });
+        await Captain.updateOne(
+            { _id: captainId, activeTrips: { $lt: 0 } },
+            { $set: { activeTrips: 0 } }
+        );
+    }
 
     const io = getIO();
     if (io) {

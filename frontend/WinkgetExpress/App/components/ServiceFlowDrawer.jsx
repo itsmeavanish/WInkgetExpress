@@ -306,6 +306,7 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
     const socketListenerRef = useRef(null);
     const searchUpdateRef = useRef(null);
     const cancelledListenerRef = useRef(null);
+    const reconnectListenerRef = useRef(null);
     const [restrictedVisible, setRestrictedVisible] = useState(false);
 
     const cleanupSocketListener = (rideId) => {
@@ -323,6 +324,10 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
             if (cancelledListenerRef.current) {
                 socket.off('ride-cancelled', cancelledListenerRef.current);
                 cancelledListenerRef.current = null;
+            }
+            if (reconnectListenerRef.current) {
+                socket.off('connect', reconnectListenerRef.current);
+                reconnectListenerRef.current = null;
             }
         }
     };
@@ -1183,8 +1188,12 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
                 fare = res.fare;
             }
 
+            // Backend/client fare must be a finite number before it reaches
+            // `.toFixed(2)` in the review UI — coerce malformed API responses
+            // ({} / {fare: undefined} / NaN) to 0 instead of crashing.
+            const safeFare = Number.isFinite(Number(fare)) ? Number(fare) : 0;
             setEstimatedFare({
-                amount: fare,
+                amount: safeFare,
                 vehicleType: vehicleType,
                 service: service
             });
@@ -1659,6 +1668,16 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
                         };
                         cancelledListenerRef.current = handleCancelledRealTime;
                         socket.on('ride-cancelled', handleCancelledRealTime);
+
+                        // Re-join the ride room after any reconnect — without
+                        // this a dropped socket during the "Finding your
+                        // captain" phase silently misses the acceptance event
+                        // and only the 3s poll recovers it.
+                        const handleReconnect = () => {
+                            socket.emit('user:subscribe-ride', { rideId: created._id });
+                        };
+                        reconnectListenerRef.current = handleReconnect;
+                        socket.on('connect', handleReconnect);
                     });
 
                     // begin polling for acceptance as fallback

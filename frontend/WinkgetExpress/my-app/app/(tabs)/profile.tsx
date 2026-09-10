@@ -18,6 +18,8 @@ import { useAuth } from '@/context/AuthContext';
 import { useNavbar } from '@/context/NavbarContext';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { captainTripApi, captainTripApiUploadDocument, clearCaptainApiToken } from '../../lib/api';
+import { disconnectSocket } from '../../lib/socket';
+import { captainTracker } from '../../lib/captainLocation';
 import * as SecureStore from '../../lib/secureStore';
 import { Feather } from '@expo/vector-icons';
 import LoadingSpinner from '@/components/LoadingSpinner';
@@ -364,6 +366,14 @@ export default function ProfileScreen() {
           } catch (e) {
             // console.warn('Error clearing SecureStore:', e);
           }
+          // Tear down the live session: stop GPS tracking (foreground watcher
+          // + background task) and the authenticated socket so a logged-out
+          // captain does not keep emitting location or reconnect-loop with a
+          // dead JWT.
+          try {
+            captainTracker.destroy();
+          } catch (_) {}
+          disconnectSocket();
           await logout();
           router.replace('/(auth)');
         },

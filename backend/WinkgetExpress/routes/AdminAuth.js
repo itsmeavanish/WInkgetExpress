@@ -11,10 +11,13 @@ const {
 } = require("../controllers/authController");
 const { loginAdmin } = require("../controllers/authController");
 
-// Bootstrap auth middleware - requires BOOTSTRAP_SECRET header for initial setup
+// Bootstrap auth middleware - requires BOOTSTRAP_SECRET header for initial setup.
+// When BOOTSTRAP_SECRET is UNSET, both sides are `undefined` and the old
+// `!==` comparison evaluated to false — i.e. the superadmin creation
+// endpoint was OPEN. Fail closed instead.
 const bootstrapAuth = (req, res, next) => {
   const secret = req.headers['x-bootstrap-secret'];
-  if (secret !== process.env.BOOTSTRAP_SECRET) {
+  if (!process.env.BOOTSTRAP_SECRET || secret !== process.env.BOOTSTRAP_SECRET) {
     return res.status(403).json({ success: false, message: 'Unauthorized' });
   }
   next();

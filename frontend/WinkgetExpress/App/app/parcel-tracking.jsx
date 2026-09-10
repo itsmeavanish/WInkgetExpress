@@ -179,7 +179,6 @@ export default function ParcelTrackingScreen() {
         if (payload?.ride?._id === id) {
           if (payload.ride) {
             setParcel(prev => ({ ...(prev || {}), ...payload.ride }));
-            if (payload.ride.captainRef) setCaptain(payload.ride.captainRef);
           }
           fetchData();
         }
@@ -188,7 +187,6 @@ export default function ParcelTrackingScreen() {
         if (payload?.ride?._id === id) {
           if (payload.ride) {
             setParcel(prev => ({ ...(prev || {}), ...payload.ride }));
-            if (payload.ride.captainRef) setCaptain(payload.ride.captainRef);
           }
           fetchData();
         }

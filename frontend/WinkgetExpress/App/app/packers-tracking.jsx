@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, ScrollView, RefreshControl, Animated, Linking, Image } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { getAlertRef } from '../context/AlertContext';
@@ -97,9 +97,13 @@ export default function PackersTrackingScreen() {
   const isActiveRide = booking && ['accepted', 'reached_pickup', 'in_transit', 'reached_destination'].includes(booking.status);
   const { captainLocation } = useCaptainTracking(id, isActiveRide);
 
+  // Marks that at least one fetch completed, so background polls (10s
+  // interval) don't unmount the whole screen into the full-screen loader.
+  const loadedOnceRef = useRef(false);
+
   const fetchData = async () => {
     try {
-      setLoading(true);
+      if (!loadedOnceRef.current) setLoading(true);
       const data = await getPackersById(id);
       const normalized = { ...data };
       
@@ -151,6 +155,7 @@ export default function PackersTrackingScreen() {
     } catch (e) {
       // console.error('Error fetching booking:', e);
     } finally {
+      loadedOnceRef.current = true;
       setLoading(false);
     }
   };
@@ -183,7 +188,6 @@ export default function PackersTrackingScreen() {
         if (payload?.ride?._id === id) {
           if (payload.ride) {
             setBooking(prev => ({ ...(prev || {}), ...payload.ride }));
-            if (payload.ride.captainRef) setCaptain(payload.ride.captainRef);
           }
           fetchData();
         }
@@ -192,7 +196,6 @@ export default function PackersTrackingScreen() {
         if (payload?.ride?._id === id) {
           if (payload.ride) {
             setBooking(prev => ({ ...(prev || {}), ...payload.ride }));
-            if (payload.ride.captainRef) setCaptain(payload.ride.captainRef);
           }
           fetchData();
         }

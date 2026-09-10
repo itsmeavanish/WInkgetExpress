@@ -56,7 +56,7 @@ interface AuthContextType {
   isLoading: boolean;
   approved: boolean | null;
   login: (email: string, password: string) => Promise<any>;
-  register: (name: string, email: string, password: string) => Promise<any>;
+  register: (name: string, email: string, password: string, phone?: string) => Promise<any>;
   loginCaptain: (payload: CaptainLoginPayload) => Promise<any>;
   signupCaptain: (payload: CaptainSignupPayload) => Promise<any>;
   verifyOTP: (email: string, otp: string) => Promise<any>;
@@ -207,10 +207,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       },
 
-      register: async (name: string, email: string, password: string) => {
+      register: async (name: string, email: string, password: string, phone?: string) => {
         setIsLoading(true);
         try {
-          await apiRegister(name, email, password); // <-- registers user
+          await apiRegister(name, email, password, phone); // <-- registers user
           const u = await apiLogin(email, password); // <-- returns user
           setUser(u);
           setRole("user");

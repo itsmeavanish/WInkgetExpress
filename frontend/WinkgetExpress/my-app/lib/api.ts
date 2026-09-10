@@ -1,6 +1,7 @@
 import axios from 'axios';
 import * as SecureStore from './secureStore';
 import { API_CONFIG } from '../config/api';
+import { refreshSocketAuth } from './socket';
 import { getCached, setCache, invalidateCache, deduplicatedRequest } from './apiCache';
 
 // Re-export cache utilities for use by consumers (e.g., AuthContext on logout)
@@ -75,35 +76,53 @@ captainApi.interceptors.request.use(
 );
 
 // Add response interceptor to handle auth errors with token refresh
+// Single-flight: parallel 401s share one refresh call instead of racing.
+let refreshInFlight: Promise<string | null> | null = null;
+
+const refreshCaptainToken = async (): Promise<string | null> => {
+  if (refreshInFlight) return refreshInFlight;
+  refreshInFlight = (async () => {
+    try {
+      const currentToken = await getToken('captainToken');
+      if (!currentToken) return null;
+      const { data } = await axios.post(`${API_BASE}/api/v1/captain/auth/refresh-token`, { token: currentToken });
+      if (data?.token) {
+        await saveToken(data.token);
+        setCaptainApiToken(data.token);
+        // Keep the live socket authenticated with the fresh JWT.
+        refreshSocketAuth(data.token);
+        return data.token as string;
+      }
+      return null;
+    } catch {
+      return null;
+    } finally {
+      refreshInFlight = null;
+    }
+  })();
+  return refreshInFlight;
+};
+
 captainApi.interceptors.response.use(
   (response) => response,
   async (error) => {
     if (error.response?.status === 401 && !error.config._retry) {
       error.config._retry = true;
 
-      // Attempt token refresh using the current (expired) token
-      const currentToken = await getToken('captainToken');
-      if (currentToken) {
-        try {
-          const { data } = await axios.post(`${API_BASE}/api/v1/captain/auth/refresh-token`, { token: currentToken });
-          if (data.token) {
-            await saveToken(data.token);
-            setCaptainApiToken(data.token);
-            error.config.headers = error.config.headers || {};
-            error.config.headers.Authorization = `Bearer ${data.token}`;
-            return captainApi(error.config);
-          }
-        } catch (refreshError) {
-          // Refresh failed, fall through to logout
-        }
+      const freshToken = await refreshCaptainToken();
+      if (freshToken) {
+        error.config.headers = error.config.headers || {};
+        error.config.headers.Authorization = `Bearer ${freshToken}`;
+        return captainApi(error.config);
       }
 
-      // Token expired or invalid, clear storage
-      await SecureStore.deleteItemAsync('captainToken');
-      await SecureStore.deleteItemAsync('captainProfile');
-      // Also clear the default header in the running app instance
+      // Refresh failed — clear storage (defensively: a SecureStore failure
+      // must not prevent the logout callback from running) and log out.
+      try {
+        await SecureStore.deleteItemAsync('captainToken');
+        await SecureStore.deleteItemAsync('captainProfile');
+      } catch { /* storage failure must not block logout */ }
       clearCaptainApiToken();
-      // Trigger logout via callback
       unauthorizedCallback?.();
     }
     return Promise.reject(error);

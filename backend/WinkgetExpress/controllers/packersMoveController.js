@@ -162,23 +162,36 @@ async function cancelPackers(req, res) {
     if (['delivered', 'cancelled'].includes(doc.status))
       return res.status(400).json({ message: 'Cannot cancel a completed order' });
 
-    const captainId = doc.captainRef ? String(doc.captainRef) : null;
-
-    if (captainId) {
-      await clearCaptainCache(captainId, 'stats');
-      await clearCaptainCache(captainId, 'wallet');
-      invalidateCaptainTripCache(captainId);
-      await Captain.findByIdAndUpdate(captainId, { $inc: { activeTrips: -1 } });
-      await Captain.updateOne(
-        { _id: captainId, activeTrips: { $lt: 0 } },
-        { $set: { activeTrips: 0 } }
-      );
+        // Atomic status-guarded cancel: a captain accepting between our read and
+    // the write makes this update fail to match, instead of resurrecting a
+    // cancelled trip and double-decrementing the captain's activeTrips.
+    const updatedDoc = await PackersMove.findOneAndUpdate(
+        { _id: id, status: { $nin: ['delivered', 'cancelled'] } },
+        { $set: {
+            status: 'cancelled',
+            cancelledAt: new Date(),
+            cancellationReason: typeof reason === 'string' && reason.trim() ? reason.trim().slice(0, 300) : 'Not specified',
+        } },
+        { new: true }
+    );
+    if (!updatedDoc) {
+        return res.status(400).json({ message: 'Cannot cancel a ride that is already completed or cancelled.' });
     }
 
-    doc.status = 'cancelled';
-    doc.cancelledAt = new Date();
-    doc.cancellationReason = typeof reason === 'string' && reason.trim() ? reason.trim().slice(0, 300) : 'Not specified';
-    await doc.save();
+    const captainId = updatedDoc.captainRef ? String(updatedDoc.captainRef) : null;
+
+    if (captainId) {
+        await clearCaptainCache(captainId, 'stats');
+        await clearCaptainCache(captainId, 'wallet');
+        invalidateCaptainTripCache(captainId);
+        await Captain.findByIdAndUpdate(captainId, {
+            $inc: { activeTrips: -1 }
+        });
+        await Captain.updateOne(
+            { _id: captainId, activeTrips: { $lt: 0 } },
+            { $set: { activeTrips: 0 } }
+        );
+    }
 
     const io = getIO();
     if (io) {

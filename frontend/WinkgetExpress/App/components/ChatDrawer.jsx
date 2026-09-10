@@ -77,8 +77,10 @@ export default function ChatDrawer({ visible, onClose, tripId, name, phone }) {
     }
   }, [messages.length, visible]);
 
-  const send = async () => {
-    const text = input.trim();
+  // Accepts an optional override so quick-chat buttons pass their text
+  // directly (reading `input` state in the same tick was a stale no-op).
+  const send = async (overrideText) => {
+    const text = String(overrideText ?? input).trim();
     if (!text || sending || !tripId) return;
     setSending(true);
     setInput('');
@@ -179,19 +181,19 @@ export default function ChatDrawer({ visible, onClose, tripId, name, phone }) {
               </View>
               <Text style={styles.quickChatTitle}>Quick chat</Text>
             </View>
-            <TouchableOpacity style={styles.quickChatBtn} onPress={() => { setInput('Are you coming ❓'); send(); }}>
+            <TouchableOpacity style={styles.quickChatBtn} onPress={() => { send('Are you coming ❓'); }}>
               <Text style={styles.quickChatText}>Are you coming ❓</Text>
               <Ionicons name="send" size={16} color="#3B82F6" />
             </TouchableOpacity>
-            <TouchableOpacity style={styles.quickChatBtn} onPress={() => { setInput('Waiting at pickup 📍'); send(); }}>
+            <TouchableOpacity style={styles.quickChatBtn} onPress={() => { send('Waiting at pickup 📍'); }}>
               <Text style={styles.quickChatText}>Waiting at pickup 📍</Text>
               <Ionicons name="send" size={16} color="#3B82F6" />
             </TouchableOpacity>
-            <TouchableOpacity style={styles.quickChatBtn} onPress={() => { setInput('My location is as per map 🗺️'); send(); }}>
+            <TouchableOpacity style={styles.quickChatBtn} onPress={() => { send('My location is as per map 🗺️'); }}>
               <Text style={styles.quickChatText}>My location is as per map 🗺️</Text>
               <Ionicons name="send" size={16} color="#3B82F6" />
             </TouchableOpacity>
-            <TouchableOpacity style={styles.quickChatBtn} onPress={() => { setInput('Message when reached 💬'); send(); }}>
+            <TouchableOpacity style={styles.quickChatBtn} onPress={() => { send('Message when reached 💬'); }}>
               <Text style={styles.quickChatText}>Message when reached 💬</Text>
               <Ionicons name="send" size={16} color="#3B82F6" />
             </TouchableOpacity>

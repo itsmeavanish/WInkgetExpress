@@ -10,6 +10,7 @@
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
+      "bundleIdentifier": "com.winkgetexpress.captain",
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "This app needs access to location to set pickup and delivery addresses.",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "This app needs access to location to set pickup and delivery addresses."
@@ -25,9 +26,6 @@
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
       "permissions": [
-        "ACCESS_FINE_LOCATION",
-        "ACCESS_COARSE_LOCATION",
-        "ACCESS_BACKGROUND_LOCATION",
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.ACCESS_BACKGROUND_LOCATION",
@@ -35,6 +33,7 @@
         "android.permission.FOREGROUND_SERVICE_LOCATION"
       ],
       "package": "com.winkgetexpress.agent",
+      "versionCode": 1,
       "softwareKeyboardLayoutMode": "resize"
     },
     "web": {
@@ -65,13 +64,7 @@
         }
       ],
       "expo-secure-store",
-      "expo-font",
-      [
-        "@rnmapbox/maps",
-        {
-          "RNMapboxMapsImpl": "mapbox"
-        }
-      ]
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": true,

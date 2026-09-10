@@ -291,4 +291,40 @@ http.listen(PORT, '0.0.0.0', () => {
   console.log(`Server running on port ${PORT}`);
   // Issue #3: Removed the Captain.updateMany({ isApproved: false }, { isApproved: true })
   // migration that ran on every startup and silently reversed every captain ban.
+
+  // On boot, clear stale availability left behind by the previous process:
+  // captains whose socket died with the old server kept isActive:true and a
+  // dead socketId in Mongo forever, showing up as ghost "available" captains.
+  try {
+    const Captain = require("./WinkgetExpress/models/Captain.model").Captain;
+    Captain.updateMany(
+      { isActive: true },
+      { $set: { isActive: false, socketId: null } }
+    ).then((r) => {
+      if (r.modifiedCount > 0) {
+        console.log(`[BOOT] Cleared stale availability for ${r.modifiedCount} captain(s)`);
+      }
+    }).catch(() => {});
+  } catch (_) { /* model unavailable — non-fatal */ }
+});
+
+// --- Global safety nets -----------------------------------------------------
+// Unhandled async rejections must not kill the process silently.
+process.on("unhandledRejection", (reason) => {
+  console.error("[UNHANDLED REJECTION]", reason);
+});
+process.on("uncaughtException", (err) => {
+  console.error("[UNCAUGHT EXCEPTION]", err);
+});
+
+// Express error handler (4-arg signature) — returns JSON instead of an HTML
+// stack trace for any route that throws outside its own try/catch.
+app.use((err, req, res, next) => {
+  console.error("[EXPRESS ERROR]", err.message);
+  if (res.headersSent) return next(err);
+  const status = err.status || 500;
+  res.status(status).json({
+    success: false,
+    message: status === 500 ? "Internal server error" : err.message,
+  });
 });

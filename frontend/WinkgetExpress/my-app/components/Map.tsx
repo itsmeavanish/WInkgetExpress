@@ -1,34 +1,26 @@
 /**
  * Map — public map entry point for the Captain App (native).
  *
- * Phase 2: dispatches to the Mapbox (Mapbox impl, @rnmapbox/maps) renderer when
- * the native module + access token are available (dev/standalone build with
- * EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN), and otherwise falls back to the proven
- * WebView+Leaflet renderer (MapLegacy) so the app never goes blank — including
- * in Expo Go, where native Mapbox cannot run (rule #16).
+ * Renders the proven WebView+Leaflet renderer (MapLegacy). The native
+ * @rnmapbox/maps path was removed from the build: the proprietary Mapbox
+ * SDK requires a MAPBOX_DOWNLOADS_TOKEN secret at gradle time that this
+ * project has never had (the native path was never runtime-verified — see
+ * MAPS_IMPLEMENTATION_STATE.md R20), and the library dropped its MapLibre
+ * implementation entirely.
  *
- * Public props are identical across both renderers and unchanged from before:
+ * Native-map follow-up: port MapMapbox to @maplibre/maplibre-react-native
+ * (keyless, Maven Central) — see PAR-0 in TICKETS.md. Until then this
+ * dispatcher is the single switch to flip back to a native renderer.
+ *
+ * Public props are identical across renderers and unchanged:
  *   { pickup, drop, currentLocation, vehicleType, theme, style, routeCoordinates }
  * Callers are untouched.
  *
  * (Web builds resolve Map.web.tsx automatically; this file is native-only.)
  */
 import React from 'react';
-import { isMapboxAvailable, initMapbox } from '../config/mapbox';
 import MapLegacy from './MapLegacy';
 
-const USE_MAPBOX = isMapboxAvailable();
-// Apply the access token BEFORE any Mapbox MapView mounts.
-if (USE_MAPBOX) initMapbox();
-
-// Lazy-require so Expo Go / token-less builds never load the @rnmapbox/maps
-// native module.
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const MapMapbox = USE_MAPBOX ? require('./MapMapbox').default : null;
-
 export default function Map(props: any) {
-  if (USE_MAPBOX && MapMapbox) {
-    return <MapMapbox {...props} />;
-  }
   return <MapLegacy {...props} />;
 }

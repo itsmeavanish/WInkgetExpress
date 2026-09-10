@@ -12,18 +12,14 @@ const {
   getOrderStatistics
 } = require('../controllers/orderController');
 
-// Middleware for authentication (you can implement this based on your auth system)
-const authenticateUser = (req, res, next) => {
-  // This is a placeholder - implement your authentication logic here
-  // For now, we'll assume the user ID is passed in the request body or headers
-  next();
-};
+// Authentication — the previous placeholders were `next()` no-ops, which
+// left EVERY business order endpoint (create, list all, update status,
+// statistics) completely unauthenticated. Use the real middleware.
+const { verifyToken, requireRole } = require('../middleware/auth');
 
-const authenticateAdmin = (req, res, next) => {
-  // This is a placeholder - implement your admin authentication logic here
-  // For now, we'll assume admin authentication is handled elsewhere
-  next();
-};
+const authenticateUser = verifyToken;
+
+const authenticateAdmin = [verifyToken, requireRole('admin')];
 
 // Public Routes (for frontend integration)
 

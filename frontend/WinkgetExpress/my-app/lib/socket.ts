@@ -94,6 +94,21 @@ export const disconnectSocket = () => {
   }
 };
 
+/**
+ * After a silent JWT refresh the live socket still carries the old token.
+ * Update its auth payload and force a reconnect — listeners registered on
+ * the instance survive, so screens keep working without re-subscribing.
+ */
+export const refreshSocketAuth = (token: string) => {
+  if (!socket) return;
+  try {
+    socket.auth = { ...(socket.auth as object), token };
+    socket.disconnect().connect();
+  } catch {
+    // ignore — socket.io will keep retrying on its own
+  }
+};
+
 export const getSocket = (): Socket | null => {
   return socket;
 };

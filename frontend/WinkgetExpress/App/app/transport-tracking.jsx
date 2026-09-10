@@ -198,7 +198,6 @@ export default function TransportTrackingScreen() {
         if (payload?.ride?._id === id) {
           if (payload.ride) {
             setTrip(prev => ({ ...(prev || {}), ...payload.ride }));
-            if (payload.ride.captainRef) setCaptain(payload.ride.captainRef);
           }
           fetchData();
         }
@@ -207,7 +206,6 @@ export default function TransportTrackingScreen() {
         if (payload?.ride?._id === id) {
           if (payload.ride) {
             setTrip(prev => ({ ...(prev || {}), ...payload.ride }));
-            if (payload.ride.captainRef) setCaptain(payload.ride.captainRef);
           }
           fetchData();
         }

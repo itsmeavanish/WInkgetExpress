@@ -289,17 +289,15 @@ export default function EarningsScreen() {
       }
 
       // 3. Wallet balance
-      let walletSet = false;
+      // A genuine ₹0 wallet is valid — trust any successful backend
+      // response; only fall back to computed earnings when the request
+      // itself failed (balanceResult rejected).
       if (balanceResult.status === 'fulfilled') {
         const balanceData = balanceResult.value?.data?.data || balanceResult.value?.data;
-        const bal = Number(balanceData?.balance) || 0;
-        if (bal > 0) {
-          setWalletBalance(bal);
-          setTransfersLeft(Number(balanceData?.transfersLeft) || 3);
-          walletSet = true;
-        }
-      }
-      if (!walletSet) {
+        const bal = Number(balanceData?.balance);
+        setWalletBalance(Number.isFinite(bal) ? bal : 0);
+        setTransfersLeft(Number(balanceData?.transfersLeft) || 3);
+      } else {
         // Fallback: compute wallet from total earnings
         setWalletBalance(calculatedEarnings.total);
         setTransfersLeft(3);

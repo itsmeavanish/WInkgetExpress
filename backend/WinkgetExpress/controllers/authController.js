@@ -64,15 +64,12 @@ async function register(req, res) {
 async function login(req, res) {
   try {
     const { email, password } = req.body;
-    console.log(email);
-    console.log(password);
 
     if (!email || !password)
       return res.status(400).json({ message: "Missing credentials" });
 
     // Fetch user with both password fields (support legacy users with 'password' field)
     const user = await User.findOne({ email }).lean();
-    console.log(user);
 
     if (!user) return res.status(401).json({ message: "Invalid credentials" });
 
@@ -326,7 +323,6 @@ async function CaptainSignup(req, res) {
 async function CaptainLogin(req, res) {
   try {
     const { email, password } = req.body;
-    console.log(email, password);
     if (!email || !password) {
       return res
         .status(400)

@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from "./fetchWithTimeout";
 import { saveToken, getToken, deleteToken } from "../utils/secureStore";
 import { Platform } from "react-native";
 
@@ -12,7 +13,7 @@ async function request(path, { method = "GET", body, auth = false } = {}) {
   }
   
   try {
-    const res = await fetch(`${API_BASE}${path}`, {
+    const res = await fetchWithTimeout(`${API_BASE}${path}`, {
       method,
       headers,
       body: body ? JSON.stringify(body) : undefined,
@@ -51,10 +52,10 @@ async function request(path, { method = "GET", body, auth = false } = {}) {
   }
 }
 
-export async function registerUser(name, email, password) {
+export async function registerUser(name, email, password, phone) {
   return await request("/api/auth/register", {
     method: "POST",
-    body: { name, email, password },
+    body: { name, email, password, phone },
   });
 }
 

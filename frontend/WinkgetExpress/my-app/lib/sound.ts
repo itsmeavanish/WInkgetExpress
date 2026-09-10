@@ -13,7 +13,12 @@ const API_BASE =
   process.env.EXPO_PUBLIC_API_BASE?.trim() ||
   API_CONFIG.BASE_URL;
 
-const ALERT_SOUND_URL = `${API_BASE}/public/ringtone.wav`;
+// Bundled with the app — the old remote URL hit the backend's public folder,
+// which on a cold-startable free-tier server could take 30-60s to respond
+// and left ride requests silent exactly when the sound mattered.
+const LOCAL_RINGTONE = require("../assets/ringtone.wav");
+const REMOTE_RINGTONE = `${API_BASE}/public/ringtone.wav`;
+const ALERT_SOUND_URL = REMOTE_RINGTONE;
 
 export async function playRingtone() {
   isRingtoneRequested = true;
@@ -83,9 +88,7 @@ export async function playRingtone() {
     }
 
     const { sound } = await Audio.Sound.createAsync(
-      {
-        uri: ALERT_SOUND_URL,
-      },
+      LOCAL_RINGTONE,
       {
         shouldPlay: false,
         isLooping: true,
