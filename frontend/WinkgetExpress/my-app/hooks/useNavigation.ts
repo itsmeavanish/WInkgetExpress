@@ -315,7 +315,8 @@ export function useNavigation({
 
   // --- Core Actions ---
   const startNavigation = useCallback(async () => {
-    if (!isAvailable || !enabled || !currentLocation) return;
+    const origin = currentLocation || pickup;
+    if (!isAvailable || !enabled || !origin) return;
 
     const status = tripStatus?.toLowerCase() || '';
     let destination: TripCoords | null = null;
@@ -336,7 +337,7 @@ export function useNavigation({
     voiceManager.current.reset();
     
     await navigationSession.start(
-      { latitude: currentLocation.lat, longitude: currentLocation.lng },
+      { latitude: origin.lat, longitude: origin.lng },
       { latitude: destination.lat, longitude: destination.lng },
       handleNavigationEvent
     );
@@ -412,24 +413,11 @@ export function useNavigation({
     }
 
     // Start navigation if not already active
-    if (autoStart && !navigationSession.isActive() && currentLocation) {
+    const startPoint = currentLocation || pickup;
+    if (autoStart && !navigationSession.isActive() && startPoint) {
       startNavigation();
     }
   }, [tripStatus, enabled, isAvailable, currentLocation, pickup, drop, startNavigation, stopNavigation, autoStart]);
-
-  // --- Session Health Monitor ---
-  useEffect(() => {
-    if (!enabled || !isAvailable || !autoStart || !currentLocation) return;
-    
-    const status = tripStatus?.toLowerCase() || '';
-    const shouldBeNavigating = PICKUP_NAV_STATUSES.has(status) || DROP_NAV_STATUSES.has(status);
-    
-    // If we should be navigating, but the session unexpectedly died, attempt recovery
-    if (shouldBeNavigating && navigationState === 'idle' && !navigationSession.isActive()) {
-      log('Session health monitor detected unexpectedly stopped session. Attempting recovery...');
-      startNavigation();
-    }
-  }, [tripStatus, navigationState, enabled, isAvailable, autoStart, currentLocation, startNavigation]);
 
   // --- GPS Update Throttling ---
   useEffect(() => {

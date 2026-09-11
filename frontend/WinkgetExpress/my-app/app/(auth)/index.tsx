@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import {
   View,
   Text,
@@ -11,6 +11,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Dimensions,
+  Keyboard,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -136,6 +137,54 @@ export default function CaptainAuthScreen() {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  const scrollViewRef = useRef<ScrollView>(null);
+  const cardY = useRef(0);
+  const inputPositions = useRef<{ [key: string]: number }>({});
+  const activeInputKey = useRef<string | null>(null);
+
+  const liftInput = (key: string) => {
+    activeInputKey.current = key;
+    const inputY = inputPositions.current[key];
+    if (typeof inputY === "number") {
+      const targetY = Math.max(0, cardY.current + inputY - 30);
+      scrollViewRef.current?.scrollTo({ y: targetY, animated: true });
+      setTimeout(() => {
+        scrollViewRef.current?.scrollTo({ y: targetY, animated: true });
+      }, Platform.OS === "android" ? 250 : 100);
+    }
+  };
+
+  useEffect(() => {
+    const showSub = Keyboard.addListener(
+      Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow",
+      (e) => {
+        setKeyboardVisible(true);
+        setKeyboardHeight(e.endCoordinates?.height || 280);
+        if (activeInputKey.current) {
+          const inputY = inputPositions.current[activeInputKey.current];
+          if (typeof inputY === "number") {
+            const targetY = Math.max(0, cardY.current + inputY - 30);
+            scrollViewRef.current?.scrollTo({ y: targetY, animated: true });
+          }
+        }
+      }
+    );
+    const hideSub = Keyboard.addListener(
+      Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide",
+      () => {
+        setKeyboardVisible(false);
+        setKeyboardHeight(0);
+        activeInputKey.current = null;
+      }
+    );
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   // Signup fields
   const [name, setName] = useState("");
@@ -364,18 +413,31 @@ export default function CaptainAuthScreen() {
       </LinearGradient>
 
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={styles.keyboardContainer}
-        keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
+        keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 0}
       >
         <ScrollView
+          ref={scrollViewRef}
           style={styles.scrollView}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[
+            styles.scrollContent,
+            {
+              paddingBottom: keyboardVisible
+                ? (Platform.OS === "android" ? 380 : keyboardHeight + 80)
+                : 48,
+            },
+          ]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="always"
           keyboardDismissMode="interactive"
         >
-          <View style={styles.card}>
+          <View
+            style={styles.card}
+            onLayout={(e) => {
+              cardY.current = e.nativeEvent.layout.y;
+            }}
+          >
             {/* Custom Tab Switcher */}
             <View style={styles.tabContainer}>
               <TouchableOpacity
@@ -408,26 +470,37 @@ export default function CaptainAuthScreen() {
             {isLogin ? (
               <>
                 {/* Phone Number Input */}
-                <Text style={styles.inputLabel}>Phone number</Text>
-                <View style={styles.phoneInputContainer}>
-                  <View style={styles.countryCodeBadge}>
-                    <Text style={styles.flagEmoji}>🇮🇳</Text>
-                    <Text style={styles.countryCodeText}>+91</Text>
-                    <Text style={styles.chevronDown}>▾</Text>
+                <View
+                  onLayout={(e) => {
+                    inputPositions.current["login_phone"] = e.nativeEvent.layout.y;
+                  }}
+                >
+                  <Text style={styles.inputLabel}>Phone number</Text>
+                  <View style={styles.phoneInputContainer}>
+                    <View style={styles.countryCodeBadge}>
+                      <Text style={styles.flagEmoji}>🇮🇳</Text>
+                      <Text style={styles.countryCodeText}>+91</Text>
+                      <Text style={styles.chevronDown}>▾</Text>
+                    </View>
+                    <TextInput
+                      style={styles.phoneInput}
+                      placeholder="9876543210"
+                      placeholderTextColor={isDark ? "#627597" : "#9CA3AF"}
+                      keyboardType="phone-pad"
+                      value={phone}
+                      onChangeText={setPhone}
+                      onFocus={() => liftInput("login_phone")}
+                    />
                   </View>
-                  <TextInput
-                    style={styles.phoneInput}
-                    placeholder="9876543210"
-                    placeholderTextColor={isDark ? "#627597" : "#9CA3AF"}
-                    keyboardType="phone-pad"
-                    value={phone}
-                    onChangeText={setPhone}
-                  />
                 </View>
 
                 {/* Password Input (Hidden if OTP Mode is active) */}
                 {!isOtpMode && (
-                  <>
+                  <View
+                    onLayout={(e) => {
+                      inputPositions.current["login_password"] = e.nativeEvent.layout.y;
+                    }}
+                  >
                     <Text style={styles.inputLabel}>Password</Text>
                     <View style={styles.inputContainer}>
                       <TextInput
@@ -437,6 +510,7 @@ export default function CaptainAuthScreen() {
                         secureTextEntry={!showPassword}
                         value={password}
                         onChangeText={setPassword}
+                        onFocus={() => liftInput("login_password")}
                       />
                       <TouchableOpacity
                         style={styles.eyeButton}
@@ -449,7 +523,7 @@ export default function CaptainAuthScreen() {
                         )}
                       </TouchableOpacity>
                     </View>
-                  </>
+                  </View>
                 )}
 
                 {/* Remember Me & OTP Toggle Options */}
@@ -520,71 +594,106 @@ export default function CaptainAuthScreen() {
             ) : (
               <>
                 {/* Signup Fields */}
-                <Text style={styles.inputLabel}>Full Name</Text>
-                <View style={styles.inputContainer}>
-                  <User size={20} color={isDark ? "#627597" : "#9CA3AF"} style={styles.fieldIcon} />
-                  <TextInput
-                    style={styles.fieldInput}
-                    placeholder="John Doe"
-                    placeholderTextColor={isDark ? "#627597" : "#9CA3AF"}
-                    value={name}
-                    onChangeText={setName}
-                  />
-                </View>
-
-                <Text style={styles.inputLabel}>Phone Number</Text>
-                <View style={styles.phoneInputContainer}>
-                  <View style={styles.countryCodeBadge}>
-                    <Text style={styles.flagEmoji}>🇮🇳</Text>
-                    <Text style={styles.countryCodeText}>+91</Text>
-                    <Text style={styles.chevronDown}>▾</Text>
+                <View
+                  onLayout={(e) => {
+                    inputPositions.current["reg_name"] = e.nativeEvent.layout.y;
+                  }}
+                >
+                  <Text style={styles.inputLabel}>Full Name</Text>
+                  <View style={styles.inputContainer}>
+                    <User size={20} color={isDark ? "#627597" : "#9CA3AF"} style={styles.fieldIcon} />
+                    <TextInput
+                      style={styles.fieldInput}
+                      placeholder="John Doe"
+                      placeholderTextColor={isDark ? "#627597" : "#9CA3AF"}
+                      value={name}
+                      onChangeText={setName}
+                      onFocus={() => liftInput("reg_name")}
+                    />
                   </View>
-                  <TextInput
-                    style={styles.phoneInput}
-                    placeholder="9876543210"
-                    placeholderTextColor={isDark ? "#627597" : "#9CA3AF"}
-                    keyboardType="phone-pad"
-                    value={phone}
-                    onChangeText={setPhone}
-                  />
                 </View>
 
-                <Text style={styles.inputLabel}>Operating City</Text>
-                <View style={styles.inputContainer}>
-                  <MapPin size={20} color={isDark ? "#627597" : "#9CA3AF"} style={styles.fieldIcon} />
-                  <TextInput
-                    style={styles.fieldInput}
-                    placeholder="Bengaluru"
-                    placeholderTextColor={isDark ? "#627597" : "#9CA3AF"}
-                    value={city}
-                    onChangeText={setCity}
-                  />
+                <View
+                  onLayout={(e) => {
+                    inputPositions.current["reg_phone"] = e.nativeEvent.layout.y;
+                  }}
+                >
+                  <Text style={styles.inputLabel}>Phone Number</Text>
+                  <View style={styles.phoneInputContainer}>
+                    <View style={styles.countryCodeBadge}>
+                      <Text style={styles.flagEmoji}>🇮🇳</Text>
+                      <Text style={styles.countryCodeText}>+91</Text>
+                      <Text style={styles.chevronDown}>▾</Text>
+                    </View>
+                    <TextInput
+                      style={styles.phoneInput}
+                      placeholder="9876543210"
+                      placeholderTextColor={isDark ? "#627597" : "#9CA3AF"}
+                      keyboardType="phone-pad"
+                      value={phone}
+                      onChangeText={setPhone}
+                      onFocus={() => liftInput("reg_phone")}
+                    />
+                  </View>
                 </View>
 
-                <Text style={styles.inputLabel}>Driving License Number</Text>
-                <View style={styles.inputContainer}>
-                  <CreditCard size={20} color={isDark ? "#627597" : "#9CA3AF"} style={styles.fieldIcon} />
-                  <TextInput
-                    style={styles.fieldInput}
-                    placeholder="KA0120230005678"
-                    placeholderTextColor={isDark ? "#627597" : "#9CA3AF"}
-                    value={licenseNumber}
-                    onChangeText={setLicenseNumber}
-                    autoCapitalize="characters"
-                  />
+                <View
+                  onLayout={(e) => {
+                    inputPositions.current["reg_city"] = e.nativeEvent.layout.y;
+                  }}
+                >
+                  <Text style={styles.inputLabel}>Operating City</Text>
+                  <View style={styles.inputContainer}>
+                    <MapPin size={20} color={isDark ? "#627597" : "#9CA3AF"} style={styles.fieldIcon} />
+                    <TextInput
+                      style={styles.fieldInput}
+                      placeholder="Bengaluru"
+                      placeholderTextColor={isDark ? "#627597" : "#9CA3AF"}
+                      value={city}
+                      onChangeText={setCity}
+                      onFocus={() => liftInput("reg_city")}
+                    />
+                  </View>
                 </View>
 
-                <Text style={styles.inputLabel}>Vehicle Plate Number</Text>
-                <View style={styles.inputContainer}>
-                  <Hash size={20} color={isDark ? "#627597" : "#9CA3AF"} style={styles.fieldIcon} />
-                  <TextInput
-                    style={styles.fieldInput}
-                    placeholder="KA-01-EF-1234"
-                    placeholderTextColor={isDark ? "#627597" : "#9CA3AF"}
-                    value={vehicleNumber}
-                    onChangeText={setVehicleNumber}
-                    autoCapitalize="characters"
-                  />
+                <View
+                  onLayout={(e) => {
+                    inputPositions.current["reg_license"] = e.nativeEvent.layout.y;
+                  }}
+                >
+                  <Text style={styles.inputLabel}>Driving License Number</Text>
+                  <View style={styles.inputContainer}>
+                    <CreditCard size={20} color={isDark ? "#627597" : "#9CA3AF"} style={styles.fieldIcon} />
+                    <TextInput
+                      style={styles.fieldInput}
+                      placeholder="KA0120230005678"
+                      placeholderTextColor={isDark ? "#627597" : "#9CA3AF"}
+                      value={licenseNumber}
+                      onChangeText={setLicenseNumber}
+                      autoCapitalize="characters"
+                      onFocus={() => liftInput("reg_license")}
+                    />
+                  </View>
+                </View>
+
+                <View
+                  onLayout={(e) => {
+                    inputPositions.current["reg_plate"] = e.nativeEvent.layout.y;
+                  }}
+                >
+                  <Text style={styles.inputLabel}>Vehicle Plate Number</Text>
+                  <View style={styles.inputContainer}>
+                    <Hash size={20} color={isDark ? "#627597" : "#9CA3AF"} style={styles.fieldIcon} />
+                    <TextInput
+                      style={styles.fieldInput}
+                      placeholder="KA-01-EF-1234"
+                      placeholderTextColor={isDark ? "#627597" : "#9CA3AF"}
+                      value={vehicleNumber}
+                      onChangeText={setVehicleNumber}
+                      autoCapitalize="characters"
+                      onFocus={() => liftInput("reg_plate")}
+                    />
+                  </View>
                 </View>
 
                 {/* Choose Vehicle Segment */}
@@ -664,27 +773,34 @@ export default function CaptainAuthScreen() {
                 </View>
 
                 {/* Password Input */}
-                <Text style={styles.inputLabel}>Create Password</Text>
-                <View style={styles.inputContainer}>
-                  <Key size={20} color={isDark ? "#627597" : "#9CA3AF"} style={styles.fieldIcon} />
-                  <TextInput
-                    style={styles.fieldInput}
-                    placeholder="••••••••"
-                    placeholderTextColor={isDark ? "#627597" : "#9CA3AF"}
-                    secureTextEntry={!showPassword}
-                    value={password}
-                    onChangeText={setPassword}
-                  />
-                  <TouchableOpacity
-                    style={styles.eyeButton}
-                    onPress={() => setShowPassword(!showPassword)}
-                  >
-                    {showPassword ? (
-                      <EyeOff size={20} color={isDark ? "#627597" : "#9CA3AF"} />
-                    ) : (
-                      <Eye size={20} color={isDark ? "#627597" : "#9CA3AF"} />
-                    )}
-                  </TouchableOpacity>
+                <View
+                  onLayout={(e) => {
+                    inputPositions.current["reg_password"] = e.nativeEvent.layout.y;
+                  }}
+                >
+                  <Text style={styles.inputLabel}>Create Password</Text>
+                  <View style={styles.inputContainer}>
+                    <Key size={20} color={isDark ? "#627597" : "#9CA3AF"} style={styles.fieldIcon} />
+                    <TextInput
+                      style={styles.fieldInput}
+                      placeholder="••••••••"
+                      placeholderTextColor={isDark ? "#627597" : "#9CA3AF"}
+                      secureTextEntry={!showPassword}
+                      value={password}
+                      onChangeText={setPassword}
+                      onFocus={() => liftInput("reg_password")}
+                    />
+                    <TouchableOpacity
+                      style={styles.eyeButton}
+                      onPress={() => setShowPassword(!showPassword)}
+                    >
+                      {showPassword ? (
+                        <EyeOff size={20} color={isDark ? "#627597" : "#9CA3AF"} />
+                      ) : (
+                        <Eye size={20} color={isDark ? "#627597" : "#9CA3AF"} />
+                      )}
+                    </TouchableOpacity>
+                  </View>
                 </View>
 
                 <TouchableOpacity

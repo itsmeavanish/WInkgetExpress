@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import {
   View,
   Text,
@@ -10,6 +10,7 @@ import {
   Platform,
   ScrollView,
   ActivityIndicator,
+  Keyboard,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -32,6 +33,54 @@ export default function SignupScreen() {
 
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  const scrollViewRef = useRef<ScrollView>(null);
+  const cardY = useRef(0);
+  const inputPositions = useRef<{ [key: string]: number }>({});
+  const activeInputKey = useRef<string | null>(null);
+
+  const liftInput = (key: string) => {
+    activeInputKey.current = key;
+    const inputY = inputPositions.current[key];
+    if (typeof inputY === "number") {
+      const targetY = Math.max(0, cardY.current + inputY - 30);
+      scrollViewRef.current?.scrollTo({ y: targetY, animated: true });
+      setTimeout(() => {
+        scrollViewRef.current?.scrollTo({ y: targetY, animated: true });
+      }, Platform.OS === "android" ? 250 : 100);
+    }
+  };
+
+  useEffect(() => {
+    const showSub = Keyboard.addListener(
+      Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow",
+      (e) => {
+        setKeyboardVisible(true);
+        setKeyboardHeight(e.endCoordinates?.height || 280);
+        if (activeInputKey.current) {
+          const inputY = inputPositions.current[activeInputKey.current];
+          if (typeof inputY === "number") {
+            const targetY = Math.max(0, cardY.current + inputY - 30);
+            scrollViewRef.current?.scrollTo({ y: targetY, animated: true });
+          }
+        }
+      }
+    );
+    const hideSub = Keyboard.addListener(
+      Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide",
+      () => {
+        setKeyboardVisible(false);
+        setKeyboardHeight(0);
+        activeInputKey.current = null;
+      }
+    );
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   const validate = () => {
     if (!name.trim() || !email.trim() || !phone.trim() || !password || !confirmPassword) {
@@ -65,7 +114,7 @@ export default function SignupScreen() {
     if (!validate()) return;
     setLoading(true);
     try {
-      await register(name.trim(), email.trim(), password, phone.trim());
+      await register(name.trim(), email.trim(), password);
       router.replace("/(tabs)/explore");
     } catch (e: any) {
       Alert.alert("Signup Failed", e?.response?.data?.message || e?.message || "Please try again.");
@@ -75,6 +124,7 @@ export default function SignupScreen() {
   };
 
   const renderInput = (
+    key: string,
     icon: string,
     placeholder: string,
     value: string,
@@ -89,7 +139,11 @@ export default function SignupScreen() {
       autoCapitalize?: any;
     }
   ) => (
-    <View>
+    <View
+      onLayout={(e) => {
+        inputPositions.current[key] = e.nativeEvent.layout.y;
+      }}
+    >
       <Text style={styles.inputLabel}>{options.label}</Text>
       <View style={styles.inputContainer}>
         <Ionicons
@@ -103,6 +157,7 @@ export default function SignupScreen() {
           placeholder={placeholder}
           value={value}
           onChangeText={onChangeText}
+          onFocus={() => liftInput(key)}
           secureTextEntry={options.secure && !options.showPassword}
           keyboardType={options.keyboardType || "default"}
           autoCapitalize={options.autoCapitalize || "sentences"}
@@ -133,34 +188,50 @@ export default function SignupScreen() {
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={styles.container}
+        keyboardVerticalOffset={Platform.OS === "ios" ? insets.top : 0}
       >
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
+          ref={scrollViewRef}
+          contentContainerStyle={[
+            styles.scrollContent,
+            {
+              justifyContent: keyboardVisible ? undefined : "center",
+              paddingBottom: keyboardVisible
+                ? (Platform.OS === "android" ? 380 : keyboardHeight + 80)
+                : Spacing.xxl * 2,
+            },
+          ]}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.card}>
+          <View
+            style={styles.card}
+            onLayout={(e) => {
+              cardY.current = e.nativeEvent.layout.y;
+            }}
+          >
             <Text style={styles.title}>Create Account</Text>
             <Text style={styles.subtitle}>Sign up to start booking rides and parcels</Text>
 
             <View style={styles.divider} />
 
-            {renderInput("person-outline", "John Doe", name, setName, {
+            {renderInput("name", "person-outline", "John Doe", name, setName, {
               label: "Full Name",
             })}
 
-            {renderInput("mail-outline", "you@example.com", email, setEmail, {
+            {renderInput("email", "mail-outline", "you@example.com", email, setEmail, {
               label: "Email",
               keyboardType: "email-address",
               autoCapitalize: "none",
             })}
 
-            {renderInput("call-outline", "9876543210", phone, setPhone, {
+            {renderInput("phone", "call-outline", "9876543210", phone, setPhone, {
               label: "Phone Number",
               keyboardType: "phone-pad",
             })}
 
-            {renderInput("lock-closed-outline", "Min. 6 characters", password, setPassword, {
+            {renderInput("password", "lock-closed-outline", "Min. 6 characters", password, setPassword, {
               label: "Password",
               secure: true,
               showToggle: true,
@@ -168,7 +239,7 @@ export default function SignupScreen() {
               onToggle: () => setShowPassword(!showPassword),
             })}
 
-            {renderInput("lock-closed-outline", "Re-enter password", confirmPassword, setConfirmPassword, {
+            {renderInput("confirmPassword", "lock-closed-outline", "Re-enter password", confirmPassword, setConfirmPassword, {
               label: "Confirm Password",
               secure: true,
               showToggle: true,
@@ -249,13 +320,13 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   title: {
-    ...Typography.h1,
+    ...(Typography as any).h1,
     color: Colors.text,
     textAlign: "center",
     marginBottom: Spacing.xs,
   },
   subtitle: {
-    ...Typography.caption,
+    ...(Typography as any).caption,
     color: Colors.mutedText,
     textAlign: "center",
     marginBottom: Spacing.lg,
@@ -266,7 +337,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xl,
   },
   inputLabel: {
-    ...Typography.label,
+    ...(Typography as any).label,
     color: Colors.textSecondary,
     marginBottom: Spacing.sm,
     marginLeft: Spacing.xs,
@@ -287,7 +358,7 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    ...Typography.body,
+    ...(Typography as any).body,
     color: Colors.text,
     height: '100%',
   },
@@ -318,7 +389,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.primary,
   },
   termsText: {
-    ...Typography.caption,
+    ...(Typography as any).caption,
     color: Colors.mutedText,
   },
   termsLink: {
@@ -344,7 +415,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   btnTxt: {
-    ...Typography.button,
+    ...(Typography as any).button,
     color: "#fff",
   },
   switchRow: {
@@ -354,11 +425,11 @@ const styles = StyleSheet.create({
     marginTop: Spacing.xl,
   },
   switchTxt: {
-    ...Typography.caption,
+    ...(Typography as any).caption,
     color: Colors.mutedText,
   },
   link: {
-    ...Typography.captionMedium,
+    ...(Typography as any).captionMedium,
     color: Colors.primary,
     fontWeight: '600',
   },

@@ -1,8 +1,6 @@
-import { fetchWithTimeout } from "./fetchWithTimeout";
 import { saveToken, getToken, deleteToken } from "../utils/secureStore";
 import { Platform } from "react-native";
-
-const API_BASE = process.env.EXPO_PUBLIC_API_BASE || "https://winkgetexpress-lk56.onrender.com";
+import { API_BASE } from "../config/api";
 
 async function request(path, { method = "GET", body, auth = false } = {}) {
   // // console.log("API_BASE", API_BASE);
@@ -13,7 +11,7 @@ async function request(path, { method = "GET", body, auth = false } = {}) {
   }
   
   try {
-    const res = await fetchWithTimeout(`${API_BASE}${path}`, {
+    const res = await fetch(`${API_BASE}${path}`, {
       method,
       headers,
       body: body ? JSON.stringify(body) : undefined,
@@ -52,10 +50,10 @@ async function request(path, { method = "GET", body, auth = false } = {}) {
   }
 }
 
-export async function registerUser(name, email, password, phone) {
+export async function registerUser(name, email, password) {
   return await request("/api/auth/register", {
     method: "POST",
-    body: { name, email, password, phone },
+    body: { name, email, password },
   });
 }
 

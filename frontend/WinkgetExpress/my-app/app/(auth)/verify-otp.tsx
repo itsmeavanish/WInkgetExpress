@@ -10,6 +10,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  Keyboard,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft } from 'lucide-react-native';
@@ -28,8 +29,42 @@ export default function VerifyOtpScreen() {
   const [resendTimer, setResendTimer] = useState(30);
   const [canResend, setCanResend] = useState(false);
   const [activeInput, setActiveInput] = useState<number | null>(null);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
 
   const inputRefs = useRef<(TextInput | null)[]>([]);
+  const scrollViewRef = useRef<ScrollView>(null);
+  const otpContainerY = useRef(0);
+
+  const liftOtp = () => {
+    const targetY = Math.max(0, otpContainerY.current - 40);
+    scrollViewRef.current?.scrollTo({ y: targetY, animated: true });
+    setTimeout(() => {
+      scrollViewRef.current?.scrollTo({ y: targetY, animated: true });
+    }, Platform.OS === 'android' ? 250 : 100);
+  };
+
+  useEffect(() => {
+    const showSub = Keyboard.addListener(
+      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
+      (e) => {
+        setKeyboardVisible(true);
+        setKeyboardHeight(e.endCoordinates?.height || 280);
+        liftOtp();
+      }
+    );
+    const hideSub = Keyboard.addListener(
+      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
+      () => {
+        setKeyboardVisible(false);
+        setKeyboardHeight(0);
+      }
+    );
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   // Redirect back if phone param is missing (invalid navigation)
   useEffect(() => {
@@ -135,11 +170,19 @@ export default function VerifyOtpScreen() {
   return (
     <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
     >
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        ref={scrollViewRef}
+        contentContainerStyle={[
+          styles.scrollContent,
+          {
+            paddingBottom: keyboardVisible
+              ? (Platform.OS === 'android' ? 300 : keyboardHeight + 40)
+              : Spacing.lg,
+          },
+        ]}
         keyboardShouldPersistTaps="handled"
         bounces={false}
       >
@@ -154,7 +197,12 @@ export default function VerifyOtpScreen() {
           </Text>
         </View>
 
-        <View style={styles.otpContainer}>
+        <View
+          style={styles.otpContainer}
+          onLayout={(e) => {
+            otpContainerY.current = e.nativeEvent.layout.y;
+          }}
+        >
           {otp.map((digit, index) => (
             <TextInput
               key={index}
@@ -167,7 +215,10 @@ export default function VerifyOtpScreen() {
               value={digit}
               onChangeText={(value) => handleOtpChange(value, index)}
               onKeyPress={(e) => handleKeyPress(e, index)}
-              onFocus={() => setActiveInput(index)}
+              onFocus={() => {
+                setActiveInput(index);
+                liftOtp();
+              }}
               onBlur={() => setActiveInput(null)}
               keyboardType="numeric"
               maxLength={1}

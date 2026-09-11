@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Modal, Platform, TextInput, KeyboardAvoidingView, Alert, Image } from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Modal, Platform, TextInput, KeyboardAvoidingView, Alert, Image, Keyboard } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Spacing, Radius } from '../constants/colors';
 import { Ionicons } from '@expo/vector-icons';
@@ -20,6 +20,53 @@ export default function EditProfileScreen() {
 	const [saving, setSaving] = useState(false);
 	const [localProfileImage, setLocalProfileImage] = useState(null);
 	const [imageCacheKey, setImageCacheKey] = useState(Date.now());
+	const [keyboardVisible, setKeyboardVisible] = useState(false);
+	const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+	const scrollViewRef = useRef(null);
+	const fieldPositions = useRef({});
+	const activeFieldKey = useRef(null);
+
+	const liftInput = (key) => {
+		activeFieldKey.current = key;
+		const y = fieldPositions.current[key];
+		if (typeof y === 'number') {
+			const targetY = Math.max(0, y - 20);
+			scrollViewRef.current?.scrollTo({ y: targetY, animated: true });
+			setTimeout(() => {
+				scrollViewRef.current?.scrollTo({ y: targetY, animated: true });
+			}, Platform.OS === 'android' ? 250 : 100);
+		}
+	};
+
+	useEffect(() => {
+		const showSub = Keyboard.addListener(
+			Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
+			(e) => {
+				setKeyboardVisible(true);
+				setKeyboardHeight(e.endCoordinates?.height || 280);
+				if (activeFieldKey.current) {
+					const y = fieldPositions.current[activeFieldKey.current];
+					if (typeof y === 'number') {
+						const targetY = Math.max(0, y - 20);
+						scrollViewRef.current?.scrollTo({ y: targetY, animated: true });
+					}
+				}
+			}
+		);
+		const hideSub = Keyboard.addListener(
+			Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
+			() => {
+				setKeyboardVisible(false);
+				setKeyboardHeight(0);
+				activeFieldKey.current = null;
+			}
+		);
+		return () => {
+			showSub.remove();
+			hideSub.remove();
+		};
+	}, []);
 
 	const [editValues, setEditValues] = useState({
 		name: '',
@@ -266,8 +313,8 @@ export default function EditProfileScreen() {
 		<SafeAreaView style={styles.container} edges={['top']}>
 			<KeyboardAvoidingView
 				style={styles.keyboardContainer}
-				behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-				keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+				behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+				keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
 			>
 				<LoadingOverlay visible={uploading || saving} />
 
@@ -284,9 +331,17 @@ export default function EditProfileScreen() {
 				</View>
 
 				<ScrollView
+					ref={scrollViewRef}
 					style={styles.content}
 					showsVerticalScrollIndicator={false}
-					contentContainerStyle={styles.contentContainer}
+					contentContainerStyle={[
+						styles.contentContainer,
+						{
+							paddingBottom: keyboardVisible
+								? (Platform.OS === 'android' ? 340 : keyboardHeight + 80)
+								: 40,
+						},
+					]}
 					keyboardShouldPersistTaps="always"
 					keyboardDismissMode="interactive"
 				>
@@ -336,19 +391,30 @@ export default function EditProfileScreen() {
 					</View>
 
 					{/* Name Field */}
-					<View style={styles.fieldContainer}>
+					<View
+						style={styles.fieldContainer}
+						onLayout={(e) => {
+							fieldPositions.current['name'] = e.nativeEvent.layout.y;
+						}}
+					>
 						<Text style={styles.fieldLabel}>Name *</Text>
 						<TextInput
 							style={styles.fieldInput}
 							value={editValues.name}
 							onChangeText={(text) => setEditValues({ ...editValues, name: text })}
+							onFocus={() => liftInput('name')}
 							placeholder="Enter name"
 							placeholderTextColor={Colors.mutedText}
 						/>
 					</View>
 
 					{/* Address Field */}
-					<View style={styles.fieldContainer}>
+					<View
+						style={styles.fieldContainer}
+						onLayout={(e) => {
+							fieldPositions.current['address'] = e.nativeEvent.layout.y;
+						}}
+					>
 						<Text style={styles.fieldLabel}>Address</Text>
 						<TextInput
 							style={[styles.fieldInput, styles.fieldInputMultiline]}
@@ -357,6 +423,7 @@ export default function EditProfileScreen() {
 								...editValues,
 								address: text
 							})}
+							onFocus={() => liftInput('address')}
 							placeholder="Enter address"
 							placeholderTextColor={Colors.mutedText}
 							multiline

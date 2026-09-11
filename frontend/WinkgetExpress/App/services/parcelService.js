@@ -1,15 +1,14 @@
-import { fetchWithTimeout } from "./fetchWithTimeout";
 import { getToken } from "../utils/secureStore";
 import { Platform } from "react-native";
+import { API_BASE } from "../config/api";
 
-const API_BASE = process.env.EXPO_PUBLIC_API_BASE || "https://winkgetexpress-lk56.onrender.com";
 const MAPTILER_KEY = process.env.EXPO_PUBLIC_MAPTILER_KEY || "";
 
 async function request(path, { method = "GET", body } = {}) {
   const headers = { "Content-Type": "application/json" };
   const token = await getToken();
   if (token) headers["Authorization"] = `Bearer ${token}`;
-  const res = await fetchWithTimeout(`${API_BASE}${path}`, {
+  const res = await fetch(`${API_BASE}${path}`, {
     method,
     headers,
     body: body ? JSON.stringify(body) : undefined,
@@ -101,7 +100,7 @@ export async function getPlaceSuggestions(query) {
       const url = `https://api.maptiler.com/geocoding/${encodeURIComponent(
         query
       )}.json?key=${MAPTILER_KEY}&limit=5`;
-      const res = await fetchWithTimeout(url);
+      const res = await fetch(url);
       const data = await res.json();
       const features = Array.isArray(data?.features) ? data.features : [];
       return features.map((f) => ({
@@ -118,7 +117,7 @@ export async function getPlaceSuggestions(query) {
       const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
         query
       )}`;
-      const res = await fetchWithTimeout(url, { headers: { "Accept-Language": "en" } });
+      const res = await fetch(url, { headers: { "Accept-Language": "en" } });
       const list = await res.json();
       if (!Array.isArray(list)) return [];
       return list.slice(0, 5).map((item) => ({

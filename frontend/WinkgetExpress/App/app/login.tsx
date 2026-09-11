@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useRef, useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -11,6 +11,7 @@ import {
   ScrollView,
   Image,
   ActivityIndicator,
+  Keyboard,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -27,13 +28,54 @@ export default function LoginScreen() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const scrollViewRef = useRef<ScrollView>(null);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
 
-  const keepInputsVisible = () => {
-    // Let the keyboard finish resizing the available viewport before moving the
-    // form; this is particularly necessary on Android.
-    requestAnimationFrame(() => scrollViewRef.current?.scrollToEnd({ animated: true }));
+  const scrollViewRef = useRef<ScrollView>(null);
+  const cardY = useRef(0);
+  const inputPositions = useRef<{ [key: string]: number }>({});
+  const activeInputKey = useRef<string | null>(null);
+
+  const liftInput = (key: string) => {
+    activeInputKey.current = key;
+    const inputY = inputPositions.current[key];
+    if (typeof inputY === "number") {
+      const targetY = Math.max(0, cardY.current + inputY - 30);
+      scrollViewRef.current?.scrollTo({ y: targetY, animated: true });
+      setTimeout(() => {
+        scrollViewRef.current?.scrollTo({ y: targetY, animated: true });
+      }, Platform.OS === "android" ? 250 : 100);
+    }
   };
+
+  useEffect(() => {
+    const showSub = Keyboard.addListener(
+      Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow",
+      (e) => {
+        setKeyboardVisible(true);
+        setKeyboardHeight(e.endCoordinates?.height || 280);
+        if (activeInputKey.current) {
+          const inputY = inputPositions.current[activeInputKey.current];
+          if (typeof inputY === "number") {
+            const targetY = Math.max(0, cardY.current + inputY - 30);
+            scrollViewRef.current?.scrollTo({ y: targetY, animated: true });
+          }
+        }
+      }
+    );
+    const hideSub = Keyboard.addListener(
+      Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide",
+      () => {
+        setKeyboardVisible(false);
+        setKeyboardHeight(0);
+        activeInputKey.current = null;
+      }
+    );
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   const onSubmit = async () => {
     if (!email || !password) {
@@ -54,18 +96,31 @@ export default function LoginScreen() {
   return (
     <View style={[styles.safeArea, { paddingTop: insets.top }]}>
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={styles.container}
         keyboardVerticalOffset={Platform.OS === "ios" ? insets.top : 0}
       >
         <ScrollView
           ref={scrollViewRef}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[
+            styles.scrollContent,
+            {
+              justifyContent: keyboardVisible ? undefined : "center",
+              paddingBottom: keyboardVisible
+                ? (Platform.OS === "android" ? 340 : keyboardHeight + 80)
+                : Spacing.xxl * 2,
+            },
+          ]}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.card}>
+          <View
+            style={styles.card}
+            onLayout={(e) => {
+              cardY.current = e.nativeEvent.layout.y;
+            }}
+          >
             <View style={styles.bannerWrap}>
               <Image
                 source={require('../assets/images/winkget_express_banner.jpg')}
@@ -80,61 +135,73 @@ export default function LoginScreen() {
             <View style={styles.divider} />
 
             {/* Email Input */}
-            <Text style={styles.inputLabel}>Email</Text>
-            <View style={styles.inputContainer}>
-              <Ionicons
-                name="mail-outline"
-                size={18}
-                color={Colors.placeholder}
-                style={styles.inputIcon}
-              />
-              <TextInput
-                style={styles.input}
-                placeholder="you@example.com"
-                keyboardType="email-address"
-                autoCapitalize="none"
-                value={email}
-                onChangeText={setEmail}
-                onFocus={keepInputsVisible}
-                placeholderTextColor={Colors.placeholder}
-                selectionColor={Colors.accentLight}
-                cursorColor={Colors.primary}
-                underlineColorAndroid="transparent"
-              />
+            <View
+              onLayout={(e) => {
+                inputPositions.current["email"] = e.nativeEvent.layout.y;
+              }}
+            >
+              <Text style={styles.inputLabel}>Email</Text>
+              <View style={styles.inputContainer}>
+                <Ionicons
+                  name="mail-outline"
+                  size={18}
+                  color={Colors.placeholder}
+                  style={styles.inputIcon}
+                />
+                <TextInput
+                  style={styles.input}
+                  placeholder="you@example.com"
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  value={email}
+                  onChangeText={setEmail}
+                  onFocus={() => liftInput("email")}
+                  placeholderTextColor={Colors.placeholder}
+                  selectionColor={Colors.accentLight}
+                  cursorColor={Colors.primary}
+                  underlineColorAndroid="transparent"
+                />
+              </View>
             </View>
 
             {/* Password Input */}
-            <Text style={styles.inputLabel}>Password</Text>
-            <View style={styles.inputContainer}>
-              <Ionicons
-                name="lock-closed-outline"
-                size={18}
-                color={Colors.placeholder}
-                style={styles.inputIcon}
-              />
-              <TextInput
-                style={styles.input}
-                placeholder="Enter your password"
-                secureTextEntry={!showPassword}
-                value={password}
-                onChangeText={setPassword}
-                onFocus={keepInputsVisible}
-                placeholderTextColor={Colors.placeholder}
-                selectionColor={Colors.accentLight}
-                cursorColor={Colors.primary}
-                underlineColorAndroid="transparent"
-              />
-              <TouchableOpacity
-                style={styles.eyeButton}
-                onPress={() => setShowPassword(!showPassword)}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              >
+            <View
+              onLayout={(e) => {
+                inputPositions.current["password"] = e.nativeEvent.layout.y;
+              }}
+            >
+              <Text style={styles.inputLabel}>Password</Text>
+              <View style={styles.inputContainer}>
                 <Ionicons
-                  name={showPassword ? "eye-off-outline" : "eye-outline"}
+                  name="lock-closed-outline"
                   size={18}
-                  color={Colors.mutedText}
+                  color={Colors.placeholder}
+                  style={styles.inputIcon}
                 />
-              </TouchableOpacity>
+                <TextInput
+                  style={styles.input}
+                  placeholder="Enter your password"
+                  secureTextEntry={!showPassword}
+                  value={password}
+                  onChangeText={setPassword}
+                  onFocus={() => liftInput("password")}
+                  placeholderTextColor={Colors.placeholder}
+                  selectionColor={Colors.accentLight}
+                  cursorColor={Colors.primary}
+                  underlineColorAndroid="transparent"
+                />
+                <TouchableOpacity
+                  style={styles.eyeButton}
+                  onPress={() => setShowPassword(!showPassword)}
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                >
+                  <Ionicons
+                    name={showPassword ? "eye-off-outline" : "eye-outline"}
+                    size={18}
+                    color={Colors.mutedText}
+                  />
+                </TouchableOpacity>
+              </View>
             </View>
 
             {/* Submit Button */}
@@ -206,13 +273,13 @@ const styles = StyleSheet.create({
     height: 80,
   },
   title: {
-    ...Typography.h1,
+    ...(Typography as any).h1,
     color: Colors.text,
     textAlign: "center",
     marginBottom: Spacing.xs,
   },
   subtitle: {
-    ...Typography.caption,
+    ...(Typography as any).caption,
     color: Colors.mutedText,
     textAlign: "center",
     marginBottom: Spacing.lg,
@@ -223,7 +290,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xl,
   },
   inputLabel: {
-    ...Typography.label,
+    ...(Typography as any).label,
     color: Colors.textSecondary,
     marginBottom: Spacing.sm,
     marginLeft: Spacing.xs,
@@ -244,7 +311,7 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    ...Typography.body,
+    ...(Typography as any).body,
     color: Colors.text,
     height: '100%',
   },
@@ -272,7 +339,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   btnTxt: {
-    ...Typography.button,
+    ...(Typography as any).button,
     color: "#fff",
   },
   switchRow: {
@@ -282,11 +349,11 @@ const styles = StyleSheet.create({
     marginTop: Spacing.xl,
   },
   switchTxt: {
-    ...Typography.caption,
+    ...(Typography as any).caption,
     color: Colors.mutedText,
   },
   link: {
-    ...Typography.captionMedium,
+    ...(Typography as any).captionMedium,
     color: Colors.primary,
     fontWeight: '600',
   },
