@@ -1601,7 +1601,7 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
                     pickup,
                     destination: delivery,
                     vehicleType,
-                    vehicleSubType: selectedCabType?.name,
+                    vehicleSubType: service === 'cab' ? selectedCabType?.name : (service === 'bike' ? 'Bike Standard' : undefined),
                     fareEstimate: fare || 0,
                     distanceKm: distanceKm || 0,
                     serviceName: serviceNameMap[vehicleType] || vehicleType,

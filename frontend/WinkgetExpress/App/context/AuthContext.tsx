@@ -55,7 +55,7 @@ interface AuthContextType {
   isLoading: boolean;
   approved: boolean | null;
   login: (email: string, password: string) => Promise<any>;
-  register: (name: string, email: string, password: string) => Promise<any>;
+  register: (name: string, email: string, password: string, phone?: string) => Promise<any>;
   loginCaptain: (payload: CaptainLoginPayload) => Promise<any>;
   signupCaptain: (payload: CaptainSignupPayload) => Promise<any>;
   verifyOTP: (email: string, otp: string) => Promise<any>;
@@ -206,14 +206,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       },
 
-      register: async (name: string, email: string, password: string) => {
+      register: async (name: string, email: string, password: string, phone?: string) => {
         setIsLoading(true);
         try {
-          await apiRegister(name, email, password); // <-- registers user
-          const u = await apiLogin(email, password); // <-- returns user
+          const res = await apiRegister(name, email, password, phone); // <-- registers user with phone and saves token
+          const u = res?.user || res;
           setUser(u);
           setRole("user");
-          const t = await getToken();
+          const t = res?.token || (await getToken());
           // // console.log('[AuthContext] Registration successful. Retrieved token:', t ? (t.substring(0, 15) + '...') : 'null');
           if (t && t !== 'null' && t !== 'undefined') {
             setToken(t);

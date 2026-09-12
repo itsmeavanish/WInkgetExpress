@@ -87,11 +87,12 @@ export default function SignupScreen() {
       Alert.alert("Missing Fields", "Please fill all the required fields.");
       return false;
     }
-    if (!/\S+@\S+\.\S+/.test(email)) {
+    if (!/\S+@\S+\.\S+/.test(email.trim())) {
       Alert.alert("Invalid Email", "Please enter a valid email address.");
       return false;
     }
-    if (!/^\d{10,15}$/.test(phone)) {
+    const cleanPhone = phone.replace(/\D/g, "");
+    if (cleanPhone.length < 10 || cleanPhone.length > 15) {
       Alert.alert("Invalid Phone", "Please enter a valid phone number (10 to 15 digits).");
       return false;
     }
@@ -113,8 +114,9 @@ export default function SignupScreen() {
   const onSubmit = async () => {
     if (!validate()) return;
     setLoading(true);
+    const cleanPhone = phone.replace(/\D/g, "");
     try {
-      await register(name.trim(), email.trim(), password);
+      await register(name.trim(), email.trim().toLowerCase(), password, cleanPhone);
       router.replace("/(tabs)/explore");
     } catch (e: any) {
       Alert.alert("Signup Failed", e?.response?.data?.message || e?.message || "Please try again.");

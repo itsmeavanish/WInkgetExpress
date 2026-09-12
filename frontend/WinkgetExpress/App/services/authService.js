@@ -1,37 +1,36 @@
 import { saveToken, getToken, deleteToken } from "../utils/secureStore";
 import { Platform } from "react-native";
-import { API_BASE } from "../config/api";
+import { API_BASE, getApiBase } from "../config/api";
 
-async function request(path, { method = "GET", body, auth = false } = {}) {
-  // // console.log("API_BASE", API_BASE);
+async function request(path, { method = "GET", body, auth = false, timeoutMs = 12000 } = {}) {
+  const baseUrl = getApiBase ? getApiBase() : API_BASE;
   const headers = { "Content-Type": "application/json" };
   if (auth) {
     const token = await getToken();
     if (token) headers["Authorization"] = `Bearer ${token}`;
   }
   
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
   try {
-    const res = await fetch(`${API_BASE}${path}`, {
+    const res = await fetch(`${baseUrl}${path}`, {
       method,
       headers,
       body: body ? JSON.stringify(body) : undefined,
+      signal: controller.signal,
     });
-    
-    // // console.log("request to", `${API_BASE}${path}`, { method, headers, body });
+    clearTimeout(timer);
     
     let data;
     const text = await res.text();
     try {
       data = JSON.parse(text);
     } catch (e) {
-      // console.error("Failed to parse JSON response:", text);
-      data = { message: text || "Invalid response" };
+      data = { message: text || "Invalid response from server" };
     }
     
-    // // console.log("data from auth service", data);
-    
     if (!res.ok) {
-      // Handle HTML error responses
       if (data.message && data.message.includes('<!DOCTYPE html>')) {
         const statusText = res.status === 404 ? 'Route not found' : `Server error (${res.status})`;
         throw new Error(statusText);
@@ -42,19 +41,24 @@ async function request(path, { method = "GET", body, auth = false } = {}) {
     
     return data;
   } catch (error) {
-    // console.error("Request error:", error);
+    clearTimeout(timer);
+    if (error.name === 'AbortError') {
+      throw new Error("Connection timed out. Please check if backend is running at " + baseUrl);
+    }
     if (error.message) {
       throw error;
     }
-    throw new Error(error.message || "Network request failed");
+    throw new Error("Network request failed. Please check your connection.");
   }
 }
 
-export async function registerUser(name, email, password) {
-  return await request("/api/auth/register", {
+export async function registerUser(name, email, password, phone) {
+  const res = await request("/api/auth/register", {
     method: "POST",
-    body: { name, email, password },
+    body: { name, email, password, phone },
   });
+  if (res?.token) await saveToken(res.token);
+  return res;
 }
 
 export async function loginUser(email, password) {

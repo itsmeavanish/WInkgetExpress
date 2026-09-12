@@ -68,13 +68,17 @@ async function create(req, res) {
 			});
 		}
 
+		const normalizedSubType = vehicleType === 'bike'
+			? 'Bike Standard'
+			: (vehicleSubType || undefined);
+
 		const fareEstimate = estimateFareKm(distanceKm, vehicleType);
 		const doc = await Transport.create({
 			userRef: req.user.id,
 			pickup,
 			destination,
 			vehicleType,
-			vehicleSubType,
+			vehicleSubType: normalizedSubType,
 			fareEstimate,
 			distanceKm,
 			serviceName,

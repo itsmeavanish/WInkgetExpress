@@ -10,7 +10,7 @@ const adminAuthRoutes = require("./WinkgetExpress/routes/AdminAuth");
 // Rate limiters for auth and OTP routes
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 20, // 20 attempts per window
+  max: 200, // 200 attempts per window
   message: { success: false, message: 'Too many attempts, please try again later' }
 });
 const otpLimiter = rateLimit({
@@ -48,7 +48,7 @@ const isAllowedOrigin = (origin) => {
     return true;
   }
 
-  return /^http:\/\/(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+):\d+$/.test(
+  return /^http:\/\/(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.\d+\.\d+\.\d+):\d+$/.test(
     origin
   );
 };

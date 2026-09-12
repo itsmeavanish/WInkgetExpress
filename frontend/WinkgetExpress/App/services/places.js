@@ -181,13 +181,14 @@ async function googleAutocomplete({ query, sessionToken, location, radiusM, sign
     input: query,
     key,
     language: 'en',
+    components: 'country:in',
   });
   
   if (sessionToken) params.set('sessiontoken', sessionToken);
   
-  if (location) {
+  if (location && typeof location.latitude === 'number' && typeof location.longitude === 'number') {
     params.set('location', `${location.latitude},${location.longitude}`);
-    if (radiusM) params.set('radius', radiusM.toString());
+    params.set('radius', (radiusM || 50000).toString());
   }
 
   const data = await fetchJson(

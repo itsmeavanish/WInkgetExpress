@@ -1,11 +1,14 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
-const getHostIp = () => {
-  const hostUri = Constants.expoConfig?.hostUri;
+export const getHostIp = () => {
+  const hostUri =
+    Constants.expoConfig?.hostUri ||
+    Constants.manifest2?.extra?.expoClient?.hostUri ||
+    Constants.manifest?.debuggerHost;
   if (hostUri) {
     const ip = hostUri.split(':')[0];
-    if (ip) return ip;
+    if (ip && ip !== 'localhost') return ip;
   }
 
   if (Platform.OS === 'android') {
@@ -14,10 +17,25 @@ const getHostIp = () => {
   return 'localhost';
 };
 
-const HOST_IP = getHostIp();
-const PROD_URL = 'https://winkgetexpress-lk56.onrender.com';
+export const getApiBase = () => {
+  const hostUri =
+    Constants.expoConfig?.hostUri ||
+    Constants.manifest2?.extra?.expoClient?.hostUri ||
+    Constants.manifest?.debuggerHost;
+  if (hostUri) {
+    const ip = hostUri.split(':')[0];
+    if (ip && ip !== 'localhost') {
+      return `http://${ip}:5000`;
+    }
+  }
 
-export const API_BASE =
-  (process.env.EXPO_PUBLIC_API_BASE && process.env.EXPO_PUBLIC_API_BASE.trim()) ||
-  `http://${HOST_IP}:5000` ||
-  PROD_URL;
+  if (process.env.EXPO_PUBLIC_API_BASE && process.env.EXPO_PUBLIC_API_BASE.trim()) {
+    return process.env.EXPO_PUBLIC_API_BASE.trim().replace(/\/+$/, '');
+  }
+
+  const hostIp = getHostIp();
+  return `http://${hostIp}:5000`;
+};
+
+export const API_BASE = getApiBase();
+

@@ -40,7 +40,7 @@ export const PLACES_STATUS = Object.freeze({
  * @param {number} [opts.timeoutMs=6000]
  */
 export function usePlacesSearch(opts = {}) {
-  const { bias = null, debounceMs = 350, minLength = 3, timeoutMs = 6000 } = opts || {};
+  const { bias = null, debounceMs = 300, minLength = 2, timeoutMs = 6000 } = opts || {};
 
   const [results, setResults] = useState([]);
   const [status, setStatus] = useState(PLACES_STATUS.IDLE);

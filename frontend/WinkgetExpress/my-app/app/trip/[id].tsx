@@ -8,6 +8,7 @@ import {
   Alert,
   Modal,
   TextInput,
+  Linking,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import Map from '../../components/Map';
@@ -190,6 +191,17 @@ export default function TripDetailScreen() {
         heading: location.coords.heading,
       });
 
+      const s = getSocket();
+      if (s) {
+        emitLocationUpdate(s, {
+          lat: location.coords.latitude,
+          lng: location.coords.longitude,
+          heading: location.coords.heading,
+          speed: location.coords.speed,
+          timestamp: location.timestamp,
+        });
+      }
+
       // Continuous tracking for auto-arrival and map updates.
       // NOTE: no background task here — the home screen's captainTracker
       // already owns background location during active rides; a second
@@ -206,6 +218,17 @@ export default function TripDetailScreen() {
             lng: loc.coords.longitude,
             heading: loc.coords.heading,
           });
+
+          const liveSocket = getSocket();
+          if (liveSocket) {
+            emitLocationUpdate(liveSocket, {
+              lat: loc.coords.latitude,
+              lng: loc.coords.longitude,
+              heading: loc.coords.heading,
+              speed: loc.coords.speed,
+              timestamp: loc.timestamp,
+            });
+          }
         }
       );
     } catch (error) {
@@ -476,6 +499,32 @@ export default function TripDetailScreen() {
     );
   }
 
+  const openExternalMaps = () => {
+    const status = String(trip?.status || '').toLowerCase();
+    const destination = (status === 'accepted') ? pickupCoordinates : dropCoordinates;
+    if (!destination) {
+      Alert.alert('Notice', 'Destination coordinates not available.');
+      return;
+    }
+    const startLat = currentLocation?.lat || pickupCoordinates?.lat;
+    const startLng = currentLocation?.lng || pickupCoordinates?.lng;
+    const googleMapsUrl = (startLat && startLng)
+      ? `https://www.google.com/maps/dir/?api=1&origin=${startLat},${startLng}&destination=${destination.lat},${destination.lng}&travelmode=driving`
+      : `https://www.google.com/maps/dir/?api=1&destination=${destination.lat},${destination.lng}&travelmode=driving`;
+
+    Linking.canOpenURL(googleMapsUrl)
+      .then((supported) => {
+        if (supported) {
+          Linking.openURL(googleMapsUrl);
+        } else {
+          Linking.openURL(`https://maps.google.com/?q=${destination.lat},${destination.lng}`);
+        }
+      })
+      .catch(() => {
+        Linking.openURL(`https://maps.google.com/?q=${destination.lat},${destination.lng}`);
+      });
+  };
+
   return (
     <View style={styles.container}>
       <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
@@ -518,12 +567,20 @@ export default function TripDetailScreen() {
             pickupLabel={trip.pickup?.address}
             dropLabel={trip.drop?.address}
           />
-          <Pressable
-            style={[styles.recenterButton, { backgroundColor: isDark ? '#1F2937' : '#FFFFFF' }]}
-            onPress={() => setRecenterTrigger(prev => prev + 1)}
-          >
-            <Text style={{ fontSize: 20 }}>🎯</Text>
-          </Pressable>
+          <View style={styles.mapControls}>
+            <Pressable
+              style={[styles.mapControlButton, { backgroundColor: isDark ? '#1F2937' : '#FFFFFF' }]}
+              onPress={openExternalMaps}
+            >
+              <Text style={{ fontSize: 18 }}>🗺️</Text>
+            </Pressable>
+            <Pressable
+              style={[styles.mapControlButton, { backgroundColor: isDark ? '#1F2937' : '#FFFFFF' }]}
+              onPress={() => setRecenterTrigger(prev => prev + 1)}
+            >
+              <Text style={{ fontSize: 18 }}>🎯</Text>
+            </Pressable>
+          </View>
         </View>
 
         <View style={styles.tripInfo}>
@@ -691,16 +748,18 @@ const getStyles = (theme: 'light' | 'dark') => {
       borderRadius: 12,
       overflow: 'hidden',
     },
-    map: {
-      flex: 1,
-    },
-    recenterButton: {
+    mapControls: {
       position: 'absolute',
-      bottom: 20,
-      right: 20,
-      width: 48,
-      height: 48,
-      borderRadius: 24,
+      bottom: 14,
+      right: 14,
+      flexDirection: 'column',
+      gap: 8,
+      zIndex: 100,
+    },
+    mapControlButton: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
       justifyContent: 'center',
       alignItems: 'center',
       elevation: 5,
@@ -708,7 +767,6 @@ const getStyles = (theme: 'light' | 'dark') => {
       shadowOffset: { width: 0, height: 2 },
       shadowOpacity: 0.3,
       shadowRadius: 3,
-      zIndex: 100,
     },
     tripInfo: {
       padding: 18,

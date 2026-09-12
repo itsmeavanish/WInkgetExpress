@@ -192,8 +192,15 @@ export default function CaptainAuthScreen() {
   const [licenseNumber, setLicenseNumber] = useState("");
   const [vehicleNumber, setVehicleNumber] = useState("");
   const [vehicleType, setVehicleType] = useState<VehicleType>("bike");
-  const [vehicleSubType, setVehicleSubType] = useState<string>("");
-  const [servicesOffered, setServicesOffered] = useState<ServiceType[]>([]);
+  const [vehicleSubType, setVehicleSubType] = useState<string>("Bike Standard");
+  const [servicesOffered, setServicesOffered] = useState<ServiceType[]>(["Local Parcel", "Bike Ride"]);
+
+  const handleVehicleTypeChange = (type: VehicleType) => {
+    setVehicleType(type);
+    const subTypes = getVehicleSubTypes(type);
+    setVehicleSubType(subTypes[0] || "");
+    setServicesOffered(VALID_SERVICES[type] || []);
+  };
 
   const handleServiceToggle = (service: ServiceType) => {
     setServicesOffered((prev) =>
@@ -202,11 +209,12 @@ export default function CaptainAuthScreen() {
   };
 
   const handleLogin = async () => {
-    if (!phone || !password) {
+    const cleanPhone = phone.trim();
+    if (!cleanPhone || !password) {
       setError("Please enter phone and password");
       return;
     }
-    if (!/^\d{10}$/.test(phone)) {
+    if (!/^\d{10}$/.test(cleanPhone)) {
       setError("Phone number must be exactly 10 digits");
       return;
     }
@@ -220,27 +228,33 @@ export default function CaptainAuthScreen() {
     setSuccess("");
 
     try {
-      const response = await captainAuthApi.loginPassword({ phone: `${phone}`, password });
+      const response = await captainAuthApi.loginPassword({ phone: cleanPhone, password });
       const token = response.data.token;
-      // // console.log("Login response data:", response.data);
       const captainData = response.data.captain;
 
       await SecureStore.setItemAsync("captainToken", token);
+      await SecureStore.setItemAsync("captainProfile", JSON.stringify(captainData));
       setCaptainApiToken(token);
 
       const captain = {
-        id: captainData.id,
-        name: captainData.name,
-        email: captainData.phone || phone,
+        id: captainData.id || captainData._id,
+        name: captainData.name || "Captain",
+        email: captainData.phone || cleanPhone,
         token: token,
       };
       await login(captain);
 
-      await connectSocket(token);
+      try {
+        await connectSocket(token);
+      } catch (sockErr) {
+        // Socket connection non-fatal
+      }
 
       setSuccess("Login successful! Redirecting...");
+      setTimeout(() => {
+        router.replace("/(tabs)/home");
+      }, 300);
     } catch (e: any) {
-      // console.error("Login error:", e);
       setError(e.response?.data?.message || e.message || "Login failed");
     } finally {
       setLoading(false);
@@ -248,33 +262,50 @@ export default function CaptainAuthScreen() {
   };
 
   const handleSignup = async () => {
-    if (
-      !name ||
-      !phone ||
-      !password ||
-      !city ||
-      !licenseNumber ||
-      !vehicleNumber ||
-      !vehicleSubType ||
-      !servicesOffered.length
-    ) {
-      setError("Please fill all required fields");
+    const cleanName = name.trim();
+    const cleanPhone = phone.trim();
+    const cleanCity = city.trim();
+    const cleanLicense = licenseNumber.trim().toUpperCase();
+    const cleanVehicle = vehicleNumber.trim().toUpperCase();
+
+    if (!cleanName) {
+      setError("Please enter your full name");
       return;
     }
-    if (!/^\d{10}$/.test(phone)) {
+    if (!cleanPhone) {
+      setError("Please enter your phone number");
+      return;
+    }
+    if (!/^\d{10}$/.test(cleanPhone)) {
       setError("Phone number must be exactly 10 digits");
+      return;
+    }
+    if (!cleanCity) {
+      setError("Please enter your operating city");
+      return;
+    }
+    if (!cleanLicense) {
+      setError("Driving license number is required");
+      return;
+    }
+    if (!cleanVehicle) {
+      setError("Vehicle plate number is required");
+      return;
+    }
+    if (!vehicleSubType) {
+      setError("Please select a vehicle model subtype");
+      return;
+    }
+    if (!servicesOffered.length) {
+      setError("Please select at least one service to deliver");
+      return;
+    }
+    if (!password) {
+      setError("Please create a password");
       return;
     }
     if (password.length < 6) {
       setError("Password must be at least 6 characters");
-      return;
-    }
-    if (!licenseNumber.trim()) {
-      setError("License number is required");
-      return;
-    }
-    if (!vehicleNumber.trim()) {
-      setError("Vehicle number is required");
       return;
     }
 
@@ -284,12 +315,12 @@ export default function CaptainAuthScreen() {
 
     try {
       const response = await captainAuthApi.signup({
-        fullName: name,
-        phone,
+        fullName: cleanName,
+        phone: cleanPhone,
         password,
-        city,
-        licenseNumber,
-        vehicleNumber,
+        city: cleanCity,
+        licenseNumber: cleanLicense,
+        vehicleNumber: cleanVehicle,
         vehicleType,
         vehicleSubType,
         servicesOffered,
@@ -299,21 +330,28 @@ export default function CaptainAuthScreen() {
       const captainData = response.data.captain;
 
       await SecureStore.setItemAsync("captainToken", token);
+      await SecureStore.setItemAsync("captainProfile", JSON.stringify(captainData));
       setCaptainApiToken(token);
 
       const captain = {
-        id: captainData.id,
-        name: captainData.name,
-        email: captainData.phone || phone,
+        id: captainData.id || captainData._id,
+        name: captainData.name || cleanName,
+        email: captainData.phone || cleanPhone,
         token: token,
       };
       await login(captain);
 
-      await connectSocket(token);
+      try {
+        await connectSocket(token);
+      } catch (sockErr) {
+        // Socket connection non-fatal
+      }
 
       setSuccess("Signup successful! Redirecting...");
+      setTimeout(() => {
+        router.replace("/(tabs)/home");
+      }, 300);
     } catch (e: any) {
-      // console.error("Signup error:", e);
       setError(e.response?.data?.message || e.message || "Signup failed");
     } finally {
       setLoading(false);
@@ -321,24 +359,26 @@ export default function CaptainAuthScreen() {
   };
 
   const handleRequestOtp = async () => {
-    if (!phone) {
+    const cleanPhone = phone.trim();
+    if (!cleanPhone) {
       Alert.alert("Error", "Please enter phone number");
       return;
     }
-    if (!/^\d{10}$/.test(phone)) {
+    if (!/^\d{10}$/.test(cleanPhone)) {
       Alert.alert("Error", "Phone number must be exactly 10 digits");
       return;
     }
 
     setLoading(true);
+    setError("");
     try {
-      await captainAuthApi.requestOtp({ phone });
+      await captainAuthApi.requestOtp({ phone: cleanPhone });
       Alert.alert("Success", "OTP sent to your phone", [
         { 
           text: "OK", 
           onPress: () => router.push({
             pathname: "/(auth)/verify-otp",
-            params: { phone }
+            params: { phone: cleanPhone }
           })
         },
       ]);
@@ -360,8 +400,8 @@ export default function CaptainAuthScreen() {
     setLicenseNumber("");
     setVehicleNumber("");
     setVehicleType("bike");
-    setVehicleSubType("");
-    setServicesOffered([]);
+    setVehicleSubType("Bike Standard");
+    setServicesOffered(["Local Parcel", "Bike Ride"]);
   };
 
   const renderVehicleIcon = (type: VehicleType, isSelected: boolean) => {
@@ -708,11 +748,7 @@ export default function CaptainAuthScreen() {
                           styles.vehicleCard,
                           isSelected && styles.vehicleCardActive,
                         ]}
-                        onPress={() => {
-                          setVehicleType(type);
-                          setServicesOffered([]);
-                          setVehicleSubType("");
-                        }}
+                        onPress={() => handleVehicleTypeChange(type)}
                         activeOpacity={0.8}
                       >
                         {renderVehicleIcon(type, isSelected)}

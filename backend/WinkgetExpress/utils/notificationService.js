@@ -191,12 +191,12 @@ async function notifyCaptainsNewTransport(transportId, meta) {
 
 	const io = getIO();
 	if (io) {
+		io.of('/captain').to('available_captains').emit('new-trip', tripData);
+		if (meta.vehicleType) {
+			io.of('/captain').to(`vehicle_${meta.vehicleType}`).emit('new-trip', tripData);
+		}
 		if (meta.vehicleSubType) {
 			io.of('/captain').to(`vehicle_subtype_${meta.vehicleSubType}`).emit('new-trip', tripData);
-		} else if (meta.vehicleType) {
-			io.of('/captain').to(`vehicle_${meta.vehicleType}`).emit('new-trip', tripData);
-		} else {
-			io.of('/captain').to('available_captains').emit('new-trip', tripData);
 		}
 		console.log('[socket] Broadcasted new transport to captains');
 

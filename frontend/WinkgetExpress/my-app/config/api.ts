@@ -3,11 +3,14 @@ import { Platform } from 'react-native';
 
 // Dynamically extract the Metro host IP to automatically support
 // physical devices, emulators, and local development.
-const getHostIp = () => {
-  const hostUri = Constants.expoConfig?.hostUri;
+export const getHostIp = () => {
+  const hostUri =
+    Constants.expoConfig?.hostUri ||
+    (Constants as any).manifest2?.extra?.expoClient?.hostUri ||
+    (Constants as any).manifest?.debuggerHost;
   if (hostUri) {
     const ip = hostUri.split(':')[0];
-    if (ip) return ip;
+    if (ip && ip !== 'localhost') return ip;
   }
 
   // Fallbacks if hostUri is unavailable
@@ -15,16 +18,29 @@ const getHostIp = () => {
     return '10.0.2.2'; // Standard Android emulator loopback
   }
   return 'localhost'; // Fallback for non-Android local dev
-
 };
 
-const HOST_IP = getHostIp();
+export const getApiBase = () => {
+  const hostUri =
+    Constants.expoConfig?.hostUri ||
+    (Constants as any).manifest2?.extra?.expoClient?.hostUri ||
+    (Constants as any).manifest?.debuggerHost;
+  if (hostUri) {
+    const ip = hostUri.split(':')[0];
+    if (ip && ip !== 'localhost') {
+      return `http://${ip}:5000`;
+    }
+  }
 
-// Production Base URL hosted on Render
-const PROD_URL = 'https://winkgetexpress-lk56.onrender.com';
+  if (process.env.EXPO_PUBLIC_API_BASE && process.env.EXPO_PUBLIC_API_BASE.trim()) {
+    return process.env.EXPO_PUBLIC_API_BASE.trim().replace(/\/+$/, '');
+  }
 
-// Choose environment base URL, fallback to local host IP or Render production url
-const BASE_URL = (process.env.EXPO_PUBLIC_API_BASE && process.env.EXPO_PUBLIC_API_BASE.trim()) || `http://${HOST_IP}:5000` || PROD_URL;
+  const hostIp = getHostIp();
+  return `http://${hostIp}:5000`;
+};
+
+const BASE_URL = getApiBase();
 
 export const API_CONFIG = {
   BASE_URL: BASE_URL,

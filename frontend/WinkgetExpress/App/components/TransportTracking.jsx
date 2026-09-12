@@ -8,6 +8,7 @@ import { listTransportByUser, getTransportById } from '../services/transportServ
 import { getCaptainById } from '../services/parcelService';
 import { useAuth } from '../context/AuthContext';
 import { getSocket, getSocketAsync } from '../services/socket';
+import { useCaptainTracking } from '../hooks/useCaptainTracking';
 
 const STATUS_CONFIG = {
 	pending: { label: 'Pending', description: 'Waiting for captain to accept', color: Colors.warning || '#FFA500', icon: '⏳' },
@@ -24,6 +25,7 @@ export default function TransportTracking({ transportId }) {
 	const [trip, setTrip] = useState(null);
 	const [loading, setLoading] = useState(true);
 	const [refreshing, setRefreshing] = useState(false);
+	const { captainLocation } = useCaptainTracking(transportId, trip?.status === 'accepted' || trip?.status === 'in_progress' || trip?.status === 'in_transit' || trip?.status === 'reached_pickup');
 
 	const loadTrip = async (showRefresh = false) => {
 		try {
@@ -198,6 +200,7 @@ export default function TransportTracking({ transportId }) {
 						<RouteMap
 							pickup={{ lat: trip.pickup.lat, lng: trip.pickup.lng }}
 							drop={{ lat: trip.destination.lat || trip.destination.coords?.lat, lng: trip.destination.lng || trip.destination.coords?.lng }}
+							captainLocation={captainLocation}
 							style={styles.mapImage}
 						/>
 					</View>

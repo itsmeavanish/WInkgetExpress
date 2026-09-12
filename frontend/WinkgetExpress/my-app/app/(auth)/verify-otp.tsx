@@ -135,15 +135,19 @@ export default function VerifyOtpScreen() {
       // Update auth context
       await login({
         id: captainData.id || captainData._id,
-        name: captainData.name || captainData.fullName,
+        name: captainData.name || captainData.fullName || 'Captain',
         email: captainData.phone || phone || '',
         token: token,
       });
 
       // Connect socket
-      await connectSocket(token);
+      try {
+        await connectSocket(token);
+      } catch (sockErr) {
+        // Socket non-fatal
+      }
 
-      // Navigation is handled by _layout.tsx when isAuthenticated becomes true
+      router.replace('/(tabs)/home');
     } catch (error: any) {
       Alert.alert('Error', error.response?.data?.message || 'OTP verification failed');
     } finally {

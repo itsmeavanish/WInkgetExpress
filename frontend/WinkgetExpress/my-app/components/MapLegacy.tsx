@@ -34,7 +34,7 @@ const mapHtml = `
     
     .captain-dot { width: 24px; height: 24px; background: #000; border-radius: 50%; border: 3px solid #FFF; box-shadow: 0 4px 10px rgba(0,0,0,0.5); z-index: 10; display: flex; align-items: center; justify-content: center; }
     .captain-dot-inner { font-size: 12px; }
-    .captain-pulse { position: absolute; width: 48px; height: 48px; border-radius: 50%; background: rgba(0,0,0,0.15); animation: captainPulse 2s infinite ease-out; }
+    .captain-pulse { position: absolute; width: 48px; height: 48px; border-radius: 50%; background: rgba(37,99,235,0.2); animation: captainPulse 2s infinite ease-out; }
     @keyframes captainPulse { 0% { transform: scale(0.5); opacity: 1; } 100% { transform: scale(1.2); opacity: 0; } }
     
     .pickup-pin { width: 14px; height: 14px; background: #22C55E; border-radius: 50%; border: 3px solid #FFF; box-shadow: 0 2px 6px rgba(34,197,94,0.5); }
@@ -92,8 +92,9 @@ const mapHtml = `
         this.dropMarker = null;
       }
       init() {
-        this.map = L.map('map', { zoomControl: false, attributionControl: false, fadeAnimation: false }).setView([19.0760, 72.8777], 15);
-        L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { maxZoom: 19, subdomains: 'abcd' }).addTo(this.map);
+        this.map = L.map('map', { zoomControl: false, attributionControl: false, fadeAnimation: false }).setView([20.5937, 78.9629], 15);
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, subdomains: ['a','b','c'] }).addTo(this.map);
+        setTimeout(() => { if (this.map) this.map.invalidateSize(); }, 200);
       }
       setTheme(isDark) {
         const newTheme = isDark ? 'dark' : 'light';
@@ -139,6 +140,12 @@ const mapHtml = `
       setRoute(coords) {
         this.routeCoords = coords;
         this.render();
+        if (coords && coords.length > 1) {
+          try {
+            const bounds = L.latLngBounds(coords);
+            this.map.fitBounds(bounds, { padding: [50, 50], maxZoom: 16.5 });
+          } catch(e) {}
+        }
       }
       render() {
         if (!this.routeCoords || this.routeCoords.length < 2) {
@@ -149,16 +156,16 @@ const mapHtml = `
           return;
         }
         if (!this.casing) {
-          this.casing = L.polyline([], { color: '#000000', weight: 10, opacity: 0.15, lineCap: 'round', lineJoin: 'round' }).addTo(this.map);
-          this.completed = L.polyline([], { color: '#9CA3AF', weight: 6, opacity: 1, lineCap: 'round', lineJoin: 'round' }).addTo(this.map);
-          this.remaining = L.polyline([], { color: '#3B82F6', weight: 6, opacity: 1, lineCap: 'round', lineJoin: 'round' }).addTo(this.map);
+          this.casing = L.polyline([], { color: '#0F172A', weight: 8, opacity: 0.7, lineCap: 'round', lineJoin: 'round' }).addTo(this.map);
+          this.completed = L.polyline([], { color: '#94A3B8', weight: 5, opacity: 1, lineCap: 'round', lineJoin: 'round' }).addTo(this.map);
+          this.remaining = L.polyline([], { color: '#2563EB', weight: 5, opacity: 1, lineCap: 'round', lineJoin: 'round' }).addTo(this.map);
         }
         this.casing.setLatLngs(this.routeCoords);
         this.remaining.setLatLngs(this.routeCoords);
         this.completed.setLatLngs([]);
         
         this.remaining.setStyle({ color: this.isDark ? '#60A5FA' : '#2563EB' });
-        this.completed.setStyle({ color: this.isDark ? '#4B5563' : '#9CA3AF' });
+        this.completed.setStyle({ color: this.isDark ? '#475569' : '#94A3B8' });
       }
       updateProgress(lat, lng) {
         if (!this.routeCoords || this.routeCoords.length < 2) return;
@@ -190,11 +197,11 @@ const mapHtml = `
         this.targetLat = null;
         this.targetLng = null;
         this.targetHeading = 0;
-        this.targetZoom = 19;
+        this.targetZoom = 16.5;
         this.currentLat = null;
         this.currentLng = null;
         this.currentHeading = 0;
-        this.currentZoom = 19;
+        this.currentZoom = 16.5;
         this.mapContainer = document.getElementById('map');
       }
       setFollow(following) {
@@ -205,7 +212,7 @@ const mapHtml = `
         } else {
           const center = this.map.getCenter();
           const zoom = this.map.getZoom();
-          const offsetPixels = window.innerHeight * 0.25;
+          const offsetPixels = window.innerHeight * 0.2;
           const centerPoint = this.map.project(center, zoom);
           const rad = this.currentHeading * Math.PI / 180;
           const dx = Math.sin(rad) * offsetPixels;
@@ -219,9 +226,9 @@ const mapHtml = `
       updateTarget(lat, lng, heading, speed) {
         if (this.isFollowing) {
           this.targetLat = lat; this.targetLng = lng; this.targetHeading = heading;
-          if (speed < 1) this.targetZoom = 19;
-          else if (speed < 10) this.targetZoom = 17;
-          else if (speed < 20) this.targetZoom = 15.5;
+          if (speed < 1) this.targetZoom = 16.5;
+          else if (speed < 10) this.targetZoom = 16;
+          else if (speed < 20) this.targetZoom = 15;
           else this.targetZoom = 14;
         }
       }
@@ -240,7 +247,7 @@ const mapHtml = `
         this.currentHeading = InterpolationEngine.lerpAngle(this.currentHeading, this.targetHeading, ease);
         
         if (this.isFollowing) {
-          const offsetPixels = window.innerHeight * 0.25;
+          const offsetPixels = window.innerHeight * 0.2;
           const centerPoint = this.map.project([this.currentLat, this.currentLng], this.currentZoom);
           const rad = this.currentHeading * Math.PI / 180;
           const dx = Math.sin(rad) * offsetPixels;
@@ -277,7 +284,10 @@ const mapHtml = `
       }
       setVehicleType(type) {
         this.vehicleEmoji = type === 'cab' ? '🚗' : type === 'truck' ? '🚚' : '🏍️';
-        if (this.marker) document.querySelector('.captain-dot-inner').innerText = this.vehicleEmoji;
+        if (this.marker) {
+          const el = document.querySelector('.captain-dot-inner');
+          if (el) el.innerText = this.vehicleEmoji;
+        }
       }
       updatePosition(lat, lng) {
         const now = performance.now();
@@ -515,18 +525,8 @@ export default function Map({ pickup, drop, currentLocation, vehicleType = 'bike
         mixedContentMode="always"
         onLoadEnd={() => setIsLoaded(true)}
         style={styles.webview}
-        onMessage={(event) => {
-          // // console.log("WEBVIEW MESSAGE:", event.nativeEvent.data);
-        }}
-        onError={(event) => {
-          // // console.log("WEBVIEW ERROR:", event.nativeEvent);
-        }}
-        onHttpError={(event) => {
-          // // console.log("HTTP ERROR:", event.nativeEvent);
-        }}
       />
-      {/* Rapido parity: locate button — re-engages the follow camera after
-          the captain pans away (the engine breaks follow on gestures). */}
+      {/* Locate recenter button */}
       {isLoaded && (
         <TouchableOpacity
           style={styles.recenterFab}

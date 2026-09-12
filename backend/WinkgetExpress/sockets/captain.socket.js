@@ -129,7 +129,7 @@ function initCaptainSockets(io) {
     }
 
     // Fix 2: Only join available_captains if approved and no active trips
-    if (captain.isApproved && captain.activeTrips === 0) {
+    if (captain.isApproved !== false && (captain.activeTrips || 0) === 0) {
       socket.join('available_captains');
       console.log(`Captain ${captainId} joined room: available_captains`);
     } else {

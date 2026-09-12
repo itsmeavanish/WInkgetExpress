@@ -17,17 +17,21 @@ async function register(req, res) {
     if (!name || !email || !password)
       return res.status(400).json({ message: "Missing required fields" });
 
-    const existing = await User.findOne({ email });
+    const normalizedEmail = String(email).trim().toLowerCase();
+    const normalizedName = String(name).trim();
+    const normalizedPhone = phone ? String(phone).trim() : undefined;
+
+    const existing = await User.findOne({ email: normalizedEmail });
     if (existing)
       return res.status(409).json({ message: "Email already registered" });
 
     const passwordHash = await bcrypt.hash(password, 12);
     const user = await User.create({
-      name,
-      email,
+      name: normalizedName,
+      email: normalizedEmail,
       passwordHash,
-      phone,
-      address,
+      phone: normalizedPhone,
+      address: address ? String(address).trim() : undefined,
       role: "user",
       lastLogin: new Date(),
     });
@@ -57,7 +61,10 @@ async function register(req, res) {
     });
   } catch (err) {
     console.error("Registration error:", err);
-    return res.status(500).json({ message: "Server error" });
+    if (err.code === 11000) {
+      return res.status(409).json({ message: "Email already registered" });
+    }
+    return res.status(500).json({ message: err.message || "Server error" });
   }
 }
 

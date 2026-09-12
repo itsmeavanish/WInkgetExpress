@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useEffect, useState, useRef, ReactNode } from 'react';
 import { View, Text, StyleSheet, Platform } from 'react-native';
 
+import { API_CONFIG } from '../config/api';
+
 interface NetworkContextValue {
   isConnected: boolean;
 }
@@ -23,7 +25,7 @@ export function NetworkProvider({ children }: NetworkProviderProps) {
     // Use navigator.onLine for web platform, and a periodic check for native
     if (Platform.OS === 'web') {
       // Initial check
-      setIsConnected(navigator.onLine);
+      setIsConnected(typeof navigator !== 'undefined' ? navigator.onLine : true);
 
       const handleOnline = () => setIsConnected(true);
       const handleOffline = () => setIsConnected(false);
@@ -37,33 +39,48 @@ export function NetworkProvider({ children }: NetworkProviderProps) {
       };
     } else {
       // For native platforms, assume connected by default
-      // Only mark offline after multiple consecutive failures to the actual API
       let consecutiveFailures = 0;
       const MAX_FAILURES = 3;
 
       const checkConnectivity = async () => {
         try {
           const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 8000);
-          const apiBase = process.env.EXPO_PUBLIC_API_BASE || '';
-          await fetch(`${apiBase}/health`, {
+          const timeoutId = setTimeout(() => controller.abort(), 6000);
+          const apiBase = API_CONFIG.BASE_URL || process.env.EXPO_PUBLIC_API_BASE || '';
+          const res = await fetch(`${apiBase}/health`, {
             method: 'GET',
             signal: controller.signal,
           });
           clearTimeout(timeoutId);
-          consecutiveFailures = 0;
-          setIsConnected(true);
+          if (res.ok || res.status < 500) {
+            consecutiveFailures = 0;
+            setIsConnected(true);
+            return;
+          }
         } catch {
-          consecutiveFailures++;
-          // Only mark offline after 3 consecutive failures (45 seconds)
-          if (consecutiveFailures >= MAX_FAILURES) {
-            setIsConnected(false);
+          // Backend ping failed, test public internet reachability before declaring offline
+          try {
+            const pubController = new AbortController();
+            const pubTimeout = setTimeout(() => pubController.abort(), 4000);
+            await fetch('https://clients3.google.com/generate_204', {
+              method: 'HEAD',
+              signal: pubController.signal,
+            });
+            clearTimeout(pubTimeout);
+            // Device has internet, even if backend is temporarily unreachable
+            consecutiveFailures = 0;
+            setIsConnected(true);
+            return;
+          } catch {
+            consecutiveFailures++;
+            if (consecutiveFailures >= MAX_FAILURES) {
+              setIsConnected(false);
+            }
           }
         }
       };
 
-      // Don't check immediately on mount — assume connected
-      intervalRef.current = setInterval(checkConnectivity, 15000);
+      intervalRef.current = setInterval(checkConnectivity, 20000);
 
       return () => {
         if (intervalRef.current) {

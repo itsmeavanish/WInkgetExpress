@@ -1,8 +1,19 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { View, StyleSheet, ActivityIndicator, Text } from 'react-native';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { View, StyleSheet, ActivityIndicator, Text, TouchableOpacity } from 'react-native';
 import { WebView } from 'react-native-webview';
+import { Ionicons } from '@expo/vector-icons';
 import { fetchRoute } from '../utils/routing';
 import { Colors } from '../constants/colors';
+
+function normalizeCoord(pt) {
+  if (!pt) return null;
+  const lat = typeof pt.lat === 'number' ? pt.lat : (pt.coords?.lat || (Array.isArray(pt) ? pt[0] : null));
+  const lng = typeof pt.lng === 'number' ? pt.lng : (pt.coords?.lng || (Array.isArray(pt) ? pt[1] : null));
+  if (typeof lat === 'number' && !isNaN(lat) && typeof lng === 'number' && !isNaN(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+    return { lat, lng };
+  }
+  return null;
+}
 
 const mapHtml = `
 <!DOCTYPE html>
@@ -12,28 +23,30 @@ const mapHtml = `
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
   <style>
-    html, body, #map { height: 100%; width: 100%; margin: 0; padding: 0; }
-    .pickup-pin {
-      width: 12px; height: 12px; background: #22C55E; border-radius: 50%;
-      border: 3px solid #fff; box-shadow: 0 2px 6px rgba(34,197,94,0.5);
-    }
-    .drop-pin {
-      width: 12px; height: 12px; background: #EF4444; border-radius: 50%;
-      border: 3px solid #fff; box-shadow: 0 2px 6px rgba(239,68,68,0.5);
-    }
-    .info-badge {
-      position: absolute; bottom: 8px; left: 8px; right: 8px;
-      background: rgba(255,255,255,0.95); border-radius: 8px;
-      padding: 6px 10px; font-family: system-ui; font-size: 12px;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.1); display: none;
-      z-index: 1000;
-    }
-    .info-badge.visible { display: flex; flex-direction: row; gap: 12px; }
+    html, body, #map { height: 100%; width: 100%; margin: 0; padding: 0; background: #f1f5f9; overflow: hidden; }
     
-    .captain-dot { width: 24px; height: 24px; background: #000; border-radius: 50%; border: 3px solid #FFF; box-shadow: 0 4px 10px rgba(0,0,0,0.5); z-index: 10; display: flex; align-items: center; justify-content: center; }
-    .captain-dot-inner { font-size: 12px; }
-    .captain-pulse { position: absolute; width: 48px; height: 48px; border-radius: 50%; background: rgba(0,0,0,0.15); animation: captainPulse 2s infinite ease-out; }
-    @keyframes captainPulse { 0% { transform: scale(0.5); opacity: 1; } 100% { transform: scale(1.2); opacity: 0; } }
+    .pickup-marker { display: flex; flex-direction: column; align-items: center; }
+    .pickup-label { background: #16A34A; color: #fff; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 6px; font-family: system-ui, sans-serif; white-space: nowrap; box-shadow: 0 2px 4px rgba(0,0,0,0.25); margin-bottom: 2px; }
+    .pickup-pin { width: 14px; height: 14px; background: #22C55E; border-radius: 50%; border: 3px solid #FFF; box-shadow: 0 2px 6px rgba(22,163,74,0.6); }
+
+    .drop-marker { display: flex; flex-direction: column; align-items: center; }
+    .drop-label { background: #DC2626; color: #fff; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 6px; font-family: system-ui, sans-serif; white-space: nowrap; box-shadow: 0 2px 4px rgba(0,0,0,0.25); margin-bottom: 2px; }
+    .drop-pin { width: 14px; height: 14px; background: #EF4444; border-radius: 50%; border: 3px solid #FFF; box-shadow: 0 2px 6px rgba(220,38,38,0.6); }
+
+    .captain-dot { width: 26px; height: 26px; background: #0F172A; border-radius: 50%; border: 3px solid #FFF; box-shadow: 0 4px 10px rgba(0,0,0,0.4); z-index: 10; display: flex; align-items: center; justify-content: center; }
+    .captain-dot-inner { font-size: 13px; line-height: 1; }
+    .captain-pulse { position: absolute; width: 50px; height: 50px; border-radius: 50%; background: rgba(37,99,235,0.25); animation: captainPulse 2s infinite ease-out; }
+    @keyframes captainPulse { 0% { transform: scale(0.5); opacity: 1; } 100% { transform: scale(1.3); opacity: 0; } }
+
+    .info-badge {
+      position: absolute; bottom: 10px; left: 10px; right: 10px;
+      background: rgba(255,255,255,0.95); border-radius: 10px;
+      padding: 8px 12px; font-family: system-ui, -apple-system, sans-serif; font-size: 12px; color: #1E293B;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.12); display: none;
+      z-index: 1000; align-items: center; justify-content: space-between;
+    }
+    .info-badge.visible { display: flex; }
+    .info-tag { font-weight: 700; color: #2563EB; }
   </style>
 </head>
 <body>
@@ -41,47 +54,75 @@ const mapHtml = `
   <div id="info" class="info-badge"></div>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
   <script>
-    var map = L.map('map', { zoomControl: false, attributionControl: false });
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
-    var pickupMarker = null, dropMarker = null, routeLine = null;
+    var map = L.map('map', { zoomControl: false, attributionControl: false }).setView([20.5937, 78.9629], 5);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, subdomains: ['a','b','c'] }).addTo(map);
+
+    var pickupMarker = null, dropMarker = null, routeLineCasing = null, routeLineCore = null;
+    var currentPickup = null, currentDrop = null, currentRoute = null;
+
+    setTimeout(function() { map.invalidateSize(); }, 200);
+
+    function fitAll() {
+      var points = [];
+      if (currentPickup) points.push([currentPickup.lat, currentPickup.lng]);
+      if (currentDrop) points.push([currentDrop.lat, currentDrop.lng]);
+      if (vehicleCtrl && vehicleCtrl.currentLat && vehicleCtrl.currentLng) {
+        points.push([vehicleCtrl.currentLat, vehicleCtrl.currentLng]);
+      }
+      if (points.length >= 2) {
+        map.fitBounds(points, { padding: [45, 45], maxZoom: 16 });
+      } else if (points.length === 1) {
+        map.setView(points[0], 15);
+      }
+    }
 
     function setMarkers(pickup, drop) {
-      if (pickupMarker) map.removeLayer(pickupMarker);
-      if (dropMarker) map.removeLayer(dropMarker);
+      currentPickup = pickup;
+      currentDrop = drop;
 
-      if (pickup) {
+      if (pickupMarker) { map.removeLayer(pickupMarker); pickupMarker = null; }
+      if (dropMarker) { map.removeLayer(dropMarker); dropMarker = null; }
+
+      if (pickup && typeof pickup.lat === 'number' && typeof pickup.lng === 'number') {
         pickupMarker = L.marker([pickup.lat, pickup.lng], {
-          icon: L.divIcon({ className: '', html: '<div class="pickup-pin"></div>', iconSize: [12,12], iconAnchor: [6,6] })
-        }).addTo(map);
-      }
-      if (drop) {
-        dropMarker = L.marker([drop.lat, drop.lng], {
-          icon: L.divIcon({ className: '', html: '<div class="drop-pin"></div>', iconSize: [12,12], iconAnchor: [6,6] })
+          icon: L.divIcon({ className: '', html: '<div class="pickup-marker"><div class="pickup-label">PICKUP</div><div class="pickup-pin"></div></div>', iconSize: [50,30], iconAnchor: [25,30] })
         }).addTo(map);
       }
 
-      if (pickup && drop) {
-        map.fitBounds([[pickup.lat, pickup.lng], [drop.lat, drop.lng]], { padding: [40, 40] });
-      } else if (pickup) {
-        map.setView([pickup.lat, pickup.lng], 14);
+      if (drop && typeof drop.lat === 'number' && typeof drop.lng === 'number') {
+        dropMarker = L.marker([drop.lat, drop.lng], {
+          icon: L.divIcon({ className: '', html: '<div class="drop-marker"><div class="drop-label">DROP</div><div class="drop-pin"></div></div>', iconSize: [50,30], iconAnchor: [25,30] })
+        }).addTo(map);
+      }
+
+      if (!currentRoute) {
+        fitAll();
       }
     }
 
     function updateRoute(coordsJson, distKm, durMin) {
-      if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
+      if (routeLineCasing) { map.removeLayer(routeLineCasing); routeLineCasing = null; }
+      if (routeLineCore) { map.removeLayer(routeLineCore); routeLineCore = null; }
+      currentRoute = null;
+
+      var info = document.getElementById('info');
       try {
-        var coords = JSON.parse(coordsJson);
+        var coords = typeof coordsJson === 'string' ? JSON.parse(coordsJson) : coordsJson;
         if (coords && coords.length > 1) {
+          currentRoute = coords;
           var latlngs = coords.map(function(c) { return [c.lat, c.lng]; });
-          routeLine = L.polyline(latlngs, { color: '#6366F1', weight: 4, opacity: 0.85 }).addTo(map);
-          map.fitBounds(routeLine.getBounds(), { padding: [40, 40] });
+          routeLineCasing = L.polyline(latlngs, { color: '#1E3A8A', weight: 7, opacity: 0.85, lineCap: 'round', lineJoin: 'round' }).addTo(map);
+          routeLineCore = L.polyline(latlngs, { color: '#3B82F6', weight: 4.5, opacity: 1, lineCap: 'round', lineJoin: 'round' }).addTo(map);
+          map.fitBounds(routeLineCasing.getBounds(), { padding: [45, 45], maxZoom: 16 });
         }
       } catch(e) {}
 
-      var info = document.getElementById('info');
-      if (distKm && durMin) {
-        info.innerHTML = '<span><b>' + distKm.toFixed(1) + ' km</b></span><span>' + Math.round(durMin) + ' min</span>';
+      if (distKm && durMin && currentRoute) {
+        info.innerHTML = '<span>Distance: <b class="info-tag">' + Number(distKm).toFixed(1) + ' km</b></span><span>Est. Time: <b class="info-tag">' + Math.round(durMin) + ' min</b></span>';
         info.className = 'info-badge visible';
+      } else {
+        info.className = 'info-badge';
+        info.innerHTML = '';
       }
     }
 
@@ -131,10 +172,20 @@ const mapHtml = `
           const capIcon = L.divIcon({
             className: 'custom-div-icon',
             html: '<div class="counter-rotate" style="width: 100%; height: 100%; display: flex; justify-content: center; align-items: center;"><div class="captain-pulse"></div><div class="captain-dot"><span class="captain-dot-inner">🏍️</span></div></div>',
-            iconSize: [48, 48], iconAnchor: [24, 24]
+            iconSize: [50, 50], iconAnchor: [25, 25]
           });
           this.marker = L.marker([lat, lng], { icon: capIcon, zIndexOffset: 1000 }).addTo(this.map);
         }
+      }
+      clear() {
+        if (this.marker) {
+          this.map.removeLayer(this.marker);
+          this.marker = null;
+        }
+        this.lastGpsLat = null;
+        this.lastGpsLng = null;
+        this.currentLat = null;
+        this.currentLng = null;
       }
       start() {
         const loop = (time) => {
@@ -173,62 +224,129 @@ const mapHtml = `
     vehicleCtrl.start();
 
     function updateCaptain(lat, lng) {
-      vehicleCtrl.updatePosition(lat, lng);
+      if (typeof lat === 'number' && typeof lng === 'number') {
+        vehicleCtrl.updatePosition(lat, lng);
+      } else {
+        vehicleCtrl.clear();
+      }
     }
+
+    function zoomIn() { map.zoomIn(); }
+    function zoomOut() { map.zoomOut(); }
+    function recenter() { fitAll(); }
 
     window.setMarkers = setMarkers;
     window.updateRoute = updateRoute;
     window.updateCaptain = updateCaptain;
-    window.ReactNativeWebView.postMessage('ready');
+    window.zoomIn = zoomIn;
+    window.zoomOut = zoomOut;
+    window.recenter = recenter;
+    window.fitAll = fitAll;
 
+    window.ReactNativeWebView.postMessage('ready');
   </script>
 </body>
 </html>
 `;
 
-export default function RouteMap({ pickup, drop, style, captainLocation }) {
+export default function RouteMap({
+  pickup: rawPickup,
+  drop: rawDrop,
+  delivery: rawDelivery,
+  destination: rawDestination,
+  style,
+  captainLocation: rawCaptain,
+  routeCoordinates,
+  showControls = true,
+}) {
   const webViewRef = useRef(null);
   const [isReady, setIsReady] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+
+  const pickup = normalizeCoord(rawPickup);
+  const drop = normalizeCoord(rawDrop || rawDelivery || rawDestination);
+  const captainLocation = normalizeCoord(rawCaptain);
 
   const routeReqId = useRef(0);
 
-  useEffect(() => {
-    if (!isReady || !pickup || !drop) return;
+  const injectSafe = useCallback((js) => {
+    if (isReady && webViewRef.current) {
+      webViewRef.current.injectJavaScript(js);
+    }
+  }, [isReady]);
 
-    const js = `window.setMarkers(${JSON.stringify(pickup)}, ${JSON.stringify(drop)}); true;`;
-    webViewRef.current?.injectJavaScript(js);
+  // Sync Markers
+  useEffect(() => {
+    if (!isReady) return;
+    const pStr = pickup ? JSON.stringify(pickup) : 'null';
+    const dStr = drop ? JSON.stringify(drop) : 'null';
+    injectSafe(`window.setMarkers(${pStr}, ${dStr}); true;`);
+  }, [isReady, pickup?.lat, pickup?.lng, drop?.lat, drop?.lng, injectSafe]);
+
+  // Sync Route or Fetch if not provided
+  useEffect(() => {
+    if (!isReady) return;
+
+    if (!pickup || !drop) {
+      injectSafe('window.updateRoute(null); true;');
+      setLoading(false);
+      setError(null);
+      return;
+    }
+
+    if (routeCoordinates && Array.isArray(routeCoordinates) && routeCoordinates.length > 1) {
+      injectSafe(`window.updateRoute(${JSON.stringify(routeCoordinates)}); true;`);
+      setLoading(false);
+      setError(null);
+      return;
+    }
 
     const thisReqId = ++routeReqId.current;
     const controller = new AbortController();
     setLoading(true);
-    fetchRoute(pickup, drop, { signal: controller.signal }).then(({ route: result }) => {
-      if (thisReqId !== routeReqId.current) return;
-      setLoading(false);
-      if (result && result.geometry.length > 1) {
-        const distKm = result.distanceMeters / 1000;
-        const durMin = result.durationSeconds / 60;
-        const routeJs = `window.updateRoute('${JSON.stringify(result.geometry)}', ${distKm}, ${durMin}); true;`;
-        webViewRef.current?.injectJavaScript(routeJs);
-        setError(null);
-      } else {
-        setError('Route unavailable');
-      }
-    }).catch(() => {
-      if (thisReqId !== routeReqId.current) return;
-      setLoading(false);
-      setError('Route unavailable');
-    });
-    return () => { controller.abort(); };
-  }, [isReady, pickup?.lat, pickup?.lng, drop?.lat, drop?.lng]);
 
+    fetchRoute(pickup, drop, { signal: controller.signal })
+      .then(({ route: result }) => {
+        if (thisReqId !== routeReqId.current) return;
+        setLoading(false);
+        if (result && result.geometry && result.geometry.length > 1) {
+          const distKm = result.distanceMeters / 1000;
+          const durMin = result.durationSeconds / 60;
+          injectSafe(`window.updateRoute(${JSON.stringify(result.geometry)}, ${distKm}, ${durMin}); true;`);
+          setError(null);
+        } else {
+          // Direct line fallback
+          const directLine = [pickup, drop];
+          injectSafe(`window.updateRoute(${JSON.stringify(directLine)}); true;`);
+          setError(null);
+        }
+      })
+      .catch(() => {
+        if (thisReqId !== routeReqId.current) return;
+        setLoading(false);
+        // Direct line fallback
+        const directLine = [pickup, drop];
+        injectSafe(`window.updateRoute(${JSON.stringify(directLine)}); true;`);
+        setError(null);
+      });
+
+    return () => { controller.abort(); };
+  }, [isReady, pickup?.lat, pickup?.lng, drop?.lat, drop?.lng, routeCoordinates, injectSafe]);
+
+  // Sync Captain Live Location
   useEffect(() => {
-    if (isReady && captainLocation) {
-      const js = `window.updateCaptain(${captainLocation.lat}, ${captainLocation.lng}); true;`;
-      webViewRef.current?.injectJavaScript(js);
+    if (!isReady) return;
+    if (captainLocation && typeof captainLocation.lat === 'number' && typeof captainLocation.lng === 'number') {
+      injectSafe(`window.updateCaptain(${captainLocation.lat}, ${captainLocation.lng}); true;`);
+    } else {
+      injectSafe('window.updateCaptain(null, null); true;');
     }
-  }, [isReady, captainLocation?.lat, captainLocation?.lng]);
+  }, [isReady, captainLocation?.lat, captainLocation?.lng, injectSafe]);
+
+  const handleZoomIn = () => injectSafe('window.zoomIn(); true;');
+  const handleZoomOut = () => injectSafe('window.zoomOut(); true;');
+  const handleRecenter = () => injectSafe('window.recenter(); true;');
 
   const handleMessage = (event) => {
     if (event.nativeEvent.data === 'ready') {
@@ -247,13 +365,29 @@ export default function RouteMap({ pickup, drop, style, captainLocation }) {
           javaScriptEnabled
           domStorageEnabled
           originWhitelist={['*']}
-          scrollEnabled={false}
+          scrollEnabled
           bounces={false}
         />
       </View>
+
+      {/* Floating Map Controls */}
+      {showControls && isReady && (
+        <View style={styles.controlsContainer}>
+          <TouchableOpacity style={styles.controlBtn} onPress={handleZoomIn} activeOpacity={0.7}>
+            <Ionicons name="add" size={18} color="#1E293B" />
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.controlBtn} onPress={handleZoomOut} activeOpacity={0.7}>
+            <Ionicons name="remove" size={18} color="#1E293B" />
+          </TouchableOpacity>
+          <TouchableOpacity style={[styles.controlBtn, styles.recenterBtn]} onPress={handleRecenter} activeOpacity={0.7}>
+            <Ionicons name="locate" size={16} color={Colors.primary || '#2563EB'} />
+          </TouchableOpacity>
+        </View>
+      )}
+
       {loading && (
         <View style={styles.loadingOverlay}>
-          <ActivityIndicator size="small" color={Colors.primary} />
+          <ActivityIndicator size="small" color={Colors.primary || '#2563EB'} />
         </View>
       )}
       {error && !loading && (
@@ -267,37 +401,70 @@ export default function RouteMap({ pickup, drop, style, captainLocation }) {
 
 const styles = StyleSheet.create({
   container: {
-    height: 200,
-    borderRadius: 12,
-    backgroundColor: '#f0f0f0',
+    height: 220,
+    borderRadius: 14,
+    backgroundColor: '#e2e8f0',
+    overflow: 'hidden',
+    position: 'relative',
   },
   webviewWrapper: {
     flex: 1,
-    borderRadius: 12,
+    borderRadius: 14,
     overflow: 'hidden',
   },
   webview: {
     flex: 1,
+    backgroundColor: '#f8fafc',
+  },
+  controlsContainer: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    backgroundColor: 'rgba(255,255,255,0.92)',
+    borderRadius: 10,
+    padding: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 3,
+    gap: 4,
+    zIndex: 100,
+  },
+  controlBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 6,
+    backgroundColor: '#f8fafc',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  recenterBtn: {
+    backgroundColor: '#eff6ff',
+    marginTop: 2,
   },
   loadingOverlay: {
     position: 'absolute',
-    top: 8,
-    right: 8,
-    backgroundColor: 'rgba(255,255,255,0.9)',
+    top: 10,
+    left: 10,
+    backgroundColor: 'rgba(255,255,255,0.92)',
     borderRadius: 16,
     padding: 6,
+    elevation: 2,
   },
   errorBadge: {
     position: 'absolute',
-    bottom: 8,
-    left: 8,
-    backgroundColor: 'rgba(255,255,255,0.9)',
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    bottom: 10,
+    left: 10,
+    backgroundColor: 'rgba(255,255,255,0.95)',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    elevation: 2,
   },
   errorText: {
     fontSize: 11,
-    color: '#6B7280',
+    color: '#64748B',
+    fontWeight: '500',
   },
 });
