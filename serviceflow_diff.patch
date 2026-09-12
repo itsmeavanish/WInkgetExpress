@@ -1,0 +1,79 @@
+diff --git a/frontend/WinkgetExpress/App/components/ServiceFlowDrawer.jsx b/frontend/WinkgetExpress/App/components/ServiceFlowDrawer.jsx
+index f2cd7e6..15fe751 100644
+--- a/frontend/WinkgetExpress/App/components/ServiceFlowDrawer.jsx
++++ b/frontend/WinkgetExpress/App/components/ServiceFlowDrawer.jsx
+@@ -3325,65 +3325,18 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
+                     {waitingForCaptain && (
+                         <View style={styles.waitingOverlay}>
+                             <View style={styles.waitingCard}>
+-                                <ActivityIndicator size="large" color={Colors.primary} />
+-                                <Text style={styles.waitingTitle}>Finding your captainΓÇª</Text>
+-                                <Text style={styles.waitingSubtitle}>Hang tight! We're connecting you with the best match.</Text>
+-
+-                                <View style={styles.captainTrackerInline}>
+-                                    <View style={styles.trackerHeaderInline}>
+-                                        <Ionicons name="radio-outline" size={14} color={Colors.primary} />
+-                                        <Text style={styles.trackerTitleInline}>Captain Search Status</Text>
++                                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: '100%', marginBottom: 8 }}>
++                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
++                                        <ActivityIndicator size="small" color={Colors.primary} />
++                                        <Text style={[styles.waitingTitle, { marginTop: 0, fontSize: 16 }]}>Finding your captainΓÇª</Text>
+                                     </View>
+-
+-                                    {totalNotified == null ? (
+-                                        <View style={styles.trackerLoadingRow}>
+-                                            <ActivityIndicator size="small" color={Colors.primary} />
+-                                            <Text style={styles.trackerLoadingText}>Looking for captains near youΓÇª</Text>
+-                                        </View>
+-                                    ) : (
+-                                        <>
+-                                            <View style={styles.trackerStatsInline}>
+-                                                <View style={styles.trackerStatItemInline}>
+-                                                    <View style={[styles.trackerDotInline, { backgroundColor: Colors.primary }]} />
+-                                                    <Text style={styles.trackerStatValueInline}>{totalNotified}</Text>
+-                                                    <Text style={styles.trackerStatLabelInline}>Notified</Text>
+-                                                </View>
+-                                                <View style={styles.trackerStatItemInline}>
+-                                                    <View style={[styles.trackerDotInline, { backgroundColor: '#F59E0B' }]} />
+-                                                    <Text style={styles.trackerStatValueInline}>{Math.max(0, totalNotified - rejections)}</Text>
+-                                                    <Text style={styles.trackerStatLabelInline}>Reviewing</Text>
+-                                                </View>
+-                                                <View style={styles.trackerStatItemInline}>
+-                                                    <View style={[styles.trackerDotInline, { backgroundColor: '#EF4444' }]} />
+-                                                    <Text style={styles.trackerStatValueInline}>{rejections}</Text>
+-                                                    <Text style={styles.trackerStatLabelInline}>Declined</Text>
+-                                                </View>
+-                                            </View>
+-
+-                                            {totalNotified > 0 && (
+-                                                <View style={styles.progressBarInline}>
+-                                                    {rejections > 0 && (
+-                                                        <View style={[styles.progressFillDeclinedInline, { flex: rejections }]} />
+-                                                    )}
+-                                                    {(totalNotified - rejections) > 0 && (
+-                                                        <View style={[styles.progressFillPendingInline, { flex: Math.max(0, totalNotified - rejections) }]} />
+-                                                    )}
+-                                                </View>
+-                                            )}
+-
+-                                            {totalNotified === 0 && (
+-                                                <Text style={styles.noCaptainsText}>No captains available in your area right now. We'll keep trying.</Text>
+-                                            )}
+-                                        </>
++                                    {(totalNotified != null || nearbyCaptains != null) && (
++                                        <Text style={{ fontSize: 13, color: Colors.mutedText, fontWeight: '600' }}>
++                                            {rejections || 0}/{totalNotified || nearbyCaptains || 0} users rejected
++                                        </Text>
+                                     )}
+                                 </View>
+-
+-                                <View style={styles.nearbyBadgeInline}>
+-                                    <Ionicons name="location-outline" size={14} color={Colors.primary} />
+-                                    <Text style={styles.nearbyTextInline}>
+-                                        {nearbyCaptains != null ? `${nearbyCaptains} captain${nearbyCaptains !== 1 ? 's' : ''} available nearby` : 'Checking availabilityΓÇª'}
+-                                    </Text>
+-                                </View>
++                                <Text style={[styles.waitingSubtitle, { textAlign: 'left', width: '100%', marginBottom: 16 }]}>Hang tight! We're connecting you with the best match.</Text>
+ 
+                                 <TouchableOpacity style={styles.cancelRideBtn} onPress={cancelPendingRide}>
+                                     <Text style={styles.cancelRideBtnText}>Cancel Ride</Text>

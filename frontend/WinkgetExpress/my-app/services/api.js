@@ -1,5 +1,4 @@
 // Mock API service: simulates network calls with setTimeout
-
 const simulateNetwork = (data, delay = 1200) =>
 	new Promise((resolve) => setTimeout(() => resolve({ success: true, data }), delay));
 
