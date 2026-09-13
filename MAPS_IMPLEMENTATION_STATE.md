@@ -1839,6 +1839,14 @@ No backend, user app, socket-contract, or ride-lifecycle changes (rules #3–#8,
   post-ease transform. A third finding: still-frame visual analysis of a pitched vector
   map without building extrusions can read as "flat" — trust numeric camera state over
   eyeballing.
+- **Post-review hardening (camera authority):** while the follow camera is active (live GPS
+  fix), route updates and 250 m re-anchors no longer auto-fitBounds — previously each
+  re-anchor fought the follow camera and the map kept re-framing while the captain drove
+  (reported as "keeps re-rendering location"). Auto-framing (route/pins) now happens only
+  when there is no live GPS fix; the overview button fits on demand, recenter resumes
+  following. Browser-verified: with a fix the camera stays locked on the captain across
+  route arrival + re-anchor (zoom/center unchanged); without a fix the route auto-frames
+  (centered mid-route at fitting zoom).
 - **Not verified:** on-device Android/iOS WebView behavior (GPU variance, real GPS feed,
   TTS output). Dispatcher fallback covers WebGL-less devices.
 

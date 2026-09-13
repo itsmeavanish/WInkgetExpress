@@ -320,7 +320,11 @@ export function buildMapboxHtml(token: string): string {
     remainingSrc.setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: rem }, properties: {} });
     traveledSrc.setData(emptyFeature());
 
-    if (!routeFitted && !navMode) {
+    // Auto-frame a route only when the camera is NOT following the captain's
+    // live position — otherwise every route re-anchor (captain drifted) would
+    // fight the follow camera and the map would keep re-framing while driving.
+    // The 🗺 overview button fits the route on demand; 🎯 resumes following.
+    if (!routeFitted && !navMode && !hasLiveFix()) {
       routeFitted = true;
       try {
         var bounds = new mapboxgl.LngLatBounds();
@@ -395,8 +399,14 @@ export function buildMapboxHtml(token: string): string {
       .addTo(map);
     if (which === 'pickup') pickupMarker = marker; else dropMarker = marker;
   }
+  /** True once the captain puck has a live GPS fix (camera follows it). */
+  function hasLiveFix() {
+    return puck.lastGpsLat !== null;
+  }
+
   function fitPinsAndPuck() {
     if (navMode) return;
+    if (hasLiveFix()) return; // follow camera owns the view while driving
     try {
       var bounds = new mapboxgl.LngLatBounds();
       var any = false;
