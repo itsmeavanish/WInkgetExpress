@@ -27,6 +27,8 @@ import {
 interface TripCoords {
   lat: number;
   lng: number;
+  /** GPS heading in degrees, when the tracker provides one. */
+  heading?: number | null;
 }
 
 interface UseNavigationProps {
@@ -426,7 +428,11 @@ export function useNavigation({
 
     // Only update if it passes distance/time throttling thresholds
     if (gpsManager.current.shouldUpdate(currentLocation.lat, currentLocation.lng)) {
-      navigationSession.updateLocation(currentLocation.lat, currentLocation.lng);
+      navigationSession.updateLocation(
+        currentLocation.lat,
+        currentLocation.lng,
+        currentLocation.heading ?? undefined
+      );
     }
   }, [currentLocation, enabled, isAvailable, navigationState]);
 

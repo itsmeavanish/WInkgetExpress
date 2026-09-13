@@ -25,6 +25,7 @@ import {
 import { useRouter, useFocusEffect } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Location from "expo-location";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as SecureStore from "../../lib/secureStore";
 import { Feather } from "@expo/vector-icons";
 import * as NotificationService from "../../lib/notifications";
@@ -128,6 +129,10 @@ export default function CaptainHome() {
   const [otp, setOtp] = useState<string>("");
   const [countdown, setCountdown] = useState(5);
   const [isChatOpen, setIsChatOpen] = useState(false);
+  const [unreadChat, setUnreadChat] = useState(0);
+
+  // Turn-by-turn voice guidance (expo-speech). Persisted across sessions.
+  const [voiceGuidance, setVoiceGuidance] = useState(false);
 
   const [sortByNearest, setSortByNearest] = useState(false);
   const drawerTranslateY = useRef(new Animated.Value(height)).current;
@@ -184,6 +189,67 @@ export default function CaptainHome() {
   }, [currentTrip]);
 
   const [navStarting, setNavStarting] = useState(false);
+
+  // ── Voice guidance preference: load once, apply to the navigation engine ──
+  useEffect(() => {
+    let mounted = true;
+    AsyncStorage.getItem("captain.voiceGuidance")
+      .then((v) => {
+        if (mounted && v === "1") setVoiceGuidance(true);
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const setNavVoiceEnabled = navigation.setVoiceEnabled;
+  useEffect(() => {
+    setNavVoiceEnabled(voiceGuidance);
+  }, [voiceGuidance, setNavVoiceEnabled]);
+
+  const toggleVoiceGuidance = useCallback(() => {
+    setVoiceGuidance((v) => {
+      const next = !v;
+      AsyncStorage.setItem("captain.voiceGuidance", next ? "1" : "0").catch(() => {});
+      try {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      } catch (e) {}
+      return next;
+    });
+  }, []);
+
+  // ── Chat awareness while the drawer is closed ──────────────────────────────
+  // ChatDrawer registers its own socket listener while open; this one keeps an
+  // unread badge alive for messages that arrive while it is closed.
+  useEffect(() => {
+    const tripId = currentTrip?.id;
+    if (!tripId || isChatOpen || currentTrip?.status === "pending") return;
+    const socket = getSocket();
+    if (!socket) return;
+    const handler = (msg: any) => {
+      if (!msg || String(msg.rideId) !== String(tripId)) return;
+      if (msg.senderModel === "Captain") return; // our own echo
+      setUnreadChat((c) => Math.min(c + 1, 99));
+      try {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      } catch (e) {}
+    };
+    socket.on("chat:message", handler);
+    return () => {
+      socket.off("chat:message", handler);
+    };
+  }, [currentTrip?.id, currentTrip?.status, isChatOpen]);
+
+  // Reset the badge per conversation.
+  useEffect(() => {
+    setUnreadChat(0);
+  }, [currentTrip?.id]);
+
+  const openChat = useCallback(() => {
+    setUnreadChat(0);
+    setIsChatOpen(true);
+  }, []);
 
   // Custom states for trip acceptance and queuing
   const [activeOffer, setActiveOffer] = useState<any | null>(null);
@@ -2274,6 +2340,34 @@ export default function CaptainHome() {
             </TouchableOpacity>
           )}
 
+          {/* Voice guidance toggle — directly under the nav FAB */}
+          {navigation.isAvailable && (
+            <TouchableOpacity
+              style={[
+                styles.mapNavFab,
+                styles.mapNavFabIdle,
+                { top: (insets.top || 44) + 60 },
+              ]}
+              activeOpacity={0.85}
+              onPress={toggleVoiceGuidance}
+            >
+              <Feather
+                name={voiceGuidance ? 'volume-2' : 'volume-x'}
+                size={17}
+                color={voiceGuidance ? '#16A34A' : '#64748B'}
+              />
+              <Text
+                style={[
+                  styles.mapNavFabLabel,
+                  { color: voiceGuidance ? '#16A34A' : '#64748B' },
+                ]}
+                numberOfLines={1}
+              >
+                {voiceGuidance ? 'Voice On' : 'Voice Off'}
+              </Text>
+            </TouchableOpacity>
+          )}
+
           {/* Fullscreen map toggle — top-left of the map */}
           <TouchableOpacity
             style={[
@@ -2343,29 +2437,35 @@ export default function CaptainHome() {
             </View>
           </View>
 
-          {/* User Contact Strip - compact, shown after acceptance */}
-          {Boolean(currentTrip.userName) && (
-            <View style={styles.userContactStrip}>
-              <Feather name="user" size={16} color="#1A73E8" />
-              <Text style={styles.userContactName} numberOfLines={1}>{currentTrip.userName}</Text>
+          {/* User Contact Strip — chat is always reachable during an active
+              trip, even when the user profile fields failed to hydrate. */}
+          <View style={styles.userContactStrip}>
+            <Feather name="user" size={16} color="#1A73E8" />
+            <Text style={styles.userContactName} numberOfLines={1}>
+              {currentTrip.userName || "Customer"}
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <TouchableOpacity
+                style={[styles.userCallBtn, { backgroundColor: '#1A73E8' }]}
+                onPress={openChat}
+              >
+                <Feather name="message-square" size={14} color="#fff" />
+                {unreadChat > 0 && (
+                  <View style={styles.chatBadge}>
+                    <Text style={styles.chatBadgeText}>{unreadChat > 9 ? "9+" : unreadChat}</Text>
+                  </View>
+                )}
+              </TouchableOpacity>
               {Boolean(currentTrip.userPhone) && (
-                <View style={{ flexDirection: 'row', gap: 8 }}>
-                  <TouchableOpacity
-                    style={[styles.userCallBtn, { backgroundColor: '#1A73E8' }]}
-                    onPress={() => setIsChatOpen(true)}
-                  >
-                    <Feather name="message-square" size={14} color="#fff" />
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={styles.userCallBtn}
-                    onPress={() => Linking.openURL(`tel:${currentTrip.userPhone}`)}
-                  >
-                    <Feather name="phone" size={14} color="#fff" />
-                  </TouchableOpacity>
-                </View>
+                <TouchableOpacity
+                  style={styles.userCallBtn}
+                  onPress={() => Linking.openURL(`tel:${currentTrip.userPhone}`)}
+                >
+                  <Feather name="phone" size={14} color="#fff" />
+                </TouchableOpacity>
               )}
             </View>
-          )}
+          </View>
 
           <View style={styles.drawerDivider} />
 
@@ -3474,6 +3574,23 @@ const getStyles = (theme: "light" | "dark") => {
       backgroundColor: '#22C55E',
       alignItems: 'center',
       justifyContent: 'center',
+    },
+    chatBadge: {
+      position: 'absolute',
+      top: -6,
+      right: -6,
+      minWidth: 18,
+      height: 18,
+      borderRadius: 9,
+      backgroundColor: '#EF4444',
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 4,
+    },
+    chatBadgeText: {
+      color: '#FFFFFF',
+      fontSize: 10,
+      fontWeight: '800',
     },
     timerBadge: {
       flexDirection: 'row',

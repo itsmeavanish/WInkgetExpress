@@ -18,7 +18,8 @@
  * - Off-route detection + automatic reroute
  */
 import * as Speech from 'expo-speech';
-import { fetchRoute, Route, RouteStep, LatLng } from './routing';
+import { fetchRoute, Route, RouteStep } from './routing';
+import { MapMatcher, distanceAlongPolyline, SnapResult } from './mapMatching';
 
 // --- Types (kept compatible with the previous native module surface) ---
 
@@ -91,15 +92,6 @@ function haversineMeters(aLat: number, aLng: number, bLat: number, bLng: number)
   return 2 * R_EARTH_M * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-function distanceToPolylineMeters(lat: number, lng: number, geom: LatLng[]): number {
-  let min = Infinity;
-  for (let i = 0; i < geom.length; i++) {
-    const d = haversineMeters(lat, lng, geom[i].lat, geom[i].lng);
-    if (d < min) min = d;
-  }
-  return min;
-}
-
 // --- Navigation Session Singleton ---
 
 class NavigationSession {
@@ -119,6 +111,10 @@ class NavigationSession {
   private voiceEnabled = false;
   /** G2/G16: Track whether we already emitted approachingTurn for the current step. */
   private approachingTurnEmitted = false;
+  /** Road-snapping matcher (mapMatching.ts) — keeps the puck on the road. */
+  private matcher = new MapMatcher();
+  /** Last snapped fix, for speed estimation on locationMatched events. */
+  private lastMatched: { lat: number; lng: number; t: number } | null = null;
 
   setVoiceEnabled(enabled: boolean) {
     this.voiceEnabled = enabled;
@@ -198,26 +194,59 @@ class NavigationSession {
     this.approachingTurnEmitted = false;
     this.totalDistanceM = route.distanceMeters || 0;
     this.totalDurationS = route.durationSeconds || 0;
+    this.matcher.setRoute(route.geometry);
+    this.lastMatched = null;
   }
 
-  /** Feed a live GPS fix. Computes progress, voice, and off-route. */
-  updateLocation(latitude: number, longitude: number): void {
+  /**
+   * Feed a live GPS fix. Snap it to the route (road matching), then compute
+   * progress, voice, off-route and emit the snapped position so the map puck
+   * drives on the road instead of across buildings.
+   */
+  updateLocation(latitude: number, longitude: number, heading?: number | null): void {
     if (!this.isActive() || !this.route) return;
 
-    const geom = this.route.geometry;
+    // 0) Road-snapping.
+    const snap = this.matcher.snap(latitude, longitude, heading ?? undefined);
+    const progressLat = snap.isSnapped ? snap.snappedLat : latitude;
+    const progressLng = snap.isSnapped ? snap.snappedLng : longitude;
+    if (snap.isSnapped) {
+      const now = Date.now();
+      let speed = 0;
+      if (this.lastMatched) {
+        const dt = (now - this.lastMatched.t) / 1000;
+        if (dt > 0.5) {
+          speed = haversineMeters(
+            this.lastMatched.lat, this.lastMatched.lng,
+            snap.snappedLat, snap.snappedLng
+          ) / dt;
+        }
+      }
+      this.lastMatched = { lat: snap.snappedLat, lng: snap.snappedLng, t: now };
+      const matched: MatchedLocation = {
+        latitude: snap.snappedLat,
+        longitude: snap.snappedLng,
+        bearing: snap.snappedHeading,
+        speed,
+      };
+      this.emit({ type: 'locationMatched', data: matched });
+    } else {
+      this.lastMatched = null;
+    }
 
-    // 1) Advance through completed maneuver points.
+    // 1) Advance through completed maneuver points (snapped position when
+    //    available — sharper around intersections).
     while (this.currentStepIndex < this.steps.length) {
       const step = this.steps[this.currentStepIndex];
       const mp = step.maneuverLocation;
       const reached =
-        !mp || haversineMeters(latitude, longitude, mp.lat, mp.lng) <= STEP_REACHED_M;
+        !mp || haversineMeters(progressLat, progressLng, mp.lat, mp.lng) <= STEP_REACHED_M;
       if (!reached) break;
       this.currentStepIndex++;
     }
 
-    // 2) Off-route detection.
-    const offDist = distanceToPolylineMeters(latitude, longitude, geom);
+    // 2) Off-route detection (distance from the road = snap distance).
+    const offDist = snap.snapDistanceMeters;
     if (offDist > OFF_ROUTE_M) {
       this.offRouteFixes++;
       if (this.offRouteFixes >= OFF_ROUTE_MIN_FIXES) {
@@ -231,7 +260,7 @@ class NavigationSession {
     // 3) Arrival.
     const dest = this.destination;
     if (dest) {
-      const toDest = haversineMeters(latitude, longitude, dest.latitude, dest.longitude);
+      const toDest = haversineMeters(progressLat, progressLng, dest.latitude, dest.longitude);
       if (toDest <= ARRIVE_M || this.currentStepIndex >= this.steps.length) {
         this.setState('arrived');
         this.emit({ type: 'arrival', data: {} });
@@ -242,10 +271,10 @@ class NavigationSession {
     }
 
     // 4) Voice pre-announcement for the upcoming maneuver.
-    this.maybeAnnounce(latitude, longitude);
+    this.maybeAnnounce(progressLat, progressLng);
 
     // 5) Emit progress.
-    this.emitProgress(latitude, longitude);
+    this.emitProgress(progressLat, progressLng, snap.isSnapped ? snap : null);
   }
 
   private announceCurrent() {
@@ -291,23 +320,30 @@ class NavigationSession {
     }
   }
 
-  private emitProgress(lat: number, lng: number) {
+  private emitProgress(lat: number, lng: number, snap: SnapResult | null) {
     const step = this.steps[this.currentStepIndex];
     const mp = step?.maneuverLocation || null;
     const distanceToNextManeuver = mp
       ? haversineMeters(lat, lng, mp.lat, mp.lng)
       : 0;
 
-    // Traveled distance = completed steps' distance + portion of current step done.
-    let traveledM = 0;
-    for (let i = 0; i < this.currentStepIndex && i < this.steps.length; i++) {
-      traveledM += this.steps[i].distanceMeters || 0;
+    // Traveled distance: exact along-polyline measurement when the fix is
+    // snapped; otherwise fall back to the step-based approximation.
+    let traveledM: number;
+    if (snap && this.route) {
+      traveledM = distanceAlongPolyline(this.route.geometry, snap.segmentIndex, snap.segmentFraction);
+    } else {
+      traveledM = 0;
+      for (let i = 0; i < this.currentStepIndex && i < this.steps.length; i++) {
+        traveledM += this.steps[i].distanceMeters || 0;
+      }
+      if (step) {
+        const stepLen = step.distanceMeters || 0;
+        const doneInStep = Math.max(0, stepLen - distanceToNextManeuver);
+        traveledM += doneInStep;
+      }
     }
-    if (step) {
-      const stepLen = step.distanceMeters || 0;
-      const doneInStep = Math.max(0, stepLen - distanceToNextManeuver);
-      traveledM += doneInStep;
-    }
+    traveledM = Math.max(0, Math.min(traveledM, this.totalDistanceM));
     const total = this.totalDistanceM || traveledM || 1;
     const fractionTraveled = Math.max(0, Math.min(1, traveledM / total));
     const distanceRemaining = Math.max(0, this.totalDistanceM - traveledM);

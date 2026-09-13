@@ -6,6 +6,28 @@
 
 ---
 
+## S. Completed in the Captain Navigation + Chat pass (2026-09-13, see `MAPS_IMPLEMENTATION_STATE.md` Phase 10)
+
+Goal: the captain app's map works at full potential — Google-Maps-style navigation from the captain's current position to pickup, then pickup → drop — and chat with the user is fully reachable from the captain side. The map runs the real **mapbox-gl-js** runtime (github.com/mapbox/mapbox-gl-js, pinned v3.30.0) inside the app's existing WebView surface — no native SDK, no `MAPBOX_DOWNLOADS_TOKEN`, no new npm dependency.
+
+| # | Delivered | File(s) |
+|---|---|---|
+| NAV-1 | **Mapbox GL JS WebView renderer**: vector maps (`streets-v12`/`dark-v11`), traffic-congestion route coloring (Mapbox Directions annotations), traveled-route dimming, route arrows (canvas-drawn symbol layer), labeled pickup/drop pins, dead-reckoning vehicle puck with heading rotation, dark mode, gesture-break + recenter + overview. Fails safe → posts `map:failed` to RN | `my-app/components/map/mapboxHtml.ts`, `my-app/components/map/MapboxWebMap.tsx` (new) |
+| NAV-2 | Dispatcher: MapboxWebMap is the primary renderer; MapLegacy (Leaflet) auto-takes-over on CDN/WebGL/token failure or missing token; Map.web.tsx untouched for web | `my-app/components/Map.tsx` |
+| NAV-3 | **3D navigation camera** (Google-Maps parity): pitch 58° + bearing-follow in nav mode, speed-based zoom, approach-turn zoom-in, puck in lower third; big transitions via a single `easeTo` (per-frame `jumpTo` only for fine tracking; converged camera idles at zero calls) | `mapboxHtml.ts` (Camera controller) |
+| NAV-4 | Props previously dropped by MapLegacy are now consumed: `navigationMode`, `isApproachingTurn`, `congestionSegments`, `routeDistanceMeters`/`routeDurationSeconds` (on-map route chip), `pickupLabel`/`dropLabel`, `currentLocation.heading` | `MapboxWebMap.tsx` + existing callers (no caller changes needed) |
+| NAV-5 | **Road snapping wired** (was dead code): GPS fixes snap to the route polyline; `locationMatched` now emits snapped lat/lng + segment bearing; traveled distance measured exactly along the polyline; off-route detection reuses the snap distance | `my-app/lib/navigation.ts`, `my-app/lib/mapMatching.ts`, `my-app/hooks/useNavigation.ts` |
+| NAV-6 | **Voice guidance toggle UI** on the active-trip map (voice on/off FAB), persisted via AsyncStorage; feeds `navigationSession.setVoiceEnabled` (expo-speech TTS engine was already built, unreachable before) | `my-app/app/(tabs)/home.tsx` |
+| CHAT-1 | Chat entry is **always visible during an active trip** (was hidden behind `userName && userPhone` hydration — if the accept response lacked user info, chat was unreachable) | `my-app/app/(tabs)/home.tsx` |
+| CHAT-2 | **Unread badge + background awareness**: global `chat:message` listener while the drawer is closed (badge count, light haptic), reset on open/trip change | `my-app/app/(tabs)/home.tsx` |
+| FIX-1 | Pre-existing `styles.map` missing in trip detail screen (undefined style on the map) — style added; the screen already passes every new map prop | `my-app/app/trip/[id].tsx` |
+
+Verification performed: `tsc --noEmit` clean (captain app), `expo lint` introduces **0 new errors/warnings vs. the pre-change baseline** (10 pre-existing errors remain, all in untouched files), `node --check` on the generated WebView JS, and a live browser render test of the generated HTML with the production Mapbox token — vector tiles, traffic-colored route + arrows, labeled pins, and puck confirmed visually; the 3D navigation camera (pitch 58°, bearing-follow, follow-offset) and the camera loop's performance contract (single `easeTo` per transition, idle at zero `jumpTo` when stationary, programmatic camera events never break follow) verified numerically via instrumented builds. See Phase 10 in `MAPS_IMPLEMENTATION_STATE.md`.
+
+Follow-ups (not blocking): on-device QA across a couple of Android WebViews; consider persisting last-trip chat scroll state; PAR-0 native map port remains the long-term alternative if vector-in-WebView ever limits us.
+
+---
+
 ## A. Completed in this pass (EPIC 0 — "stop the bleeding")
 
 ### Captain app (`frontend/WinkgetExpress/my-app`)

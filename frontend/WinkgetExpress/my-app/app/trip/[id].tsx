@@ -748,6 +748,9 @@ const getStyles = (theme: 'light' | 'dark') => {
       borderRadius: 12,
       overflow: 'hidden',
     },
+    map: {
+      ...StyleSheet.absoluteFillObject,
+    },
     mapControls: {
       position: 'absolute',
       bottom: 14,

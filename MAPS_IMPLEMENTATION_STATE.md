@@ -20,8 +20,9 @@
 | 7 | Native Captain Turn-by-Turn Navigation | COMPLETE | IMPLEMENTED — NATIVE BUILD + CREDENTIAL VERIFICATION REQUIRED |
 | 8 | Ride Lifecycle & Cancellation Hardening | COMPLETE | IMPLEMENTED — DEVICE VERIFICATION REQUIRED |
 | 9 | Adversarial Production Audit & Build Verification | COMPLETE | IMPLEMENTED — DEVICE VERIFICATION REQUIRED |
+| 10 | Captain Navigation Map (Mapbox GL JS in WebView) + Captain Chat Completion | COMPLETE | IMPLEMENTED — BROWSER-VERIFIED; DEVICE VERIFICATION RECOMMENDED |
 
-Last updated by: Phase 9 — Adversarial Production Audit & Build Verification.
+Last updated by: Phase 10 — Captain Navigation Map (Mapbox GL JS in WebView) + Captain Chat Completion.
 
 > Phase 2 feature verification = **IMPLEMENTED — DEVICE & CREDENTIAL VERIFICATION REQUIRED**:
 > all Mapbox map-rendering infrastructure is built and passes lint (0 new
@@ -1752,3 +1753,109 @@ These are pre-existing architectural issues NOT introduced by Phases 1–8:
 ---
 
 End of Phase 9 state.
+
+## 18. PHASE 10 — ACTUAL ARCHITECTURE / DECISIONS (CAPTAIN NAVIGATION MAP + CHAT)
+
+**Scope:** make the captain app's map work at its full potential — a Google-Maps-style
+navigation experience from the captain's current location to pickup, then pickup → drop —
+using the **mapbox-gl-js** web runtime (github.com/mapbox/mapbox-gl-js, pinned v3.30.0 via
+jsDelivr CDN) inside the app's existing `react-native-webview` surface; and make captain↔user
+chat fully reachable and aware. Captain app only (`frontend/WinkgetExpress/my-app`) + docs.
+No backend, user app, socket-contract, or ride-lifecycle changes (rules #3–#8, #10 honored).
+
+### 18.1 Why mapbox-gl-js in the WebView (decision record)
+
+- The user-provided reference repo is the **web** SDK; the captain map is already a WebView.
+  Embedding GL JS there delivers the real Mapbox vector runtime **without** the proprietary
+  native SDK that blocked Phases 2/7 (no `MAPBOX_DOWNLOADS_TOKEN`, no config plugin, no
+  prebuild, no EAS secret — closes the practical gap behind R20 for the captain app).
+- Zero npm dependency (rule #29): the library is loaded from CDN exactly like Leaflet was
+  in `MapLegacy.tsx`; the runtime public token already used by `lib/routing.ts`
+  (`EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN`, `app.json` extra) drives styles + tiles + congestion.
+- **Graceful degradation (rule #13):** `components/Map.tsx` dispatches to the new
+  `MapboxWebMap`; on CDN failure, missing WebGL context, style/token error, or a 20 s
+  ready-watchdog timeout the WebView posts `map:failed` and the dispatcher swaps in the
+  proven `MapLegacy` Leaflet renderer. No-token builds go straight to MapLegacy.
+
+### 18.2 Renderer capabilities (all inside the WebView HTML/JS, `components/map/mapboxHtml.ts`)
+
+- Vector styles: `mapbox://styles/mapbox/streets-v12` / `dark-v11` (theme swap via
+  `setStyle` + layer re-install on `style.load`).
+- Route: GeoJSON layers — casing, **traffic-congestion coloring** (per-segment runs from
+  Mapbox Directions `annotations=congestion`: low=blue, moderate=amber, heavy=red,
+  severe=dark red), **traveled dimming** (remaining split re-computed on each GPS fix,
+  skipped when unchanged), and **directional arrows** (runtime canvas-drawn icon in a
+  line-placed symbol layer).
+- Pins: labeled pickup/drop HTML markers (labels from `pickupLabel`/`dropLabel`, escaped
+  and truncated in-page).
+- Vehicle puck: dead-reckoning smoothing + heading rotation (Mapbox `Marker.setRotation`
+  with `rotationAlignment: 'map'`), vehicle emoji by `vehicleType`, pulse ring.
+- **3D navigation camera** (`navigationMode`): pitch 58°, bearing follows heading,
+  speed-based zoom (14.5–16.5), approach-turn zoom bump, puck held in the lower third via
+  project/unproject forward offset. Idle/overview: north-up, pitch 0.
+- Camera performance contract (found and fixed via browser instrumentation — see 18.4):
+  large displacements (first fix, overview→nav, >1.2 zoom or >15° pitch gap, >300 m jump)
+  go through a **single 700 ms `map.easeTo`**; per-frame `map.jumpTo` is used only for
+  fine tracking and is **skipped entirely once the eased camera converges** (stationary
+  captain → zero camera calls). Gesture handling: user gestures (`originalEvent` present
+  on `dragstart`/`wheel`/`rotatestart`/`pitchstart`) break follow; programmatic camera
+  events never do. `recenter()` re-enables follow; `overview()` fits route/markers/puck.
+
+### 18.3 Navigation pipeline + chat (React Native side)
+
+- `lib/navigation.ts`: `mapMatching.ts` (previously dead code) is wired in — GPS fixes
+  snap to the route; `locationMatched` emits `{latitude, longitude, bearing, speed}`
+  (snapped position + segment bearing + derived speed); traveled distance is measured
+  exactly along the polyline (`distanceAlongPolyline`); off-route detection reuses the
+  snap distance (removed the duplicate vertex-scan helper). `useNavigation` passes
+  `currentLocation.heading` through. Screens already render the snapped puck.
+- `app/(tabs)/home.tsx`: voice-guidance FAB (voice on/off, AsyncStorage-persisted,
+  drives `navigationSession.setVoiceEnabled` → expo-speech; engine existed since Phase 7
+  but had no UI and defaulted off). Chat entry no longer hidden behind
+  `userName && userPhone` hydration (CHAT-1); unread badge via a global `chat:message`
+  listener while the drawer is closed (CHAT-2); badge reset on open/trip change.
+- `app/trip/[id].tsx`: pre-existing `styles.map` missing (undefined style) fixed.
+- Chat contract unchanged: `GET/POST /api/v1/captain/trips/chat/:id` + `chat:message`
+  on the captain namespace (rooms auto-joined by the server). No backend change.
+
+### 18.4 Verification (honest, evidence-based)
+
+- `tsc --noEmit` captain app: **clean**. `expo lint`: **0 new errors/warnings vs. the
+  pre-change baseline** (10 pre-existing errors remain, all in untouched files; the new
+  component carries a documented file-level `react-hooks/exhaustive-deps` disable for
+  deliberate field-level injection deps, per the Phase 2 convention).
+- `node --check` on the generated WebView JS (extracted from `buildMapboxHtml()`).
+- **Live browser render test** of the generated HTML with the production public token
+  (Chromium ≈ Android WebView engine family): vector tiles/styles load, traffic-colored
+  route + arrows + labeled pins + bike puck confirmed visually and via DOM probes.
+- Camera verified numerically with instrumented diagnostic builds:
+  `map.getPitch()/getBearing()/getZoom()` read 58°/175°/16 in nav mode; projection
+  asymmetry proves the pitched render (440 m behind camera = 270 px, ahead = 161 px);
+  diag counters prove the perf contract (stationary: 1 easeTo + ~9 jumps then idle;
+  movement: bounded follow; all gesture events programmatic → follow never broken).
+  Two real defects were found and fixed this way: (1) per-frame `jumpTo` on a converged
+  camera saturated the renderer → convergence skip; (2) `easeTo` release re-triggered
+  itself endlessly by re-seeding `cLat = null` → release now seeds from the map's actual
+  post-ease transform. A third finding: still-frame visual analysis of a pitched vector
+  map without building extrusions can read as "flat" — trust numeric camera state over
+  eyeballing.
+- **Not verified:** on-device Android/iOS WebView behavior (GPU variance, real GPS feed,
+  TTS output). Dispatcher fallback covers WebGL-less devices.
+
+### 18.5 Files changed by Phase 10
+
+- **Created:** `my-app/components/map/mapboxHtml.ts`, `my-app/components/map/MapboxWebMap.tsx`.
+- **Modified:** `my-app/components/Map.tsx` (dispatcher), `my-app/lib/navigation.ts`,
+  `my-app/hooks/useNavigation.ts`, `my-app/app/(tabs)/home.tsx`, `my-app/app/trip/[id].tsx`,
+  `TICKETS.md`, `MAPS_IMPLEMENTATION_STATE.md`.
+- **Intentionally NOT touched:** backend, user app, socket contracts, ride lifecycle,
+  `MapLegacy.tsx`/`Map.web.tsx`, `config/mapbox.ts` (still vestigial), no new env vars.
+
+### 18.6 Dependencies added by Phase 10
+
+**None.** mapbox-gl-js is loaded at runtime from CDN inside the WebView (same pattern as
+Leaflet before it); no npm/lockfile changes (rule #29).
+
+---
+
+End of Phase 10 state.
