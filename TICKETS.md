@@ -162,6 +162,19 @@ Follow-ups (not blocking): on-device QA across a couple of Android WebViews; con
 - **User APK**: `App/android/app/release/app-release.apk` — package `com.akash_gupta05.App`, versionCode 1, signed with `winkget-user-release.keystore` (alias `winkget-user`).
 - Both bundle `EXPO_PUBLIC_API_BASE` from `.env`/`.env.production` at build time **and** hard-default to the production URL, so they work on any device regardless of env.
 - Rebuild: `cd <app> && npx expo prebuild --platform android --no-install && cd android && gradlew.bat assembleRelease -x lint`.
+- **Windows long-path warning (hit on 2026-09-14):** building from the repo's full path
+  (`C:/Users/.../Winkget-Express-Interns-Work/frontend/...`) fails in the CMake/Ninja stage —
+  native object paths blow past `CMAKE_OBJECT_PATH_MAX` (250) and ninja dies with
+  "manifest 'build.ninja' still dirty after 100 tries". `subst` drives and NTFS junctions do
+  NOT help (the JDK canonicalizes both back to the real long path). Working procedure:
+  stage the app to a short physical path first (`C:/Users/7CIN/stage-captain.bat` →
+  robocopy to `C:/Users/7CIN/w`), then `cd C:/Users/7CIN/w/android && gradlew.bat
+  assembleRelease -x lint`, and copy the APK back to `apks/`. Enabling Windows long paths
+  (LongPathsEnabled=1) is the system-level alternative.
+- **Bundle-verification gotcha:** Hermes stores any string literal containing non-ASCII
+  characters (emoji etc.) as UTF-16LE in the string table — ASCII byte-searches falsely
+  report those strings "missing" from the release bundle. Search UTF-16LE encodings before
+  concluding content was dropped.
 
 ### Play-Store blockers (before submission, not before sideloading)
 1. Rotate the committed API keys (SEC-6) and the local keystores.
