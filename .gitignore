@@ -26,3 +26,8 @@ dist-ssr
 
 # Release APK artifacts (large binaries — distribute, don't commit)
 /apks/
+
+# Local build staging backups (contains keystores — never commit)
+/.build-backup/
+frontend/WinkgetExpress/my-app/.build-backup/
+frontend/WinkgetExpress/App/.build-backup/

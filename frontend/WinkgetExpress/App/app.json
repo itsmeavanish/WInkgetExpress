@@ -2,7 +2,7 @@
   "expo": {
     "name": "Winkget Express",
     "slug": "App",
-    "version": "1.0.0",
+    "version": "1.0.2",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "app",
@@ -32,7 +32,7 @@
         "android.permission.ACCESS_COARSE_LOCATION"
       ],
       "package": "com.akash_gupta05.App",
-      "versionCode": 1,
+      "versionCode": 3,
       "softwareKeyboardLayoutMode": "resize"
     },
     "web": {
