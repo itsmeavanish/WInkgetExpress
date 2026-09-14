@@ -2,7 +2,29 @@
 
 **Date:** 2026-09-09
 **Method:** Full deep-dive review of both apps + backend → fixes implemented in priority order → remaining work cut into tickets.
-**Companion docs:** `RAPIDO_PARITY.md` (flow-level comparison), this file (work breakdown).
+**Companion docs:** `RAPIDO_PARITY.md` (flow-level comparison), this file (work breakdown), `PRODUCTION_READINESS.md` (scale + declaration).
+
+---
+
+## R. Completed in the Stability & Chat pass (2026-09-14, second pass — device-feedback driven)
+
+Audits: backend chat chain forensics (controller/routes/sockets/auth — chain structurally sound) + user-app chat & keyboard audit (every TextInput mapped). Fixes:
+
+| # | Delivered | File(s) |
+|---|---|---|
+| STB-1 | **Captain home never sticks on loading**: the one-shot GPS read that gated the spinner is time-boxed (12 s) + a 20 s safety net clears loading unconditionally (a hung GPS after a crash previously froze home forever) | `my-app/app/(tabs)/home.tsx` |
+| STB-2 | **Render storm eliminated at driving speed**: location state updates now ≥30 m / 20 s (was every fix), snapped navigation position ≥15 m / 10°, progress ≥30 m / 20 s. Socket fan-out to backend unchanged (full cadence) — only React re-renders are rate-limited | `home.tsx`, `hooks/useNavigation.ts` |
+| STB-3 | **Map memory/CPU hardening** (crash during active trips): follow-camera `jumpTo` rate-capped ~12 fps (was per-rAF), nav pitch 58→50, tile cache bounded (`maxTileCacheSize`), WebView **renderer-crash recovery** (remount once, then Leaflet fallback) | `components/map/mapboxHtml.ts`, `components/map/MapboxWebMap.tsx` |
+| STB-4 | Crash guard: `distanceKm.toFixed` on a string from the API would hard-crash the drawer — now Number()-coerced | `home.tsx` |
+| CHT-1 | **User chat root cause fixed**: the drawer composer had NO send button and a multiline input's `onSubmitEditing` never fires on Android → free-typed text could not be sent at all. Added send button + event-object guard | `App/components/ChatDrawer.jsx` |
+| CHT-2 | User socket: init is a single-flight memoized promise (concurrent callers used to disconnect each other's socket and orphan listeners); chat attaches even when the socket connects late; ride room re-joined on every reconnect | `App/services/socket.js`, `ChatDrawer.jsx`, `App/app/chat/[id].jsx` |
+| CHT-3 | Own-message duplicate fixed: optimistic `temp_` id reconciled with the server's saved `_id`, so the socket echo dedupes | both chat UIs (user), captain unchanged (already had ids) |
+| CHT-4 | Chat bubbles styled (mine = primary/white, theirs = slate) — previously both grey + two undefined style refs | `App/components/ChatDrawer.jsx` |
+| CHT-5 | **Backend chat hardening**: history is now participant-only (owner or assigned captain — closes IDOR flagged in SEC-5), invalid ride ids → 400 (was CastError 500), duplicate trip lookup removed, captain-namespace emit failures logged | `backend/WinkgetExpress/controllers/chat.controller.js` |
+| CHT-6 | Packers tracking now has chat (backend already supported it; only the screen lacked a chat entry) | `App/app/packers-tracking.jsx` |
+| KB-1 | SafeKeyboard pass: user chat drawer + chat screen + cancel-trip modal use `KeyboardAvoidingView behavior="padding"` on Android too (RN Modals don't inherit the activity softInputMode); transport ScrollView gained `keyboardShouldPersistTaps` | `ChatDrawer.jsx`, `app/chat/[id].jsx`, `components/CancelTripModal.jsx`, `app/transport-tracking.jsx` |
+
+Verified: `tsc --noEmit` captain clean; eslint 0 errors in all changed files (both apps); `node --check` backend; map HTML `node --check` + browser smoke (page responsive through full nav sequence; full visual verification done earlier — style CDN was flaky at final re-run, unrelated to changes per A/B probe). **Pending: backend redeploy + fresh APKs + §4 device-QA checklist in `PRODUCTION_READINESS.md`.**
 
 ---
 

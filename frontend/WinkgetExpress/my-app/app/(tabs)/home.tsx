@@ -622,7 +622,7 @@ export default function CaptainHome() {
       const movedM = lastState
         ? calculateDistanceKm(lastState.lat, lastState.lng, loc.latitude, loc.longitude) * 1000
         : Infinity;
-      if (!lastState || movedM >= 10 || now - lastState.t >= 15000) {
+      if (!lastState || movedM >= 30 || now - lastState.t >= 20000) {
         lastStateLocRef.current = { lat: loc.latitude, lng: loc.longitude, t: now };
         setCurrentLocation({ lat: loc.latitude, lng: loc.longitude, heading: loc.heading });
       }
@@ -1214,43 +1214,59 @@ export default function CaptainHome() {
       setIsOnline(false);
       setLoading(true);
 
-      // 1. Set token first (required before any API call)
+      // Safety net: the home screen must NEVER stay on its loading spinner.
+      // (A hung GPS fix after a crash previously blocked the spinner forever.)
+      const loadingSafety = setTimeout(() => {
+        if (mounted) setLoading(false);
+      }, 20000);
+
       try {
-        const storedToken = await SecureStore.getItemAsync("captainToken");
-        if (storedToken) {
-          setCaptainApiToken(storedToken);
-        } else if (token) {
-          setCaptainApiToken(token);
-          await SecureStore.setItemAsync("captainToken", token);
+        // 1. Set token first (required before any API call)
+        try {
+          const storedToken = await SecureStore.getItemAsync("captainToken");
+          if (storedToken) {
+            setCaptainApiToken(storedToken);
+          } else if (token) {
+            setCaptainApiToken(token);
+            await SecureStore.setItemAsync("captainToken", token);
+          }
+        } catch (e) {
+          if (token) setCaptainApiToken(token);
         }
-      } catch (e) {
-        if (token) setCaptainApiToken(token);
+
+        // 2. Use cached captain data immediately (instant UI)
+        if ((captain as any)?.city) setCity((captain as any).city);
+        if ((captain as any)?.vehicleType) setVehicleType((captain as any).vehicleType);
+
+        // 3. Fire ALL independent calls in parallel. The one-shot GPS read is
+        //    time-boxed — getCurrentPositionAsync can hang indefinitely when
+        //    device location services are stuck, and it must not gate the UI
+        //    (the adaptive tracker keeps locating in the background).
+        const gpsWithTimeout = Promise.race([
+          requestLocationPermission(),
+          new Promise((resolve) => setTimeout(resolve, 12000)),
+        ]);
+        const [profileResult] = await Promise.allSettled([
+          captainTripApi.getProfile(),
+          gpsWithTimeout,
+          fetchCaptainStats(),
+        ]);
+
+        // 4. Apply profile data (non-blocking enrichment)
+        if (profileResult.status === 'fulfilled') {
+          const profile = profileResult.value;
+          if (profile?.data?.city) setCity(profile.data.city);
+          if (profile?.data?.driverVehiclePhotoUrl) {
+            setDriverVehiclePhoto(profile.data.driverVehiclePhotoUrl);
+          }
+          if (profile?.data?.vehicleType) {
+            setVehicleType(profile.data.vehicleType);
+          }
+        }
+      } finally {
+        clearTimeout(loadingSafety);
+        if (mounted) setLoading(false);
       }
-
-      // 2. Use cached captain data immediately (instant UI)
-      if ((captain as any)?.city) setCity((captain as any).city);
-      if ((captain as any)?.vehicleType) setVehicleType((captain as any).vehicleType);
-
-      // 3. Fire ALL independent calls in parallel
-      const [profileResult] = await Promise.allSettled([
-        captainTripApi.getProfile(),
-        requestLocationPermission(),
-        fetchCaptainStats(),
-      ]);
-
-      // 4. Apply profile data (non-blocking enrichment)
-      if (profileResult.status === 'fulfilled') {
-        const profile = profileResult.value;
-        if (profile?.data?.city) setCity(profile.data.city);
-        if (profile?.data?.driverVehiclePhotoUrl) {
-          setDriverVehiclePhoto(profile.data.driverVehiclePhotoUrl);
-        }
-        if (profile?.data?.vehicleType) {
-          setVehicleType(profile.data.vehicleType);
-        }
-      }
-
-      if (mounted) setLoading(false);
     };
 
     initializeCaptain();
@@ -2513,8 +2529,8 @@ export default function CaptainHome() {
               <Text style={styles.detailsLabel}>TRIP DISTANCE</Text>
               <Text style={styles.activeTripPrice}>
                 {(() => {
-                  if (currentTrip?.distanceKm) {
-                    return currentTrip.distanceKm.toFixed(1) + " km";
+                  if (currentTrip?.distanceKm != null && Number.isFinite(Number(currentTrip.distanceKm)) && Number(currentTrip.distanceKm) > 0) {
+                    return Number(currentTrip.distanceKm).toFixed(1) + " km";
                   }
                   if (currentTrip?.pickup?.lat && currentTrip?.pickup?.lng && currentTrip?.delivery?.lat && currentTrip?.delivery?.lng) {
                     return (calculateDistanceKm(currentTrip.pickup.lat, currentTrip.pickup.lng, currentTrip.delivery.lat, currentTrip.delivery.lng) * 1.4).toFixed(1) + " km";

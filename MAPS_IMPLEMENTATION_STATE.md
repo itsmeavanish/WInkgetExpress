@@ -1867,3 +1867,25 @@ Leaflet before it); no npm/lockfile changes (rule #29).
 ---
 
 End of Phase 10 state.
+
+### 18.7 Post-release hardening (2026-09-14, device-feedback pass)
+
+Device testing of the Phase 10 APK surfaced: crashes during active trips, home
+stuck on its loading spinner after a crash, chat unusable from the user side,
+and literal HTML entities on the map FABs (fixed same day, commit 3b9ddd1).
+Second-pass fixes (see TICKETS.md §R):
+
+- Home loading never blocks on a hung GPS read again (12 s time-box + 20 s
+  unconditional safety net) — this was the "stuck loading after crash" path.
+- Location-driven React state updates rate-limited to 30 m / 20 s (driving
+  speed previously re-rendered the whole screen every 1–3 s → ANR/jank).
+- Map follow camera rate-capped at ~12 fps, pitch 58→50, tile cache bounded,
+  and the WebView now recovers from Android renderer death (one remount, then
+  Leaflet fallback) — the memory-pressure crash path during active trips.
+- Chat chain: user-side root cause was a missing send button (multiline
+  onSubmitEditing never fires on Android) — fixed along with the socket
+  single-flight init race, own-echo duplicates, and Android keyboard-avoiding
+  modals. Backend history is now participant-only (IDOR closed). Full
+  breakdown in TICKETS.md §R and PRODUCTION_READINESS.md.
+
+End of Phase 10 hardening addendum.

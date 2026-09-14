@@ -85,6 +85,10 @@ export default function MapboxWebMap({
   const webViewRef = useRef<any>(null);
   const [isLoaded, setIsLoaded] = useState(false);
   const [isFailed, setIsFailed] = useState(false);
+  // Renderer-crash recovery: remount a fresh WebView once; if it dies again,
+  // hand the map over to the Leaflet fallback via onFallback.
+  const [webviewKey, setWebviewKey] = useState(0);
+  const rendererCrashesRef = useRef(0);
   const { isConnected } = useNetwork();
 
   const html = useMemo(() => buildMapboxHtml(getMapboxJsToken()), []);
@@ -119,6 +123,18 @@ export default function MapboxWebMap({
     if (isFailed) return;
     setIsFailed(true);
     onFallback?.();
+  };
+
+  const handleRenderProcessGone = () => {
+    // Android WebView renderer died (memory). One clean remount is usually
+    // enough; repeated deaths mean this device can't hold the GL map.
+    rendererCrashesRef.current += 1;
+    if (rendererCrashesRef.current > 1) {
+      handleFallback();
+      return;
+    }
+    setIsLoaded(false);
+    setWebviewKey((k) => k + 1);
   };
 
   // Flush queued JS when the WebView reports the map ready.
@@ -210,6 +226,7 @@ export default function MapboxWebMap({
   return (
     <View style={[styles.container, style]}>
       <WebView
+        key={webviewKey}
         ref={webViewRef}
         source={{ html, baseUrl: 'https://cdn.jsdelivr.net' }}
         javaScriptEnabled
@@ -226,6 +243,7 @@ export default function MapboxWebMap({
           }
         }}
         onError={() => handleFallback()}
+        onRenderProcessGone={handleRenderProcessGone}
         style={styles.webview}
       />
 

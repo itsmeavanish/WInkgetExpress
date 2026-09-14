@@ -150,8 +150,8 @@ class ProgressManager {
   private lastInstruction: string | null = null;
 
   // Thresholds to reduce React state updates
-  private DIST_THRESHOLD = 10; // meters
-  private DUR_THRESHOLD = 10; // seconds
+  private DIST_THRESHOLD = 30; // meters
+  private DUR_THRESHOLD = 20; // seconds
 
   shouldUpdate(newProgress: RouteProgress): boolean {
     if (this.lastDistance === null || this.lastDuration === null || this.lastInstruction === null) {
@@ -314,7 +314,7 @@ export function useNavigation({
         const bearingDelta = prev != null
           ? Math.abs(((d.bearing - prev.bearing + 540) % 360) - 180)
           : Infinity;
-        if (!prev || moved >= 5 || bearingDelta >= 5) {
+        if (!prev || moved >= 15 || bearingDelta >= 10) {
           matchedLocRef.current = d;
           setMatchedLocation(d);
         }

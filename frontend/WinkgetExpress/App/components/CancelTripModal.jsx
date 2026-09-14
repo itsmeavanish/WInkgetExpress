@@ -88,7 +88,7 @@ export default function CancelTripModal({
       onRequestClose={onClose}
     >
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
         style={styles.overlay}
       >
         <Pressable style={styles.backdrop} onPress={onClose} />

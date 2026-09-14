@@ -83,9 +83,12 @@ export function buildMapboxHtml(token: string): string {
   var TOKEN = '__TOKEN__';
   var STYLE_LIGHT = 'mapbox://styles/mapbox/streets-v12';
   var STYLE_DARK = 'mapbox://styles/mapbox/dark-v11';
-  var NAV_PITCH = 58;
+  var NAV_PITCH = 50;
   var ROUTE_SNAP_M = 150;         // max distance from route to still split traveled/remaining
   var FIT_PADDING = { top: 90, right: 60, bottom: 150, left: 60 };
+  var CAMERA_MIN_INTERVAL_MS = 80; // follow-camera jumpTo rate cap (~12fps) — 60fps
+                                    // camera churn starves tile loading and memory on
+                                    // low-end Android WebViews (crash fix)
 
   // ── Geo helpers (Haversine used for proximity/split only) ──────────────────
   var RAD = Math.PI / 180;
@@ -163,6 +166,7 @@ export function buildMapboxHtml(token: string): string {
       attributionControl: false,
       fadeDuration: 0,
       trackResize: true,
+      maxTileCacheSize: 96,
     });
   } catch (e) { fail('init'); return; }
 
@@ -495,6 +499,7 @@ export function buildMapboxHtml(token: string): string {
     this.raf = null;
     this.lastJump = null;
     this.transitioning = false;
+    this.lastJumpAt = 0;
   }
   Camera.prototype.updateTarget = function (lat, lng, heading, speed) {
     if (!this.following) return;
@@ -592,6 +597,12 @@ export function buildMapboxHtml(token: string): string {
     ) {
       return;
     }
+    // Rate-cap the follow camera: per-rAF jumpTo (60fps+) starves tile
+    // loading and can OOM low-end Android WebViews. ~12fps camera + the
+    // 60fps dead-reckoned puck still reads as smooth motion.
+    var jumpNow = performance.now();
+    if (this.lastJumpAt && jumpNow - this.lastJumpAt < CAMERA_MIN_INTERVAL_MS) return;
+    this.lastJumpAt = jumpNow;
     this.lastJump = { cx: center[0], cy: center[1], z: this.cZoom, b: this.cHeading, p: this.cPitch };
     try {
       map.jumpTo({ center: center, zoom: this.cZoom, bearing: this.cHeading, pitch: this.cPitch });

@@ -15,7 +15,7 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { getChatHistory, sendChatMessage } from '../../services/chatService';
-import { getSocket } from '../../services/socket';
+import { getSocket, getSocketAsync } from '../../services/socket';
 import { Colors } from '../../constants/colors';
 
 export default function UserChatScreen() {
@@ -43,24 +43,44 @@ export default function UserChatScreen() {
   }, [id]);
 
   useEffect(() => {
+    let cancelled = false;
     loadHistory();
-    // Ensure we're in the ride room so realtime messages arrive.
-    const socket = getSocket();
-    if (socket && id) socket.emit('user:subscribe-ride', { rideId: String(id) });
+    // Ensure we're in the ride room so realtime messages arrive; the socket
+    // may connect after this screen mounts — connect then subscribe, and
+    // re-join on every reconnect (server loses rooms on disconnect).
+    const subscribe = (socket) => {
+      if (!socket || cancelled) return;
+      socket.emit('user:subscribe-ride', { rideId: String(id) });
+      socket.on('connect', () => {
+        if (!cancelled) socket.emit('user:subscribe-ride', { rideId: String(id) });
+      });
+    };
+    const existing = getSocket();
+    if (existing) subscribe(existing);
+    else getSocketAsync().then(subscribe).catch(() => {});
+    return () => { cancelled = true; };
   }, [loadHistory, id]);
 
   useEffect(() => {
-    const socket = getSocket();
-    if (!socket) return;
-    const handler = (msg) => {
-      if (!msg || String(msg.rideId) !== String(id)) return;
-      setMessages((prev) =>
-        prev.some((m) => m._id === msg._id) ? prev : [...prev, markMine(msg)]
-      );
+    let cancelled = false;
+    let detach = null;
+    const attach = (socket) => {
+      if (!socket || cancelled) return;
+      const handler = (msg) => {
+        if (!msg || String(msg.rideId) !== String(id)) return;
+        setMessages((prev) =>
+          prev.some((m) => m._id === msg._id) ? prev : [...prev, markMine(msg)]
+        );
+      };
+      socket.on('chat:message', handler);
+      detach = () => socket.off('chat:message', handler);
     };
-    socket.on('chat:message', handler);
+    const existing = getSocket();
+    if (existing) attach(existing);
+    else getSocketAsync().then(attach).catch(() => {});
     return () => {
-      socket.off('chat:message', handler);
+      cancelled = true;
+      detach?.();
     };
   }, [id]);
 
@@ -81,7 +101,15 @@ export default function UserChatScreen() {
       { _id: tempId, text, senderModel: 'User', createdAt: new Date().toISOString(), mine: true },
     ]);
     try {
-      await sendChatMessage(id, text);
+      const data = await sendChatMessage(id, text);
+      // Reconcile the optimistic bubble with the saved message so the
+      // socket echo of our own message dedupes by _id.
+      const savedId = data && data.message && data.message._id;
+      if (savedId) {
+        setMessages((prev) =>
+          prev.map((m) => (m._id === tempId ? { ...m, _id: savedId } : m))
+        );
+      }
     } catch {
       setMessages((prev) => prev.filter((m) => m._id !== tempId));
       setInput(text);
@@ -157,7 +185,7 @@ export default function UserChatScreen() {
         }
       />
 
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={8}>
+      <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={8}>
         <View style={[styles.composer, { paddingBottom: (insets.bottom || 12) + 8 }]}>
           <TextInput
             style={styles.input}

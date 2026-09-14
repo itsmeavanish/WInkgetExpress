@@ -5,6 +5,7 @@ import { getAlertRef } from '../context/AlertContext';
 import { showToast } from '../utils/notification';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getPackersById, cancelPackers } from '../services/packersService';
+import ChatDrawer from '../components/ChatDrawer';
 import CancelTripModal from '../components/CancelTripModal';
 import { Colors, Spacing, Radius } from '../constants/colors';
 import { Ionicons } from '@expo/vector-icons';
@@ -89,6 +90,7 @@ export default function PackersTrackingScreen() {
   const router = useRouter();
   const [booking, setBooking] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [isChatOpen, setIsChatOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -394,14 +396,24 @@ export default function PackersTrackingScreen() {
                       </View>
                     )}
                   </View>
-                  {Boolean(booking.captainRef.phone) && (
-                    <TouchableOpacity
-                      style={styles.callBtn}
-                      onPress={() => Linking.openURL(`tel:${booking.captainRef.phone}`)}
-                    >
-                      <Ionicons name="call" size={18} color="#fff" />
-                    </TouchableOpacity>
-                  )}
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    {booking.status !== 'pending' && (
+                      <TouchableOpacity
+                        style={[styles.callBtn, { backgroundColor: Colors.primary }]}
+                        onPress={() => setIsChatOpen(true)}
+                      >
+                        <Ionicons name="chatbubble-ellipses" size={18} color="#fff" />
+                      </TouchableOpacity>
+                    )}
+                    {Boolean(booking.captainRef.phone) && (
+                      <TouchableOpacity
+                        style={styles.callBtn}
+                        onPress={() => Linking.openURL(`tel:${booking.captainRef.phone}`)}
+                      >
+                        <Ionicons name="call" size={18} color="#fff" />
+                      </TouchableOpacity>
+                    )}
+                  </View>
                 </View>
                 <Text style={styles.captainSubtext}>
                   Captain has accepted your booking
@@ -587,6 +599,13 @@ export default function PackersTrackingScreen() {
           </View>
         </Animated.View>
       </ScrollView>
+      <ChatDrawer
+        visible={isChatOpen}
+        onClose={() => setIsChatOpen(false)}
+        tripId={String(id || booking?._id || '')}
+        name={booking.captainRef?.fullName || booking.captainRef?.name || 'Captain'}
+        phone={booking.captainRef?.phone}
+      />
       <CancelTripModal
         visible={cancelOpen}
         onClose={() => setCancelOpen(false)}

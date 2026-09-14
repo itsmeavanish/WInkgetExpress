@@ -340,9 +340,10 @@ export default function TransportTrackingScreen() {
       </View>
 
       <View style={{ flex: 1, backgroundColor: '#fff' }}>
-        <ScrollView 
-          contentContainerStyle={[styles.scrollContent, { paddingBottom: 20 }]} 
+        <ScrollView
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: 20 }]}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+          keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
         <Animated.View style={[styles.content, { opacity: fadeAnim }]}>
