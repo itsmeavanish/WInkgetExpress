@@ -7,6 +7,22 @@ const rateLimit = require('express-rate-limit'); // npm install express-rate-lim
 const { connectDB } = require("./WinkgetExpress/config/db");
 const adminAuthRoutes = require("./WinkgetExpress/routes/AdminAuth");
 
+// --- Boot configuration validation -------------------------------------------
+// Mandatory config must fail FAST with an actionable message, never as a
+// fog of per-request 500s. Optional config degrades to a safe default.
+
+// JWT_SECRET is validated centrally by WinkgetExpress/utils/envGuard.js
+// (required by every auth flow; fails fast with an actionable message).
+
+// Serverless hosts (Vercel) cannot host this backend's realtime layer.
+if (process.env.VERCEL || process.env.VERCEL_ENV) {
+  console.warn(
+    "[BOOT] Serverless host detected (Vercel). REST endpoints will work, but " +
+    "Socket.IO (chat, live captain tracking, ride events) is NOT supported here. " +
+    "Deploy this service to a long-running host (Render/Railway/Fly/VPS) for the full stack."
+  );
+}
+
 // Rate limiters for auth and OTP routes
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
@@ -77,7 +93,21 @@ app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 const uploadBodyParser = express.json({ limit: '10mb' });
 app.use('/public', express.static(path.join(__dirname, 'public')));
 
-connectDB();
+// Boot sequence: connect the database BEFORE accepting traffic. A failed DB
+// connection must stop the process with a clear FATAL log (the host marks the
+// deploy failed) — never a "running" server where every route 500s.
+connectDB()
+  .then(() => {
+    startServer();
+  })
+  .catch((err) => {
+    console.error(
+      `[FATAL] Database boot failed: ${err.message}`,
+      "\n  → MONGO_URI must point to a reachable MongoDB deployment.",
+      "\n  → Set environment variables in your host dashboard (Render: Dashboard → Environment)."
+    );
+    process.exit(1);
+  });
 
 const agentRoutes = require("./WinkgetExpress/routes/agent");
 
@@ -170,18 +200,24 @@ app.use("/api/auth/admin", authLimiter, adminAuthRoutes);
 // express admin routing
 
 // --- Socket.IO setup ---
-// Issue #7: Socket CORS must be fail-closed. Reject wildcard in production;
-// if SOCKET_CORS_ORIGIN is unset, disable CORS (origin: false) so only
-// same-origin connections succeed.
+// Issue #7 (revised): socket CORS hardening for BROWSER clients. The mobile
+// apps do not send an Origin header, so they are always unaffected. When
+// SOCKET_CORS_ORIGIN is unset we disable CORS (origin: false → only
+// same-origin browser connections succeed) and warn — an optional hardening
+// variable must never take the whole API down (it crashed serverless
+// deployments with process.exit on 2026-09-15).
 const jwt = require("jsonwebtoken");
 const socketCorsRaw = (process.env.SOCKET_CORS_ORIGIN || "").trim();
 const socketCorsOrigins = socketCorsRaw
   .split(",")
   .map((o) => o.trim())
   .filter(Boolean);
-if (!socketCorsOrigins.length && process.env.NODE_ENV === "production") {
-  console.error("FATAL: SOCKET_CORS_ORIGIN must be set in production.");
-  process.exit(1);
+if (!socketCorsOrigins.length) {
+  console.warn(
+    "[BOOT] SOCKET_CORS_ORIGIN not set — socket CORS is disabled " +
+    "(same-origin browser clients only; the mobile apps are unaffected). " +
+    "Set it as a comma-separated origin list to allow browser websocket clients."
+  );
 }
 const io = new Server(http, {
   cors: {
@@ -287,6 +323,8 @@ io.on("connection", (socket) => {
   socket.on("disconnect", () => {});
 });
 
+// Only invoked after the database is connected (see the connectDB chain above).
+function startServer() {
 http.listen(PORT, '0.0.0.0', () => {
   console.log(`Server running on port ${PORT}`);
   // Issue #3: Removed the Captain.updateMany({ isApproved: false }, { isApproved: true })
@@ -307,6 +345,7 @@ http.listen(PORT, '0.0.0.0', () => {
     }).catch(() => {});
   } catch (_) { /* model unavailable — non-fatal */ }
 });
+}
 
 // --- Global safety nets -----------------------------------------------------
 // Unhandled async rejections must not kill the process silently.

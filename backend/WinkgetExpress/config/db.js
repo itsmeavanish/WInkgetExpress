@@ -13,7 +13,9 @@ async function connectDB() {
 		console.log('MongoDB connected');
 	} catch (err) {
 		console.error('MongoDB connection error', err);
-		process.exit(1);
+		// Rethrow so the boot chain in server.js logs a FATAL with remediation
+		// steps and exits — instead of an opaque per-request 500 fog.
+		throw err;
 	}
 }
 module.exports = { connectDB };

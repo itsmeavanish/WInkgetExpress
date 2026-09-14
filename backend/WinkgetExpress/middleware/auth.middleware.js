@@ -1,10 +1,7 @@
 const jwt = require('jsonwebtoken');
 const { Captain } = require('../models/Captain.model');
 
-if (!process.env.JWT_SECRET) {
-  console.error('FATAL: JWT_SECRET environment variable is required');
-  process.exit(1);
-}
+require('../utils/envGuard').ensureJWTSecret();
 
 const protectCaptain = async (req, res, next) => {
   try {

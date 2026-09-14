@@ -5,11 +5,7 @@ const Agent = require("../models/Agent");
 const Superadmin = require("../models/Superadmin");
 const ExpressAdmin = require("../models/ExpressAdmin");
 
-const JWT_SECRET = process.env.JWT_SECRET;
-if (!JWT_SECRET) {
-  console.error('FATAL: JWT_SECRET environment variable is required');
-  process.exit(1);
-}
+const JWT_SECRET = require('../utils/envGuard').ensureJWTSecret();
 
 async function register(req, res) {
   try {

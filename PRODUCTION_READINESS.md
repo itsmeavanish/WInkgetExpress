@@ -59,6 +59,12 @@ Both apps, after this pass, are suitable for a **supervised pilot** (your own de
 
 **Pilot conditions (all actionable now):**
 1. Redeploy the backend (chat hardening must be live: participant-only history + 400s).
+   Deploy to a **long-running host** (Render/Railway/Fly/VPS) — NOT Vercel serverless: this
+   backend's Socket.IO layer (chat, live tracking, ride events) cannot run on serverless
+   functions, and the mobile apps already disable realtime on `*.vercel.app` URLs. The boot
+   path is now resilient everywhere (missing optional env degrades safely with warnings;
+   missing required env fails fast with actionable messages — proven by boot-matrix tests
+   A/B/C on 2026-09-15, including an 18/18 E2E run against the production-mode boot).
 2. Rebuild + install fresh APKs of both apps (user app too — chat fixes live there).
 3. Run the §4 device-QA checklist once end-to-end on a real phone + network. Any ✗ goes back to tickets.
 
