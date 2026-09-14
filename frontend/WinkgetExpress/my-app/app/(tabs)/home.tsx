@@ -54,6 +54,7 @@ import ActiveTripMap from "../../components/ActiveTripMap";
 import { useRoute } from "../../hooks/useRoute";
 import { captainTracker, CaptainLocation } from "../../lib/captainLocation";
 import { emitBridgeLocation } from "../../lib/locationBridge";
+import { consumeLastCrash } from "../../lib/crashRecorder";
 import ChatDrawer from "../../components/ChatDrawer";
 import { normalizeCoordinates } from "../../lib/coordinates";
 
@@ -1159,6 +1160,20 @@ export default function CaptainHome() {
         if (mounted) setLoading(false);
       }, 20000);
 
+      // If the app died from a fatal error last session, surface the
+      // captured reason so device reports carry the real stack.
+      try {
+        const lastCrash = await consumeLastCrash();
+        if (lastCrash && mounted) {
+          console.warn("[CRASH RECORDER] Previous session fatal:", lastCrash.message);
+          Alert.alert(
+            "App closed unexpectedly",
+            `Last time the app exited with:\n\n${lastCrash.message}\n\n${(lastCrash.stack || '').split("\n").slice(0, 3).join("\n")}`,
+            [{ text: "OK" }]
+          );
+        }
+      } catch (e) {}
+
       try {
         // 1. Set token first (required before any API call)
         try {
@@ -2026,6 +2041,15 @@ export default function CaptainHome() {
               <Text style={styles.offlineTitle}>You are Offline</Text>
               <Text style={styles.offlineSub}>{"Toggle \"On Duty\" at the top to start receiving premium ride assignments and view live demand zones."}</Text>
             </View>
+          ) : currentTrip && currentTrip.status !== "pending" ? (
+            // SINGLE-MAP GUARANTEE: while a trip is active, the fullscreen
+            // ActiveTripMap overlay owns the ONLY map WebView. Keeping this
+            // idle one mounted too meant TWO WebGL WebViews ran at once —
+            // the hidden one kept loading tiles and following location
+            // behind the overlay until the device killed the app (the
+            // "renders for a while then closes" crash). This section is
+            // fully covered by the overlay anyway.
+            <View />
           ) : (
             <View >
               <View style={[styles.onlineMapCard, styles.onlineMapArea]}>

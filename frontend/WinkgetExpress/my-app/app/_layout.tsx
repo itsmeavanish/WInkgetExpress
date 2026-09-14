@@ -14,6 +14,10 @@ import { InAppNotificationProvider } from "@/components/InAppNotification";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { NetworkProvider } from "@/components/NetworkProvider";
 import { installKeepAwakeRejectionGuard } from "@/utils/devKeepAwakeRejectionGuard";
+import { installCrashRecorder } from "@/lib/crashRecorder";
+
+// Must run before anything can throw — captures fatal errors for the next launch.
+installCrashRecorder();
 
 function LoadingScreen() {
   return (

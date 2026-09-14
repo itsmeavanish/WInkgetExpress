@@ -174,9 +174,20 @@ class CaptainLocationTracker {
   /**
    * Transition to a new tracking state. Idempotent — calling with the same
    * state is a no-op. Serialized to prevent foreground/background race.
+   * The chain swallows errors: a single failed transition (e.g. a transient
+   * permission error) must never poison the chain — a rejected lock promise
+   * used to skip every future transition and surface as an unhandled
+   * rejection, which is FATAL in release builds (direct app close).
    */
   async transition(newState: TrackingState): Promise<void> {
-    this._transitionLock = this._transitionLock.then(() => this._doTransition(newState));
+    this._transitionLock = this._transitionLock
+      .then(() => this._doTransition(newState))
+      .catch((e: any) => {
+        // Reset to a known state so the next transition can proceed.
+        this._state = 'OFFLINE';
+        this._foregroundSub = null;
+        console.warn('[Tracker] transition failed, resetting to OFFLINE:', e?.message || e);
+      });
     return this._transitionLock;
   }
 
@@ -326,7 +337,15 @@ class CaptainLocationTracker {
   // --- Foreground watcher ---
 
   private async _startForeground(policy: TrackingPolicy): Promise<void> {
-    const granted = await this.requestForegroundPermission();
+    let granted = false;
+    try {
+      granted = await this.requestForegroundPermission();
+    } catch (e: any) {
+      // Permission calls can throw transiently; this must never escape as
+      // an unhandled rejection (fatal in release builds).
+      console.warn('[Tracker] foreground permission check failed:', e?.message || e);
+      return;
+    }
     if (!granted) return;
 
     // Already watching with same config — skip
