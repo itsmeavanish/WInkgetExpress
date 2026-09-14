@@ -251,6 +251,9 @@ export default function CaptainHome() {
     setIsChatOpen(true);
   }, []);
 
+  // Stable callbacks so the memoized ChatDrawer never re-renders on GPS fixes.
+  const closeChat = useCallback(() => setIsChatOpen(false), []);
+
   // Custom states for trip acceptance and queuing
   const [activeOffer, setActiveOffer] = useState<any | null>(null);
   const mostRecentTrip = activeOffer;
@@ -601,17 +604,30 @@ export default function CaptainHome() {
   // Ref to throttle reverse geocoding (max once per 60s or 500m movement)
   const lastGeocodedRef = useRef({ time: 0, lat: 0, lng: 0 });
 
+  // Rate-limit React state updates from GPS fixes. The socket fan-out and
+  // reverse-geocode below still run at full tracker cadence; only the React
+  // tree refresh is throttled (≥10 m moved, or a 15 s heartbeat) so a
+  // stationary captain doesn't re-render the whole screen every few seconds
+  // (this was freezing the home tab and making chat typing janky).
+  const lastStateLocRef = useRef<{ lat: number; lng: number; t: number } | null>(null);
+
   // Adaptive location tracking via captainTracker (Phase 4)
   useEffect(() => {
     let mounted = true;
 
     captainTracker.setCallback((loc: CaptainLocation) => {
       if (!mounted) return;
-      const nextLocation = { lat: loc.latitude, lng: loc.longitude, heading: loc.heading };
-      setCurrentLocation(nextLocation);
+      const now = Date.now();
+      const lastState = lastStateLocRef.current;
+      const movedM = lastState
+        ? calculateDistanceKm(lastState.lat, lastState.lng, loc.latitude, loc.longitude) * 1000
+        : Infinity;
+      if (!lastState || movedM >= 10 || now - lastState.t >= 15000) {
+        lastStateLocRef.current = { lat: loc.latitude, lng: loc.longitude, t: now };
+        setCurrentLocation({ lat: loc.latitude, lng: loc.longitude, heading: loc.heading });
+      }
 
       // Reverse geocode throttled: >60s OR >500m since last
-      const now = Date.now();
       const lastGeo = lastGeocodedRef.current;
       const timeSince = now - lastGeo.time;
       const distSince = lastGeo.lat !== 0
@@ -807,14 +823,33 @@ export default function CaptainHome() {
       openInGoogleMaps(currentTrip, navDestination?.label === "Pickup" ? "pickup" : "destination");
       return;
     }
-    if (!currentLocation || !navDestination?.point) return;
+    if (!navDestination?.point) return;
     try {
       setNavStarting(true);
-      await navigation.start();
+      const ok = await navigation.start();
+      if (!ok) {
+        // Route fetch failed — surface it and offer the external-maps escape
+        // hatch instead of a silent no-op.
+        Alert.alert(
+          "Navigation unavailable",
+          "Couldn't calculate a route right now. Check your connection and try again.",
+          [
+            {
+              text: "Open in Google Maps",
+              onPress: () =>
+                openInGoogleMaps(
+                  currentTrip,
+                  navDestination.label === "Pickup" ? "pickup" : "destination"
+                ),
+            },
+            { text: "Cancel", style: "cancel" },
+          ]
+        );
+      }
     } finally {
       setNavStarting(false);
     }
-  }, [navigation, currentLocation, navDestination, currentTrip, openInGoogleMaps]);
+  }, [navigation, navDestination, currentTrip, openInGoogleMaps]);
 
   const handleTripPress = useCallback((trip: any) => {
     try {
@@ -2608,9 +2643,10 @@ export default function CaptainHome() {
         </KeyboardAvoidingView>
       )}
 
-      {/* End Ride Early Modal */}
+      {/* End Ride Early Modal — keyboard-aware so the "Other" reason input
+          stays visible above the keyboard. */}
       {showEndRideEarlyModal && currentTrip && (
-        <View style={styles.requestModalOverlay}>
+        <KeyboardAvoidingView behavior="padding" style={styles.requestModalOverlay}>
           <View style={[styles.requestModalCard, { maxHeight: '90%' }]}>
             <View style={styles.requestModalHeader}>
               <Text style={[styles.jobBoardTitle, { fontSize: 18, color: '#EF4444' }]}>End Ride Early</Text>
@@ -2757,11 +2793,11 @@ export default function CaptainHome() {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       )}
       <ChatDrawer
         visible={isChatOpen}
-        onClose={() => setIsChatOpen(false)}
+        onClose={closeChat}
         tripId={currentTrip?.id || ""}
         name={currentTrip?.userName || "Customer"}
         phone={currentTrip?.userPhone}

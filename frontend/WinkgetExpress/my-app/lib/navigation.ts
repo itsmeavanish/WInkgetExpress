@@ -175,6 +175,10 @@ class NavigationSession {
       this.setState('navigating');
       // Speak the first instruction (depart).
       this.announceCurrent();
+      // Show the HUD immediately — don't wait for the captain to move before
+      // the first turn instruction + ETA appear (tapping "Navigate" must
+      // visibly do something even while stationary).
+      this.emitProgress(origin.latitude, origin.longitude, null);
       return true;
     } catch (err: any) {
       this.setState('error');

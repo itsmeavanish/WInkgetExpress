@@ -483,7 +483,7 @@ export default function Map({ pickup, drop, currentLocation, vehicleType = 'bike
   if (!isConnected) {
     return (
       <View style={[styles.container, styles.offlinePlaceholder, style]}>
-        <Text style={styles.offlineIcon}>&#x1F5FA;</Text>
+        <Text style={styles.offlineIcon}>🗺️</Text>
         <Text style={styles.offlineText}>Map unavailable offline</Text>
       </View>
     );

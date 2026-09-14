@@ -201,7 +201,7 @@ export default function MapboxWebMap({
   if (!isConnected) {
     return (
       <View style={[styles.container, styles.offlinePlaceholder, style]}>
-        <Text style={styles.offlineIcon}>&#x1F5FA;</Text>
+        <Text style={styles.offlineIcon}>🗺️</Text>
         <Text style={styles.offlineText}>Map unavailable offline</Text>
       </View>
     );
@@ -236,7 +236,7 @@ export default function MapboxWebMap({
           onPress={() => injectSafe('if (window.overview) { window.overview(); } true;')}
           activeOpacity={0.85}
         >
-          <Text style={styles.fabIcon}>{'&#x1F5FA;'}</Text>
+          <Text style={styles.fabIcon}>🗺️</Text>
         </TouchableOpacity>
       )}
 
@@ -247,7 +247,7 @@ export default function MapboxWebMap({
           onPress={() => injectSafe('if (window.recenter) { window.recenter(); } true;')}
           activeOpacity={0.85}
         >
-          <Text style={styles.fabIcon}>{'&#x1F3AF;'}</Text>
+          <Text style={styles.fabIcon}>🎯</Text>
         </TouchableOpacity>
       )}
 

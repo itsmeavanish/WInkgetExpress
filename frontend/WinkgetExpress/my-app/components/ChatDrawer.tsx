@@ -7,7 +7,6 @@ import {
   StyleSheet,
   FlatList,
   KeyboardAvoidingView,
-  Platform,
   ActivityIndicator,
   Linking,
   Modal,
@@ -18,7 +17,7 @@ import {
 import { Ionicons, Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { captainTripApi } from '../lib/api';
-import { getSocket } from '../lib/socket';
+import { getSocket, connectSocket } from '../lib/socket';
 import { useAppTheme } from '@/context/ThemeContext';
 
 interface ChatMsg {
@@ -39,7 +38,7 @@ interface ChatDrawerProps {
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
-export default function ChatDrawer({ visible, onClose, tripId, name, phone }: ChatDrawerProps) {
+function ChatDrawer({ visible, onClose, tripId, name, phone }: ChatDrawerProps) {
   const insets = useSafeAreaInsets();
   const { isDark } = useAppTheme();
   const styles = getStyles(isDark);
@@ -72,20 +71,35 @@ export default function ChatDrawer({ visible, onClose, tripId, name, phone }: Ch
     }
   }, [loadHistory, visible]);
 
-  // Real-time incoming messages
+  // Real-time incoming messages. If the socket isn't connected yet when the
+  // drawer opens, connect once and attach then (otherwise live messages would
+  // only arrive after a close/reopen).
   useEffect(() => {
     if (!tripId || !visible) return;
-    const socket = getSocket();
-    if (!socket) return;
-    const handler = (msg: any) => {
-      if (!msg || String(msg.rideId) !== String(tripId)) return;
-      setMessages((prev) =>
-        prev.some((m) => m._id === msg._id) ? prev : [...prev, markMine(msg)]
-      );
+    let cancelled = false;
+    let detach: (() => void) | null = null;
+    const attach = (socket: any) => {
+      if (!socket || cancelled) return;
+      const handler = (msg: any) => {
+        if (!msg || String(msg.rideId) !== String(tripId)) return;
+        setMessages((prev) =>
+          prev.some((m) => m._id === msg._id) ? prev : [...prev, markMine(msg)]
+        );
+      };
+      socket.on('chat:message', handler);
+      detach = () => socket.off('chat:message', handler);
     };
-    socket.on('chat:message', handler);
+    const existing = getSocket();
+    if (existing) {
+      attach(existing);
+    } else {
+      connectSocket()
+        .then(attach)
+        .catch(() => {});
+    }
     return () => {
-      socket.off('chat:message', handler);
+      cancelled = true;
+      detach?.();
     };
   }, [tripId, visible]);
 
@@ -147,7 +161,7 @@ export default function ChatDrawer({ visible, onClose, tripId, name, phone }: Ch
       onRequestClose={onClose}
     >
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
         style={styles.modalContainer}
       >
         {/* Transparent background dismissable area */}
@@ -233,6 +247,10 @@ export default function ChatDrawer({ visible, onClose, tripId, name, phone }: Ch
     </Modal>
   );
 }
+
+// Memoized: props are stable primitives/callbacks from the home screen, so
+// the drawer (and its TextInput state) must not re-render on every GPS fix.
+export default React.memo(ChatDrawer);
 
 const getStyles = (isDark: boolean) =>
   StyleSheet.create({

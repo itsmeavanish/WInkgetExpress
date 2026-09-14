@@ -10,7 +10,8 @@ import { TouchableOpacity,   View,
   Animated,
   Dimensions,
   Image,
-  Platform } from 'react-native';
+  Platform,
+  KeyboardAvoidingView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '@/context/AuthContext';
@@ -285,7 +286,7 @@ export default function HelpScreen() {
   }
 
   return (
-    <View style={styles.container}>
+    <KeyboardAvoidingView behavior="padding" style={styles.container}>
       <ScrollView
         style={styles.scrollContent}
         onScroll={handleScroll}
@@ -305,7 +306,7 @@ export default function HelpScreen() {
             <View style={styles.heroHeader}>
               <View>
                 <Text style={styles.headerTitle}>Help & Support</Text>
-                <Text style={styles.headerSubtitle}>We're here for you, 24/7</Text>
+                <Text style={styles.headerSubtitle}>We&apos;re here for you, 24/7</Text>
               </View>
               <View style={styles.liveBadge}>
                 <View style={styles.liveDot} />
@@ -564,7 +565,7 @@ export default function HelpScreen() {
           </Animated.View>
         </Modal>
       )}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

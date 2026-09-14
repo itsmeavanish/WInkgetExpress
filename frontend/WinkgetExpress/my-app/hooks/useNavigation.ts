@@ -54,7 +54,7 @@ interface UseNavigationResult {
   durationRemaining: number | null;
   voiceEnabled: boolean;
   setVoiceEnabled: (enabled: boolean) => void;
-  start: () => Promise<void>;
+  start: () => Promise<boolean>;
   stop: () => Promise<void>;
 }
 
@@ -69,6 +69,16 @@ const PICKUP_NAV_STATUSES = new Set([
 const DROP_NAV_STATUSES = new Set([
   'in_progress', 'in_transit', 'enroute_drop',
 ]);
+
+/** Haversine distance in meters (proxity gating only). */
+function haversineM(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const R = 6371000;
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const a =
+    Math.sin(toRad(lat2 - lat1) / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(toRad(lng2 - lng1) / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
+}
 
 // --- Utilities ---
 const log = (...args: any[]) => {
@@ -229,6 +239,7 @@ export function useNavigation({
   const isOffRouteRef = useRef(false);
   const voiceEnabledRef = useRef(false);
   const lastStatusRef = useRef<string | null>(null);
+  const matchedLocRef = useRef<MatchedLocation | null>(null);
 
   // --- Internal Managers ---
   const gpsManager = useRef(new GPSUpdateManager());
@@ -291,9 +302,24 @@ export function useNavigation({
         progressManager.current.reset();
         break;
       
-      case 'locationMatched':
-        setMatchedLocation(event.data);
+      case 'locationMatched': {
+        // Rate-limit: only re-render when the snapped position meaningfully
+        // changed (≥5 m or ≥5° bearing) — raw fixes arrive every few seconds
+        // and each setState here re-renders the whole home screen.
+        const d = event.data as MatchedLocation;
+        const prev = matchedLocRef.current;
+        const moved = prev
+          ? haversineM(prev.latitude, prev.longitude, d.latitude, d.longitude)
+          : Infinity;
+        const bearingDelta = prev != null
+          ? Math.abs(((d.bearing - prev.bearing + 540) % 360) - 180)
+          : Infinity;
+        if (!prev || moved >= 5 || bearingDelta >= 5) {
+          matchedLocRef.current = d;
+          setMatchedLocation(d);
+        }
         break;
+      }
       
       case 'approachingTurn':
         setIsApproachingTurn(true);
@@ -316,9 +342,9 @@ export function useNavigation({
   }, [setIsOffRoute]);
 
   // --- Core Actions ---
-  const startNavigation = useCallback(async () => {
+  const startNavigation = useCallback(async (): Promise<boolean> => {
     const origin = currentLocation || pickup;
-    if (!isAvailable || !enabled || !origin) return;
+    if (!isAvailable || !enabled || !origin) return false;
 
     const status = tripStatus?.toLowerCase() || '';
     let destination: TripCoords | null = null;
@@ -329,7 +355,7 @@ export function useNavigation({
       destination = drop;
     }
 
-    if (!destination) return;
+    if (!destination) return false;
 
     log('Starting navigation to:', destination);
     
@@ -343,10 +369,11 @@ export function useNavigation({
       { latitude: destination.lat, longitude: destination.lng },
       handleNavigationEvent
     );
-    
+
     const startedRoute = navigationSession.getRoute();
     setRoute(startedRoute);
     setRouteGeometry(startedRoute?.geometry || null);
+    return !!startedRoute;
   }, [isAvailable, enabled, currentLocation, tripStatus, pickup, drop, handleNavigationEvent]);
 
   const stopNavigation = useCallback(async () => {
