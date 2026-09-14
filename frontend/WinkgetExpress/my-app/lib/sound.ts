@@ -9,9 +9,7 @@ let isRingtoneRequested = false;
 let isPlaying = false;
 let playLock = false;
 
-const API_BASE =
-  process.env.EXPO_PUBLIC_API_BASE?.trim() ||
-  API_CONFIG.BASE_URL;
+const API_BASE = API_CONFIG.BASE_URL;
 
 // Bundled with the app — the old remote URL hit the backend's public folder,
 // which on a cold-startable free-tier server could take 30-60s to respond

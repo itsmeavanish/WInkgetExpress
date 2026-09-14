@@ -52,10 +52,15 @@ async function request(path, { method = "GET", body, auth = false, timeoutMs = 1
   }
 }
 
+// Render free tier can take 30-60s to wake a sleeping instance; auth calls
+// must wait through the cold start instead of aborting at the 12s default.
+const AUTH_TIMEOUT_MS = 60000;
+
 export async function registerUser(name, email, password, phone) {
   const res = await request("/api/auth/register", {
     method: "POST",
     body: { name, email, password, phone },
+    timeoutMs: AUTH_TIMEOUT_MS,
   });
   if (res?.token) await saveToken(res.token);
   return res;
@@ -65,6 +70,7 @@ export async function loginUser(email, password) {
   const res = await request("/api/auth/login", {
     method: "POST",
     body: { email, password },
+    timeoutMs: AUTH_TIMEOUT_MS,
   });
   // // console.log("real res", res);
   if (res?.token) await saveToken(res.token);

@@ -7,7 +7,7 @@ import { getCached, setCache, invalidateCache, deduplicatedRequest } from './api
 // Re-export cache utilities for use by consumers (e.g., AuthContext on logout)
 export { invalidateCache } from './apiCache';
 
-const API_BASE = (process.env.EXPO_PUBLIC_API_BASE && process.env.EXPO_PUBLIC_API_BASE.trim()) || process.env.EXPO_PUBLIC_API_BASE || API_CONFIG.BASE_URL;
+const API_BASE = API_CONFIG.BASE_URL;
 
 // Unauthorized callback for triggering logout from context
 let unauthorizedCallback: (() => void) | null = null;

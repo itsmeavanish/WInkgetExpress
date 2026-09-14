@@ -75,8 +75,12 @@ async function login(req, res) {
     if (!email || !password)
       return res.status(400).json({ message: "Missing credentials" });
 
+    // Registration stores emails lowercased; normalize here so a mixed-case
+    // login email with the correct password doesn't return "Invalid credentials".
+    const normalizedEmail = String(email).trim().toLowerCase();
+
     // Fetch user with both password fields (support legacy users with 'password' field)
-    const user = await User.findOne({ email }).lean();
+    const user = await User.findOne({ email: normalizedEmail }).lean();
 
     if (!user) return res.status(401).json({ message: "Invalid credentials" });
 

@@ -2,7 +2,7 @@ import { io, Socket } from 'socket.io-client';
 import * as SecureStore from './secureStore';
 import { API_CONFIG } from '../config/api';
 
-const API_BASE = (process.env.EXPO_PUBLIC_API_BASE && process.env.EXPO_PUBLIC_API_BASE.trim()) || process.env.EXPO_PUBLIC_API_BASE || API_CONFIG.BASE_URL;
+const API_BASE = API_CONFIG.BASE_URL;
 
 // Get socket URL - preserve user's protocol choice
 const getSocketUrl = () => {
