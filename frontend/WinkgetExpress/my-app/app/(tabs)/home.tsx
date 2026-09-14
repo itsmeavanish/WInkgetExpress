@@ -25,7 +25,6 @@ import {
 import { useRouter, useFocusEffect } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Location from "expo-location";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as SecureStore from "../../lib/secureStore";
 import { Feather } from "@expo/vector-icons";
 import * as NotificationService from "../../lib/notifications";
@@ -51,10 +50,10 @@ import { playRingtone, stopRingtone } from "../../lib/sound";
 import CustomAlert from "@/components/CustomAlert";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import Map from "../../components/Map";
-import NavigationOverlay from "../../components/NavigationOverlay";
+import ActiveTripMap from "../../components/ActiveTripMap";
 import { useRoute } from "../../hooks/useRoute";
-import { useNavigation } from "../../hooks/useNavigation";
 import { captainTracker, CaptainLocation } from "../../lib/captainLocation";
+import { emitBridgeLocation } from "../../lib/locationBridge";
 import ChatDrawer from "../../components/ChatDrawer";
 import { normalizeCoordinates } from "../../lib/coordinates";
 
@@ -131,9 +130,6 @@ export default function CaptainHome() {
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [unreadChat, setUnreadChat] = useState(0);
 
-  // Turn-by-turn voice guidance (expo-speech). Persisted across sessions.
-  const [voiceGuidance, setVoiceGuidance] = useState(false);
-
   const [sortByNearest, setSortByNearest] = useState(false);
   const drawerTranslateY = useRef(new Animated.Value(height)).current;
   const overlayOpacity = useRef(new Animated.Value(0)).current;
@@ -165,59 +161,11 @@ export default function CaptainHome() {
     [currentTrip?.delivery, currentTrip?.drop, currentTrip?.destination]
   );
 
-  // Phase 7: native turn-by-turn navigation (drives NavigationOverlay + map puck).
-  // Only meaningful for an active trip; no-ops (isAvailable=false) when the native
-  // module isn't linked (Expo Go / no dev build). Destination follows authoritative
-  // ride state: accepted → pickup, in_transit/in_progress → drop, terminal → stop.
-  const navigation = useNavigation({
-    tripStatus: currentTrip?.status ?? null,
-    pickup: pickupCoordinates,
-    drop: deliveryCoordinates,
-    currentLocation,
-    enabled: !!(currentTrip && currentTrip.status !== "pending"),
-    autoStart: false,
-  });
-
-  // Destination phase for the Navigate button label/destination.
-  // accepted/en-route → pickup ; in_transit/in_progress → drop.
-  const navDestination = useMemo(() => {
-    if (!currentTrip) return null;
-    const st = currentTrip.status;
-    if (st === "accepted") return { label: "Pickup", point: currentTrip.pickup };
-    if (st === "in_transit" || st === "in_progress") return { label: "Drop", point: currentTrip.delivery };
-    return null;
-  }, [currentTrip]);
-
-  const [navStarting, setNavStarting] = useState(false);
-
-  // ── Voice guidance preference: load once, apply to the navigation engine ──
-  useEffect(() => {
-    let mounted = true;
-    AsyncStorage.getItem("captain.voiceGuidance")
-      .then((v) => {
-        if (mounted && v === "1") setVoiceGuidance(true);
-      })
-      .catch(() => {});
-    return () => {
-      mounted = false;
-    };
-  }, []);
-
-  const setNavVoiceEnabled = navigation.setVoiceEnabled;
-  useEffect(() => {
-    setNavVoiceEnabled(voiceGuidance);
-  }, [voiceGuidance, setNavVoiceEnabled]);
-
-  const toggleVoiceGuidance = useCallback(() => {
-    setVoiceGuidance((v) => {
-      const next = !v;
-      AsyncStorage.setItem("captain.voiceGuidance", next ? "1" : "0").catch(() => {});
-      try {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      } catch (e) {}
-      return next;
-    });
-  }, []);
+  // NOTE: the turn-by-turn navigation engine, its GPS feed and the nav/voice
+  // FABs now live inside <ActiveTripMap> (components/ActiveTripMap.tsx) so
+  // their high-frequency state changes re-render only that small component —
+  // driving them through this 4,700-line screen is what froze and crashed
+  // the app during active trips.
 
   // ── Chat awareness while the drawer is closed ──────────────────────────────
   // ChatDrawer registers its own socket listener while open; this one keeps an
@@ -618,11 +566,23 @@ export default function CaptainHome() {
     captainTracker.setCallback((loc: CaptainLocation) => {
       if (!mounted) return;
       const now = Date.now();
+
+      // Full-cadence feed for the isolated map/navigation component — no
+      // home-screen re-render involved (this is what keeps active trips from
+      // freezing the app).
+      emitBridgeLocation({
+        lat: loc.latitude,
+        lng: loc.longitude,
+        heading: loc.heading,
+        speed: loc.speed,
+        timestamp: loc.timestamp,
+      });
+
       const lastState = lastStateLocRef.current;
       const movedM = lastState
         ? calculateDistanceKm(lastState.lat, lastState.lng, loc.latitude, loc.longitude) * 1000
         : Infinity;
-      if (!lastState || movedM >= 30 || now - lastState.t >= 20000) {
+      if (!lastState || movedM >= 100 || now - lastState.t >= 30000) {
         lastStateLocRef.current = { lat: loc.latitude, lng: loc.longitude, t: now };
         setCurrentLocation({ lat: loc.latitude, lng: loc.longitude, heading: loc.heading });
       }
@@ -738,6 +698,22 @@ export default function CaptainHome() {
     }
   }, [fetchNearbyTrips, fetchCaptainStats]);
 
+  // Silent variant: refreshes data WITHOUT the pull-to-refresh spinner.
+  // Used by app-resume and push-notification taps — showing the spinner
+  // there made it look like the page was "refreshing itself" every time a
+  // trip arrived (device report). The spinner belongs to the user's finger
+  // only.
+  const silentRefresh = useCallback(async () => {
+    if (isRefreshingRef.current) return;
+    isRefreshingRef.current = true;
+    try {
+      await Promise.allSettled([fetchNearbyTrips(), fetchCaptainStats()]);
+    } catch (error) {
+    } finally {
+      isRefreshingRef.current = false;
+    }
+  }, [fetchNearbyTrips, fetchCaptainStats]);
+
   // Decline action
   const handleDeclineTrip = useCallback((tripId: string) => {
     try {
@@ -811,45 +787,8 @@ export default function CaptainHome() {
     [currentLocation]
   );
 
-  // Start/stop turn-by-turn for the on-map Navigate button.
-  // Native nav (dev build) drives the in-app NavigationOverlay; otherwise fall
-  // back to the device's turn-by-turn via the system maps app.
-  const handleToggleNavigation = useCallback(async () => {
-    if (navigation.navigationState === "navigating" || navigation.navigationState === "routing") {
-      navigation.stop();
-      return;
-    }
-    if (!navigation.isAvailable) {
-      openInGoogleMaps(currentTrip, navDestination?.label === "Pickup" ? "pickup" : "destination");
-      return;
-    }
-    if (!navDestination?.point) return;
-    try {
-      setNavStarting(true);
-      const ok = await navigation.start();
-      if (!ok) {
-        // Route fetch failed — surface it and offer the external-maps escape
-        // hatch instead of a silent no-op.
-        Alert.alert(
-          "Navigation unavailable",
-          "Couldn't calculate a route right now. Check your connection and try again.",
-          [
-            {
-              text: "Open in Google Maps",
-              onPress: () =>
-                openInGoogleMaps(
-                  currentTrip,
-                  navDestination.label === "Pickup" ? "pickup" : "destination"
-                ),
-            },
-            { text: "Cancel", style: "cancel" },
-          ]
-        );
-      }
-    } finally {
-      setNavStarting(false);
-    }
-  }, [navigation, navDestination, currentTrip, openInGoogleMaps]);
+  // (Turn-by-turn start/stop now lives inside <ActiveTripMap> — see the note
+  // near the top of the component.)
 
   const handleTripPress = useCallback((trip: any) => {
     try {
@@ -1252,6 +1191,25 @@ export default function CaptainHome() {
           fetchCaptainStats(),
         ]);
 
+        // 3b. Quit-lock: if the app was killed/quit during an active trip,
+        //     the captain MUST land back inside that trip (it only clears via
+        //     completion or a user-side cancellation). This restore is the
+        //     device-tested gap — the sync handler below only clears trips.
+        try {
+          const resp = await captainTripApi.getActiveTrip();
+          const active = resp?.data?.activeTrip || resp?.data?.trip || null;
+          if (
+            active &&
+            active.id &&
+            !['completed', 'delivered', 'cancelled', 'rejected'].includes(String(active.status))
+          ) {
+            setCurrentTrip(active);
+            // Tab-bar hiding is handled by the existing currentTrip effect.
+          }
+        } catch (e) {
+          // No active trip (or endpoint unreachable) — normal idle home.
+        }
+
         // 4. Apply profile data (non-blocking enrichment)
         if (profileResult.status === 'fulfilled') {
           const profile = profileResult.value;
@@ -1273,14 +1231,18 @@ export default function CaptainHome() {
     return () => { mounted = false; };
   }, [captain, token, router, requestLocationPermission, fetchCaptainStats]);
 
-  // Refetch when online
+  // Refetch when online — but NEVER while an active trip is in progress:
+  // this used to fire an HTTP request on every location change mid-ride
+  // ("continuously loading/fetching" on device) for results the captain
+  // cannot use until the trip ends anyway.
   useEffect(() => {
-    if (isOnline && currentLocation) {
+    const hasActiveTrip = !!(currentTrip && currentTrip.status !== "pending");
+    if (isOnline && currentLocation && !hasActiveTrip) {
       fetchNearbyTrips();
     } else if (!isOnline) {
       setAvailableTrips([]);
     }
-  }, [isOnline, currentLocation, fetchNearbyTrips]);
+  }, [isOnline, currentLocation, currentTrip, fetchNearbyTrips]);
 
   // Use ref to track currentTrip inside socket handlers without re-running the effect
   const currentTripRef = useRef<any>(null);
@@ -1357,9 +1319,9 @@ export default function CaptainHome() {
 
         // Sync active trip on connect/reconnect to catch missed cancellations
         socketInstance.on?.("captain:sync:response", (data: any) => {
-          if (!currentTripRef.current) return;
           if (data && data.error) return; // Prevent spurious cancellation on sync error
           if (data && data.activeTrip === null) {
+            if (!currentTripRef.current) return;
             setAlertState({
               visible: true,
               title: "Trip Cancelled",
@@ -1368,6 +1330,11 @@ export default function CaptainHome() {
             });
             setCurrentTrip(null);
             stopRingtone();
+          } else if (data && data.activeTrip && data.activeTrip.id && !currentTripRef.current) {
+            // Quit-lock: the server knows about an active trip this device
+            // doesn't (e.g. reconnect after a kill) — return the captain
+            // into that trip.
+            setCurrentTrip(data.activeTrip);
           }
         });
 
@@ -1436,7 +1403,7 @@ export default function CaptainHome() {
       "change",
       async (nextAppState) => {
         if (appState.current.match(/inactive|background/) && nextAppState === "active") {
-          if (isOnline) await onRefresh();
+          if (isOnline) await silentRefresh();
           // Check if active trip was cancelled while in background
           if (currentTripRef.current && currentTripRef.current.status !== "pending") {
             const s = getSocket();
@@ -1464,7 +1431,7 @@ export default function CaptainHome() {
       }
     );
     return () => subscription.remove();
-  }, [isOnline, onRefresh]);
+  }, [isOnline, silentRefresh]);
 
   // Push notifications registration
   useEffect(() => {
@@ -1485,14 +1452,14 @@ export default function CaptainHome() {
     });
 
     responseListener.current = NotificationService.addNotificationResponseReceivedListener((response) => {
-      onRefresh();
+      silentRefresh();
     });
 
     return () => {
       if (notificationListener.current) notificationListener.current.remove();
       if (responseListener.current) responseListener.current.remove();
     };
-  }, [onRefresh]);
+  }, [silentRefresh]);
 
   useEffect(() => {
     activeOfferRef.current = activeOffer;
@@ -2321,124 +2288,28 @@ export default function CaptainHome() {
 
       {/* Inline Available Trips list handles displaying available jobs vertically at the top of the screen */}
 
-      {/* Active Trip - Full screen map + bottom sheet */}
+      {/* Active Trip - Full screen map + bottom sheet.
+          The navigation engine + live GPS live inside ActiveTripMap so their
+          churn never re-renders this screen. */}
       {currentTrip && currentTrip.status !== "pending" && (
         <View style={isMapFullscreen ? styles.activeTripMapFullscreen : styles.activeTripMapContainer}>
-          <Map
+          <ActiveTripMap
+            tripStatus={currentTrip.status}
             pickup={pickupCoordinates}
             drop={deliveryCoordinates}
-            currentLocation={
-              navigation.matchedLocation
-                ? {
-                    lat: navigation.matchedLocation.latitude,
-                    lng: navigation.matchedLocation.longitude,
-                    heading: navigation.matchedLocation.bearing,
-                  }
-                : currentLocation
-            }
+            pickupLabel={currentTrip.pickup?.address}
+            dropLabel={currentTrip.delivery?.address || currentTrip.destination?.address}
             vehicleType={vehicleType}
             theme={theme}
-            routeCoordinates={routeHook.geometry}
-            navigationMode={navigation.navigationState === 'navigating'}
-            isApproachingTurn={navigation.isApproachingTurn}
+            routeGeometry={routeHook.geometry}
             congestionSegments={(routeHook.route as any)?.congestion ?? null}
             routeDistanceMeters={routeHook.distanceMeters}
             routeDurationSeconds={routeHook.durationSeconds}
-            pickupLabel={currentTrip.pickup?.address}
-            dropLabel={currentTrip.delivery?.address || currentTrip.destination?.address}
-            style={StyleSheet.absoluteFillObject}
+            coarseLocation={currentLocation}
+            isMapFullscreen={isMapFullscreen}
+            onToggleFullscreen={() => setIsMapFullscreen((v) => !v)}
+            onOpenExternalMaps={(target) => openInGoogleMaps(currentTrip, target)}
           />
-          <NavigationOverlay
-            progress={navigation.progress}
-            isOffRoute={navigation.isOffRoute}
-            navigationState={navigation.navigationState}
-            theme={theme}
-          />
-
-          {/* Start/Stop turn-by-turn navigation — top-right of the map.
-              Destination is contextual: accepted → pickup, in_transit → drop. */}
-          {navDestination && (
-            <TouchableOpacity
-              style={[
-                styles.mapNavFab,
-                navigation.navigationState === 'navigating'
-                  ? styles.mapNavFabActive
-                  : styles.mapNavFabIdle,
-                { top: (insets.top || 44) + 8 },
-              ]}
-              activeOpacity={0.85}
-              onPress={handleToggleNavigation}
-              disabled={navStarting}
-            >
-              <Feather
-                name={navigation.navigationState === 'navigating' ? 'square' : 'navigation'}
-                size={20}
-                color={navigation.navigationState === 'navigating' ? '#FFFFFF' : '#1A73E8'}
-              />
-              <Text
-                style={[
-                  styles.mapNavFabLabel,
-                  navigation.navigationState === 'navigating' && styles.mapNavFabLabelActive,
-                ]}
-                numberOfLines={1}
-              >
-                {navigation.navigationState === 'navigating'
-                  ? 'Stop'
-                  : navDestination.label === 'Pickup'
-                    ? 'To Pickup'
-                    : 'To Drop'}
-              </Text>
-            </TouchableOpacity>
-          )}
-
-          {/* Voice guidance toggle — directly under the nav FAB */}
-          {navigation.isAvailable && (
-            <TouchableOpacity
-              style={[
-                styles.mapNavFab,
-                styles.mapNavFabIdle,
-                { top: (insets.top || 44) + 60 },
-              ]}
-              activeOpacity={0.85}
-              onPress={toggleVoiceGuidance}
-            >
-              <Feather
-                name={voiceGuidance ? 'volume-2' : 'volume-x'}
-                size={17}
-                color={voiceGuidance ? '#16A34A' : '#64748B'}
-              />
-              <Text
-                style={[
-                  styles.mapNavFabLabel,
-                  { color: voiceGuidance ? '#16A34A' : '#64748B' },
-                ]}
-                numberOfLines={1}
-              >
-                {voiceGuidance ? 'Voice On' : 'Voice Off'}
-              </Text>
-            </TouchableOpacity>
-          )}
-
-          {/* Fullscreen map toggle — top-left of the map */}
-          <TouchableOpacity
-            style={[
-              styles.mapNavFab,
-              styles.mapNavFabIdle,
-              styles.mapFullscreenFab,
-              { top: (insets.top || 44) + 8 },
-            ]}
-            activeOpacity={0.85}
-            onPress={() => setIsMapFullscreen((v) => !v)}
-          >
-            <Feather
-              name={isMapFullscreen ? 'minimize-2' : 'maximize-2'}
-              size={17}
-              color="#1A73E8"
-            />
-            <Text style={styles.mapNavFabLabel} numberOfLines={1}>
-              {isMapFullscreen ? 'Exit' : 'Full Screen'}
-            </Text>
-          </TouchableOpacity>
         </View>
       )}
       {currentTrip && currentTrip.status !== "pending" && !isMapFullscreen && (
