@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Spacing, Radius } from '../constants/colors';
 import { useRouter } from 'expo-router';
+import ResponsiveScreen from './ResponsiveScreen';
 
 export default function HelpScreen() {
     const router = useRouter();
@@ -56,7 +57,8 @@ export default function HelpScreen() {
                 <View style={styles.placeholder} />
             </View>
             
-            <ScrollView 
+            <ResponsiveScreen>
+            <ScrollView
                 style={styles.content}
                 showsVerticalScrollIndicator={false}
             >
@@ -99,6 +101,7 @@ export default function HelpScreen() {
                     </View>
                 </View>
             </ScrollView>
+            </ResponsiveScreen>
         </SafeAreaView>
     );
 }

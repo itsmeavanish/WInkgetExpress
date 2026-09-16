@@ -7,6 +7,7 @@ import { listTransportByUser } from '../services/transportService';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../context/AuthContext';
 import { Ionicons } from '@expo/vector-icons';
+import ResponsiveScreen from './ResponsiveScreen';
 
 const STATUS_CONFIG = {
     pending: { label: 'Pending', color: '#FFB366', icon: '⏳' }, // Light orange
@@ -255,6 +256,7 @@ export default function ParcelHistory({ serviceType = 'parcel' }) {
 
     return (
         <View style={styles.container}>
+            <ResponsiveScreen>
             {/* Filter Dropdown Button */}
             <View style={styles.filterContainer}>
                 <TouchableOpacity
@@ -326,6 +328,7 @@ export default function ParcelHistory({ serviceType = 'parcel' }) {
                 ListEmptyComponent={renderEmptyState}
                 showsVerticalScrollIndicator={false}
             />
+            </ResponsiveScreen>
         </View>
     );
 }

@@ -228,7 +228,10 @@ const styles = StyleSheet.create({
         paddingHorizontal: Spacing.md,
     },
     card: {
+        // Full width on phones (identical to before); capped on tablets so a
+        // toast never stretches ~800dp edge to edge.
         width: SCREEN_WIDTH - Spacing.xl * 2,
+        maxWidth: 440,
         borderRadius: Radius.md,
         borderWidth: 1,
         padding: Spacing.md,

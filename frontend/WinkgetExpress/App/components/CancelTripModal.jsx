@@ -181,6 +181,10 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     maxHeight: '78%',
+    // Full-width bottom sheet on phones; centered column on tablets.
+    width: '100%',
+    maxWidth: 560,
+    alignSelf: 'center',
     paddingBottom: 28,
   },
   handle: {

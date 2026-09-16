@@ -14,6 +14,8 @@ import { getParcelHistory } from '../../services/parcelService';
 import { getPackersHistory } from '../../services/packersService';
 import { usePlacesSearch } from '../../hooks/usePlacesSearch';
 import { useCurrentLocation } from '../../hooks/useCurrentLocation';
+import { useResponsive } from '../../hooks/useResponsive';
+import ResponsiveScreen from '../../components/ResponsiveScreen';
 import { normalizedPlaceToLegacyPoint } from '../../utils/location';
 
 const ACTIVE_STATUSES = ['pending', 'accepted', 'reached_pickup', 'in_transit', 'in_progress'];
@@ -42,6 +44,20 @@ export default function ExploreScreen() {
         : null;
     const pickupSearchApi = usePlacesSearch({ bias: currentBias });
     const dropSearchApi = usePlacesSearch({ bias: currentBias });
+
+    // Responsive sizing — the services/features grids used percentage widths
+    // ('31%' / '48%') that ballooned into ~250dp tiles on tablets. Compute the
+    // tile sizes from the actual content column so they cap out on wide
+    // screens and stay pixel-identical on phones.
+    const { windowWidth, contentMaxWidth } = useResponsive();
+    const gridColumnWidth = Math.min(
+        windowWidth - Spacing.md * 2, // contentContainer horizontal padding
+        contentMaxWidth != null ? contentMaxWidth : windowWidth
+    );
+    const sectionInnerWidth = gridColumnWidth - Spacing.md * 2; // servicesSection padding
+    const gridGap = Spacing.sm;
+    const serviceCardSize = Math.floor((sectionInnerWidth - gridGap * 2) / 3); // 3 per row
+    const featureItemWidth = Math.floor((sectionInnerWidth - gridGap) / 2); // 2 per row
 
     const checkActiveTrip = useCallback(async () => {
         const userId = user?.id || user?._id;
@@ -241,6 +257,7 @@ export default function ExploreScreen() {
                 style={styles.container}
                 keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
             >
+                <ResponsiveScreen style={styles.container}>
                 <ScrollView
                     style={styles.container}
                     contentContainerStyle={styles.contentContainer}
@@ -374,7 +391,7 @@ export default function ExploreScreen() {
                         <Text style={styles.servicesTitle}>Our Services</Text>
                         <View style={styles.servicesGrid}>
                             <TouchableOpacity
-                                style={styles.serviceCard}
+                                style={[styles.serviceCard, { width: serviceCardSize, height: serviceCardSize }]}
                                 onPress={() => handleServiceCardClick('local_parcel')}
                                 activeOpacity={0.7}
                             >
@@ -384,7 +401,7 @@ export default function ExploreScreen() {
                                 <Text style={styles.serviceName}>Local Parcel</Text>
                             </TouchableOpacity>
                             <TouchableOpacity
-                                style={styles.serviceCard}
+                                style={[styles.serviceCard, { width: serviceCardSize, height: serviceCardSize }]}
                                 onPress={() => handleServiceCardClick('truck')}
                                 activeOpacity={0.7}
                             >
@@ -394,7 +411,7 @@ export default function ExploreScreen() {
                                 <Text style={styles.serviceName}>Truck Booking</Text>
                             </TouchableOpacity>
                             <TouchableOpacity
-                                style={styles.serviceCard}
+                                style={[styles.serviceCard, { width: serviceCardSize, height: serviceCardSize }]}
                                 onPress={() => handleServiceCardClick('bike')}
                                 activeOpacity={0.7}
                             >
@@ -404,7 +421,7 @@ export default function ExploreScreen() {
                                 <Text style={styles.serviceName}>Bike Booking</Text>
                             </TouchableOpacity>
                             <TouchableOpacity
-                                style={styles.serviceCard}
+                                style={[styles.serviceCard, { width: serviceCardSize, height: serviceCardSize }]}
                                 onPress={() => handleServiceCardClick('cab')}
                                 activeOpacity={0.7}
                             >
@@ -414,7 +431,7 @@ export default function ExploreScreen() {
                                 <Text style={styles.serviceName}>Cab Booking</Text>
                             </TouchableOpacity>
                             <TouchableOpacity
-                                style={styles.serviceCard}
+                                style={[styles.serviceCard, { width: serviceCardSize, height: serviceCardSize }]}
                                 onPress={() => handleServiceCardClick('all_india_parcel')}
                                 activeOpacity={0.7}
                             >
@@ -424,7 +441,7 @@ export default function ExploreScreen() {
                                 <Text style={styles.serviceName}>All India Parcel</Text>
                             </TouchableOpacity>
                             <TouchableOpacity
-                                style={styles.serviceCard}
+                                style={[styles.serviceCard, { width: serviceCardSize, height: serviceCardSize }]}
                                 onPress={() => handleServiceCardClick('packers')}
                                 activeOpacity={0.7}
                             >
@@ -440,25 +457,26 @@ export default function ExploreScreen() {
                     <View style={styles.featuresSection}>
                         <Text style={styles.featuresTitle}>Why Choose Winkget Express?</Text>
                         <View style={styles.featuresList}>
-                            <View style={styles.featureItem}>
+                            <View style={[styles.featureItem, { width: featureItemWidth }]}>
                                 <Ionicons name="shield-checkmark" size={20} color={Colors.primary} />
                                 <Text style={styles.featureText}>Secure & Insured</Text>
                             </View>
-                            <View style={styles.featureItem}>
+                            <View style={[styles.featureItem, { width: featureItemWidth }]}>
                                 <Ionicons name="time" size={20} color={Colors.primary} />
                                 <Text style={styles.featureText}>24/7 Support</Text>
                             </View>
-                            <View style={styles.featureItem}>
+                            <View style={[styles.featureItem, { width: featureItemWidth }]}>
                                 <Ionicons name="star" size={20} color={Colors.primary} />
                                 <Text style={styles.featureText}>Rated 4.8+ Stars</Text>
                             </View>
-                            <View style={styles.featureItem}>
+                            <View style={[styles.featureItem, { width: featureItemWidth }]}>
                                 <Ionicons name="flash" size={20} color={Colors.primary} />
                                 <Text style={styles.featureText}>Fast Delivery</Text>
                             </View>
                         </View>
                     </View>
                 </ScrollView>
+            </ResponsiveScreen>
             </KeyboardAvoidingView>
 
             <ServiceFlowDrawer
@@ -600,8 +618,8 @@ const styles = StyleSheet.create({
         gap: Spacing.sm
     },
     serviceCard: {
-        width: '31%',
-        aspectRatio: 1,
+        // Width/height are computed from the content column at render time
+        // (see serviceCardSize in the component) so tiles cap out on tablets.
         backgroundColor: '#FAFAFA',
         borderRadius: Radius.lg,
         padding: Spacing.sm,
@@ -658,7 +676,8 @@ const styles = StyleSheet.create({
         gap: Spacing.sm
     },
     featureItem: {
-        width: '48%',
+        // Width is computed from the content column at render time (see
+        // featureItemWidth in the component) so items cap out on tablets.
         flexDirection: 'row',
         alignItems: 'center',
         backgroundColor: '#F5F5F7', // grey for feature cards

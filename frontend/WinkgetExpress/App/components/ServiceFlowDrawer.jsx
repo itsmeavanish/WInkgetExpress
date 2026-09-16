@@ -7,6 +7,7 @@ import { showToast } from '../utils/notification';
 
 import { Gesture, GestureDetector, Directions } from 'react-native-gesture-handler';
 import { Colors, Spacing, Radius } from '../constants/colors';
+import { useResponsive } from '../hooks/useResponsive';
 import LoadingOverlay from './LoadingOverlay';
 import { estimateFare as estimateParcelFare, createParcel } from '../services/parcelService';
 import { estimatePackers, createPackersBooking } from '../services/packersService';
@@ -198,6 +199,9 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
     const insets = useSafeAreaInsets();
     const [visible, setVisible] = useState(false);
     const [loading, setLoading] = useState(false);
+    // Tablet/desktop: insets that center the full-bleed sheet as a capped
+    // column. Null on phones so the sheet keeps its natural left:0/right:0.
+    const { centeredSurfaceInsets } = useResponsive();
     const submittingRef = useRef(false);
     const translateY = useRef(new Animated.Value(0)).current;
     const contextRef = useRef({ pickup: null, delivery: null });
@@ -2899,7 +2903,7 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
 
                 {/* Address Labels Overlay */}
                 {contextRef.current?.pickup && contextRef.current?.delivery && (
-                    <View style={styles.addressOverlay}>
+                    <View style={[styles.addressOverlay, centeredSurfaceInsets]}>
                         <View style={styles.addressCard}>
                             <View style={styles.addressIndicators}>
                                 <View style={styles.circlePick} />
@@ -3068,7 +3072,7 @@ const ServiceFlowDrawer = forwardRef(({ onClose, onSuccess, pickup, delivery, on
                     </View>
                 )}
 
-                <Animated.View style={[styles.sheet, {
+                <Animated.View style={[styles.sheet, centeredSurfaceInsets, {
                     height: drawerHeight * screenHeight,
                     transform: [{ translateY }],
                     paddingBottom: Math.max(insets.bottom, Spacing.lg) // Add safe area bottom padding
@@ -3518,6 +3522,7 @@ const styles = StyleSheet.create({
         borderRadius: Radius.lg,
         padding: Spacing.xl,
         width: '90%',
+        maxWidth: 560,
         maxHeight: '70%'
     },
     editModalTitle: {
@@ -3626,6 +3631,9 @@ const styles = StyleSheet.create({
         borderRadius: Radius.lg,
         padding: Spacing.lg,
         marginHorizontal: Spacing.lg,
+        // Capped on tablets; content-sized exactly as before on phones.
+        maxWidth: 480,
+        alignSelf: 'center',
         alignItems: 'center',
         gap: Spacing.md,
         borderWidth: 1,
@@ -5404,6 +5412,7 @@ const styles = StyleSheet.create({
         backgroundColor: '#fff',
         borderRadius: Radius.xl,
         width: '90%',
+        maxWidth: 560,
         maxHeight: '80%',
         shadowColor: '#333333',
         shadowOffset: { width: 0, height: 8 },

@@ -8,6 +8,7 @@ import { useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { uploadProfileImage, updateProfile } from '../services/authService';
 import LoadingOverlay from '../components/LoadingOverlay';
+import ResponsiveScreen from '../components/ResponsiveScreen';
 import { useAlert } from '../context/AlertContext';
 import { showToast } from '../utils/notification';
 
@@ -330,6 +331,7 @@ export default function EditProfileScreen() {
 					<View style={styles.placeholder} />
 				</View>
 
+				<ResponsiveScreen style={styles.content}>
 				<ScrollView
 					ref={scrollViewRef}
 					style={styles.content}
@@ -457,6 +459,7 @@ export default function EditProfileScreen() {
 						</Text>
 					</TouchableOpacity>
 				</ScrollView>
+				</ResponsiveScreen>
 
 				{/* Image Picker Modal */}
 				<Modal

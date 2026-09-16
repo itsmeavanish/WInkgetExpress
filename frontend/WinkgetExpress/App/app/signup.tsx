@@ -315,6 +315,11 @@ const styles = StyleSheet.create({
     padding: Spacing.xl,
     borderWidth: 1,
     borderColor: Colors.border,
+    // Constrain + center the auth card on tablets / wide windows; full
+    // width on phones exactly as before.
+    width: "100%",
+    maxWidth: 480,
+    alignSelf: "center",
     shadowColor: Colors.shadowDark,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 1,

@@ -17,6 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { getChatHistory, sendChatMessage } from '../../services/chatService';
 import { getSocket, getSocketAsync } from '../../services/socket';
 import { Colors } from '../../constants/colors';
+import ResponsiveScreen from '../../components/ResponsiveScreen';
 
 export default function UserChatScreen() {
   const { id, name, phone } = useLocalSearchParams();
@@ -167,25 +168,26 @@ export default function UserChatScreen() {
         )}
       </View>
 
-      <FlatList
-        ref={listRef}
-        data={messages}
-        keyExtractor={(m) => m._id}
-        renderItem={renderItem}
-        contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 12, paddingBottom: 16 }}
-        onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
-        keyboardShouldPersistTaps="never"
-        keyboardDismissMode="interactive"
-        ListEmptyComponent={
-          loading ? (
-            <ActivityIndicator style={{ marginTop: 40 }} color={Colors.primary} />
-          ) : (
-            <Text style={styles.emptyText}>No messages yet. Say hi to your captain.</Text>
-          )
-        }
-      />
+      <ResponsiveScreen style={styles.chatColumn}>
+        <FlatList
+          ref={listRef}
+          data={messages}
+          keyExtractor={(m) => m._id}
+          renderItem={renderItem}
+          contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 12, paddingBottom: 16 }}
+          onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
+          keyboardShouldPersistTaps="never"
+          keyboardDismissMode="interactive"
+          ListEmptyComponent={
+            loading ? (
+              <ActivityIndicator style={{ marginTop: 40 }} color={Colors.primary} />
+            ) : (
+              <Text style={styles.emptyText}>No messages yet. Say hi to your captain.</Text>
+            )
+          }
+        />
 
-      <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={8}>
+        <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={8}>
         <View style={[styles.composer, { paddingBottom: (insets.bottom || 12) + 8 }]}>
           <TextInput
             style={styles.input}
@@ -206,12 +208,14 @@ export default function UserChatScreen() {
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
+      </ResponsiveScreen>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F4F6F9' },
+  chatColumn: { backgroundColor: '#F4F6F9' },
   header: {
     flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingBottom: 12,
     backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: '#E2E8F0',

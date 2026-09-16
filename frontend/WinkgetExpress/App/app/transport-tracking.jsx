@@ -14,6 +14,7 @@ import { getSocket, getSocketAsync } from '../services/socket';
 import RouteMap from '../components/RouteMap';
 import ChatDrawer from '../components/ChatDrawer';
 import CancelTripModal from '../components/CancelTripModal';
+import ResponsiveScreen from '../components/ResponsiveScreen';
 import { useCaptainTracking } from '../hooks/useCaptainTracking';
 
 const STATUS_CONFIG = {
@@ -339,7 +340,7 @@ export default function TransportTrackingScreen() {
         </View>
       </View>
 
-      <View style={{ flex: 1, backgroundColor: '#fff' }}>
+      <ResponsiveScreen style={{ flex: 1, backgroundColor: '#fff' }}>
         <ScrollView
           contentContainerStyle={[styles.scrollContent, { paddingBottom: 20 }]}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
@@ -364,6 +365,40 @@ export default function TransportTrackingScreen() {
               <Text style={styles.statusDate}>Created: {formatDate(trip.createdAt)}</Text>
             </View>
           </View>
+
+          {/* OTP Verification — kept directly under the status card so it is
+              visible without scrolling on every screen size (phones AND
+              tablets, where the wide layout used to bury it mid-page). */}
+          {(trip.status === 'accepted' || trip.status === 'reached_pickup') && trip.otp?.code && (
+            <View style={styles.otpDisplayCard}>
+              <View style={styles.otpDisplayHeader}>
+                <View style={styles.otpDisplayIconContainer}>
+                  <Ionicons name="shield-checkmark" size={24} color="#fff" />
+                </View>
+                <View style={styles.otpDisplayHeaderText}>
+                  <Text style={styles.otpDisplayTitle}>Ride Verification Code</Text>
+                  <Text style={styles.otpDisplaySubtitle}>
+                    {trip.status === 'reached_pickup'
+                      ? 'Captain has arrived — share this code to start the ride'
+                      : 'Share this code with your captain when they arrive'}
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.otpDisplayCodeContainer}>
+                {String(trip.otp.code).split('').map((digit, index) => (
+                  <View key={index} style={styles.otpDisplayDigitBox}>
+                    <Text style={styles.otpDisplayDigit} adjustsFontSizeToFit minimumFontScale={0.6}>{digit}</Text>
+                  </View>
+                ))}
+              </View>
+              <View style={styles.otpDisplayFooter}>
+                <Ionicons name="information-circle-outline" size={14} color={Colors.mutedText} />
+                <Text style={styles.otpDisplayFooterText}>
+                  Do not share this code until the captain arrives at pickup
+                </Text>
+              </View>
+            </View>
+          )}
 
           {/* Captain Details (if accepted) - Moved to top */}
           {(trip.status === 'accepted' || trip.status === 'in_progress' || trip.status === 'in_transit' || trip.status === 'delivered' || trip.status === 'completed') && trip.captainRef && (
@@ -429,14 +464,6 @@ export default function TransportTrackingScreen() {
             </View>
           )}
 
-          {/* OTP Verification */}
-          {(trip.status === 'accepted' || trip.status === 'reached_pickup') && trip.otp?.code && (
-            <View style={{ padding: 16, alignItems: 'center', backgroundColor: '#f0f9ff', borderRadius: 12, marginVertical: 8 }}>
-              <Text style={{ fontSize: 14, color: Colors.mutedText }}>Share this OTP with your captain:</Text>
-              <Text style={{ fontSize: 32, fontWeight: '800', color: Colors.primary, letterSpacing: 8 }}>{trip.otp.code}</Text>
-            </View>
-          )}
-          
           {/* Route Map (if accepted) */}
           {(trip.status === 'accepted' || trip.status === 'in_progress' || trip.status === 'in_transit' || trip.status === 'delivered' || trip.status === 'completed') && trip.pickup && trip.destination && (
             <View style={styles.card}>
@@ -529,7 +556,7 @@ export default function TransportTrackingScreen() {
           </View>
         </Animated.View>
         </ScrollView>
-      </View>
+      </ResponsiveScreen>
       <ChatDrawer
         visible={isChatOpen}
         onClose={() => setIsChatOpen(false)}
@@ -980,6 +1007,7 @@ const styles = StyleSheet.create({
   },
   otpDisplayCodeContainer: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'center',
     gap: 12,
     marginBottom: Spacing.lg

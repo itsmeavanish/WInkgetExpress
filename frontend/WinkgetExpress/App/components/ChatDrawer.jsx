@@ -308,6 +308,10 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
     height: SCREEN_HEIGHT * 0.75,
+    // Full-width bottom sheet on phones; centered column on tablets.
+    width: '100%',
+    maxWidth: 560,
+    alignSelf: 'center',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: -2 },
     shadowOpacity: 0.1,

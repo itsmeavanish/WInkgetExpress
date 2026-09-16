@@ -11,6 +11,7 @@ import { Colors, Spacing, Radius } from '../constants/colors';
 import { Ionicons } from '@expo/vector-icons';
 import { getSocket, getSocketAsync } from '../services/socket';
 import RouteMap from '../components/RouteMap';
+import ResponsiveScreen from '../components/ResponsiveScreen';
 import { useCaptainTracking } from '../hooks/useCaptainTracking';
 
 // Household items mapping for better display
@@ -332,8 +333,9 @@ export default function PackersTrackingScreen() {
         </View>
       </View>
 
-      <ScrollView 
-        contentContainerStyle={styles.scrollContent} 
+      <ResponsiveScreen>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         showsVerticalScrollIndicator={false}
       >
@@ -355,6 +357,40 @@ export default function PackersTrackingScreen() {
               <Text style={styles.statusDate}>Created: {formatDate(booking.createdAt)}</Text>
             </View>
           </View>
+
+          {/* OTP Verification Card - shown to user when booking is accepted/reached_pickup.
+              Kept directly under the status card so the code is visible without
+              scrolling on phones AND tablets. */}
+          {(booking.status === 'accepted' || booking.status === 'reached_pickup') && booking.otp?.code && (
+            <View style={styles.otpDisplayCard}>
+              <View style={styles.otpDisplayHeader}>
+                <View style={styles.otpDisplayIconContainer}>
+                  <Ionicons name="shield-checkmark" size={24} color="#fff" />
+                </View>
+                <View style={styles.otpDisplayHeaderText}>
+                  <Text style={styles.otpDisplayTitle}>Pickup Verification Code</Text>
+                  <Text style={styles.otpDisplaySubtitle}>
+                    {booking.status === 'reached_pickup'
+                      ? 'Share this code with your captain to start the move'
+                      : 'Share this code when captain arrives for pickup'}
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.otpDisplayCodeContainer}>
+                {String(booking.otp.code).split('').map((digit, index) => (
+                  <View key={index} style={styles.otpDisplayDigitBox}>
+                    <Text style={styles.otpDisplayDigit} adjustsFontSizeToFit minimumFontScale={0.6}>{digit}</Text>
+                  </View>
+                ))}
+              </View>
+              <View style={styles.otpDisplayFooter}>
+                <Ionicons name="information-circle-outline" size={14} color={Colors.mutedText} />
+                <Text style={styles.otpDisplayFooterText}>
+                  Do not share this code until captain arrives at pickup
+                </Text>
+              </View>
+            </View>
+          )}
 
           {/* Captain Details */}
           {['accepted', 'reached_pickup', 'in_transit', 'reached_destination'].includes(booking.status) && booking.captainRef && (
@@ -417,38 +453,6 @@ export default function PackersTrackingScreen() {
                 </View>
                 <Text style={styles.captainSubtext}>
                   Captain has accepted your booking
-                </Text>
-              </View>
-            </View>
-          )}
-
-          {/* OTP Verification Card - shown to user when booking is accepted/reached_pickup */}
-          {(booking.status === 'accepted' || booking.status === 'reached_pickup') && booking.otp?.code && (
-            <View style={styles.otpDisplayCard}>
-              <View style={styles.otpDisplayHeader}>
-                <View style={styles.otpDisplayIconContainer}>
-                  <Ionicons name="shield-checkmark" size={24} color="#fff" />
-                </View>
-                <View style={styles.otpDisplayHeaderText}>
-                  <Text style={styles.otpDisplayTitle}>Pickup Verification Code</Text>
-                  <Text style={styles.otpDisplaySubtitle}>
-                    {booking.status === 'reached_pickup'
-                      ? 'Share this code with your captain to start the move'
-                      : 'Share this code when captain arrives for pickup'}
-                  </Text>
-                </View>
-              </View>
-              <View style={styles.otpDisplayCodeContainer}>
-                {booking.otp.code.split('').map((digit, index) => (
-                  <View key={index} style={styles.otpDisplayDigitBox}>
-                    <Text style={styles.otpDisplayDigit}>{digit}</Text>
-                  </View>
-                ))}
-              </View>
-              <View style={styles.otpDisplayFooter}>
-                <Ionicons name="information-circle-outline" size={14} color={Colors.mutedText} />
-                <Text style={styles.otpDisplayFooterText}>
-                  Do not share this code until captain arrives at pickup
                 </Text>
               </View>
             </View>
@@ -599,6 +603,7 @@ export default function PackersTrackingScreen() {
           </View>
         </Animated.View>
       </ScrollView>
+      </ResponsiveScreen>
       <ChatDrawer
         visible={isChatOpen}
         onClose={() => setIsChatOpen(false)}
@@ -1122,6 +1127,7 @@ const styles = StyleSheet.create({
   },
   otpDisplayCodeContainer: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'center',
     gap: 12,
     marginBottom: Spacing.lg

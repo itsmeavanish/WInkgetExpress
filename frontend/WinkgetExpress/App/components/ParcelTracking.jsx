@@ -15,6 +15,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { Colors, Spacing, Radius } from "../constants/colors";
 import LoadingOverlay from "./LoadingOverlay";
+import ResponsiveScreen from "./ResponsiveScreen";
 import RouteMap from "./RouteMap";
 import {
   getParcel,
@@ -197,6 +198,7 @@ export default function ParcelTracking({ parcelId, onStatusUpdate }) {
         style={{ flex: 1 }}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
       >
+        <ResponsiveScreen style={{ flex: 1 }}>
         <ScrollView
           contentContainerStyle={styles.content}
           style={{ paddingTop: 60 }}
@@ -217,6 +219,26 @@ export default function ParcelTracking({ parcelId, onStatusUpdate }) {
           </View>
 
           <Text style={styles.description}>{statusConfig.description}</Text>
+
+          {/* Share OTP (pickup phase) — kept right under the status block so
+              the code is visible without scrolling on phones AND tablets. */}
+          {(parcel.status === "accepted" || parcel.status === "reached_pickup") && parcel.otp?.code && (
+            <View style={styles.shareOtpCard}>
+              <Text style={styles.shareOtpTitle}>Pickup Verification Code</Text>
+              <Text style={styles.shareOtpSubtitle}>
+                Share this code with your captain when they arrive
+              </Text>
+              <View style={styles.shareOtpRow}>
+                {String(parcel.otp.code).split("").map((digit, index) => (
+                  <View key={index} style={styles.shareOtpDigitBox}>
+                    <Text style={styles.shareOtpDigit} adjustsFontSizeToFit minimumFontScale={0.6}>
+                      {digit}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          )}
 
           {/* Captain Details (if accepted) - Show immediately after status */}
           {parcel.status === "accepted" && parcel.captainRef && (
@@ -383,6 +405,7 @@ export default function ParcelTracking({ parcelId, onStatusUpdate }) {
             </Text>
           </TouchableOpacity>
         </ScrollView>
+        </ResponsiveScreen>
       </KeyboardAvoidingView>
     </View>
   );
@@ -482,6 +505,34 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
   },
+  // Share-OTP (pickup phase) display card
+  shareOtpCard: {
+    backgroundColor: "#fff",
+    borderRadius: Radius.lg,
+    padding: Spacing.lg,
+    marginBottom: Spacing.md,
+    borderWidth: 2,
+    borderColor: "#007AFF",
+  },
+  shareOtpTitle: { fontSize: 16, fontWeight: "800", color: Colors.text, textAlign: "center" },
+  shareOtpSubtitle: { fontSize: 12, color: Colors.mutedText, textAlign: "center", marginTop: 2, marginBottom: Spacing.md },
+  shareOtpRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    gap: 12,
+  },
+  shareOtpDigitBox: {
+    width: 56,
+    height: 64,
+    borderRadius: Radius.md,
+    backgroundColor: "#F0F7FF",
+    borderWidth: 1.5,
+    borderColor: "#007AFF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  shareOtpDigit: { fontSize: 28, fontWeight: "900", color: "#007AFF", letterSpacing: 2 },
   otpDescription: { color: Colors.mutedText, marginBottom: Spacing.md },
   otpInput: {
     backgroundColor: "#f8f9fa",

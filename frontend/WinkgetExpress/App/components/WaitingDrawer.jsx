@@ -2,11 +2,14 @@ import React, { forwardRef, useImperativeHandle, useRef, useState, useEffect } f
 import { View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, Modal, Animated, Easing, Pressable } from ‘react-native’;
 import { Ionicons } from ‘@expo/vector-icons’;
 import { Colors, Spacing, Radius } from ‘../constants/colors’;
+import { useResponsive } from ‘../hooks/useResponsive’;
 
 const WaitingDrawer = forwardRef(({ onCancel, nearbyCaptains, totalNotified, rejections }, ref) => {
 	const [visible, setVisible] = useState(false);
 	const translateY = useRef(new Animated.Value(300)).current;
 	const pulseAnim = useRef(new Animated.Value(1)).current;
+	// Center the sheet as a capped column on tablets; null (full width) on phones.
+	const { centeredSurfaceInsets } = useResponsive();
 
 	useEffect(() => {
 		if (!visible) return;
@@ -40,7 +43,7 @@ const WaitingDrawer = forwardRef(({ onCancel, nearbyCaptains, totalNotified, rej
 	return (
 		<Modal visible={visible} transparent animationType="fade" onRequestClose={close}>
 			<Pressable style={styles.backdrop} onPress={close} />
-			<Animated.View style={[styles.sheet, { transform: [{ translateY }] }]}>
+			<Animated.View style={[styles.sheet, centeredSurfaceInsets, { transform: [{ translateY }] }]}>
 				<View style={styles.handle} />
 				<View style={styles.content}>
 					<Animated.View style={[styles.loaderCard, { transform: [{ scale: pulseAnim }] }]}>

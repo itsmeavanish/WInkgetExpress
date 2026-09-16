@@ -9,6 +9,7 @@ import { Image as ExpoImage } from 'expo-image';
 import ParcelHistory from '../../components/ParcelHistory';
 import PackersHistory from '../../components/PackersHistory';
 import LoadingOverlay from '../../components/LoadingOverlay';
+import ResponsiveScreen from '../../components/ResponsiveScreen';
 
 export default function ProfileScreen() {
 	const { user, logout, refreshProfile } = useAuth();
@@ -92,6 +93,7 @@ export default function ProfileScreen() {
 
 	const renderProfileContent = () => {
 		return (
+			<ResponsiveScreen>
 			<ScrollView style={styles.profileContent} showsVerticalScrollIndicator={false}>
 				<Text style={styles.heading}>Profile</Text>
 
@@ -257,6 +259,7 @@ export default function ProfileScreen() {
 					</TouchableOpacity>
 				</View>
 			</ScrollView>
+			</ResponsiveScreen>
 		);
 	};
 
@@ -291,7 +294,9 @@ export default function ProfileScreen() {
 					</Text>
 					<View style={styles.placeholder} />
 				</View>
-				{renderContent()}
+				<ResponsiveScreen>
+					{renderContent()}
+				</ResponsiveScreen>
 			</View>
 		);
 	};

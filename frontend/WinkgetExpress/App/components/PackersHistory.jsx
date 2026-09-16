@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, RefreshControl, Alert } from 'react-native';
 import { Colors, Spacing, Radius } from '../constants/colors';
 import LoadingOverlay from './LoadingOverlay';
+import ResponsiveScreen from './ResponsiveScreen';
 import { getPackersHistory } from '../services/packersService';
 import { useRouter } from 'expo-router';
 
@@ -71,6 +72,7 @@ export default function PackersHistory() {
 
   return (
     <View style={styles.container}>
+      <ResponsiveScreen>
       <FlatList
         data={items}
         keyExtractor={(it) => it._id}
@@ -88,6 +90,7 @@ export default function PackersHistory() {
         }
         showsVerticalScrollIndicator={false}
       />
+      </ResponsiveScreen>
     </View>
   );
 }

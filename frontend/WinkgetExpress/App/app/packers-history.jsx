@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Spacing, Radius } from '../constants/colors';
 import LoadingOverlay from '../components/LoadingOverlay';
+import ResponsiveScreen from '../components/ResponsiveScreen';
 import { getPackersHistory } from '../services/packersService';
 
 const STATUS_CONFIG = {
@@ -140,6 +141,7 @@ export default function PackersHistoryScreen() {
                 <View style={styles.placeholder} />
             </View>
 
+            <ResponsiveScreen>
             <FlatList
                 data={bookings}
                 keyExtractor={(item) => item._id}
@@ -156,6 +158,7 @@ export default function PackersHistoryScreen() {
                 ListEmptyComponent={renderEmptyState}
                 showsVerticalScrollIndicator={false}
             />
+            </ResponsiveScreen>
         </SafeAreaView>
     );
 }

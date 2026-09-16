@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Linking, Alert, I
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Spacing, Radius } from '../constants/colors';
 import LoadingOverlay from './LoadingOverlay';
+import ResponsiveScreen from './ResponsiveScreen';
 import RouteMap from './RouteMap';
 import { listTransportByUser, getTransportById } from '../services/transportService';
 import { getCaptainById } from '../services/parcelService';
@@ -131,6 +132,7 @@ export default function TransportTracking({ transportId }) {
 	return (
 		<View style={styles.container}>
 			<LoadingOverlay visible={loading && !refreshing} />
+			<ResponsiveScreen>
 			<ScrollView contentContainerStyle={styles.content}>
 				<View style={styles.header}>
 					<Text style={styles.title}>Trip #{trip._id?.slice(-6)}</Text>
@@ -140,6 +142,24 @@ export default function TransportTracking({ transportId }) {
 					</View>
 				</View>
 				<Text style={styles.description}>{status.description}</Text>
+
+				{/* Share OTP (pickup phase) — visible without scrolling on every
+				    screen size, phones AND tablets. */}
+				{(trip.status === 'accepted' || trip.status === 'reached_pickup') && trip.otp?.code && (
+					<View style={styles.shareOtpCard}>
+						<Text style={styles.shareOtpTitle}>Ride Verification Code</Text>
+						<Text style={styles.shareOtpSubtitle}>
+							Share this code with your captain when they arrive
+						</Text>
+						<View style={styles.shareOtpRow}>
+							{String(trip.otp.code).split('').map((digit, index) => (
+								<View key={index} style={styles.shareOtpDigitBox}>
+									<Text style={styles.shareOtpDigit} adjustsFontSizeToFit minimumFontScale={0.6}>{digit}</Text>
+								</View>
+							))}
+						</View>
+					</View>
+				)}
 
 				<View style={styles.detailsCard}>
 					<Text style={styles.cardTitle}>Ride Details</Text>
@@ -206,6 +226,7 @@ export default function TransportTracking({ transportId }) {
 					</View>
 				)}
 			</ScrollView>
+			</ResponsiveScreen>
 		</View>
 	);
 }
@@ -242,7 +263,35 @@ const styles = StyleSheet.create({
 		marginTop: Spacing.sm
 	},
 	callBtn: { backgroundColor: Colors.success || '#34C759', paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center' },
-	errorText: { textAlign: 'center', color: Colors.error || '#FF3B30', fontSize: 16, marginTop: Spacing.xl }
+	errorText: { textAlign: 'center', color: Colors.error || '#FF3B30', fontSize: 16, marginTop: Spacing.xl },
+	// Share-OTP (pickup phase) display card
+	shareOtpCard: {
+		backgroundColor: '#fff',
+		borderRadius: Radius.lg,
+		padding: Spacing.lg,
+		marginBottom: Spacing.md,
+		borderWidth: 2,
+		borderColor: '#007AFF',
+	},
+	shareOtpTitle: { fontSize: 16, fontWeight: '800', color: Colors.text, textAlign: 'center' },
+	shareOtpSubtitle: { fontSize: 12, color: Colors.mutedText, textAlign: 'center', marginTop: 2, marginBottom: Spacing.md },
+	shareOtpRow: {
+		flexDirection: 'row',
+		flexWrap: 'wrap',
+		justifyContent: 'center',
+		gap: 12,
+	},
+	shareOtpDigitBox: {
+		width: 56,
+		height: 64,
+		borderRadius: Radius.md,
+		backgroundColor: '#F0F7FF',
+		borderWidth: 1.5,
+		borderColor: '#007AFF',
+		alignItems: 'center',
+		justifyContent: 'center',
+	},
+	shareOtpDigit: { fontSize: 28, fontWeight: '900', color: '#007AFF', letterSpacing: 2 },
 });
 
 
