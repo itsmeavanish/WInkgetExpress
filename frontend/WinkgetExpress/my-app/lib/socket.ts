@@ -21,6 +21,14 @@ export const connectSocket = async (token?: string): Promise<Socket | null> => {
     return socket;
   }
 
+  // A socket that is still connecting (or auto-reconnecting) must NOT be
+  // destroyed here: the removeAllListeners() below would silently kill every
+  // handler the home screen registered (trip offers / cancels / stats die
+  // with it, and later re-registrations only happen on home re-mount).
+  if ((socket as any)?.active) {
+    return socket;
+  }
+
   // Disconnect orphaned socket to prevent zombie connections
   if (socket) {
     socket.removeAllListeners();

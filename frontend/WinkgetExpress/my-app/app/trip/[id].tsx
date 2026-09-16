@@ -12,9 +12,10 @@ import {
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import Map from '../../components/Map';
-import * as Location from 'expo-location';
+import { captainTracker } from '../../lib/captainLocation';
+import { subscribeBridgeLocation } from '../../lib/locationBridge';
 import { captainTripApi } from '../../lib/api';
-import { emitTripAccepted, emitTripCompleted, getSocket, emitLocationUpdate } from '../../lib/socket';
+import { emitTripAccepted, emitTripCompleted, getSocket } from '../../lib/socket';
 import OTPInput from '../../components/OTPInput';
 import { useAppTheme } from '../../context/ThemeContext';
 import { useNavigation } from '../../hooks/useNavigation';
@@ -88,10 +89,11 @@ export default function TripDetailScreen() {
     }
     return () => {
       if (locationSubRef.current) {
-        locationSubRef.current.remove();
+        locationSubRef.current();
         locationSubRef.current = null;
       }
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   useEffect(() => {
@@ -176,61 +178,37 @@ export default function TripDetailScreen() {
     }
   };
 
-  const locationSubRef = React.useRef<Location.LocationSubscription | null>(null);
+  const locationSubRef = React.useRef<(() => void) | null>(null);
 
   const requestLocationPermission = async () => {
     try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') return;
+      const granted = await captainTracker.requestForegroundPermission();
+      if (!granted) return;
 
-      // Initial position immediately
-      const location = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      setCurrentLocation({
-        lat: location.coords.latitude,
-        lng: location.coords.longitude,
-        heading: location.coords.heading,
-      });
-
-      const s = getSocket();
-      if (s) {
-        emitLocationUpdate(s, {
-          lat: location.coords.latitude,
-          lng: location.coords.longitude,
-          heading: location.coords.heading,
-          speed: location.coords.speed,
-          timestamp: location.timestamp,
+      // Seed immediately with a one-shot read; live fixes then stream in via
+      // the shared locationBridge. The home screen's captainTracker owns the
+      // app's ONE GPS watcher and the socket location fan-out — this screen
+      // must not start a second High-accuracy watcher: two of them doubled
+      // GPS work and location traffic during trips until the app died.
+      const location = await captainTracker.getCurrentLocation();
+      if (location) {
+        setCurrentLocation({
+          lat: location.latitude,
+          lng: location.longitude,
+          heading: location.heading,
         });
       }
 
-      // Continuous tracking for auto-arrival and map updates.
-      // NOTE: no background task here — the home screen's captainTracker
-      // already owns background location during active rides; a second
-      // background pipeline caused duplicate foreground-service
-      // notifications and double GPS consumers.
       if (locationSubRef.current) {
-        locationSubRef.current.remove();
+        locationSubRef.current();
       }
-      locationSubRef.current = await Location.watchPositionAsync(
-        { accuracy: Location.Accuracy.High, timeInterval: 3000, distanceInterval: 5 },
-        (loc) => {
-          setCurrentLocation({
-            lat: loc.coords.latitude,
-            lng: loc.coords.longitude,
-            heading: loc.coords.heading,
-          });
-
-          const liveSocket = getSocket();
-          if (liveSocket) {
-            emitLocationUpdate(liveSocket, {
-              lat: loc.coords.latitude,
-              lng: loc.coords.longitude,
-              heading: loc.coords.heading,
-              speed: loc.coords.speed,
-              timestamp: loc.timestamp,
-            });
-          }
-        }
-      );
+      locationSubRef.current = subscribeBridgeLocation((loc) => {
+        setCurrentLocation({
+          lat: loc.lat,
+          lng: loc.lng,
+          heading: loc.heading ?? null,
+        });
+      });
     } catch (error) {
       // console.error('Error getting location:', error);
     }

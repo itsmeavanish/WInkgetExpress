@@ -215,6 +215,16 @@ function ActiveTripMap({
     }
   }, [navigation, navDestination, fineLocation, onOpenExternalMaps]);
 
+  // While turn-by-turn owns routing, draw ITS route (including reroutes) in
+  // preference to the parent's snapshot: the parent stops re-anchoring the
+  // displayed route while navigation is active (see home.tsx route-sync
+  // effect), so the navigation engine's geometry is the authoritative one.
+  const navRoute = navigation.route as any;
+  const liveGeometry = navRoute?.geometry?.length ? navRoute.geometry : routeGeometry;
+  const liveCongestion = navRoute?.congestion?.length ? navRoute.congestion : congestionSegments;
+  const liveDistanceMeters = navRoute?.distanceMeters ?? routeDistanceMeters;
+  const liveDurationSeconds = navRoute?.durationSeconds ?? routeDurationSeconds;
+
   return (
     <>
       <Map
@@ -231,12 +241,12 @@ function ActiveTripMap({
         }
         vehicleType={vehicleType}
         theme={theme}
-        routeCoordinates={routeGeometry}
+        routeCoordinates={liveGeometry}
         navigationMode={navigation.navigationState === 'navigating'}
         isApproachingTurn={navigation.isApproachingTurn}
-        congestionSegments={congestionSegments}
-        routeDistanceMeters={routeDistanceMeters}
-        routeDurationSeconds={routeDurationSeconds}
+        congestionSegments={liveCongestion}
+        routeDistanceMeters={liveDistanceMeters}
+        routeDurationSeconds={liveDurationSeconds}
         pickupLabel={pickupLabel}
         dropLabel={dropLabel}
         style={StyleSheet.absoluteFillObject}

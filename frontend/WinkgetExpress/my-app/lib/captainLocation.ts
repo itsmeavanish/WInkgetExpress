@@ -194,8 +194,12 @@ class CaptainLocationTracker {
   private async _doTransition(newState: TrackingState): Promise<void> {
     if (newState === this._state) return;
 
-    const prevState = this._state;
     this._state = newState;
+
+    // Re-baseline the emit throttle so the first fix after a policy change
+    // (e.g. AVAILABLE → ACTIVE when a trip is accepted) is delivered
+    // immediately instead of being swallowed by the previous state's window.
+    this._lastEmit = { lat: 0, lng: 0, ts: 0 };
 
     if (newState === 'OFFLINE') {
       await this._stopForeground();

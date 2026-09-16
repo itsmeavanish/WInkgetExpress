@@ -51,8 +51,10 @@ import CustomAlert from "@/components/CustomAlert";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import Map from "../../components/Map";
 import ActiveTripMap from "../../components/ActiveTripMap";
+import ActiveTripOtpCard from "../../components/ActiveTripOtpCard";
 import { useRoute } from "../../hooks/useRoute";
 import { captainTracker, CaptainLocation } from "../../lib/captainLocation";
+import { navigationSession } from "../../lib/navigation";
 import { emitBridgeLocation } from "../../lib/locationBridge";
 import { consumeLastCrash } from "../../lib/crashRecorder";
 import ChatDrawer from "../../components/ChatDrawer";
@@ -126,7 +128,6 @@ export default function CaptainHome() {
   const [vehicleType, setVehicleType] = useState<string>("");
   const { setNavbarVisible, lockHidden, unlock } = useNavbar();
 
-  const [otp, setOtp] = useState<string>("");
   const [countdown, setCountdown] = useState(5);
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [unreadChat, setUnreadChat] = useState(0);
@@ -147,6 +148,15 @@ export default function CaptainHome() {
   // Route (race-safe hook)
   const routeHook = useRoute();
   const routeRequestKeyRef = useRef<string | null>(null);
+
+  // Fresh-value refs for the once-registered tracker callback: latest GPS fix,
+  // the active trip, the trip's routed destination and routeHook.calculate.
+  // These let the GPS callback act on current data WITHOUT re-registering and
+  // WITHOUT any React state churn (the source of the active-trip freeze).
+  const currentTripRef = useRef<any>(null);
+  const latestLocRef = useRef<{ lat: number; lng: number } | null>(null);
+  const tripDestRef = useRef<{ lat: number; lng: number } | null>(null);
+  const routeCalculateRef = useRef<((from: any, to: any) => any) | null>(null);
 
   // Captain map viewport mode: half-screen map + drawer (default) ↔ fullscreen
   const [isMapFullscreen, setIsMapFullscreen] = useState(false);
@@ -229,8 +239,16 @@ export default function CaptainHome() {
 
   // Keep the displayed route synchronized with the authoritative trip phase.
   // When a trip starts (in_transit / in_progress), route between start point (pickup / live location)
-  // and final reaching point (delivery). While the captain drives, re-anchor to live position
-  // once they drift >250m.
+  // and final reaching point (delivery).
+  //
+  // ROOT-CAUSE FIX (route fetch storm): the route key used to embed the LIVE
+  // origin at ~1m precision, so it changed on every throttled location state
+  // update and a fresh Mapbox Directions request fired every ~100m / 30s
+  // during active trips — constant network chatter, full-screen re-renders
+  // and full route GeoJSON re-injection into the map WebView until Android
+  // killed the app. The key is now DESTINATION-ONLY; live-origin refreshes
+  // happen solely via the >250m re-anchor driven from the GPS callback
+  // (refs only), and never while turn-by-turn owns the live route.
   const lastRouteOriginRef = useRef<{ lat: number; lng: number } | null>(null);
   useEffect(() => {
     if (!currentTrip) return;
@@ -242,23 +260,19 @@ export default function CaptainHome() {
           ? deliveryCoordinates
           : null;
 
-    const origin =
-      status === 'accepted' || status === 'payment_confirmed' || status === 'enroute_pickup'
-        ? currentLocation || pickupCoordinates
-        : currentLocation || pickupCoordinates;
-
-    if (destination && origin) {
-      const routeKey = `${status}:${origin.lat.toFixed(5)},${origin.lng.toFixed(5)}->${destination.lat.toFixed(5)},${destination.lng.toFixed(5)}`;
-      const lastOrigin = lastRouteOriginRef.current;
-      const drifted =
-        !lastOrigin ||
-        calculateDistanceKm(lastOrigin.lat, lastOrigin.lng, origin.lat, origin.lng) > 0.25;
-      if (routeRequestKeyRef.current !== routeKey || drifted) {
-        routeRequestKeyRef.current = routeKey;
-        lastRouteOriginRef.current = { lat: origin.lat, lng: origin.lng };
-        routeHook.calculate(origin, destination);
+    if (destination) {
+      tripDestRef.current = destination;
+      const routeKey = `${status}:${destination.lat.toFixed(5)},${destination.lng.toFixed(5)}`;
+      if (routeRequestKeyRef.current !== routeKey && !navigationSession.isActive()) {
+        const origin = latestLocRef.current || currentLocation || pickupCoordinates;
+        if (origin) {
+          routeRequestKeyRef.current = routeKey;
+          lastRouteOriginRef.current = { lat: origin.lat, lng: origin.lng };
+          routeHook.calculate(origin, destination);
+        }
       }
     } else if (status === 'reached_pickup' || status === 'reached_destination') {
+      tripDestRef.current = null;
       routeRequestKeyRef.current = null;
       lastRouteOriginRef.current = null;
       routeHook.clear();
@@ -266,13 +280,16 @@ export default function CaptainHome() {
   }, [
     currentTrip?.status,
     !!currentLocation,
-    currentLocation?.lat,
-    currentLocation?.lng,
     pickupCoordinates?.lat,
     pickupCoordinates?.lng,
     deliveryCoordinates?.lat,
     deliveryCoordinates?.lng,
   ]);
+
+  // Keep the tracker callback's route-calculate handle fresh.
+  useEffect(() => {
+    routeCalculateRef.current = routeHook.calculate;
+  });
 
   // Fetch user info if currentTrip is active but missing userName (e.g. after app reload)
   useEffect(() => {
@@ -567,6 +584,11 @@ export default function CaptainHome() {
     captainTracker.setCallback((loc: CaptainLocation) => {
       if (!mounted) return;
       const now = Date.now();
+      const trip = currentTripRef.current;
+      const hasActiveTrip = !!(trip && trip.status !== 'pending');
+
+      // Always remember the freshest fix (refs are free — no re-render).
+      latestLocRef.current = { lat: loc.latitude, lng: loc.longitude };
 
       // Full-cadence feed for the isolated map/navigation component — no
       // home-screen re-render involved (this is what keeps active trips from
@@ -579,32 +601,57 @@ export default function CaptainHome() {
         timestamp: loc.timestamp,
       });
 
-      const lastState = lastStateLocRef.current;
-      const movedM = lastState
-        ? calculateDistanceKm(lastState.lat, lastState.lng, loc.latitude, loc.longitude) * 1000
-        : Infinity;
-      if (!lastState || movedM >= 100 || now - lastState.t >= 30000) {
-        lastStateLocRef.current = { lat: loc.latitude, lng: loc.longitude, t: now };
-        setCurrentLocation({ lat: loc.latitude, lng: loc.longitude, heading: loc.heading });
-      }
+      // ROOT-CAUSE FIX (active-trip render storm): while a trip is active,
+      // the home screen no longer re-renders on GPS fixes AT ALL — no 30s
+      // heartbeat state update, no periodic reverse geocode. Mid-trip the
+      // home tree only reacts to trip-status changes; live position is
+      // consumed exclusively through the bridge (ActiveTripMap) above. This
+      // is what keeps OTP entry and trip buttons responsive on device.
+      if (!hasActiveTrip) {
+        const lastState = lastStateLocRef.current;
+        const movedM = lastState
+          ? calculateDistanceKm(lastState.lat, lastState.lng, loc.latitude, loc.longitude) * 1000
+          : Infinity;
+        if (!lastState || movedM >= 100 || now - lastState.t >= 30000) {
+          lastStateLocRef.current = { lat: loc.latitude, lng: loc.longitude, t: now };
+          setCurrentLocation({ lat: loc.latitude, lng: loc.longitude, heading: loc.heading });
+        }
 
-      // Reverse geocode throttled: >60s OR >500m since last
-      const lastGeo = lastGeocodedRef.current;
-      const timeSince = now - lastGeo.time;
-      const distSince = lastGeo.lat !== 0
-        ? calculateDistanceKm(lastGeo.lat, lastGeo.lng, loc.latitude, loc.longitude)
-        : Infinity;
+        // Reverse geocode throttled: >60s OR >500m since last
+        const lastGeo = lastGeocodedRef.current;
+        const timeSince = now - lastGeo.time;
+        const distSince = lastGeo.lat !== 0
+          ? calculateDistanceKm(lastGeo.lat, lastGeo.lng, loc.latitude, loc.longitude)
+          : Infinity;
 
-      if (timeSince > 60000 || distSince > 0.5) {
-        Location.reverseGeocodeAsync({ latitude: loc.latitude, longitude: loc.longitude })
-          .then((reverse) => {
-            if (reverse && reverse.length > 0 && mounted) {
-              const liveCity = reverse[0].city || reverse[0].subregion || reverse[0].district || "Bangalore";
-              setCity(liveCity);
-            }
-            lastGeocodedRef.current = { time: now, lat: loc.latitude, lng: loc.longitude };
-          })
-          .catch(() => {});
+        if (timeSince > 60000 || distSince > 0.5) {
+          Location.reverseGeocodeAsync({ latitude: loc.latitude, longitude: loc.longitude })
+            .then((reverse) => {
+              if (reverse && reverse.length > 0 && mounted) {
+                const liveCity = reverse[0].city || reverse[0].subregion || reverse[0].district || "Bangalore";
+                setCity(liveCity);
+              }
+              lastGeocodedRef.current = { time: now, lat: loc.latitude, lng: loc.longitude };
+            })
+            .catch(() => {});
+        }
+      } else {
+        // >250m re-anchor while driving WITHOUT turn-by-turn: runs on refs,
+        // so it costs nothing until a genuinely new route arrives. While the
+        // navigation engine is active it owns routing (incl. reroutes) and
+        // ActiveTripMap draws its geometry — no parent refresh needed.
+        const dest = tripDestRef.current;
+        const origin = latestLocRef.current;
+        if (dest && origin && !navigationSession.isActive()) {
+          const lastOrigin = lastRouteOriginRef.current;
+          const drifted =
+            !lastOrigin ||
+            calculateDistanceKm(lastOrigin.lat, lastOrigin.lng, origin.lat, origin.lng) > 0.25;
+          if (drifted) {
+            lastRouteOriginRef.current = { lat: origin.lat, lng: origin.lng };
+            routeCalculateRef.current?.(origin, dest);
+          }
+        }
       }
 
       // Emit to socket (include heading/speed/timestamp for ride-scoped fanout)
@@ -756,8 +803,10 @@ export default function CaptainHome() {
         return;
       }
 
-      const startLat = currentLocation?.lat ?? pickup.lat;
-      const startLng = currentLocation?.lng ?? pickup.lng;
+      // Fresh live position from the tracker ref (currentLocation state is
+      // deliberately frozen during active trips).
+      const startLat = latestLocRef.current?.lat ?? currentLocation?.lat ?? pickup.lat;
+      const startLng = latestLocRef.current?.lng ?? currentLocation?.lng ?? pickup.lng;
       const destination = leg === "pickup" ? pickup : delivery;
       const destAddress = leg === "pickup" ? trip.pickup?.address : (trip.delivery ?? trip.drop ?? trip.destination)?.address;
 
@@ -921,9 +970,9 @@ export default function CaptainHome() {
   );
 
   const handleStartTrip = useCallback(
-    async (tripId: string) => {
+    async (tripId: string, otpValue: string) => {
       if (!currentTrip) return;
-      if (!otp || otp.length < 4) {
+      if (!otpValue || otpValue.length < 4) {
         setAlertState({
           visible: true,
           title: "Verification Error",
@@ -937,12 +986,12 @@ export default function CaptainHome() {
         if (!isSimulated) {
           const tripType = currentTrip.type || "transport";
           await captainTripApi.verifyOtp(tripId, tripType, {
-            otp: otp,
+            otp: otpValue,
             phase: "pickup",
           });
         } else {
           // Bypassed for simulated trips. Standard OTP is 1234
-          if (otp !== "1234") {
+          if (otpValue !== "1234") {
             throw { response: { data: { message: "Invalid verification code! Try using 1234 for simulation." } } };
           }
         }
@@ -951,14 +1000,15 @@ export default function CaptainHome() {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         } catch (hErr) { }
         setCurrentTrip((prev: any) => ({ ...prev, status: "in_transit" }));
-        setOtp("");
 
-        // Automatically start routing between the start point and final reaching point
-        const startPoint = currentLocation || pickupCoordinates;
+        // Automatically start routing between the start point and final
+        // reaching point. Key is destination-only (see the route-sync
+        // effect) so the status-change effect doesn't fetch again.
+        const startPoint = latestLocRef.current || currentLocation || pickupCoordinates;
         if (startPoint && deliveryCoordinates) {
-          routeRequestKeyRef.current = `in_transit:${startPoint.lat.toFixed(5)},${startPoint.lng.toFixed(5)}->${deliveryCoordinates.lat.toFixed(5)},${deliveryCoordinates.lng.toFixed(5)}`;
+          routeRequestKeyRef.current = `in_transit:${deliveryCoordinates.lat.toFixed(5)},${deliveryCoordinates.lng.toFixed(5)}`;
           lastRouteOriginRef.current = { lat: startPoint.lat, lng: startPoint.lng };
-          routeHook.calculate(startPoint, deliveryCoordinates);
+          routeCalculateRef.current?.(startPoint, deliveryCoordinates);
         }
 
         // Show beautiful notification
@@ -982,23 +1032,22 @@ export default function CaptainHome() {
         });
       }
     },
-    [currentTrip, otp]
+    [currentTrip, currentLocation, pickupCoordinates, deliveryCoordinates]
   );
 
   const handleCompleteTrip = useCallback(
-    async (tripId: string) => {
+    async (tripId: string, otpValue?: string) => {
       if (!currentTrip) return;
       try {
         const isSimulated = String(tripId).startsWith("sim_");
         if (!isSimulated) {
           const tripType = currentTrip.type || "transport";
-          if (currentTrip.status === "reached_destination" && otp.length === 4) {
-            await captainTripApi.verifyDropOtp(tripId, tripType, { otp });
+          if (currentTrip.status === "reached_destination" && otpValue && otpValue.length === 4) {
+            await captainTripApi.verifyDropOtp(tripId, tripType, { otp: otpValue });
           } else {
             const resp = await captainTripApi.reachedDestination(tripId, tripType);
             if (resp.data?.requiresDropOtp) {
               setCurrentTrip((prev: any) => prev ? { ...prev, status: "reached_destination" } : prev);
-              setOtp("");
               try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning); } catch {}
               setAlertState({
                 visible: true,
@@ -1079,7 +1128,6 @@ export default function CaptainHome() {
         });
 
         setCurrentTrip(null);
-        setOtp("");
       } catch (error: any) {
         // console.error("[ERROR] handleCompleteTrip:", error);
         setAlertState({
@@ -1090,7 +1138,7 @@ export default function CaptainHome() {
         });
       }
     },
-    [currentTrip, otp, fetchCaptainStats, todayTrips, earnings]
+    [currentTrip, fetchCaptainStats, todayTrips, earnings]
   );
 
   const handleCloseTripModal = useCallback(() => {
@@ -1099,7 +1147,6 @@ export default function CaptainHome() {
     }
     // For active trips (accepted/in_transit/reached_pickup), do NOT null out currentTrip
     // — only close the UI overlay without losing trip state
-    setOtp("");
   }, [currentTrip]);
 
   const handleOnlineToggle = useCallback(
@@ -1259,9 +1306,15 @@ export default function CaptainHome() {
     }
   }, [isOnline, currentLocation, currentTrip, fetchNearbyTrips]);
 
-  // Use ref to track currentTrip inside socket handlers without re-running the effect
-  const currentTripRef = useRef<any>(null);
+  // Use ref to track currentTrip inside socket/GPS handlers without re-running effects
   useEffect(() => { currentTripRef.current = currentTrip; }, [currentTrip]);
+  // Mirror one-shot location reads (startup) into the fresh-value ref until
+  // the tracker's own fixes take over.
+  useEffect(() => {
+    if (currentLocation && !latestLocRef.current) {
+      latestLocRef.current = { lat: currentLocation.lat, lng: currentLocation.lng };
+    }
+  }, [currentLocation]);
 
   // Web Socket listeners setup
   useEffect(() => {
@@ -2470,25 +2523,12 @@ export default function CaptainHome() {
             )}
 
             {currentTrip.status === "reached_pickup" && (
-              <View style={styles.otpCard}>
-                <Text style={styles.otpHeading}>ENTER 4-DIGIT VERIFICATION CODE</Text>
-                <TextInput
-                  style={styles.otpEntry}
-                  value={otp}
-                  onChangeText={setOtp}
-                  keyboardType="number-pad"
-                  maxLength={4}
-                  placeholder="0000"
-                  placeholderTextColor="#EAEAEA"
-                />
-                <TouchableOpacity
-                  style={[styles.actionBtnPrimaryWidth, { opacity: otp.length === 4 ? 1 : 0.6 }]}
-                  onPress={() => otp.length === 4 && handleStartTrip(currentTrip.id)}
-                  disabled={otp.length !== 4}
-                >
-                  <Text style={styles.actionBtnText}>START TRIP</Text>
-                </TouchableOpacity>
-              </View>
+              <ActiveTripOtpCard
+                heading="ENTER 4-DIGIT VERIFICATION CODE"
+                buttonLabel="START TRIP"
+                isDark={isDark}
+                onSubmit={(code) => handleStartTrip(currentTrip.id, code)}
+              />
             )}
 
             {(currentTrip.status === "in_transit" || currentTrip.status === "in_progress") && (
@@ -2529,25 +2569,12 @@ export default function CaptainHome() {
             )}
 
             {currentTrip.status === "reached_destination" && (
-              <View style={styles.otpCard}>
-                <Text style={styles.otpHeading}>ENTER 4-DIGIT DELIVERY CODE</Text>
-                <TextInput
-                  style={styles.otpEntry}
-                  value={otp}
-                  onChangeText={setOtp}
-                  keyboardType="number-pad"
-                  maxLength={4}
-                  placeholder="0000"
-                  placeholderTextColor="#EAEAEA"
-                />
-                <TouchableOpacity
-                  style={[styles.actionBtnPrimaryWidth, { opacity: otp.length === 4 ? 1 : 0.6 }]}
-                  onPress={() => otp.length === 4 && handleCompleteTrip(currentTrip.id)}
-                  disabled={otp.length !== 4}
-                >
-                  <Text style={styles.actionBtnText}>COMPLETE TRIP</Text>
-                </TouchableOpacity>
-              </View>
+              <ActiveTripOtpCard
+                heading="ENTER 4-DIGIT DELIVERY CODE"
+                buttonLabel="COMPLETE TRIP"
+                isDark={isDark}
+                onSubmit={(code) => handleCompleteTrip(currentTrip.id, code)}
+              />
             )}
           </View>
           </ScrollView>
@@ -2687,7 +2714,6 @@ export default function CaptainHome() {
                       await fetchCaptainStats();
                     }
                     setCurrentTrip(null);
-                    setOtp("");
                   } catch (error: any) {
                     // Fallback: try standard completion if the endpoint doesn't support reason param
                     await handleCompleteTrip(currentTrip.id);
