@@ -62,6 +62,7 @@ export const connectSocket = async (token?: string): Promise<Socket | null> => {
       reconnectionAttempts: 50,
       autoConnect: true,
     });
+    startReconnectWatchdog();
 
     socket.on('connect', () => {
       // // console.log('✅ Captain socket connected:', socket?.id, 'Transport:', socket?.io?.engine?.transport?.name);
@@ -141,17 +142,46 @@ export const setupSocketListeners = (socket: Socket, handlers: {
     // // console.log('Trip cancelled:', data);
     handlers.onTripCancelled?.(data);
   });
-
-  socket.on('locationUpdated', (data) => {
-    // // console.log('Location updated:', data);
-    handlers.onLocationUpdated?.(data);
-  });
 };
 
 // Socket event emitters
+/**
+ * Real-time telemetry emit. A location fix is only useful LIVE: emitting into
+ * a disconnected socket.io client queues the packet in its UNBOUNDED
+ * sendBuffer, and on reconnect the whole queue flushes as a burst (flooding
+ * the backend and echoing an ack storm back across the RN bridge — the
+ * active-trip freeze/crash). Drop the fix instead; the next fix after
+ * reconnect carries the position, and home re-emits the latest location on
+ * 'connect'.
+ */
 export const emitLocationUpdate = (socket: Socket, coords: { lat: number; lng: number; heading?: number | null; speed?: number | null; timestamp?: number }) => {
+  if (!socket.connected) return false;
   socket.emit('updateLocation', coords);
+  return true;
 };
+
+// ── Reconnect watchdog ────────────────────────────────────────────────────────
+// socket.io gives up permanently once `reconnectionAttempts` (50) is
+// exhausted — e.g. while the (Render free-tier) backend sleeps or the phone
+// is in a dead zone. Nothing in the app ever revived it, so telemetry died
+// silently for the rest of the session. This watchdog periodically revives
+// fully-given-up sockets; connect() on an already-connecting socket is a
+// harmless no-op.
+const RECONNECT_WATCHDOG_MS = 30000;
+let watchdogTimer: ReturnType<typeof setInterval> | null = null;
+
+function startReconnectWatchdog(): void {
+  if (watchdogTimer) return;
+  watchdogTimer = setInterval(() => {
+    try {
+      if (socket && !socket.connected && (socket as any).active === false) {
+        socket.connect();
+      }
+    } catch {
+      // never let the watchdog itself throw
+    }
+  }, RECONNECT_WATCHDOG_MS);
+}
 
 export const emitTripAccepted = (socket: Socket, tripId: string) => {
   socket.emit('tripAccepted', tripId);

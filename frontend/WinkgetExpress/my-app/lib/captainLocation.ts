@@ -408,7 +408,10 @@ class CaptainLocationTracker {
   }
 
   private async _stopBackground(): Promise<void> {
-    if (!this._bgRunning) return;
+    // Always ask the OS, never trust the in-memory flag: if the app process
+    // died while the background task was running, the task stays registered
+    // natively while _bgRunning resets to false — early-returning here left
+    // a zombie location service fetching forever.
     try {
       const isRegistered = await TaskManager.isTaskRegisteredAsync(BACKGROUND_TASK_NAME);
       if (isRegistered) {

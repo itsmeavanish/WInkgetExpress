@@ -13,6 +13,15 @@ const LOCATION_DISTANCE_THRESHOLD = 0.05; // ~50 meters in km
 // Track disconnect timers per captain for grace period (Fix 1)
 const disconnectTimers = new Map(); // captainId -> timerId
 
+// Burst shield: socket.io clients buffer emits while disconnected and flush
+// them ALL on reconnect — a captain driving through a dead zone used to dump
+// hundreds of back-to-back updateLocation events into this handler (each
+// fanned out to the ride room, plus a per-event ack that crossed the RN
+// bridge and froze the app). Cap accepted updates at 1/sec per captain; the
+// latest fix always wins, so nothing of value is lost.
+const lastAcceptedLocation = new Map(); // captainId -> server-time ms
+const LOCATION_MIN_INTERVAL_MS = 1000;
+
 // Phase 5: active trip cache per captain (avoids DB lookup on every location update)
 // Issue #13: Entries now carry a timestamp and are lazily evicted after
 // CAPTAIN_TRIP_CACHE_TTL_MS so that external DB mutations (admin cancel, legacy
@@ -143,13 +152,16 @@ function initCaptainSockets(io) {
     });
 
     // Fix 6: Location updates with throttling + Phase 5 ride-scoped fanout
+    // NOTE: no per-event acks — 'locationUpdated' was emitted for EVERY
+    // update (including rejected ones) and nothing in any client consumed
+    // it; during reconnect buffer flushes it became an event storm across
+    // the React Native bridge.
     socket.on('updateLocation', async (coords) => {
       try {
         const { lat, lng, heading, speed, timestamp } = coords;
 
         // Phase 5: validate coordinates (rule #22)
         if (!isValidCoord(lat, lng)) {
-          socket.emit('locationUpdated', { success: false, error: 'Invalid coordinates' });
           return;
         }
 
@@ -160,10 +172,16 @@ function initCaptainSockets(io) {
         const ts = Math.min(rawTs, now + 60000);
         const lastTs = lastEmitTimestamp.get(captainId) || 0;
         if (ts < lastTs) {
-          socket.emit('locationUpdated', { success: true });
           return;
         }
         lastEmitTimestamp.set(captainId, ts);
+
+        // Burst shield (reconnect buffer flushes) — see comment at definition.
+        const lastAccepted = lastAcceptedLocation.get(captainId) || 0;
+        if (now - lastAccepted < LOCATION_MIN_INTERVAL_MS) {
+          return;
+        }
+        lastAcceptedLocation.set(captainId, now);
 
         const last = lastLocationWrite.get(captainId);
 
@@ -205,10 +223,8 @@ function initCaptainSockets(io) {
             vehicleSubType: captain.vehicleSubType,
           });
         }
-
-        socket.emit('locationUpdated', { success: true });
       } catch (error) {
-        socket.emit('locationUpdated', { success: false, error: 'Failed to update location' });
+        console.error('[Captain Socket] updateLocation error:', error.message);
       }
     });
 
@@ -219,13 +235,20 @@ function initCaptainSockets(io) {
 
         if (!isValidCoord(lat, lng)) return;
 
-        const ts = typeof timestamp === 'number' && Number.isFinite(timestamp) ? timestamp : Date.now();
+        const now = Date.now();
+        const ts = typeof timestamp === 'number' && Number.isFinite(timestamp) ? timestamp : now;
         const lastTs = lastEmitTimestamp.get(captainId) || 0;
         if (ts < lastTs) return;
         lastEmitTimestamp.set(captainId, ts);
 
+        // Burst shield (reconnect buffer flushes)
+        const lastAccepted = lastAcceptedLocation.get(captainId) || 0;
+        if (now - lastAccepted < LOCATION_MIN_INTERVAL_MS) {
+          return;
+        }
+        lastAcceptedLocation.set(captainId, now);
+
         const last = lastLocationWrite.get(captainId);
-        const now = Date.now();
 
         const shouldWrite = !last ||
           (now - last.time > LOCATION_WRITE_INTERVAL) ||

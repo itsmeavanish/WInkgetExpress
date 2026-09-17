@@ -931,9 +931,17 @@ export default function CaptainHome() {
     [currentTrip, fetchCaptainStats]
   );
 
+  // Single-tap guarantee for trip actions: during backend cold starts a
+  // request can take ~15-25s; without a lock, repeated taps fired duplicate
+  // mutations ("buttons work by clicking multiple times").
+  const [actionBusy, setActionBusy] = useState(false);
+  const actionBusyRef = useRef(false);
+
   const handleReachedPickup = useCallback(
     async (tripId: string) => {
-      if (!currentTrip) return;
+      if (!currentTrip || actionBusyRef.current) return;
+      actionBusyRef.current = true;
+      setActionBusy(true);
       try {
         try {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -964,6 +972,9 @@ export default function CaptainHome() {
           message: "Failed to update arrival status.",
           type: 'error',
         });
+      } finally {
+        actionBusyRef.current = false;
+        setActionBusy(false);
       }
     },
     [currentTrip]
@@ -1037,7 +1048,9 @@ export default function CaptainHome() {
 
   const handleCompleteTrip = useCallback(
     async (tripId: string, otpValue?: string) => {
-      if (!currentTrip) return;
+      if (!currentTrip || actionBusyRef.current) return;
+      actionBusyRef.current = true;
+      setActionBusy(true);
       try {
         const isSimulated = String(tripId).startsWith("sim_");
         if (!isSimulated) {
@@ -1136,6 +1149,9 @@ export default function CaptainHome() {
           message: error?.response?.data?.message || "Failed to complete service.",
           type: 'error',
         });
+      } finally {
+        actionBusyRef.current = false;
+        setActionBusy(false);
       }
     },
     [currentTrip, fetchCaptainStats, todayTrips, earnings]
@@ -1406,13 +1422,25 @@ export default function CaptainHome() {
           }
         });
 
+        // Position recovery after reconnect: telemetry emits are dropped while
+        // the socket is disconnected (see emitLocationUpdate), so the first
+        // thing to do on a fresh connection is push the latest known fix —
+        // otherwise the backend/user side wait for the next GPS fix.
+        socketInstance.on?.("connect", () => {
+          const latest = latestLocRef.current;
+          if (latest) {
+            emitLocationUpdate(socketInstance, { lat: latest.lat, lng: latest.lng });
+          }
+        });
+
         // Request sync to check if active trip is still valid
         if (currentTripRef.current && currentTripRef.current.status !== "pending") {
           socketInstance.emit?.("captain:sync");
         }
 
-        if (currentLocation) {
-          emitLocationUpdate(socketInstance, currentLocation);
+        const initialLoc = latestLocRef.current || currentLocation;
+        if (initialLoc) {
+          emitLocationUpdate(socketInstance, initialLoc);
         }
       } catch (e) {
         // console.warn("[WARN] Socket init failed:", e);
@@ -1428,8 +1456,10 @@ export default function CaptainHome() {
         socketInstance.off?.("trip:cancelled");
         socketInstance.off?.("stats:updated");
         socketInstance.off?.("captain:sync:response");
+        socketInstance.off?.("connect");
       }
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, fetchCaptainStats]);
 
   // Polling fallback (socket events handle real-time; this is just a safety net)
@@ -1441,10 +1471,17 @@ export default function CaptainHome() {
     return () => clearInterval(id);
   }, [isOnline, fetchNearbyTrips]);
 
-  // Active trip status poll — detect user cancellation even if socket event is missed
+  // Active trip status poll — detect user cancellation even if socket event is missed.
+  // In-flight guard: during backend cold starts a request can hang for ~15s+;
+  // without the guard the 15s interval fired overlapping requests. And a
+  // timeout/network error is NOT a cancellation — only a definitive server
+  // answer (404 / cancelled status) may clear the trip.
   useEffect(() => {
     if (!currentTrip || currentTrip.status === 'pending' || String(currentTrip.id).startsWith('sim_')) return;
+    let inFlight = false;
     const pollId = setInterval(async () => {
+      if (inFlight) return;
+      inFlight = true;
       try {
         const resp = await captainTripApi.getTripDetails(currentTrip.id);
         const trip = resp?.data?.trip || resp?.data;
@@ -1455,11 +1492,17 @@ export default function CaptainHome() {
         } else if (trip.status !== currentTrip.status) {
           setCurrentTrip((prev: any) => prev ? { ...prev, status: trip.status } : prev);
         }
-      } catch {
-        // 404 = trip deleted (cancelled)
-        setAlertState({ visible: true, title: "Trip Cancelled", message: "The customer has cancelled this trip.", type: 'warning' });
-        setCurrentTrip(null);
-        stopRingtone();
+      } catch (error: any) {
+        // 404 = the server definitively no longer knows this trip (deleted
+        // via cancellation). Anything else (timeout, cold start, dead zone)
+        // keeps the trip — false-cancelling live trips here was a real bug.
+        if (error?.response?.status === 404) {
+          setAlertState({ visible: true, title: "Trip Cancelled", message: "The customer has cancelled this trip.", type: 'warning' });
+          setCurrentTrip(null);
+          stopRingtone();
+        }
+      } finally {
+        inFlight = false;
       }
     }, 15000);
     return () => clearInterval(pollId);
@@ -1486,11 +1529,14 @@ export default function CaptainHome() {
                   setCurrentTrip(null);
                   stopRingtone();
                 }
-              }).catch(() => {
-                // 404 means trip was deleted (cancelled)
-                setAlertState({ visible: true, title: "Trip Cancelled", message: "The customer has cancelled this trip.", type: 'warning' });
-                setCurrentTrip(null);
-                stopRingtone();
+              }).catch((error: any) => {
+                // Only a definitive 404 means the trip is gone. Timeouts and
+                // cold-start failures must never cancel a live trip.
+                if (error?.response?.status === 404) {
+                  setAlertState({ visible: true, title: "Trip Cancelled", message: "The customer has cancelled this trip.", type: 'warning' });
+                  setCurrentTrip(null);
+                  stopRingtone();
+                }
               });
             }
           }
@@ -2515,10 +2561,11 @@ export default function CaptainHome() {
 
             {currentTrip.status === "accepted" && (
               <TouchableOpacity
-                style={styles.actionBtnPrimary}
+                style={[styles.actionBtnPrimary, actionBusy && { opacity: 0.6 }]}
                 onPress={() => handleReachedPickup(currentTrip.id)}
+                disabled={actionBusy}
               >
-                <Text style={styles.actionBtnText}>ARRIVED AT PICKUP</Text>
+                <Text style={styles.actionBtnText}>{actionBusy ? "UPDATING…" : "ARRIVED AT PICKUP"}</Text>
               </TouchableOpacity>
             )}
 
@@ -2537,17 +2584,19 @@ export default function CaptainHome() {
                 {/* For parcel/packers (needs drop OTP): show ARRIVED AT DESTINATION */}
                 {!currentTrip.requiresDropOtp ? (
                   <TouchableOpacity
-                    style={styles.actionBtnPrimary}
+                    style={[styles.actionBtnPrimary, actionBusy && { opacity: 0.6 }]}
                     onPress={() => handleCompleteTrip(currentTrip.id)}
+                    disabled={actionBusy}
                   >
-                    <Text style={styles.actionBtnText}>COMPLETE TRIP</Text>
+                    <Text style={styles.actionBtnText}>{actionBusy ? "COMPLETING…" : "COMPLETE TRIP"}</Text>
                   </TouchableOpacity>
                 ) : (
                   <TouchableOpacity
-                    style={styles.actionBtnPrimary}
+                    style={[styles.actionBtnPrimary, actionBusy && { opacity: 0.6 }]}
                     onPress={() => handleCompleteTrip(currentTrip.id)}
+                    disabled={actionBusy}
                   >
-                    <Text style={styles.actionBtnText}>ARRIVED AT DESTINATION</Text>
+                    <Text style={styles.actionBtnText}>{actionBusy ? "UPDATING…" : "ARRIVED AT DESTINATION"}</Text>
                   </TouchableOpacity>
                 )}
 

@@ -14,9 +14,13 @@ let unauthorizedCallback: (() => void) | null = null;
 export const setUnauthorizedCallback = (cb: () => void) => { unauthorizedCallback = cb; };
 
 // Create ONE main axios instance for the captain API
+// Timeout kept at 15s: the backend runs on Render's free tier and cold-starts
+// in ~20-25s after idle. A 30s timeout made every action during a cold start
+// look like a dead button (users tapped repeatedly); failing faster + the
+// one-shot 25s retry in acceptTrip resolves once the instance has woken.
 export const captainApi = axios.create({
   baseURL: `${API_BASE}/api/v1/captain`,
-  timeout: 30000,
+  timeout: 15000,
 });
 
 /* * REMOVED captainApi1

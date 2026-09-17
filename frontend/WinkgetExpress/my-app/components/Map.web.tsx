@@ -4,13 +4,18 @@ import { Colors } from '../constants/colors';
 import { Feather } from '@expo/vector-icons';
 
 interface MapProps {
-  pickup: { lat: number; lng: number };
-  drop: { lat: number; lng: number };
-  currentLocation: { lat: number; lng: number } | null;
-  style: any;
+  pickup?: { lat: number; lng: number } | null;
+  drop?: { lat: number; lng: number } | null;
+  currentLocation?: { lat: number; lng: number } | null;
+  style?: any;
 }
 
 export default function Map({ pickup, drop, currentLocation, style }: MapProps) {
+  // home renders this mock with null pickup/drop while online with no
+  // trip or offer — the raw .toFixed() below crashed the web app there.
+  const fmt = (c?: { lat: number; lng: number } | null) =>
+    c ? `${c.lat.toFixed(6)}, ${c.lng.toFixed(6)}` : '—';
+
   return (
     <View style={[style, styles.webMapContainer]}>
       <View style={styles.webMapHeader}>
@@ -18,20 +23,20 @@ export default function Map({ pickup, drop, currentLocation, style }: MapProps) 
         <Text style={styles.webMapText}>Interactive Map Mockup (Web View)</Text>
       </View>
       <View style={styles.webMapDivider} />
-      
+
       <View style={styles.routeItem}>
         <View style={[styles.dot, { backgroundColor: '#2C3E50' }]} />
         <Text style={styles.webMapSub}>
-          <Text style={styles.boldText}>Pickup Coords: </Text> 
-          {pickup.lat.toFixed(6)}, {pickup.lng.toFixed(6)}
+          <Text style={styles.boldText}>Pickup Coords: </Text>
+          {fmt(pickup)}
         </Text>
       </View>
 
       <View style={styles.routeItem}>
         <View style={[styles.dot, { backgroundColor: '#B8860B' }]} />
         <Text style={styles.webMapSub}>
-          <Text style={styles.boldText}>Dropoff Coords: </Text> 
-          {drop.lat.toFixed(6)}, {drop.lng.toFixed(6)}
+          <Text style={styles.boldText}>Dropoff Coords: </Text>
+          {fmt(drop)}
         </Text>
       </View>
 
