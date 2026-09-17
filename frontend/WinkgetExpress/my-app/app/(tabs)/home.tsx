@@ -44,6 +44,7 @@ import {
   connectSocket,
   setupSocketListeners,
   emitLocationUpdate,
+  emitTripCompleted,
   getSocket,
 } from "../../lib/socket";
 import { playRingtone, stopRingtone } from "../../lib/sound";
@@ -686,6 +687,13 @@ export default function CaptainHome() {
   // Fetch trips list
   const fetchNearbyTrips = useCallback(async () => {
     if (!currentLocation) return;
+    // A captain with an active trip never searches for new trips. The server
+    // will not assign them anything anyway, and the search churn (HTTP +
+    // home-tree re-renders every cycle) on top of live GPS + the navigation
+    // map is exactly the combination that crashed the app on device
+    // ("toggle left ON + active trip"). Every polling/refresh path funnels
+    // through here, so this guard kills them all.
+    if (currentTrip && currentTrip.status !== "pending") return;
     try {
       const response = await captainTripApi.getNearbyTrips({
         lat: currentLocation.lat,
@@ -1074,6 +1082,13 @@ export default function CaptainHome() {
           await fetchCaptainStats();
         }
 
+        // Socket-side completion: the server clears its active-trip cache and
+        // rejoins this captain to the available pool, so new offers start
+        // flowing over the websocket immediately (no fallback-poll wait).
+        const doneSocket = getSocket();
+        if (doneSocket && doneSocket.connected) {
+          emitTripCompleted(doneSocket, tripId);
+        }
         try {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         } catch (hErr) { }
@@ -1331,6 +1346,11 @@ export default function CaptainHome() {
       latestLocRef.current = { lat: currentLocation.lat, lng: currentLocation.lng };
     }
   }, [currentLocation]);
+  // Fresh-value refs for the once-registered socket 'connect' handler.
+  const isOnlineRef = useRef(false);
+  useEffect(() => { isOnlineRef.current = isOnline; }, [isOnline]);
+  const fetchNearbyTripsRef = useRef(fetchNearbyTrips);
+  useEffect(() => { fetchNearbyTripsRef.current = fetchNearbyTrips; });
 
   // Web Socket listeners setup
   useEffect(() => {
@@ -1422,14 +1442,27 @@ export default function CaptainHome() {
           }
         });
 
-        // Position recovery after reconnect: telemetry emits are dropped while
-        // the socket is disconnected (see emitLocationUpdate), so the first
-        // thing to do on a fresh connection is push the latest known fix —
-        // otherwise the backend/user side wait for the next GPS fix.
+        // Everything that used to be HTTP polling is reconciled HERE, on
+        // every (re)connection — websocket-driven, zero intervals:
+        //  - Position recovery: telemetry emits are dropped while
+        //    disconnected (see emitLocationUpdate), so push the latest fix
+        //    immediately or the backend/user side wait for the next GPS fix.
+        //  - Active trip: `captain:sync` asks the server for the
+        //    authoritative trip state; the response handler above clears
+        //    cancelled trips and restores missing ones (this replaced the
+        //    old 15s getTripDetails poll).
+        //  - Idle & online: one catch-up fetch for offers created while the
+        //    socket was down.
         socketInstance.on?.("connect", () => {
           const latest = latestLocRef.current;
           if (latest) {
             emitLocationUpdate(socketInstance, { lat: latest.lat, lng: latest.lng });
+          }
+          const trip = currentTripRef.current;
+          if (trip && trip.status !== "pending") {
+            socketInstance.emit?.("captain:sync");
+          } else if (isOnlineRef.current) {
+            fetchNearbyTripsRef.current?.();
           }
         });
 
@@ -1462,51 +1495,30 @@ export default function CaptainHome() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, fetchCaptainStats]);
 
-  // Polling fallback (socket events handle real-time; this is just a safety net)
+  // Trip discovery — WEBSOCKET-FIRST. New offers are pushed by the server
+  // ('new-trip' / 'trip:assigned' on the captain socket). The interval below
+  // is ONLY a fallback for when the socket is disconnected (dead zone /
+  // server restart), and it NEVER runs while a trip is active — searching
+  // for trips during an active trip is what clashed with the live-location
+  // feed and the navigation map until the app crashed on device.
   useEffect(() => {
     if (!isOnline) return;
+    if (currentTrip && currentTrip.status !== "pending") return;
     const id = setInterval(() => {
+      const s = getSocket();
+      if (s?.connected) return; // websocket healthy — no HTTP polling
       fetchNearbyTrips();
     }, 20000);
     return () => clearInterval(id);
-  }, [isOnline, fetchNearbyTrips]);
+  }, [isOnline, currentTrip, fetchNearbyTrips]);
 
-  // Active trip status poll — detect user cancellation even if socket event is missed.
-  // In-flight guard: during backend cold starts a request can hang for ~15s+;
-  // without the guard the 15s interval fired overlapping requests. And a
-  // timeout/network error is NOT a cancellation — only a definitive server
-  // answer (404 / cancelled status) may clear the trip.
-  useEffect(() => {
-    if (!currentTrip || currentTrip.status === 'pending' || String(currentTrip.id).startsWith('sim_')) return;
-    let inFlight = false;
-    const pollId = setInterval(async () => {
-      if (inFlight) return;
-      inFlight = true;
-      try {
-        const resp = await captainTripApi.getTripDetails(currentTrip.id);
-        const trip = resp?.data?.trip || resp?.data;
-        if (!trip || trip.status === 'cancelled') {
-          setAlertState({ visible: true, title: "Trip Cancelled", message: "The customer has cancelled this trip.", type: 'warning' });
-          setCurrentTrip(null);
-          stopRingtone();
-        } else if (trip.status !== currentTrip.status) {
-          setCurrentTrip((prev: any) => prev ? { ...prev, status: trip.status } : prev);
-        }
-      } catch (error: any) {
-        // 404 = the server definitively no longer knows this trip (deleted
-        // via cancellation). Anything else (timeout, cold start, dead zone)
-        // keeps the trip — false-cancelling live trips here was a real bug.
-        if (error?.response?.status === 404) {
-          setAlertState({ visible: true, title: "Trip Cancelled", message: "The customer has cancelled this trip.", type: 'warning' });
-          setCurrentTrip(null);
-          stopRingtone();
-        }
-      } finally {
-        inFlight = false;
-      }
-    }, 15000);
-    return () => clearInterval(pollId);
-  }, [currentTrip?.id, currentTrip?.status]);
+  // NOTE: there is deliberately NO trip-status polling anymore. Cancellation
+  // and status reconciliation are websocket-driven:
+  //  - live: the 'trip:cancelled' socket event
+  //  - on every (re)connect: the 'connect' handler emits `captain:sync` and
+  //    the 'captain:sync:response' handler clears/restores the trip
+  //  - on app resume: the AppState handler below syncs (socket first, one
+  //    API call only if the socket is down)
 
   // AppState focus refetch + sync active trip on resume
   useEffect(() => {
@@ -2761,6 +2773,10 @@ export default function CaptainHome() {
                       const tripType = currentTrip.type || "transport";
                       await captainTripApi.reachedDestination(currentTrip.id, tripType, { earlyEndReason: reason });
                       await fetchCaptainStats();
+                      const doneSocket = getSocket();
+                      if (doneSocket && doneSocket.connected) {
+                        emitTripCompleted(doneSocket, currentTrip.id);
+                      }
                     }
                     setCurrentTrip(null);
                   } catch (error: any) {
