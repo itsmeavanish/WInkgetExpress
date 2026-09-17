@@ -8,7 +8,11 @@
  *   OFFLINE    — no tracking (captain not online)
  *   AVAILABLE  — moderate tracking (captain online, waiting for trips)
  *   ACTIVE     — navigation-grade (captain has an active trip)
- *   BACKGROUND — platform-permitted active tracking (app in background during active trip)
+ *   BACKGROUND — app backgrounded during a trip: the foreground watcher
+ *                stays attached and rides Android's background grace
+ *                period. Deliberately NO OS background task (its mandatory
+ *                tray notification and deferred-permission behavior caused
+ *                the crash/prompt cycle reported on device).
  *
  * Guarantees:
  *   - One foreground watcher at a time (idempotent start/stop)
@@ -145,6 +149,24 @@ TaskManager.defineTask(BACKGROUND_TASK_NAME, async ({ data, error }) => {
   }
 });
 
+// ── Boot heal ────────────────────────────────────────────────────────────────
+// Older versions of this app started an OS-level background location task
+// whose foreground-service notification ("Tracking your location for active
+// trip") could outlive the process that started it. The task is no longer
+// used — the moment this module loads, stop any registration an old version
+// left behind so its tray notification disappears immediately, without
+// waiting for the user to toggle anything.
+(async () => {
+  try {
+    if (await TaskManager.isTaskRegisteredAsync(BACKGROUND_TASK_NAME)) {
+      await Location.stopLocationUpdatesAsync(BACKGROUND_TASK_NAME);
+      console.log('[Tracker] Stopped legacy background location task (boot heal)');
+    }
+  } catch {
+    // ignore (e.g. web platform, task manager unavailable)
+  }
+})();
+
 // --- Tracker class ---
 
 class CaptainLocationTracker {
@@ -155,16 +177,6 @@ class CaptainLocationTracker {
   private _appStateSubscription: any = null;
   private _lastEmit: { lat: number; lng: number; ts: number } = { lat: 0, lng: 0, ts: 0 };
   private _hasActiveTrip = false;
-  /**
-   * Background permission is requested at most ONCE per app session, and
-   * only from the FOREGROUND (see _ensureBackgroundPermission). Requesting
-   * it from a backgrounded activity (the old behavior, on every home-press)
-   * made Android defer the dialog — it then popped on the next reopen, and
-   * granting it started the tracking foreground-service while the user was
-   * back in the app ("Tracking your location" notification + a permission
-   * prompt on every cycle — device report).
-   */
-  private _bgPermissionAsked = false;
 
   get state(): TrackingState {
     return this._state;
@@ -223,11 +235,6 @@ class CaptainLocationTracker {
       await this._stopBackground();
       await this._startForeground(POLICIES.ACTIVE);
       this._listenAppState();
-      // Ask for background-location ONCE, here, while the app is foreground
-      // and the user is engaged — so a later home-press can start the
-      // tracking service WITHOUT any deferred prompt. Fire-and-forget: the
-      // dialog must never block the tracking transition itself.
-      this._ensureBackgroundPermission().catch(() => {});
       return;
     }
 
@@ -240,48 +247,13 @@ class CaptainLocationTracker {
     }
 
     if (newState === 'BACKGROUND') {
-      // Only hand off to the OS background task when the permission was
-      // ALREADY granted (asked once, in the foreground, at trip start).
-      // Without it we deliberately do nothing here: no prompt (Android
-      // defers dialogs from backgrounded apps — they then pop on reopen),
-      // no foreground-service notification. The foreground watcher stays
-      // attached and keeps receiving fixes for Android's background grace
-      // period, then pauses until the app resumes.
-      const bgGranted = await this._hasBackgroundPermissionSafe();
-      if (bgGranted) {
-        await this._stopForeground();
-        await this._startBackground();
-      }
-      // Idempotent: guarantees we hear the 'active' resume event even if
-      // this state was reached without passing through ACTIVE (e.g. app
-      // relaunched while backgrounded with a live trip).
+      // No OS background task is started anymore (see the note above
+      // _stopBackground). Keep the foreground watcher attached: Android
+      // lets a just-backgrounded app keep receiving fixes for a grace
+      // period, and the watcher seamlessly takes over again on resume —
+      // with no permission prompt and no tray notification, ever.
       this._listenAppState();
       return;
-    }
-  }
-
-  /** AppState-safe silent permission check (never prompts). */
-  private async _hasBackgroundPermissionSafe(): Promise<boolean> {
-    try {
-      return await this.hasBackgroundPermission();
-    } catch {
-      return false;
-    }
-  }
-
-  /**
-   * One-time, foreground-only background permission request. Called when a
-   * trip becomes active. If the user declines (or the OS won't ask again),
-   * backgrounded tracking is simply skipped — silently, forever after.
-   */
-  private async _ensureBackgroundPermission(): Promise<void> {
-    if (this._bgPermissionAsked) return;
-    if (AppState.currentState !== 'active') return; // never from background
-    this._bgPermissionAsked = true;
-    try {
-      await this.requestBackgroundPermission();
-    } catch {
-      // denied/unavailable — background tracking stays off
     }
   }
 
@@ -433,50 +405,28 @@ class CaptainLocationTracker {
   }
 
   // --- Background task ---
-
-  private async _startBackground(): Promise<void> {
-    if (this._bgRunning) return;
-
-    // SILENT check only — this can run while the app is backgrounded, where
-    // a permission REQUEST would be deferred by Android and pop as a dialog
-    // on the next reopen (the every-home-press prompt loop). The one-time
-    // ask happens in the foreground via _ensureBackgroundPermission.
-    const bgGranted = await this._hasBackgroundPermissionSafe();
-    if (!bgGranted) return;
-
-    try {
-      const isRegistered = await TaskManager.isTaskRegisteredAsync(BACKGROUND_TASK_NAME);
-      if (!isRegistered) {
-        await Location.startLocationUpdatesAsync(BACKGROUND_TASK_NAME, {
-          accuracy: POLICIES.BACKGROUND.accuracy,
-          timeInterval: POLICIES.BACKGROUND.timeInterval,
-          distanceInterval: POLICIES.BACKGROUND.distanceInterval,
-          showsBackgroundLocationIndicator: true,
-          foregroundService: {
-            notificationTitle: 'Winkget Express',
-            notificationBody: 'Tracking your location for active trip',
-            notificationColor: '#4CAF50',
-          },
-        });
-      }
-      this._bgRunning = true;
-    } catch {
-      this._bgRunning = false;
-    }
-  }
+  // The OS-level background location task (startLocationUpdatesAsync) has
+  // been REMOVED by design: Android requires a visible foreground-service
+  // notification for it ("Tracking your location for active trip"), and the
+  // deferred permission dialogs + zombie services around it caused the
+  // crash/prompt/notification cycle reported on device. Trip tracking runs
+  // on the foreground watcher; when the app is backgrounded it simply rides
+  // Android's grace period and resumes on return. _stopBackground remains
+  // as a cleaner: it kills any task that an OLDER version of the app left
+  // registered so its tray notification disappears.
 
   private async _stopBackground(): Promise<void> {
-    // Always ask the OS, never trust the in-memory flag: if the app process
-    // died while the background task was running, the task stays registered
-    // natively while _bgRunning resets to false — early-returning here left
-    // a zombie location service fetching forever.
+    // Always ask the OS, never trust the in-memory flag: if a previous app
+    // version (or a killed process) left the background task registered, it
+    // keeps running natively with its "Tracking your location" tray
+    // notification — stop it whenever any transition touches this.
     try {
       const isRegistered = await TaskManager.isTaskRegisteredAsync(BACKGROUND_TASK_NAME);
       if (isRegistered) {
         await Location.stopLocationUpdatesAsync(BACKGROUND_TASK_NAME);
       }
     } catch {
-      // ignore
+      // ignore (e.g. web platform)
     }
     this._bgRunning = false;
   }
