@@ -155,6 +155,16 @@ class CaptainLocationTracker {
   private _appStateSubscription: any = null;
   private _lastEmit: { lat: number; lng: number; ts: number } = { lat: 0, lng: 0, ts: 0 };
   private _hasActiveTrip = false;
+  /**
+   * Background permission is requested at most ONCE per app session, and
+   * only from the FOREGROUND (see _ensureBackgroundPermission). Requesting
+   * it from a backgrounded activity (the old behavior, on every home-press)
+   * made Android defer the dialog — it then popped on the next reopen, and
+   * granting it started the tracking foreground-service while the user was
+   * back in the app ("Tracking your location" notification + a permission
+   * prompt on every cycle — device report).
+   */
+  private _bgPermissionAsked = false;
 
   get state(): TrackingState {
     return this._state;
@@ -213,6 +223,11 @@ class CaptainLocationTracker {
       await this._stopBackground();
       await this._startForeground(POLICIES.ACTIVE);
       this._listenAppState();
+      // Ask for background-location ONCE, here, while the app is foreground
+      // and the user is engaged — so a later home-press can start the
+      // tracking service WITHOUT any deferred prompt. Fire-and-forget: the
+      // dialog must never block the tracking transition itself.
+      this._ensureBackgroundPermission().catch(() => {});
       return;
     }
 
@@ -225,9 +240,48 @@ class CaptainLocationTracker {
     }
 
     if (newState === 'BACKGROUND') {
-      await this._stopForeground();
-      await this._startBackground();
+      // Only hand off to the OS background task when the permission was
+      // ALREADY granted (asked once, in the foreground, at trip start).
+      // Without it we deliberately do nothing here: no prompt (Android
+      // defers dialogs from backgrounded apps — they then pop on reopen),
+      // no foreground-service notification. The foreground watcher stays
+      // attached and keeps receiving fixes for Android's background grace
+      // period, then pauses until the app resumes.
+      const bgGranted = await this._hasBackgroundPermissionSafe();
+      if (bgGranted) {
+        await this._stopForeground();
+        await this._startBackground();
+      }
+      // Idempotent: guarantees we hear the 'active' resume event even if
+      // this state was reached without passing through ACTIVE (e.g. app
+      // relaunched while backgrounded with a live trip).
+      this._listenAppState();
       return;
+    }
+  }
+
+  /** AppState-safe silent permission check (never prompts). */
+  private async _hasBackgroundPermissionSafe(): Promise<boolean> {
+    try {
+      return await this.hasBackgroundPermission();
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * One-time, foreground-only background permission request. Called when a
+   * trip becomes active. If the user declines (or the OS won't ask again),
+   * backgrounded tracking is simply skipped — silently, forever after.
+   */
+  private async _ensureBackgroundPermission(): Promise<void> {
+    if (this._bgPermissionAsked) return;
+    if (AppState.currentState !== 'active') return; // never from background
+    this._bgPermissionAsked = true;
+    try {
+      await this.requestBackgroundPermission();
+    } catch {
+      // denied/unavailable — background tracking stays off
     }
   }
 
@@ -383,7 +437,11 @@ class CaptainLocationTracker {
   private async _startBackground(): Promise<void> {
     if (this._bgRunning) return;
 
-    const bgGranted = await this.requestBackgroundPermission();
+    // SILENT check only — this can run while the app is backgrounded, where
+    // a permission REQUEST would be deferred by Android and pop as a dialog
+    // on the next reopen (the every-home-press prompt loop). The one-time
+    // ask happens in the foreground via _ensureBackgroundPermission.
+    const bgGranted = await this._hasBackgroundPermissionSafe();
     if (!bgGranted) return;
 
     try {
