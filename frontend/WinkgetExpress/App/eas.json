@@ -14,7 +14,7 @@
         "EXPO_PUBLIC_API_BASE": "https://winkgetexpress-lk56.onrender.com",
         "EXPO_PUBLIC_MAPTILER_KEY": "uxXp4vVdePpB0vPbEAfW",
         "EXPO_PUBLIC_GOOGLE_PLACES_API_KEY": "AIzaSyAPZ2xkWrYCdUp-aop6CQjZV71ydEBr71Y",
-        "EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN": "pk.eyJ1IjoiYXZhbmlzaDYzMyIsImEiOiJjbXJuMmFoNnkwMHFjMzBwaGE0MHFyeWV6In0.79YIhaa3brgJ9Pa40277YA"
+        "EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN": "your_mapbox_public_access_token_here"
       }
     },
     "preview": {
@@ -23,7 +23,7 @@
         "EXPO_PUBLIC_API_BASE": "https://winkgetexpress-lk56.onrender.com",
         "EXPO_PUBLIC_MAPTILER_KEY": "uxXp4vVdePpB0vPbEAfW",
         "EXPO_PUBLIC_GOOGLE_PLACES_API_KEY": "AIzaSyAPZ2xkWrYCdUp-aop6CQjZV71ydEBr71Y",
-        "EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN": "pk.eyJ1IjoiYXZhbmlzaDYzMyIsImEiOiJjbXJuMmFoNnkwMHFjMzBwaGE0MHFyeWV6In0.79YIhaa3brgJ9Pa40277YA"
+        "EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN": "your_mapbox_public_access_token_here"
       }
     },
     "production": {
@@ -35,7 +35,7 @@
         "EXPO_PUBLIC_API_BASE": "https://winkgetexpress-lk56.onrender.com",
         "EXPO_PUBLIC_MAPTILER_KEY": "uxXp4vVdePpB0vPbEAfW",
         "EXPO_PUBLIC_GOOGLE_PLACES_API_KEY": "AIzaSyAPZ2xkWrYCdUp-aop6CQjZV71ydEBr71Y",
-        "EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN": "pk.eyJ1IjoiYXZhbmlzaDYzMyIsImEiOiJjbXJuMmFoNnkwMHFjMzBwaGE0MHFyeWV6In0.79YIhaa3brgJ9Pa40277YA"
+        "EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN": "your_mapbox_public_access_token_here"
       }
     }
   },

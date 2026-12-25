@@ -31,3 +31,8 @@ dist-ssr
 /.build-backup/
 frontend/WinkgetExpress/my-app/.build-backup/
 frontend/WinkgetExpress/App/.build-backup/
+
+# Frontend env files (hold real API keys - never commit; .env.example is the committed template)
+frontend/**/.env
+frontend/**/.env.*
+!frontend/**/.env.example
