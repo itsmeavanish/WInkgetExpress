@@ -73,7 +73,7 @@
     "extra": {
       "router": {},
       "EXPO_PUBLIC_ORS_API_KEY": "",
-      "EXPO_PUBLIC_GOOGLE_PLACES_API_KEY": "AIzaSyAPZ2xkWrYCdUp-aop6CQjZV71ydEBr71Y",
+      "EXPO_PUBLIC_GOOGLE_PLACES_API_KEY": "your_google_places_api_key_here",
       "EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN": "your_mapbox_public_access_token_here",
       "eas": {
         "projectId": "6c404fc5-a8a7-4d14-affa-853802934826"

@@ -376,7 +376,7 @@ The `new-trip` event is emitted by `notificationService` to BOTH `available-capt
 ### 9.2 User App
 - `.env.example`: `EXPO_PUBLIC_API_BASE`, `EXPO_PUBLIC_MAPTILER_KEY`.
 - `app.json` exposes `EXPO_PUBLIC_ORS_API_KEY` in **plaintext** under `expo.extra` (rule #28 concern — existing condition).
-- `eas.json` production embeds a real `EXPO_PUBLIC_MAPTILER_KEY` value (`uxXp4vVdePpB0vPbEAfW`) and the prod API base.
+- `eas.json` embeds placeholders for API keys; real values are supplied via gitignored `.env` files locally and EAS environment variables in cloud builds (secrets removed from the repo for security).
 
 ### 9.3 Captain App
 - `.env.example`: `EXPO_PUBLIC_API_BASE`, `EXPO_PUBLIC_CAPTAIN_WEB_URL`.
